@@ -6,6 +6,7 @@ import { translate } from '../core/geometry/matrix';
 import { Surface } from '../engine/raster/surface';
 import { RenderResources } from '../engine/render/resources';
 import { newId } from '../core/document/ids';
+import { checkDocumentSchema } from '../core/serialization/schema';
 
 /**
  * Partial PSD reader (§14.4, §83.2). Supported: 8-bit RGB PSD (v1), pixel
@@ -59,15 +60,40 @@ function unpackBits(src: Uint8Array, out: Uint8Array, outOffset: number, expecte
   }
 }
 
-function readChannel(r: Reader, w: number, h: number, length: number): Uint8Array {
+/** Largest layer side and area accepted (same limits as the rest of the app). */
+const MAX_SIDE = 30000;
+const MAX_AREA = 16384 * 16384;
+
+function checkSize(w: number, h: number, what: string) {
+  if (w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_AREA) throw new PsdError(`${what} is too large (${w}×${h}).`);
+}
+
+/**
+ * Reads one channel, or returns null when the record has no data. Sizes are
+ * checked against the bytes actually present *before* allocating: raw data
+ * needs w·h bytes and PackBits needs at least 2 bytes per 128 pixels per row,
+ * so a damaged header cannot make us allocate far more than the file encodes.
+ */
+function readChannel(r: Reader, w: number, h: number, length: number): Uint8Array | null {
   const start = r.o;
-  const out = new Uint8Array(w * h);
-  if (length < 2) return out;
+  if (length < 2) {
+    r.skip(length);
+    return null;
+  }
+  r.need(length);
+  checkSize(w, h, 'A PSD layer');
   const comp = r.u16();
-  if (comp === 0) out.set(r.bytes(Math.min(w * h, length - 2)));
-  else if (comp === 1) {
+  let out: Uint8Array;
+  if (comp === 0) {
+    if (length - 2 < w * h) throw new PsdError('PSD channel data is truncated or damaged.');
+    out = r.bytes(w * h).slice();
+  } else if (comp === 1) {
+    if (length < 2 + 2 * h + 2 * h * Math.ceil(w / 128)) throw new PsdError('PSD channel data is truncated or damaged.');
     const counts: number[] = [];
-    for (let y = 0; y < h; y++) counts.push(r.u16());
+    let total = 0;
+    for (let y = 0; y < h; y++) total += counts[y] = r.u16();
+    if (2 + 2 * h + total > length) throw new PsdError('PSD channel data is truncated or damaged.');
+    out = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) unpackBits(r.bytes(counts[y]), out, y * w, w);
   } else throw new PsdError('ZIP-compressed PSD channels are not supported.');
   r.o = start + length;
@@ -105,7 +131,9 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
   const mode = r.u16();
   if (depth !== 8) throw new PsdError(`${depth}-bit PSD files are not supported (8-bit only).`);
   if (mode !== 3) throw new PsdError('Only RGB PSD files are supported (CMYK, Lab, grayscale and indexed are not).');
-  if (width * height > 16384 * 16384) throw new PsdError('PSD dimensions are too large.');
+  if (channels < 1 || channels > 56) throw new PsdError('PSD file is damaged (invalid channel count).');
+  if (width < 1 || height < 1) throw new PsdError('PSD file is damaged (empty canvas).');
+  checkSize(width, height, 'The PSD canvas');
   r.skip(r.u32()); // color mode data
   r.skip(r.u32()); // image resources
   const report = new Set<string>();
@@ -188,7 +216,8 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
             r.skip(ch.length);
             continue;
           }
-          data[ch.id] = readChannel(r, cw, chh, ch.length);
+          const d = readChannel(r, cw, chh, ch.length);
+          if (d) data[ch.id] = d;
         }
         if (rec.section === 3) {
           // bounding divider: start of a group (groups close with their folder record)
@@ -214,6 +243,10 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
         }
         if (!BLEND[rec.blend]) report.add(`Blend mode “${rec.blend.trim()}” is not supported and was imported as Normal.`);
         if (w <= 0 || h <= 0) continue;
+        if (data[0] === undefined && data[1] === undefined && data[2] === undefined && data[-1] === undefined) {
+          report.add(`Layer “${rec.name}” has no pixel data and was skipped.`);
+          continue;
+        }
         const surf = new Surface(w, h);
         const buf = new Uint8ClampedArray(w * h * 4);
         for (let i = 0; i < w * h; i++) {
@@ -258,6 +291,7 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
     const plane = width * height;
     const planes: Uint8Array[] = [];
     if (comp === 1) {
+      if (r.b.length - r.o < 2 * channels * height * (1 + Math.ceil(width / 128))) throw new PsdError('PSD composite image is truncated or damaged.');
       const counts: number[] = [];
       for (let i = 0; i < channels * height; i++) counts.push(r.u16());
       for (let c = 0; c < channels; c++) {
@@ -265,7 +299,10 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
         for (let y = 0; y < height; y++) unpackBits(r.bytes(counts[c * height + y]), out, y * width, width);
         planes.push(out);
       }
-    } else if (comp === 0) for (let c = 0; c < channels; c++) planes.push(r.bytes(plane).slice());
+    } else if (comp === 0) {
+      if (r.b.length - r.o < channels * plane) throw new PsdError('PSD composite image is truncated or damaged.');
+      for (let c = 0; c < channels; c++) planes.push(r.bytes(plane).slice());
+    }
     else throw new PsdError('Unsupported PSD compression.');
     const surf = new Surface(width, height);
     const buf = new Uint8ClampedArray(plane * 4);
@@ -280,5 +317,8 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
     report.add('The PSD had no readable layers; the flattened composite was imported.');
   }
   report.add(`Imported ${layersRead} PSD layer(s) as editable FORMATIVE pixel layers.`);
+  // the result must be a document this app can save and reopen
+  const invalid = checkDocumentSchema(doc);
+  if (invalid.length) throw new PsdError(`PSD file is damaged (${invalid[0]}).`);
   return { doc, res, report: [...report] };
 }

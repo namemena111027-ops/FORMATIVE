@@ -78,7 +78,7 @@ test.describe('Feature verification', () => {
     expect(raster.width).toBe(400);
   });
 
-  test('PWA: the app starts offline after the first visit', async ({ page, context }) => {
+  async function controlledBySw(page: import('@playwright/test').Page) {
     await page.goto('./');
     await expect(page.getByTestId('home')).toBeVisible();
     // wait until the service worker controls the page
@@ -87,9 +87,43 @@ test.describe('Feature verification', () => {
       if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
     });
     await page.reload();
+    await expect(page.getByTestId('home')).toBeVisible();
+  }
+
+  test('PWA: every resource the app loaded is in the service-worker cache', async ({ page }) => {
+    await controlledBySw(page);
+    const { controlled, missing } = await page.evaluate(async () => {
+      const urls = new Set([location.href, ...performance.getEntriesByType('resource').map((e) => e.name)]);
+      const missing: string[] = [];
+      for (const u of urls) if (new URL(u).origin === location.origin && !(await caches.match(u, { ignoreSearch: true, ignoreVary: true }))) missing.push(u);
+      return { controlled: !!navigator.serviceWorker.controller, missing };
+    });
+    expect(controlled).toBe(true);
+    expect(missing).toEqual([]);
+  });
+
+  test('PWA: the service worker answers script and style requests from its cache even when the host sends "Vary: Origin"', async ({ page, context, browserName }) => {
+    test.skip(browserName === 'webkit', "Playwright's WebKit offline emulation also blocks service-worker responses");
+    await controlledBySw(page);
     await context.setOffline(true);
-    // a fresh navigation (not reload): Playwright's WebKit reports an internal
-    // error for reload() while offline, even when a service worker answers
+    // Ask the service worker (not the browser's memory cache) for every
+    // precached file with an Origin header, the way module scripts are loaded.
+    const results = await page.evaluate(async () => {
+      const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /\/assets\/.*\.(js|css)$/.test(u));
+      return Promise.all(urls.map(async (u) => {
+        const r = await fetch(u, { mode: 'cors', cache: 'no-store' });
+        return { u, ok: r.ok, type: r.headers.get('content-type') ?? '' };
+      }));
+    });
+    await context.setOffline(false);
+    expect(results.length).toBeGreaterThan(0);
+    for (const r of results) expect(r.ok && /javascript|css/.test(r.type), r.u).toBe(true);
+  });
+
+  test('PWA: the app starts offline after the first visit', async ({ page, context, browserName }) => {
+    test.skip(browserName === 'webkit', "Playwright's WebKit fails every navigation while emulating offline (internal error), even when a service worker answers; the cache contents are verified in WebKit by the test above");
+    await controlledBySw(page);
+    await context.setOffline(true);
     await page.goto('./');
     await expect(page.getByTestId('home')).toBeVisible();
     await page.getByTestId('home-new').click();
@@ -97,4 +131,21 @@ test.describe('Feature verification', () => {
     await expect(page.getByTestId('doc-tab')).toHaveCount(1);
     await context.setOffline(false);
   });
+
+  for (const id of ['poster', 'logo', 'photo', 'social', 'hybrid']) {
+    test(`template "${id}" saves, reloads and reopens with identical content`, async ({ page }) => {
+      await freshApp(page);
+      await page.getByTestId(`home-template-${id}`).click();
+      await expect(page.getByTestId('home')).toBeHidden();
+      const before = await doc(page);
+      await page.keyboard.press('Control+s');
+      await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+      await page.reload();
+      await page.getByTestId('project-card').first().locator('.project-thumb').click();
+      await expect(page.getByTestId('home')).toBeHidden();
+      const after = await doc(page);
+      expect(Object.keys(after.nodes).sort()).toEqual(Object.keys(before.nodes).sort());
+      for (const k of Object.keys(before.nodes)) expect(after.nodes[k], k).toEqual(before.nodes[k]);
+    });
+  }
 });

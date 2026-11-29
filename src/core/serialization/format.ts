@@ -1,7 +1,8 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import type { FormativeDocument } from '../document/types';
 import { FORMAT_VERSION } from '../document/types';
-import { referencedAssets, referencedRasters, validateDocument } from '../document/tree';
+import { referencedAssets, referencedRasters, removeNodes, validateDocument } from '../document/tree';
+import { checkDocumentSchema } from './schema';
 import { Surface } from '../../engine/raster/surface';
 import { decodeSurface, encodeSurface } from './rasterCodec';
 import { sha256Hex } from './hash';
@@ -51,9 +52,41 @@ export const LIMITS = {
   maxDocumentJsonBytes: 256 * 1024 * 1024,
 };
 
+/**
+ * Recoverable dangling references: a pixel layer whose raster record is
+ * missing gets an empty one (its pixels come back transparent), a layer mask
+ * whose pixels are missing is removed, and an image whose asset record is
+ * missing is removed. Each repair is reported to the user.
+ */
+function repairReferences(doc: FormativeDocument, warnings: string[]): FormativeDocument {
+  let rasters = doc.rasters;
+  let nodes = doc.nodes;
+  const drop: string[] = [];
+  for (const n of Object.values(doc.nodes)) {
+    if (n.type === 'raster' && !rasters[n.rasterId]) {
+      rasters = { ...rasters, [n.rasterId]: { id: n.rasterId, width: n.width, height: n.height, channels: 4 } };
+      warnings.push(`Pixel data of “${n.name}” is missing; the layer was kept but is empty.`);
+    }
+    if (n.mask && !rasters[n.mask.rasterId]) {
+      nodes = { ...nodes, [n.id]: { ...nodes[n.id], mask: null } };
+      warnings.push(`The layer mask of “${n.name}” is missing and was removed.`);
+    }
+    if (n.type === 'image' && !doc.assets[n.assetId]) {
+      drop.push(n.id);
+      warnings.push(`The image “${n.name}” refers to a missing file and was removed.`);
+    }
+  }
+  let out = rasters === doc.rasters && nodes === doc.nodes ? doc : { ...doc, rasters, nodes };
+  if (drop.length) out = removeNodes(out, drop);
+  return out;
+}
+
 /** Serialize a document and its resources into a .formative package. */
 export async function writePackage(input: PackageInput): Promise<Uint8Array> {
   const { doc } = input;
+  // never write a file this build would refuse to open again
+  const schema = checkDocumentSchema(doc);
+  if (schema.length) throw new PackageError(`Refusing to save a document with invalid data: ${schema[0]}`, 'invalid');
   const issues = validateDocument(doc);
   if (issues.length) throw new PackageError(`Refusing to save an invalid document: ${issues[0].message}`, 'invalid');
   const files: Record<string, Uint8Array> = {};
@@ -181,11 +214,16 @@ export async function readPackage(bytes: Uint8Array): Promise<LoadedPackage> {
   } catch (e) {
     throw new PackageError((e as Error).message, e instanceof FutureFormatError ? 'future-version' : 'corrupt');
   }
-  const doc = raw as unknown as FormativeDocument;
-  if (!doc.nodes || !doc.rootId || !Array.isArray(doc.artboards)) throw new PackageError('Document structure is invalid', 'corrupt');
-  const issues = validateDocument({ ...doc, assets: doc.assets ?? {}, rasters: doc.rasters ?? {} });
+  // every field must have the right type before anything else touches the data
+  const schema = checkDocumentSchema(raw);
+  if (schema.length) throw new PackageError(`Document data is invalid: ${schema[0]}${schema.length > 1 ? ` (and ${schema.length - 1} more problem${schema.length > 2 ? 's' : ''})` : ''}`, 'corrupt');
+  let doc = raw as unknown as FormativeDocument;
+  const issues = validateDocument(doc);
   const structural = issues.filter((i) => !['missing-asset', 'missing-raster', 'missing-mask'].includes(i.code));
   if (structural.length) throw new PackageError(`Document structure is invalid: ${structural[0].message}`, 'corrupt');
+  doc = repairReferences(doc, warnings);
+  const remaining = validateDocument(doc);
+  if (remaining.length) throw new PackageError(`Document structure is invalid: ${remaining[0].message}`, 'corrupt');
 
   const rasters = new Map<string, Surface>();
   for (const [id, meta] of Object.entries(doc.rasters ?? {})) {

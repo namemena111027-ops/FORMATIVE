@@ -5,6 +5,7 @@ import { parseSvgPathData } from '../geometry/svgPath';
 import { ellipseSubPath, rectSubPath } from '../geometry/shapes';
 import { corner, type PathGeometry } from '../geometry/path';
 import { parseHex } from '../../engine/raster/color';
+import { checkNodeSchema } from './schema';
 
 /**
  * SVG import (§14.1, §21.3, §54). The input is untrusted: it is parsed as XML
@@ -87,6 +88,7 @@ function parseLength(v: string | null, ref = 100, fallback = 0): number {
   const m = String(v).trim().match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(px|pt|pc|mm|cm|in|em|ex|%)?$/i);
   if (!m) return fallback;
   const n = parseFloat(m[1]);
+  if (!Number.isFinite(n) || Math.abs(n) > 1e9) return fallback;
   switch ((m[2] ?? 'px').toLowerCase()) {
     case 'pt': return (n * 4) / 3;
     case 'pc': return n * 16;
@@ -121,7 +123,9 @@ export function parseTransform(t: string | null): Mat {
       case 'skewX': k = skewing(((a[0] ?? 0) * Math.PI) / 180, 0); break;
       case 'skewY': k = skewing(0, ((a[0] ?? 0) * Math.PI) / 180); break;
     }
-    m = multiply(m, k);
+    const next = multiply(m, k);
+    // overflow (e.g. scale(1e300) twice) must not produce non-finite geometry
+    if (next.every((v) => Number.isFinite(v) && Math.abs(v) < 1e12)) m = next;
   }
   return m;
 }
@@ -160,14 +164,20 @@ function inherit(parent: Style, el: Element): Style {
   if (g('fill-rule')) s.fillRule = g('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero';
   if (g('stroke-linecap')) s.lineCap = (['butt', 'round', 'square'].includes(g('stroke-linecap')!) ? g('stroke-linecap') : 'butt') as Stroke['cap'];
   if (g('stroke-linejoin')) s.lineJoin = (['miter', 'round', 'bevel'].includes(g('stroke-linejoin')!) ? g('stroke-linejoin') : 'miter') as Stroke['join'];
-  if (g('stroke-miterlimit')) s.miterLimit = parseFloat(g('stroke-miterlimit')!) || 4;
-  if (g('stroke-dasharray')) s.dash = g('stroke-dasharray') === 'none' ? [] : g('stroke-dasharray')!.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0);
-  if (g('stroke-dashoffset')) s.dashOffset = parseFloat(g('stroke-dashoffset')!) || 0;
+  if (g('stroke-miterlimit')) {
+    const ml = parseFloat(g('stroke-miterlimit')!);
+    s.miterLimit = Number.isFinite(ml) && ml >= 1 ? Math.min(ml, 1000) : 4;
+  }
+  if (g('stroke-dasharray')) s.dash = g('stroke-dasharray') === 'none' ? [] : g('stroke-dasharray')!.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0 && x <= 1e6).slice(0, 1000);
+  if (g('stroke-dashoffset')) {
+    const o = parseFloat(g('stroke-dashoffset')!);
+    s.dashOffset = Number.isFinite(o) && Math.abs(o) < 1e9 ? o : 0;
+  }
   if (g('font-family')) s.fontFamily = g('font-family')!.replace(/["']/g, '');
   if (g('font-size')) s.fontSize = parseLength(g('font-size')!, parent.fontSize, parent.fontSize);
   if (g('font-weight')) {
     const w = g('font-weight')!;
-    s.fontWeight = w === 'bold' ? 700 : w === 'normal' ? 400 : parseInt(w, 10) || 400;
+    s.fontWeight = w === 'bold' ? 700 : w === 'normal' ? 400 : Math.max(1, Math.min(1000, parseInt(w, 10) || 400));
   }
   if (g('font-style')) s.fontStyle = g('font-style') === 'italic' || g('font-style') === 'oblique' ? 'italic' : 'normal';
   if (g('text-anchor')) s.textAnchor = (['start', 'middle', 'end'].includes(g('text-anchor')!) ? g('text-anchor') : 'start') as Style['textAnchor'];
@@ -442,8 +452,28 @@ export function importSvg(text: string, opts: { name?: string } = {}): SvgImport
     }
   };
   for (const c of Array.from(svg.children)) walk(c, root.id, inherit(initialStyle(), svg), 1, new Set());
-  if (nodes.length === 1) report.add('The SVG contained no supported drawable content.');
-  return { nodes, rootId: root.id, width, height, images, report: [...report] };
+  const clean = dropInvalidNodes(nodes, root.id);
+  if (clean.length < nodes.length) report.add(`${nodes.length - clean.length} element(s) had invalid or out-of-range values and were skipped.`);
+  if (clean.length === 1) report.add('The SVG contained no supported drawable content.');
+  return { nodes: clean, rootId: root.id, width, height, images: images.filter((im) => clean.some((n) => n.id === im.nodeId)), report: [...report] };
+}
+
+/** Last line of defence: every imported node must pass the document schema; invalid ones (and their subtrees) are removed. */
+function dropInvalidNodes(nodes: SceneNode[], rootId: ID): SceneNode[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const bad = new Set<ID>();
+  for (const n of nodes) if (n.id !== rootId && checkNodeSchema(n).length) bad.add(n.id);
+  if (!bad.size) return nodes;
+  const doomed = new Set<ID>();
+  const mark = (id: ID) => {
+    if (doomed.has(id)) return;
+    doomed.add(id);
+    const n = byId.get(id);
+    if (n?.type === 'group') n.children.forEach(mark);
+  };
+  bad.forEach(mark);
+  for (const n of nodes) if (n.type === 'group' && !doomed.has(n.id)) n.children = n.children.filter((c) => !doomed.has(c));
+  return nodes.filter((n) => !doomed.has(n.id));
 }
 
 /** Geometry of a basic SVG shape element in its own coordinates. */
