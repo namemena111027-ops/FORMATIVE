@@ -242,3 +242,71 @@ describe('fuzz: PSD import', () => {
     expect(imported + rejected).toBe(2000);
   }, 120_000);
 });
+
+import { parsePdfToDocument, PdfError } from '../../src/features/pdfImport';
+
+/** A small, valid, uncompressed PDF (so mutations reach the content interpreter, not just inflate). */
+function plainPdf(): Uint8Array {
+  const content = `q 1 0 0 1 10 10 cm 0.2 0.4 0.8 rg 0 0 100 50 re f Q
+q 2 w 1 0 0 RG [6 3] 0 d 10 200 m 60 250 110 150 160 200 c S Q
+q /G1 gs 0 1 0 rg 50 100 m 150 100 l 100 180 l h f* Q
+q 30 30 60 60 re W n 1 1 0 rg 0 0 200 200 re f Q
+BT /F1 18 Tf 1 0 0 1 20 300 Tm (Hello) Tj [(Wor) -50 (ld)] TJ 0 -20 Td <48690A> Tj ET
+q 50 0 0 40 200 300 cm /Im1 Do Q`;
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /ExtGState << /G1 << /ca 0.5 /BM /Multiply >> >> /XObject << /Im1 6 0 R >> >> >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /FirstChar 32 /LastChar 126 /Widths [278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584] >>',
+    '<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 12 >>\nstream\n\xff\x00\x00\x00\xff\x00\x00\x00\xff\xff\xff\xff\nendstream',
+  ];
+  let out = '%PDF-1.4\n';
+  const offs: number[] = [];
+  objs.forEach((o, i) => {
+    offs.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Uint8Array.from(out, (c) => c.charCodeAt(0));
+}
+
+/** Problems in a parse result, ignoring the image asset records that pdfToDocument attaches afterwards. */
+function pdfIssues(r: ReturnType<typeof parsePdfToDocument>) {
+  const imageIds = new Set(r.images.map((i) => i.id));
+  const structural = validateDocument(r.doc).filter((i) => !(i.code === 'missing-asset' && [...imageIds].some((id) => i.message.includes(id))));
+  return [...structural.map((i) => i.message), ...checkDocumentSchema(r.doc)];
+}
+
+describe('fuzz: PDF import', () => {
+  it('the hand-built PDF imports as expected', () => {
+    const r = parsePdfToDocument(plainPdf(), 'plain.pdf', monoMeasurer);
+    expect(pdfIssues(r)).toEqual([]);
+    const types = Object.values(r.doc.nodes).map((n) => n.type);
+    expect(types.filter((t) => t === 'path').length).toBe(4);
+    expect(types.filter((t) => t === 'text').length).toBeGreaterThanOrEqual(2);
+    expect(r.images).toHaveLength(1);
+  });
+
+  it('random byte mutations are imported or rejected cleanly (2000 cases)', () => {
+    const src = plainPdf();
+    let imported = 0, rejected = 0;
+    for (let seed = 1; seed <= 2000; seed++) {
+      const bytes = mutateBytes(src, rng(seed * 2654435761));
+      const t0 = performance.now();
+      try {
+        const r = parsePdfToDocument(bytes, 'fuzz.pdf', monoMeasurer);
+        expect(pdfIssues(r), `seed ${seed}`).toEqual([]);
+        imported++;
+      } catch (e) {
+        if (e instanceof PdfError) rejected++;
+        else if (unexpected(e, seed)) rejected++;
+      }
+      const dt = performance.now() - t0;
+      if (dt > 2000) unexpected(new Error(`took ${Math.round(dt)} ms`), seed);
+    }
+    expect(imported).toBeGreaterThan(0);
+    expect(imported + rejected).toBe(2000);
+  }, 120_000);
+});

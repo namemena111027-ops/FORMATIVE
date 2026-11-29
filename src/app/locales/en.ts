@@ -168,7 +168,6 @@ export const en: Record<string, string> = {
  "error.noVectorMask": "No vector mask.",
  "error.nothingSelected": "Nothing is selected.",
  "error.nothingToRasterize": "The object has no visible pixels.",
- "error.pdfImportUnsupported": "Importing PDF/AI is not supported yet (PDF export is).",
  "error.pixelsMissing": "Pixel data is not loaded.",
  "error.projectMissing": "Project file not found.",
  "error.saveFailed": "Save failed — the previous version was not overwritten",
@@ -935,5 +934,6 @@ export const en: Record<string, string> = {
  "error.blendNeedsTwoPaths": "Blend needs exactly two paths.",
  "error.blendSubpaths": "The two paths have different numbers of sub-paths (or open/closed state) and cannot be blended.",
  "error.blendSteps": "Steps must be a whole number from 1 to 200.",
- "error.repeatCount": "The number of copies is out of range (at most 2500)."
+ "error.repeatCount": "The number of copies is out of range (at most 2500).",
+ "report.pdf": "PDF / AI import report"
 };

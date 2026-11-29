@@ -124,3 +124,39 @@ test.describe('SVG export opened by the browser as an image', () => {
     });
   }
 });
+
+test.describe('PDF import (IO-15)', () => {
+  for (const id of ['logo', 'hybrid']) {
+    test(`template "${id}": export PDF, import it again, and the import looks like the original`, async ({ page }) => {
+      await freshApp(page);
+      await page.getByTestId(`home-template-${id}`).click();
+      await expect(page.getByTestId('home')).toBeHidden();
+      await page.waitForTimeout(300);
+      const original = parsePng(await exportBytes(page, 'png'));
+      const pdf = await exportBytes(page, 'pdf');
+      await page.getByTestId('file-open').setInputFiles({ name: `${id}.pdf`, mimeType: 'application/pdf', buffer: pdf });
+      await expect(page.getByTestId('doc-tab')).toHaveCount(2);
+      // the import report lists what was converted
+      await expect(page.getByTestId('dialog-report')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(500);
+      const reimported = parsePng(await exportBytes(page, 'png'));
+      const st = diffStats(original, reimported);
+      const tol = diffStats(original, reimported, 1);
+      console.log(`${id} pdf round trip: exact mean ${st.mean.toFixed(2)}, >48 ${(st.over48 * 100).toFixed(2)} %; 1-px tolerant >48 ${(tol.over48 * 100).toFixed(3)} %`);
+      // vectors come back as vectors; rasterized parts (text, gradients, effects) as 2x images
+      expect(st.mean).toBeLessThan(3);
+      expect(tol.over48).toBeLessThan(0.005);
+    });
+  }
+
+  test('a PDF-compatible .ai file opens through its PDF content, with an Illustrator note in the report', async ({ page }) => {
+    await freshApp(page);
+    await page.getByTestId('home-template-logo').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    const pdf = await exportBytes(page, 'pdf');
+    await page.getByTestId('file-open').setInputFiles({ name: 'logo.ai', mimeType: 'application/postscript', buffer: pdf });
+    await expect(page.getByTestId('doc-tab')).toHaveCount(2);
+    await expect(page.getByTestId('dialog-report')).toContainText(/Illustrator/);
+  });
+});

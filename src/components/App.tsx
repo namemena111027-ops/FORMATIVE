@@ -129,7 +129,7 @@ export function App() {
     <EngineContext.Provider value={engine}>
       <Shell />
       <Home persistence={persistence} />
-      <input ref={fileInput} type="file" hidden accept=".formative,.psd,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple data-testid="file-open" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(engine, f); }} />
+      <input ref={fileInput} type="file" hidden accept=".formative,.psd,.svg,.pdf,.ai,application/pdf,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple data-testid="file-open" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(engine, f); }} />
       <input ref={placeInput} type="file" hidden accept=".svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple data-testid="file-place" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(engine, f); }} />
       <input ref={fontInput} type="file" hidden accept=".ttf,.otf,.woff,font/ttf,font/otf,font/woff" data-testid="file-font" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void engine.guardAsync(() => importFontFile(engine, f)); }} />
     </EngineContext.Provider>

@@ -166,7 +166,6 @@ error.noText|請選取文字。|Select text.
 error.noVectorMask|沒有向量遮色片。|No vector mask.
 error.nothingSelected|尚未選取物件。|Nothing is selected.
 error.nothingToRasterize|物件沒有可見像素。|The object has no visible pixels.
-error.pdfImportUnsupported|尚不支援匯入 PDF／AI（只能匯出 PDF）。|Importing PDF/AI is not supported yet (PDF export is).
 error.pixelsMissing|像素資料未載入。|Pixel data is not loaded.
 error.projectMissing|找不到專案檔案。|Project file not found.
 error.saveFailed|保存失敗——原有檔案未被覆蓋|Save failed — the previous version was not overwritten
@@ -934,3 +933,4 @@ error.blendNeedsTwoPaths|混合需要恰好兩個路徑。|Blend needs exactly t
 error.blendSubpaths|兩個路徑的子路徑數量或開閉狀態不同，無法混合。|The two paths have different numbers of sub-paths (or open/closed state) and cannot be blended.
 error.blendSteps|步驟數必須是 1 到 200 的整數。|Steps must be a whole number from 1 to 200.
 error.repeatCount|複本數量超出範圍（最多 2500）。|The number of copies is out of range (at most 2500).
+report.pdf|PDF／AI 匯入報告|PDF / AI import report

@@ -168,7 +168,6 @@ export const zhTW: Record<string, string> = {
  "error.noVectorMask": "沒有向量遮色片。",
  "error.nothingSelected": "尚未選取物件。",
  "error.nothingToRasterize": "物件沒有可見像素。",
- "error.pdfImportUnsupported": "尚不支援匯入 PDF／AI（只能匯出 PDF）。",
  "error.pixelsMissing": "像素資料未載入。",
  "error.projectMissing": "找不到專案檔案。",
  "error.saveFailed": "保存失敗——原有檔案未被覆蓋",
@@ -935,5 +934,6 @@ export const zhTW: Record<string, string> = {
  "error.blendNeedsTwoPaths": "混合需要恰好兩個路徑。",
  "error.blendSubpaths": "兩個路徑的子路徑數量或開閉狀態不同，無法混合。",
  "error.blendSteps": "步驟數必須是 1 到 200 的整數。",
- "error.repeatCount": "複本數量超出範圍（最多 2500）。"
+ "error.repeatCount": "複本數量超出範圍（最多 2500）。",
+ "report.pdf": "PDF／AI 匯入報告"
 };

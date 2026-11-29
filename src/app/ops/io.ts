@@ -4,6 +4,7 @@ import type { AssetMeta, ID, ImageNode, SceneNode, GroupNode, FormativeDocument 
 import { createImage, createRaster } from '../../core/document/factory';
 import { insertSubtree, worldMatrix, insertNode, removeNodes } from '../../core/document/tree';
 import { sha256Hex } from '../../core/serialization/hash';
+import { RenderResources } from '../../engine/render/resources';
 import { importSvg } from '../../core/serialization/svgImport';
 import { writePackage, looksLikePackage } from '../../core/serialization/format';
 import { translate, scaling, compose, invert, multiply, IDENTITY } from '../../core/geometry/matrix';
@@ -17,6 +18,7 @@ import { activeArtboard, registerRaster, nodePixels } from './raster';
 import { selectionBounds } from '../../tools/common';
 import { encodePng } from '../../engine/raster/png';
 import { exportPdf } from '../../features/pdfExport';
+import { pdfToDocument, PdfError, looksLikePdf } from '../../features/pdfImport';
 import { importPsd } from '../../features/psdImport';
 import { zipSync } from 'fflate';
 import type { Rect } from '../../core/geometry/rect';
@@ -33,7 +35,7 @@ export function sniff(bytes: Uint8Array): FileKind {
   if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'webp';
   if (b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'gif';
   if (b.length >= 4 && b[0] === 0x38 && b[1] === 0x42 && b[2] === 0x50 && b[3] === 0x53) return 'psd';
-  if (b.length >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'pdf';
+  if (b.length >= 5 && looksLikePdf(b)) return 'pdf';
   if (looksLikePackage(b)) return 'formative';
   const head = new TextDecoder().decode(b.subarray(0, Math.min(b.length, 2048))).trimStart().toLowerCase();
   if (head.startsWith('<?xml') || head.startsWith('<svg') || head.startsWith('<!--') || head.startsWith('<!doctype svg')) if (head.includes('<svg')) return 'svg';
@@ -122,6 +124,24 @@ export async function placeSvg(engine: EditorEngine, text: string, name: string,
 }
 
 /** Open or place dropped / picked files. */
+/** Open a PDF (or PDF-compatible .ai) file as a new document; images become embedded image assets. */
+export async function importPdf(engine: EditorEngine, bytes: Uint8Array, fileName: string): Promise<{ report: string[] }> {
+  const res = new RenderResources();
+  let r;
+  try {
+    r = await pdfToDocument(bytes, fileName, res.measurer, sha256Hex);
+  } catch (e) {
+    if (e instanceof PdfError) throw new Error(e.message);
+    throw e;
+  }
+  await Promise.all(r.images.map((img) => res.addImage(img.id, img.bytes, img.mime).catch(() => undefined)));
+  for (const img of r.images) if (!res.images.has(img.id)) res.images.set(img.id, { bytes: img.bytes, mime: img.mime, source: null, status: 'pending' });
+  const s = engine.openDocument(r.doc, res);
+  engine.fitToScreen();
+  void s;
+  return { report: /\.ai$/i.test(fileName) ? ['Illustrator file read through its PDF-compatible content; Illustrator-only editing data (live effects, symbols, artboard settings) is not available.', ...r.report] : r.report };
+}
+
 export async function importFiles(engine: EditorEngine, files: File[], at?: { x: number; y: number }): Promise<void> {
   for (const f of files) {
     if (f.size > 1024 * 1024 * 1024) {
@@ -141,7 +161,8 @@ export async function importFiles(engine: EditorEngine, files: File[], at?: { x:
         continue;
       }
       if (kind === 'pdf') {
-        engine.toast('warning', 'error.pdfImportUnsupported', f.name);
+        const r = await importPdf(engine, bytes, f.name);
+        if (r.report.length) engine.dialog({ kind: 'report', title: 'report.pdf', items: r.report });
         continue;
       }
       if (kind === 'unknown') {
