@@ -25,17 +25,22 @@ import { previewMap } from '../../app/preview';
 
 function Modal({ title, children, footer, onClose, wide, testId }: { title: string; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean; testId?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // mount-only: focus the first field in the body (never the header close button) and restore focus on unmount
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('input,select,button,textarea');
+    const first = ref.current?.querySelector<HTMLElement>('.dialog-body input, .dialog-body select, .dialog-body textarea, .dialog-body button, .dialog-foot button.primary');
     first?.focus();
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
     window.addEventListener('keydown', k);
     return () => {
       window.removeEventListener('keydown', k);
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="overlay-backdrop" onPointerDown={onClose}>
       <div ref={ref} className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onPointerDown={(e) => e.stopPropagation()} data-testid={testId}>

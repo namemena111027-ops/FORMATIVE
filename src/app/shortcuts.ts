@@ -97,13 +97,26 @@ function toolForKey(engine: EditorEngine, combo: string): ToolId | null {
   return null;
 }
 
+/** Commands that may fire while a text field has focus (they never conflict with text editing). */
+const GLOBAL_IN_FIELDS = new Set(['file.save', 'file.saveAs', 'file.export', 'file.new', 'file.open', 'file.quickPng', 'edit.palette']);
+
 let springTool: ToolId | null = null;
 
 export function installShortcuts(engine: EditorEngine): () => void {
   const down = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
     if (engine.state.dialog || engine.state.palette) return;
-    if (isTypingTarget(e.target)) return;
+    if (isTypingTarget(e.target)) {
+      // document-level commands still work from inside a field (text editing keys stay native)
+      const combo = comboOf(e);
+      const id = commandKeys.get(combo);
+      if (id && GLOBAL_IN_FIELDS.has(id) && !(e.target instanceof HTMLTextAreaElement && engine.state.activeTextNode && id === 'edit.palette')) {
+        e.preventDefault();
+        (e.target as HTMLElement).blur();
+        runCommand(engine, id);
+      }
+      return;
+    }
     const ctx = engine.toolContext();
     // spring-loaded hand tool
     if (e.code === 'Space' && !e.repeat && !springTool && engine.state.tool !== 'hand') {
