@@ -275,6 +275,16 @@ export function OptionsBar() {
       );
       break;
     }
+    case 'quickSelect':
+      body = (
+        <>
+          <Slider label={t('opt.size')} value={o.quick.size} min={2} max={500} unit="px" onChange={(v) => set({ quick: { ...o.quick, size: v } })} testId="opt-quick-size" />
+          <Slider label={t('opt.tolerance')} value={o.quick.tolerance} min={0} max={128} onChange={(v) => set({ quick: { ...o.quick, tolerance: v } })} testId="opt-quick-tolerance" />
+          <Check label={t('opt.sampleMerged')} checked={o.quick.sampleMerged} onChange={(v) => set({ quick: { ...o.quick, sampleMerged: v } })} />
+          <span className="muted">{t('quick.hint')}</span>
+        </>
+      );
+      break;
     case 'distort':
       body = (
         <>

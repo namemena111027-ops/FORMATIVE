@@ -100,3 +100,78 @@ export function colorRange(buf: PixelBuffer, target: { r: number; g: number; b: 
   }
   return out;
 }
+
+/**
+ * Quick Selection dab (RAS-14, colour-based — not a machine-learning model):
+ * samples the colours under a circular brush, then grows a 4-connected region
+ * from the brush through pixels close to that sample, limited to `reach`
+ * pixels around the brush (default ≥ 512 px) to bound the cost of one dab.
+ * A dab whose brush area is already fully selected does nothing.
+ * Writes 255 into `out` (same size as `buf`) and returns the touched rect.
+ */
+export function quickSelectDab(
+  buf: PixelBuffer,
+  out: Uint8Array,
+  cx: number,
+  cy: number,
+  radius: number,
+  tolerance: number,
+  reach = Math.max(radius * 4, 512),
+): { x: number; y: number; width: number; height: number } | null {
+  const { width: w, height: h, data } = buf;
+  const r = Math.max(1, radius);
+  // nothing new under the brush: the region it would grow is already selected
+  let fresh = false;
+  for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)) && !fresh; y++)
+    for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++)
+      if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r && out[y * w + x] !== 255) {
+        fresh = true;
+        break;
+      }
+  if (!fresh) return null;
+  const x0 = Math.max(0, Math.floor(cx - reach)), y0 = Math.max(0, Math.floor(cy - reach));
+  const x1 = Math.min(w - 1, Math.ceil(cx + reach)), y1 = Math.min(h - 1, Math.ceil(cy + reach));
+  if (x0 > x1 || y0 > y1) return null;
+  // colour model of the brush area: mean and spread per channel
+  let n = 0;
+  const sum = [0, 0, 0, 0], sq = [0, 0, 0, 0];
+  for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y++)
+    for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++) {
+      if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > r * r) continue;
+      const p = (y * w + x) * 4;
+      for (let c = 0; c < 4; c++) {
+        sum[c] += data[p + c];
+        sq[c] += data[p + c] * data[p + c];
+      }
+      n++;
+    }
+  if (!n) return null;
+  const mean = sum.map((s) => s / n);
+  // the brush may straddle an edge: tolerate the spread actually present under it, up to a limit
+  const spread = sq.map((s, c) => Math.min(48, Math.sqrt(Math.max(0, s / n - mean[c] * mean[c]))));
+  const lim = spread.map((sd) => tolerance + sd);
+  const match = (i: number) => {
+    const p = i * 4;
+    return Math.abs(data[p] - mean[0]) <= lim[0] && Math.abs(data[p + 1] - mean[1]) <= lim[1] && Math.abs(data[p + 2] - mean[2]) <= lim[2] && Math.abs(data[p + 3] - mean[3]) <= lim[3];
+  };
+  const seen = new Uint8Array((x1 - x0 + 1) * (y1 - y0 + 1));
+  const ww = x1 - x0 + 1;
+  const stack: number[] = [];
+  for (let y = Math.max(y0, Math.floor(cy - r)); y <= Math.min(y1, Math.ceil(cy + r)); y++)
+    for (let x = Math.max(x0, Math.floor(cx - r)); x <= Math.min(x1, Math.ceil(cx + r)); x++)
+      if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r && match(y * w + x)) stack.push(x, y);
+  while (stack.length) {
+    const y = stack.pop()!, x = stack.pop()!;
+    const k = (y - y0) * ww + (x - x0);
+    if (seen[k]) continue;
+    seen[k] = 1;
+    const i = y * w + x;
+    if (!match(i)) continue;
+    out[i] = 255;
+    if (x > x0) stack.push(x - 1, y);
+    if (x < x1) stack.push(x + 1, y);
+    if (y > y0) stack.push(x, y - 1);
+    if (y < y1) stack.push(x, y + 1);
+  }
+  return { x: x0, y: y0, width: ww, height: y1 - y0 + 1 };
+}

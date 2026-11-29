@@ -172,6 +172,36 @@ test.describe('Distort / Perspective (RAS-18)', () => {
   });
 });
 
+test.describe('Quick Selection (RAS-14, colour-based)', () => {
+  test('painting grows the selection over similar colours only; Alt subtracts; one undo step per stroke', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Quick');
+    await command(page, 'layer.newPixel');
+    const fill = async (x: number, w: number, c: { r: number; g: number; b: number }) => {
+      await engineEval(page, `(e) => { const s = e.active(); e.setTool('marqueeRect'); }`);
+      await dragWorld(page, x, 0, x + w, 200);
+      await page.evaluate((col) => (window as unknown as { __formative: { engine: { setColors(c: unknown): void } } }).__formative.engine.setColors({ fill: { ...col, a: 1 } }), c);
+      await command(page, 'edit.fillPixels');
+      await command(page, 'select.deselect');
+    };
+    await fill(0, 150, { r: 210, g: 40, b: 40 });
+    await fill(150, 150, { r: 40, g: 70, b: 210 });
+    await page.getByTestId('tool-magicWand').click({ button: 'right' });
+    await page.getByTestId('tool-quickSelect').click();
+    await engineEval(page, `(e) => e.setOptions((o) => ({ quick: { ...o.quick, size: 20 } }))`);
+    const selAt = (x: number, y: number) => engineEval<number>(page, `(e) => { const m = e.active().rasterSelection; return m ? m.sample(${x}, ${y}) : 0; }`);
+    const past = await engineEval<number>(page, `(e) => e.active().history.entries().past.length`);
+    await dragWorld(page, 40, 100, 100, 100, 6);
+    expect(await selAt(70, 100)).toBe(255);
+    expect(await selAt(10, 10)).toBe(255); // grew beyond the brush through the same red
+    expect(await selAt(200, 100)).toBe(0); // never into the blue
+    expect(await engineEval<number>(page, `(e) => e.active().history.entries().past.length`)).toBe(past + 1);
+    // Alt-drag subtracts around (70,100)
+    await dragWorld(page, 60, 100, 80, 100, 3, { modifiers: ['Alt'] });
+    expect(await selAt(70, 100)).toBe(0);
+  });
+});
+
 test.describe('Storage and projects', () => {
   test('a full disk (QuotaExceededError) is reported, offers a download and keeps the previous version', async ({ page }) => {
     await page.addInitScript(() => {

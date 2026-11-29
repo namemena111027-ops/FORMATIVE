@@ -906,5 +906,9 @@ export const zhTW: Record<string, string> = {
  "error.distortNeedsPixels": "扭曲只能套用在像素圖層上。",
  "error.distortInvalidQuad": "四個角落必須形成不自我交叉的凸四邊形。",
  "error.distortTooLarge": "扭曲後的圖層超過最大尺寸（16384×16384）。",
- "history.distort": "扭曲／透視"
+ "history.distort": "扭曲／透視",
+ "tool.quickSelect": "快速選取",
+ "tooldesc.quickSelect": "在區域上塗抹，選取範圍會延伸到顏色相近的相鄰像素（依顏色判斷，非 AI）。Shift 加入、Alt 減去。",
+ "quick.hint": "塗抹以延伸選取・Alt 減去",
+ "history.quickSelect": "快速選取"
 };

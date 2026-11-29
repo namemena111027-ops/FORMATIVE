@@ -67,3 +67,42 @@ describe('selection masks', () => {
     expect(cr[0]).toBe(0);
   });
 });
+
+import { quickSelectDab } from '../../src/engine/raster/select';
+
+describe('Quick Selection dab (colour region growing)', () => {
+  /** 100×60: left of x=50 red with mild noise, right blue; a red island at x 80..90 (not connected). */
+  function image() {
+    const w = 100, h = 60, data = new Uint8ClampedArray(w * h * 4);
+    let seed = 7;
+    const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % 11) - 5;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const red = x < 50 || (x >= 80 && x < 90 && y >= 20 && y < 40);
+        data.set(red ? [200 + noise(), 30 + noise(), 30 + noise(), 255] : [30 + noise(), 60 + noise(), 200 + noise(), 255], (y * w + x) * 4);
+      }
+    return { width: w, height: h, channels: 4 as const, data };
+  }
+  it('grows through similar colours, stops at the colour edge, and stays within reach', () => {
+    const buf = image();
+    const out = new Uint8Array(100 * 60);
+    quickSelectDab(buf, out, 25, 30, 4, 24, 40);
+    const at = (x: number, y: number) => out[y * 100 + x];
+    expect(at(25, 30)).toBe(255);
+    expect(at(2, 2)).toBe(255); // same red region, within reach
+    expect(at(49, 59)).toBe(255);
+    expect(at(50, 30)).toBe(0); // blue
+    expect(at(85, 30)).toBe(0); // red island: not connected
+    // a dab near the edge with a large brush does not leak into the blue side
+    const out2 = new Uint8Array(100 * 60);
+    quickSelectDab(buf, out2, 44, 30, 5, 24, 30);
+    for (let y = 0; y < 60; y++) for (let x = 52; x < 100; x++) expect(out2[y * 100 + x]).toBe(0);
+  });
+  it('is limited by reach', () => {
+    const buf = image();
+    const out = new Uint8Array(100 * 60);
+    quickSelectDab(buf, out, 10, 30, 3, 24, 8);
+    expect(out[30 * 100 + 10]).toBe(255);
+    expect(out[30 * 100 + 30]).toBe(0); // red, connected, but 20 px away (> reach 8)
+  });
+});

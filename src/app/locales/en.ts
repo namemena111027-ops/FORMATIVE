@@ -906,5 +906,9 @@ export const en: Record<string, string> = {
  "error.distortNeedsPixels": "Distort works on pixel layers only.",
  "error.distortInvalidQuad": "The four corners must form a convex, non-crossing quadrilateral.",
  "error.distortTooLarge": "The distorted layer would exceed the maximum size (16384×16384).",
- "history.distort": "Distort / Perspective"
+ "history.distort": "Distort / Perspective",
+ "tool.quickSelect": "Quick Selection",
+ "tooldesc.quickSelect": "Paint over an area and the selection grows to neighbouring pixels of similar colour (colour-based, not AI). Shift adds, Alt subtracts.",
+ "quick.hint": "Paint to grow the selection · Alt subtracts",
+ "history.quickSelect": "Quick Selection"
 };
