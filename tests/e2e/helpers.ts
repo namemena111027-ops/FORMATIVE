@@ -1,0 +1,117 @@
+import { expect, type Page } from '@playwright/test';
+
+/** Minimal typed view of the in-page engine used to verify real document data (not just UI). */
+export interface DocSnapshot {
+  name: string;
+  rev: number;
+  nodes: Record<string, { id: string; type: string; name: string; parent: string | null; transform: number[]; visible: boolean; locked: boolean; opacity: number; blendMode: string; mask: unknown; children?: string[]; geometry?: { subpaths: Array<{ closed: boolean; points: Array<{ x: number; y: number; inX: number; inY: number; outX: number; outY: number }> }> }; runs?: Array<{ text: string }> }>;
+  rootId: string;
+  artboards: Array<{ id: string; x: number; y: number; width: number; height: number }>;
+}
+
+export async function freshApp(page: Page): Promise<void> {
+  await page.goto('./');
+  // isolate tests: wipe local projects
+  await page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise<void>((res) => {
+      const r = indexedDB.deleteDatabase('formative');
+      r.onsuccess = r.onerror = r.onblocked = () => res();
+    });
+  });
+  await page.goto('./');
+  await expect(page.getByTestId('home')).toBeVisible();
+}
+
+export async function newDocument(page: Page, w = 800, h = 600, name = 'Test'): Promise<void> {
+  if (await page.getByTestId('home').isVisible()) await page.getByTestId('home-new').click();
+  else await page.evaluate(() => (window as unknown as { __formative: { run(id: string): void } }).__formative.run('file.new'));
+  await page.getByTestId('new-name').fill(name);
+  await page.getByTestId('new-width').fill(String(w));
+  await page.getByTestId('new-width').press('Tab');
+  await page.getByTestId('new-height').fill(String(h));
+  await page.getByTestId('new-height').press('Tab');
+  await page.getByTestId('create-document').click();
+  await expect(page.getByTestId('viewport')).toBeVisible();
+  await page.waitForTimeout(150);
+}
+
+export function doc(page: Page): Promise<DocSnapshot> {
+  return page.evaluate(() => {
+    const f = (window as unknown as { __formative: { engine: { active(): { doc: unknown } | null } } }).__formative;
+    return JSON.parse(JSON.stringify(f.engine.active()!.doc));
+  });
+}
+
+export function nodesOfType(d: DocSnapshot, type: string) {
+  return Object.values(d.nodes).filter((n) => n.type === type);
+}
+
+/** World → page coordinates (uses the live viewport transform). */
+export async function toScreen(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const box = (await page.getByTestId('viewport').boundingBox())!;
+  const p = await page.evaluate(([wx, wy]) => {
+    const f = (window as unknown as { __formative: { engine: { active(): { worldToScreen(p: { x: number; y: number }): { x: number; y: number } } } } }).__formative;
+    return f.engine.active().worldToScreen({ x: wx, y: wy });
+  }, [x, y]);
+  return { x: box.x + p.x, y: box.y + p.y };
+}
+
+export async function clickWorld(page: Page, x: number, y: number, opts: { modifiers?: Array<'Shift' | 'Alt' | 'Control' | 'Meta'> } = {}) {
+  const p = await toScreen(page, x, y);
+  for (const m of opts.modifiers ?? []) await page.keyboard.down(m);
+  await page.mouse.click(p.x, p.y);
+  for (const m of opts.modifiers ?? []) await page.keyboard.up(m);
+}
+
+export async function dragWorld(page: Page, x1: number, y1: number, x2: number, y2: number, steps = 8, opts: { modifiers?: Array<'Shift' | 'Alt' | 'Control' | 'Meta'> } = {}) {
+  const a = await toScreen(page, x1, y1);
+  const b = await toScreen(page, x2, y2);
+  for (const m of opts.modifiers ?? []) await page.keyboard.down(m);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps });
+  await page.mouse.up();
+  for (const m of opts.modifiers ?? []) await page.keyboard.up(m);
+}
+
+export async function tool(page: Page, id: string) {
+  const btn = page.getByTestId(`tool-${id}`);
+  if (await btn.count()) await btn.first().click();
+  else await page.evaluate((tid) => (window as unknown as { __formative: { engine: { setTool(t: string): void } } }).__formative.engine.setTool(tid), id);
+}
+
+/** Run a registered command by id (same path as menus and shortcuts). */
+export async function command(page: Page, id: string) {
+  await page.evaluate((cid) => (window as unknown as { __formative: { run(id: string): void } }).__formative.run(cid), id);
+}
+
+export const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+export function sample(page: Page, x: number, y: number): Promise<number[]> {
+  return page.evaluate(([px, py]) => (window as unknown as { __formative: { sample(x: number, y: number): number[] } }).__formative.sample(px, py), [x, y]);
+}
+
+/** Build a PNG in the browser (no binary fixtures needed). */
+export async function makePng(page: Page, w: number, h: number, color: [number, number, number]): Promise<Buffer> {
+  const b64 = await page.evaluate(([ww, hh, c]) => {
+    const cv = document.createElement('canvas');
+    cv.width = ww as number;
+    cv.height = hh as number;
+    const g = cv.getContext('2d')!;
+    const col = c as number[];
+    g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+    g.fillRect(0, 0, ww as number, hh as number);
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, (ww as number) / 4, (hh as number) / 4);
+    return cv.toDataURL('image/png').split(',')[1];
+  }, [w, h, color] as const);
+  return Buffer.from(b64, 'base64');
+}
+
+export async function engineEval<T>(page: Page, fn: string): Promise<T> {
+  return page.evaluate((src) => {
+    const f = (window as unknown as { __formative: { engine: unknown } }).__formative;
+    return new Function('engine', `return (${src})(engine)`)(f.engine);
+  }, fn) as Promise<T>;
+}

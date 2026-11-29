@@ -9,9 +9,10 @@ import { Dialogs } from './dialogs/Dialogs';
 import { Home } from './Home';
 import { installShortcuts } from '../app/shortcuts';
 import { Persistence } from '../storage/persistence';
-import { setServices } from '../app/commands';
+import { setServices, runCommand } from '../app/commands';
 import { importFiles, packageBytes, download } from '../app/ops/io';
 import { importFontFile, loadBuiltinFonts } from '../app/ops/fonts';
+import { mergedPixels } from '../app/ops/raster';
 import type { EditorState } from '../app/types';
 import { tr } from '../app/i18n';
 
@@ -53,7 +54,16 @@ export function App() {
   const fontInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    (window as unknown as { __formative?: unknown }).__formative = { engine, persistence };
+    // test & automation hook (local only; exposes nothing beyond what the UI can do)
+    (window as unknown as { __formative?: unknown }).__formative = {
+      engine,
+      persistence,
+      run: (id: string) => runCommand(engine, id),
+      sample: (x: number, y: number) => {
+        const s = engine.active();
+        return s ? Array.from(mergedPixels(s, { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 }).data) : null;
+      },
+    };
     void loadBuiltinFonts().then(() => engine.notify());
     setServices({
       save: async () => {
