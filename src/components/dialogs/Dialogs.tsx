@@ -171,7 +171,7 @@ function ImageSizeDialog({ close }: { close: () => void }) {
   const [resample, setResample] = useState(true);
   const scale = w / ab.width;
   return (
-    <Modal title={t('cmd.image.imageSize')} onClose={close} testId="dialog-image-size" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-image-size" onClick={() => { if (engine.guard(() => imageSize(engine, scale, method, resample, ppi)) !== undefined || true) close(); }}>{t('action.apply')}</button></>}>
+    <Modal title={t('cmd.image.imageSize')} onClose={close} testId="dialog-image-size" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-image-size" onClick={() => { engine.guard(() => imageSize(engine, scale, method, resample, ppi)); close(); }}>{t('action.apply')}</button></>}>
       <Check label={t('imageSize.resample')} checked={resample} onChange={setResample} />
       <Row>
         <NumberField label={t('label.width')} value={resample ? w : ab.width} disabled={!resample} min={1} precision={0} unit="px" onChange={setW} width={150} testId="image-size-w" />

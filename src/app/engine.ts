@@ -142,7 +142,7 @@ export class EditorEngine {
       const meta = pkg.doc.assets[id];
       if (meta.kind === 'image') decodes.push(res.addImage(id, b, meta.mime));
       else if (meta.kind === 'font' && meta.fontFamily) decodes.push(res.registerFont(id, meta.fontFamily, b, { weight: String(meta.fontWeight ?? 400), style: meta.fontStyle ?? 'normal' }).catch(() => undefined));
-      res.images.has(id) || res.images.set(id, { bytes: b, mime: meta.mime, source: null, status: meta.kind === 'font' ? 'ready' : 'pending' });
+      if (!res.images.has(id)) res.images.set(id, { bytes: b, mime: meta.mime, source: null, status: meta.kind === 'font' ? 'ready' : 'pending' });
     }
     const s = this.openDocument(pkg.doc, res, opts.projectId ?? pkg.doc.id);
     if (opts.readOnly) {

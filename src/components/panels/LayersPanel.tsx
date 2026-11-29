@@ -159,7 +159,7 @@ export function LayersPanel() {
             onDoubleClick={() => setRename(n.id)}
           >
             {n.type === 'group' ? (
-              <button type="button" className="icon-btn small tw" aria-label={t('label.expand')} onClick={(e) => { e.stopPropagation(); const c = new Set(collapsed); c.has(n.id) ? c.delete(n.id) : c.add(n.id); setCollapsed(c); }}>
+              <button type="button" className="icon-btn small tw" aria-label={t('label.expand')} onClick={(e) => { e.stopPropagation(); const c = new Set(collapsed); if (c.has(n.id)) c.delete(n.id); else c.add(n.id); setCollapsed(c); }}>
                 <Icon name={collapsed.has(n.id) ? 'chevronRight' : 'chevronDown'} size={12} />
               </button>
             ) : (

@@ -161,6 +161,7 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
             const n = r.u32();
             let s = '';
             for (let k = 0; k < n && r.o + 2 <= dataStart + len; k++) s += String.fromCharCode(r.u16());
+            // eslint-disable-next-line no-control-regex
             rec.name = s.replace(/\u0000+$/, '');
           } else if (key === 'lsct' && len >= 4) rec.section = r.u32();
           else if (key === 'TySh' || key === 'tySh') rec.kind = 'text';

@@ -225,6 +225,8 @@ async function withPhys(png: Blob, ppi: number): Promise<Blob> {
 }
 
 function safeName(n: string): string {
+  // strip path separators, reserved characters and control characters from file names
+  // eslint-disable-next-line no-control-regex
   return (n.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim() || 'untitled').slice(0, 120);
 }
 

@@ -42,7 +42,9 @@ describe('scene graph', () => {
   });
 
   it('group & ungroup preserve world positions', () => {
-    let { doc, ids } = docWith(3);
+    const r = docWith(3);
+    const ids = r.ids;
+    let doc = r.doc;
     doc = updateNode(doc, ids[1], { transform: compose(translate(100, 50), rotation(0.5), scaling(2)) });
     const before = ids.map((id) => apply(worldMatrix(doc, id), { x: 3, y: 7 }));
     const { doc: g, groupId } = groupNodes(doc, ids);

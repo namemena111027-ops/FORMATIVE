@@ -81,7 +81,7 @@ export function graphemes(s: string): Array<{ text: string; index: number }> {
   return out;
 }
 
-const CJK_RE = /[⺀-⿿　-〿぀-ヿ㄀-ㄯ㆐-ㇿ㐀-䶿一-鿿豈-﫿︰-﹏＀-￯]|[\u{20000}-\u{2FA1F}]/u;
+const CJK_RE = /[\u2E80-\u2FFF\u3000-\u303F\u3040-\u30FF\u3100-\u312F\u3190-\u31FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF]|[\u{20000}-\u{2FA1F}]/u;
 export const isCJK = (c: string): boolean => CJK_RE.test(c);
 /** Characters that must not start a line (行頭禁則). */
 export const NO_LINE_START = new Set([...'、。，．・：；？！ー」』）〕］｝〉》】〙〗〟’”…‥ゝゞヽヾ々〻ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ,.!?;:)]}%‰']);
@@ -89,7 +89,7 @@ export const NO_LINE_START = new Set([...'、。，．・：；？！ー」』�
 export const NO_LINE_END = new Set([...'「『（〔［｛〈《【〘〖〝‘“([{$£¥€']);
 const isSpaceChar = (c: string) => c === ' ' || c === '　' || c === '\t';
 /** Full-width (全形) characters are treated as one em wide in vertical layout. */
-export const isFullWidth = (c: string): boolean => /[　-〿！-｠￠-￦]/.test(c) || isCJK(c);
+export const isFullWidth = (c: string): boolean => /[\u3000-\u303F\uFF01-\uFF60\uFFE0-\uFFE6]/.test(c) || isCJK(c);
 
 interface Cluster {
   text: string;

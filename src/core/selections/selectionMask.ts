@@ -265,8 +265,14 @@ export class SelectionMask {
     for (let y = -1; y < h; y++)
       for (let x = -1; x < w; x++) {
         const c = on(x, y);
-        if (c !== on(x + 1, y)) c ? add(x + 1, y, x + 1, y + 1) : add(x + 1, y + 1, x + 1, y);
-        if (c !== on(x, y + 1)) c ? add(x + 1, y + 1, x, y + 1) : add(x, y + 1, x + 1, y + 1);
+        if (c !== on(x + 1, y)) {
+          if (c) add(x + 1, y, x + 1, y + 1);
+          else add(x + 1, y + 1, x + 1, y);
+        }
+        if (c !== on(x, y + 1)) {
+          if (c) add(x + 1, y + 1, x, y + 1);
+          else add(x, y + 1, x + 1, y + 1);
+        }
       }
     const loops: Vec2[][] = [];
     for (const [start] of edges) {

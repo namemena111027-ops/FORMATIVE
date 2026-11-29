@@ -75,7 +75,10 @@ function memoryBackend(): Backend {
     get: async (s, k) => st(s).get(k) as never,
     all: async (s) => [...st(s).values()] as never,
     write: async (ops) => {
-      for (const o of ops) o.value === null ? st(o.store).delete(o.key) : st(o.store).set(o.key, o.value);
+      for (const o of ops) {
+        if (o.value === null) st(o.store).delete(o.key);
+        else st(o.store).set(o.key, o.value);
+      }
     },
   };
 }
