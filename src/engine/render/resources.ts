@@ -21,11 +21,13 @@ export function cssFont(s: TextStyle): string {
 
 /** Canvas measureText-based measurer with a bounded cache. */
 export class CanvasMeasurer implements Measurer {
-  private ctx: Ctx2D;
+  private _ctx: Ctx2D | null = null;
   private cache = new Map<string, number>();
   private mcache = new Map<string, { ascent: number; descent: number }>();
-  constructor() {
-    this.ctx = ctx2d(createCanvas(8, 8));
+  /** created lazily so documents can be built where no canvas exists (workers, tests) */
+  private get ctx(): Ctx2D {
+    if (!this._ctx) this._ctx = ctx2d(createCanvas(8, 8));
+    return this._ctx;
   }
   width(text: string, style: TextStyle, autoKerning: boolean): number {
     const font = cssFont(style);
