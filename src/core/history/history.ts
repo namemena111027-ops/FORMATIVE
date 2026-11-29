@@ -73,6 +73,26 @@ export class History {
     }
   }
 
+  /** Most recent undoable entry (for coalescing consecutive edits like typing). */
+  last(): HistoryEntry | undefined {
+    return this.past[this.past.length - 1];
+  }
+
+  /** Replace the "after" state of the newest entry (coalesced typing / nudges). */
+  amendLast(after: FormativeDocument, selectionAfter: ID[], effects: Reversible[] = []): void {
+    const e = this.past[this.past.length - 1];
+    if (!e) return;
+    e.after = after;
+    e.selectionAfter = selectionAfter;
+    e.effects.push(...effects);
+    e.bytes += effects.reduce((s, x) => s + x.bytes, 0);
+    e.time = Date.now();
+    for (const f of this.future) f.effects.forEach((x) => x.dispose?.());
+    this.future = [];
+    this.trim();
+    this.emit();
+  }
+
   get canUndo(): boolean {
     return this.past.length > 0;
   }

@@ -1,0 +1,147 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { EditorEngine } from '../app/engine';
+import { EngineContext, useEditor } from './context';
+import { MenuBar, DocTabs, StatusBar, Toasts, CommandPalette, ContextMenu } from './Chrome';
+import { Toolbar, OptionsBar } from './Toolbar';
+import { Viewport } from './Viewport';
+import { PanelDock } from './PanelDock';
+import { Dialogs } from './dialogs/Dialogs';
+import { Home } from './Home';
+import { installShortcuts } from '../app/shortcuts';
+import { Persistence } from '../storage/persistence';
+import { setServices } from '../app/commands';
+import { importFiles, packageBytes, download } from '../app/ops/io';
+import { importFontFile, loadBuiltinFonts } from '../app/ops/fonts';
+import type { EditorState } from '../app/types';
+import { tr } from '../app/i18n';
+
+const PREFS_KEY = 'formative.prefs.v1';
+type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth'>;
+
+function loadPrefs(): Partial<Prefs> {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    return raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs(s: EditorState) {
+  try {
+    const p: Prefs = { theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth };
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+  } catch {
+    /* storage may be unavailable (private mode) — prefs are a convenience only */
+  }
+}
+
+function defaultLang(): 'zh-TW' | 'en' {
+  const l = typeof navigator !== 'undefined' ? navigator.language : 'zh-TW';
+  return /^zh/i.test(l) ? 'zh-TW' : 'en';
+}
+
+export function App() {
+  const engine = useMemo(() => {
+    const prefs = loadPrefs();
+    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) } });
+    return e;
+  }, []);
+  const persistence = useMemo(() => new Persistence(engine), [engine]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const placeInput = useRef<HTMLInputElement>(null);
+  const fontInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    (window as unknown as { __formative?: unknown }).__formative = { engine, persistence };
+    void loadBuiltinFonts().then(() => engine.notify());
+    setServices({
+      save: async () => {
+        const s = engine.active();
+        if (s) await persistence.save(s);
+      },
+      saveAs: async () => {
+        const s = engine.active();
+        if (!s) return;
+        const bytes = await packageBytes(s);
+        const picker = (window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
+        if (picker) {
+          try {
+            const h = await picker({ suggestedName: `${s.doc.name}.formative`, types: [{ description: 'FORMATIVE', accept: { 'application/vnd.formative+zip': ['.formative'] } }] });
+            const w = await h.createWritable();
+            await w.write(bytes as BlobPart);
+            await w.close();
+            s.fileHandle = h;
+            await persistence.save(s);
+            return;
+          } catch (e) {
+            if ((e as Error).name === 'AbortError') return;
+          }
+        }
+        download(new Blob([bytes as BlobPart], { type: 'application/vnd.formative+zip' }), `${s.doc.name}.formative`);
+      },
+      openFilePicker: () => fileInput.current?.click(),
+      placeFilePicker: () => placeInput.current?.click(),
+      fontFilePicker: () => fontInput.current?.click(),
+    });
+    const off = installShortcuts(engine);
+    const unload = (e: BeforeUnloadEvent) => {
+      if (engine.allSessions().some((s) => s.dirty)) {
+        // flush recovery snapshots and ask the browser to confirm leaving (§12.4)
+        for (const s of engine.allSessions()) void persistence.autosave(s);
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', unload);
+    const unsub = engine.store.subscribe(() => savePrefs(engine.state));
+    return () => {
+      off();
+      unsub();
+      window.removeEventListener('beforeunload', unload);
+    };
+  }, [engine, persistence]);
+
+  return (
+    <EngineContext.Provider value={engine}>
+      <Shell />
+      <Home persistence={persistence} />
+      <input ref={fileInput} type="file" hidden accept=".formative,.psd,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple data-testid="file-open" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(engine, f); }} />
+      <input ref={placeInput} type="file" hidden accept=".svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple data-testid="file-place" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(engine, f); }} />
+      <input ref={fontInput} type="file" hidden accept=".ttf,.otf,.woff,font/ttf,font/otf,font/woff" data-testid="file-font" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void engine.guardAsync(() => importFontFile(engine, f)); }} />
+    </EngineContext.Provider>
+  );
+}
+
+function Shell() {
+  const theme = useEditor((s) => s.theme);
+  const lang = useEditor((s) => s.lang);
+  const focus = useEditor((s) => s.focusMode);
+  const warn = useEditor((s) => s.storageWarning);
+  useEffect(() => {
+    const dark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.lang = lang;
+    document.title = tr(lang, 'app.title');
+  }, [theme, lang]);
+  return (
+    <div className={`app${focus ? ' focus' : ''}`}>
+      <MenuBar />
+      {!focus && <OptionsBar />}
+      <div className="workarea">
+        {!focus && <Toolbar />}
+        <main className="center">
+          <DocTabs />
+          <Viewport />
+        </main>
+        {!focus && <PanelDock />}
+      </div>
+      <StatusBar />
+      {warn && <div className="banner warn">{tr(lang, warn)}</div>}
+      <Dialogs />
+      <CommandPalette />
+      <ContextMenu />
+      <Toasts />
+    </div>
+  );
+}

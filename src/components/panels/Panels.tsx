@@ -1,0 +1,568 @@
+import { useState } from 'react';
+import { useEditor, useEngine, useSession, useTr } from '../context';
+import { Check, IconButton, NumberField, Row, Select, Slider } from '../ui/controls';
+import { Icon } from '../ui/Icon';
+import { PaintEditor } from './PaintEditor';
+import { AdjustmentControls } from './AdjustmentControls';
+import { ColorPicker, swatchStyle } from '../ColorPicker';
+import type { AdjustmentNode, Effect, ImageNode, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
+import { selectionBounds } from '../../tools/common';
+import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, dividePathsOp, rotateBy } from '../../app/ops/vector';
+import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
+import { updateNode, worldMatrix } from '../../core/document/tree';
+import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
+import { decompose } from '../../core/geometry/matrix';
+import { applyTextStyle, applyParagraph, currentTextStyle } from '../../app/ops/text';
+import { COMMON_FAMILIES, resolveFamily } from '../../app/ops/fonts';
+import { setDocumentProps, updateArtboard } from '../../app/ops/document';
+import { fromPx, toPx } from '../../core/document/units';
+import { runCommand } from '../../app/commands';
+import { newId } from '../../core/document/ids';
+import { localBounds } from '../../engine/render/bounds';
+
+// ── Properties & Transform ─────────────────────────────────────────────────
+
+export function PropertiesPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [lock, setLock] = useState(true);
+  if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
+  const nodes = engine.selectedNodes();
+  const b = nodes.length ? selectionBounds(s) : null;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const g = (f: () => void) => engine.guard(f);
+  if (!nodes.length) {
+    const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
+    return (
+      <div className="props" data-testid="properties-panel">
+        <div className="sub-title">{t('props.document')}</div>
+        <label className="field">
+          <span className="field-label">{t('label.name')}</span>
+          <input value={s.doc.name} onChange={(e) => g(() => setDocumentProps(engine, { name: e.target.value }))} data-testid="doc-name" />
+        </label>
+        <Row>
+          <Select label={t('props.units')} value={units} onChange={(v) => g(() => setDocumentProps(engine, { units: v }))} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} />
+          <NumberField label="PPI" value={s.doc.ppi} min={1} max={2400} precision={0} onChange={(v) => g(() => setDocumentProps(engine, { ppi: v }))} width={100} />
+        </Row>
+        {ab && (
+          <>
+            <div className="sub-title">{t('props.artboard')}: {ab.name}</div>
+            <Row>
+              <NumberField label="W" value={U(ab.width)} min={0.01} unit={units} onChange={(v) => g(() => updateArtboard(engine, ab.id, { width: Math.max(1, Math.round(P(v))) }))} width={120} testId="artboard-w" />
+              <NumberField label="H" value={U(ab.height)} min={0.01} unit={units} onChange={(v) => g(() => updateArtboard(engine, ab.id, { height: Math.max(1, Math.round(P(v))) }))} width={120} testId="artboard-h" />
+            </Row>
+            <Row>
+              <Check label={t('props.transparentBg')} checked={!ab.background} onChange={(v) => g(() => updateArtboard(engine, ab.id, { background: v ? null : { r: 255, g: 255, b: 255, a: 1 } }))} />
+              {ab.background && <input type="color" aria-label={t('props.background')} value={`#${[ab.background.r, ab.background.g, ab.background.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; g(() => updateArtboard(engine, ab.id, { background: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: 1 } })); }} />}
+            </Row>
+          </>
+        )}
+      </div>
+    );
+  }
+  const single = nodes.length === 1 ? nodes[0] : null;
+  const rot = single ? (decompose(worldMatrix(s.doc, single.id)).rotation * 180) / Math.PI : 0;
+  return (
+    <div className="props" data-testid="properties-panel">
+      <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>
+      {b && (
+        <>
+          <Row>
+            <NumberField label="X" value={U(b.x)} unit={units} onChange={(v) => g(() => setFrame(engine, { x: P(v) }))} width={120} testId="prop-x" />
+            <NumberField label="Y" value={U(b.y)} unit={units} onChange={(v) => g(() => setFrame(engine, { y: P(v) }))} width={120} testId="prop-y" />
+          </Row>
+          <Row>
+            <NumberField label="W" value={U(b.width)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { width: P(v) }, lock))} width={120} testId="prop-w" />
+            <NumberField label="H" value={U(b.height)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { height: P(v) }, lock))} width={120} testId="prop-h" />
+            <IconButton icon="link" small label={t('props.lockAspect')} active={lock} onClick={() => setLock(!lock)} />
+          </Row>
+          <Row>
+            <NumberField label="∠" value={single ? Math.round(rot * 100) / 100 : 0} unit="°" onChange={(v) => g(() => rotateBy(engine, v - rot))} width={120} testId="prop-rotation" title={t('props.rotation')} />
+            <IconButton icon="swap" small label={t('cmd.object.flipH')} onClick={() => runCommand(engine, 'object.flipH')} />
+            <IconButton icon="swap" small label={t('cmd.object.flipV')} onClick={() => runCommand(engine, 'object.flipV')} />
+          </Row>
+        </>
+      )}
+      {single && <NodeSpecific />}
+      {single && (single.mask || single.vectorMask) && <MaskSection />}
+    </div>
+  );
+}
+
+function NodeSpecific() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const n = engine.selectedNodes()[0];
+  const g = (f: () => void) => engine.guard(f);
+  if (n.type === 'path' && n.shape) {
+    const sh = n.shape;
+    const setShape = (patch: Partial<ShapeParams>) =>
+      g(() => {
+        const next = { ...sh, ...patch } as ShapeParams;
+        s.execute('history.shapeParams', (d) => updateNode<PathNode>(d, n.id, { shape: next, geometry: shapeToGeometry(next) }), `shape:${n.id}`);
+      });
+    return (
+      <>
+        <div className="sub-title">{t('props.liveShape')}: {t(`shape.${sh.kind}`)}</div>
+        {sh.kind === 'rect' && <NumberField label={t('opt.radius')} value={sh.radius} min={0} onChange={(v) => setShape({ radius: v })} width={140} testId="prop-radius" />}
+        {sh.kind === 'polygon' && <NumberField label={t('opt.sides')} value={sh.sides} min={3} max={100} precision={0} onChange={(v) => setShape({ sides: v })} width={140} />}
+        {sh.kind === 'star' && (
+          <Row>
+            <NumberField label={t('opt.points')} value={sh.points} min={3} max={100} precision={0} onChange={(v) => setShape({ points: v })} width={110} />
+            <NumberField label={t('opt.inner')} value={sh.inner} min={0} onChange={(v) => setShape({ inner: v })} width={110} />
+          </Row>
+        )}
+        {sh.kind === 'spiral' && <NumberField label={t('opt.turns')} value={sh.turns} min={0.25} max={50} step={0.25} onChange={(v) => setShape({ turns: v })} width={140} />}
+        {sh.kind === 'arc' && <NumberField label={t('opt.sweep')} value={Math.round((sh.sweep * 180) / Math.PI)} unit="°" onChange={(v) => setShape({ sweep: (v * Math.PI) / 180 })} width={140} />}
+      </>
+    );
+  }
+  if (n.type === 'image') {
+    const im = n as ImageNode;
+    const meta = s.doc.assets[im.assetId];
+    return (
+      <>
+        <div className="sub-title">{t('props.image')}</div>
+        <div className="muted">{meta?.name} · {im.width}×{im.height}px · {meta?.mime}</div>
+        <Check label={t('props.smoothing')} checked={im.smoothing} onChange={(v) => g(() => s.execute('history.layerProps', (d) => updateNode<ImageNode>(d, n.id, { smoothing: v })))} />
+        <button type="button" className="btn small" onClick={() => runCommand(engine, 'layer.rasterize')}>{t('cmd.layer.rasterize')}</button>
+      </>
+    );
+  }
+  if (n.type === 'raster') {
+    const r = n as RasterNode;
+    return (
+      <>
+        <div className="sub-title">{t('props.pixelLayer')}</div>
+        <div className="muted">{r.width}×{r.height}px · {Math.round(((s.res.rasters.get(r.rasterId)?.bytes ?? 0) / 1048576) * 10) / 10} MB</div>
+        <Check label={t('label.lockAlpha')} checked={r.lockAlpha} onChange={(v) => g(() => s.execute('history.lockAlpha', (d) => updateNode<RasterNode>(d, n.id, { lockAlpha: v })))} />
+      </>
+    );
+  }
+  if (n.type === 'adjustment') {
+    const a = n as AdjustmentNode;
+    return (
+      <>
+        <div className="sub-title">{t(`adjkind.${a.adjustment.kind}`)}</div>
+        <AdjustmentControls value={a.adjustment} onChange={(adj) => g(() => updateAdjustment(engine, a.id, adj))} />
+      </>
+    );
+  }
+  if (n.type === 'text') {
+    const tx = n as TextNode;
+    return (
+      <>
+        <div className="sub-title">{t('props.text')}</div>
+        <Row>
+          <Select label={t('props.textMode')} value={tx.mode} onChange={(v) => g(() => s.execute('history.textMode', (d) => updateNode<TextNode>(d, n.id, { mode: v })))} options={[{ value: 'point', label: t('text.point') }, { value: 'area', label: t('text.area') }, ...(tx.path ? [{ value: 'path' as const, label: t('text.path') }] : [])]} />
+        </Row>
+        {tx.mode === 'area' && (
+          <Row>
+            <NumberField label="W" value={tx.boxWidth} min={1} onChange={(v) => g(() => s.execute('history.textBox', (d) => updateNode<TextNode>(d, n.id, { boxWidth: v }), `tb:${n.id}`))} width={110} />
+            <NumberField label="H" value={tx.boxHeight} min={1} onChange={(v) => g(() => s.execute('history.textBox', (d) => updateNode<TextNode>(d, n.id, { boxHeight: v }), `tb:${n.id}`))} width={110} />
+          </Row>
+        )}
+        {tx.mode === 'path' && <NumberField label={t('text.startOffset')} value={tx.pathStartOffset} onChange={(v) => g(() => s.execute('history.textBox', (d) => updateNode<TextNode>(d, n.id, { pathStartOffset: v }), `tb:${n.id}`))} width={150} />}
+      </>
+    );
+  }
+  return null;
+}
+
+function MaskSection() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const n = engine.selectedNodes()[0];
+  const g = (f: () => void) => engine.guard(f);
+  return (
+    <>
+      <div className="sub-title">{t('props.masks')}</div>
+      {n.mask && (
+        <>
+          <Row>
+            <Check label={t('mask.enabled')} checked={n.mask.enabled} onChange={(v) => g(() => patchLayerMask(engine, { enabled: v }))} testId="mask-enabled" />
+            <Check label={t('mask.inverted')} checked={n.mask.inverted} onChange={(v) => g(() => patchLayerMask(engine, { inverted: v }))} />
+          </Row>
+          <Row>
+            <Check label={t('mask.editMask')} checked={s.maskTarget} onChange={(v) => { s.maskTarget = v; s.touch(); }} testId="mask-target" />
+          </Row>
+          <Row>
+            {n.type === 'raster' && <button type="button" className="btn small" onClick={() => g(() => applyLayerMask(engine))}>{t('cmd.layer.mask.apply')}</button>}
+            <button type="button" className="btn small" onClick={() => g(() => deleteLayerMask(engine))}>{t('cmd.layer.mask.delete')}</button>
+          </Row>
+        </>
+      )}
+      {n.vectorMask && (
+        <Row>
+          <Check label={t('mask.vectorEnabled')} checked={n.vectorMask.enabled} onChange={(v) => g(() => s.execute('history.toggleMask', (d) => updateNode(d, n.id, { vectorMask: { ...n.vectorMask!, enabled: v } })))} />
+          <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.releaseClip')}>{t('cmd.object.releaseClip')}</button>
+        </Row>
+      )}
+    </>
+  );
+}
+
+// ── Appearance: fills & strokes (§6.8-6.9) ─────────────────────────────────
+
+const PROFILES: Record<string, Stroke['widthProfile']> = {
+  uniform: null,
+  taper: [{ t: 0, w: 0.05 }, { t: 0.5, w: 1 }, { t: 1, w: 0.05 }],
+  start: [{ t: 0, w: 0.05 }, { t: 1, w: 1 }],
+  end: [{ t: 0, w: 1 }, { t: 1, w: 0.05 }],
+  bulge: [{ t: 0, w: 0.4 }, { t: 0.5, w: 1.6 }, { t: 1, w: 0.4 }],
+};
+
+export function AppearancePanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [open, setOpen] = useState<string | null>(null);
+  if (!s) return null;
+  const paths = engine.selectedNodes().filter((n) => n.type === 'path') as PathNode[];
+  const n = paths[0];
+  if (!n) return <div className="empty">{t('appearance.selectPath')}</div>;
+  const lb = localBounds(s.doc, n, s.res.measurer);
+  const g = (f: () => void) => engine.guard(f);
+  const paintSw = (p: Paint) => (p.type === 'solid' ? swatchStyle(p.color) : p.type === 'none' ? swatchStyle(null) : p.type === 'linear' || p.type === 'radial' ? { background: `linear-gradient(90deg, ${p.stops.map((x) => `rgba(${x.color.r},${x.color.g},${x.color.b},${x.color.a})`).join(',')})` } : {});
+  return (
+    <div className="appearance" data-testid="appearance-panel">
+      <div className="sub-title">
+        {t('label.fills')}
+        <IconButton icon="plus" small label={t('appearance.addFill')} onClick={() => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: [...x.fills, { id: newId('f'), paint: { type: 'solid', color: engine.state.fill ?? { r: 128, g: 128, b: 128, a: 1 } }, opacity: 1, enabled: true }] }))))} testId="add-fill" />
+      </div>
+      {n.fills.map((f, i) => (
+        <div key={f.id} className="appearance-item">
+          <Row>
+            <input type="checkbox" checked={f.enabled} aria-label={t('label.enabled')} onChange={(e) => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: x.fills.map((y, k) => (k === i ? { ...y, enabled: e.target.checked } : y)) }))))} />
+            <button type="button" className="swatch-btn" style={paintSw(f.paint)} aria-label={t('label.fill')} onClick={() => setOpen(open === f.id ? null : f.id)} data-testid={`fill-swatch-${i}`} />
+            <span className="muted">{t(`paint.${f.paint.type}`)}</span>
+            <NumberField value={Math.round(f.opacity * 100)} min={0} max={100} precision={0} unit="%" width={70} onChange={(v) => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: x.fills.map((y, k) => (k === i ? { ...y, opacity: v / 100 } : y)) })), 'fillop'))} />
+            <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: x.fills.filter((_, k) => k !== i) }))))} />
+          </Row>
+          {open === f.id && <PaintEditor paint={f.paint} bounds={lb} onChange={(p) => g(() => setFillPaint(engine, p, i))} />}
+        </div>
+      ))}
+      <div className="sub-title">
+        {t('label.strokes')}
+        <IconButton icon="plus" small label={t('appearance.addStroke')} onClick={() => g(() => setStrokePatch(engine, { paint: { type: 'solid', color: engine.state.stroke ?? { r: 0, g: 0, b: 0, a: 1 } }, width: engine.state.strokeWidth }, n.strokes.length))} testId="add-stroke" />
+      </div>
+      {n.strokes.map((st, i) => (
+        <div key={st.id} className="appearance-item">
+          <Row>
+            <input type="checkbox" checked={st.enabled} aria-label={t('label.enabled')} onChange={(e) => g(() => setStrokePatch(engine, { enabled: e.target.checked }, i))} />
+            <button type="button" className="swatch-btn stroke" style={paintSw(st.paint)} aria-label={t('label.stroke')} onClick={() => setOpen(open === st.id ? null : st.id)} />
+            <NumberField value={st.width} min={0} max={10000} unit="px" width={90} onChange={(v) => g(() => setStrokePatch(engine, { width: v }, i))} testId={`stroke-width-${i}`} />
+            <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => s.execute('history.stroke', (d) => updateNode<PathNode>(d, n.id, (x) => ({ strokes: x.strokes.filter((_, k) => k !== i) }))))} />
+          </Row>
+          {open === st.id && (
+            <div className="stroke-editor">
+              <PaintEditor paint={st.paint} bounds={lb} onChange={(p) => g(() => setStrokePatch(engine, { paint: p }, i))} />
+              <Row>
+                <Select label={t('stroke.cap')} value={st.cap} onChange={(v) => g(() => setStrokePatch(engine, { cap: v }, i))} options={(['butt', 'round', 'square'] as const).map((v) => ({ value: v, label: t(`stroke.cap.${v}`) }))} />
+                <Select label={t('stroke.join')} value={st.join} onChange={(v) => g(() => setStrokePatch(engine, { join: v }, i))} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
+              </Row>
+              <Row>
+                <Select label={t('stroke.align')} value={st.align} onChange={(v) => g(() => setStrokePatch(engine, { align: v }, i))} options={(['center', 'inside', 'outside'] as const).map((v) => ({ value: v, label: t(`stroke.align.${v}`) }))} />
+                <NumberField label={t('stroke.miter')} value={st.miterLimit} min={1} max={100} onChange={(v) => g(() => setStrokePatch(engine, { miterLimit: v }, i))} width={100} />
+              </Row>
+              <Row>
+                <label className="field">
+                  <span className="field-label">{t('stroke.dash')}</span>
+                  <input defaultValue={st.dash.join(' ')} placeholder="4 2" onBlur={(e) => g(() => setStrokePatch(engine, { dash: e.target.value.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0) }, i))} />
+                </label>
+                <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} />
+              </Row>
+              <Select label={t('stroke.profile')} value={Object.keys(PROFILES).find((k) => JSON.stringify(PROFILES[k]) === JSON.stringify(st.widthProfile)) ?? 'uniform'} onChange={(v) => g(() => setStrokePatch(engine, { widthProfile: PROFILES[v] }, i))} options={Object.keys(PROFILES).map((k) => ({ value: k, label: t(`stroke.profile.${k}`) }))} />
+            </div>
+          )}
+        </div>
+      ))}
+      <Row>
+        <Select label={t('label.fillRule')} value={n.geometry.fillRule} onChange={(v) => g(() => s.execute('history.fillRule', (d) => updateNode<PathNode>(d, n.id, (x) => ({ geometry: { ...x.geometry, fillRule: v } }))))} options={[{ value: 'nonzero', label: t('fillRule.nonzero') }, { value: 'evenodd', label: t('fillRule.evenodd') }]} />
+      </Row>
+    </div>
+  );
+}
+
+// ── Color & Swatches ───────────────────────────────────────────────────────
+
+export function ColorPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const fill = useEditor((s) => s.fill);
+  const stroke = useEditor((s) => s.stroke);
+  const [target, setTarget] = useState<'fill' | 'stroke'>('fill');
+  const cur = (target === 'fill' ? fill : stroke) ?? { r: 0, g: 0, b: 0, a: 1 };
+  const applyToSelection = (c: RGBA) => {
+    const s = engine.active();
+    if (!s) return;
+    const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path');
+    if (paths.length) engine.guard(() => (target === 'fill' ? setFillPaint(engine, { type: 'solid', color: c }) : setStrokePatch(engine, { paint: { type: 'solid', color: c } })));
+    if (engine.editableSelection().some((id) => s.doc.nodes[id]?.type === 'text') && target === 'fill') applyTextStyle(engine, { color: c });
+  };
+  return (
+    <div data-testid="color-panel">
+      <div className="seg">
+        <button type="button" className={target === 'fill' ? 'active' : ''} onClick={() => setTarget('fill')}>{t('label.fill')}</button>
+        <button type="button" className={target === 'stroke' ? 'active' : ''} onClick={() => setTarget('stroke')}>{t('label.stroke')}</button>
+      </div>
+      <ColorPicker value={cur} onChange={(c) => engine.setColors(target === 'fill' ? { fill: c } : { stroke: c })} onCommit={applyToSelection} />
+    </div>
+  );
+}
+
+export function SwatchesPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  if (!s) return null;
+  return (
+    <div className="swatches" data-testid="swatches-panel">
+      {s.doc.swatches.map((sw) => (
+        <button key={sw.id} type="button" className="swatch" style={swatchStyle(sw.color)} title={sw.name} aria-label={sw.name} onClick={() => {
+          engine.setColors({ fill: sw.color });
+          const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path');
+          if (paths.length) engine.guard(() => setFillPaint(engine, { type: 'solid', color: sw.color }));
+        }} />
+      ))}
+      <button type="button" className="swatch add" aria-label={t('swatch.add')} title={t('swatch.add')} onClick={() => engine.state.fill && engine.guard(() => s.execute('history.swatch', (d) => ({ ...d, swatches: [...d.swatches, { id: newId('sw'), name: `Swatch ${d.swatches.length + 1}`, color: { ...engine.state.fill! } }] })))}>
+        <Icon name="plus" size={12} />
+      </button>
+    </div>
+  );
+}
+
+// ── Typography (§10) ───────────────────────────────────────────────────────
+
+export function TypographyPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const st = currentTextStyle(engine);
+  if (!s || !st) return <div className="empty">{t('typography.selectText')}</div>;
+  const textNode = (s.textEdit ? s.doc.nodes[s.textEdit.nodeId] : engine.selectedNodes().find((n) => n.type === 'text')) as TextNode;
+  const para = textNode?.paragraph;
+  const fam = resolveFamily(st.fontFamily);
+  const A = (patch: Parameters<typeof applyTextStyle>[1]) => applyTextStyle(engine, patch);
+  return (
+    <div className="typography" data-testid="typography-panel">
+      <label className="field">
+        <span className="field-label">{t('opt.font')}</span>
+        <input list="font-families-panel" defaultValue={st.fontFamily} key={st.fontFamily} onBlur={(e) => A({ fontFamily: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} data-testid="font-family" />
+        <datalist id="font-families-panel">{COMMON_FAMILIES.map((f) => <option key={f} value={f} />)}</datalist>
+      </label>
+      {fam.missing.length > 0 && <div className="warn small">{t('typography.missing', fam.missing.join(', '), fam.used)}</div>}
+      <Row>
+        <NumberField label={t('opt.fontSize')} value={st.fontSize} min={0.5} max={5000} unit="px" onChange={(v) => A({ fontSize: v })} width={120} testId="font-size" />
+        <Select label={t('opt.weight')} value={String(st.fontWeight)} onChange={(v) => A({ fontWeight: Number(v) })} options={[100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => ({ value: String(w), label: String(w) }))} testId="font-weight" />
+      </Row>
+      <Row>
+        <NumberField label={t('typo.leading')} value={para?.leading ?? 0} min={0} unit="px" onChange={(v) => applyParagraph(engine, { leading: v })} width={120} title={t('typo.leadingHint')} />
+        <NumberField label={t('typo.tracking')} value={st.tracking} min={-1000} max={10000} precision={0} onChange={(v) => A({ tracking: v })} width={120} testId="tracking" />
+      </Row>
+      <Row>
+        <NumberField label={t('typo.kerning')} value={st.kerning} min={-1000} max={10000} precision={0} onChange={(v) => A({ kerning: v })} width={120} title={t('typo.kerningHint')} />
+        <NumberField label={t('typo.baseline')} value={st.baselineShift} unit="px" onChange={(v) => A({ baselineShift: v })} width={120} />
+      </Row>
+      <Row>
+        <NumberField label={t('typo.hscale')} value={Math.round(st.horizontalScale * 100)} min={1} max={1000} precision={0} unit="%" onChange={(v) => A({ horizontalScale: v / 100 })} width={120} />
+        <NumberField label={t('typo.vscale')} value={Math.round(st.verticalScale * 100)} min={1} max={1000} precision={0} unit="%" onChange={(v) => A({ verticalScale: v / 100 })} width={120} />
+      </Row>
+      <Row>
+        <Check label={t('typo.italic')} checked={st.fontStyle === 'italic'} onChange={(v) => A({ fontStyle: v ? 'italic' : 'normal' })} />
+        <Check label={t('typo.underline')} checked={st.underline} onChange={(v) => A({ underline: v })} />
+        <Check label={t('typo.strike')} checked={st.strikethrough} onChange={(v) => A({ strikethrough: v })} />
+      </Row>
+      <label className="field">
+        <span className="field-label">{t('label.color')}</span>
+        <input type="color" aria-label={t('label.color')} value={`#${[st.color.r, st.color.g, st.color.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; A({ color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: st.color.a } }); }} />
+      </label>
+      {para && (
+        <>
+          <div className="sub-title">{t('typo.paragraph')}</div>
+          <div className="seg">
+            {(['left', 'center', 'right', 'justify'] as const).map((a) => (
+              <button key={a} type="button" className={para.align === a ? 'active' : ''} aria-pressed={para.align === a} onClick={() => applyParagraph(engine, { align: a })} title={t(`typo.align.${a}`)}>
+                {t(`typo.align.${a}.short`)}
+              </button>
+            ))}
+          </div>
+          <Row>
+            <NumberField label={t('typo.indentFirst')} value={para.indentFirst} unit="px" onChange={(v) => applyParagraph(engine, { indentFirst: v })} width={120} />
+            <NumberField label={t('typo.indentLeft')} value={para.indentLeft} unit="px" onChange={(v) => applyParagraph(engine, { indentLeft: v })} width={120} />
+          </Row>
+          <Row>
+            <NumberField label={t('typo.spaceBefore')} value={para.spaceBefore} unit="px" onChange={(v) => applyParagraph(engine, { spaceBefore: v })} width={120} />
+            <NumberField label={t('typo.spaceAfter')} value={para.spaceAfter} unit="px" onChange={(v) => applyParagraph(engine, { spaceAfter: v })} width={120} />
+          </Row>
+          <Row>
+            <Check label={t('typo.autoKerning')} checked={para.autoKerning} onChange={(v) => applyParagraph(engine, { autoKerning: v })} />
+            <Check label={t('typo.cjkBreak')} checked={para.cjkLineBreak} onChange={(v) => applyParagraph(engine, { cjkLineBreak: v })} />
+          </Row>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── Effects (§46) ──────────────────────────────────────────────────────────
+
+export function EffectsPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const n = engine.selectedNodes()[0];
+  if (!s || !n || n.type === 'adjustment') return <div className="empty">{t('effects.select')}</div>;
+  const g = (f: () => void) => engine.guard(f);
+  const U = (e: Effect, patch: Partial<Effect>) => g(() => updateEffect(engine, n.id, e.id, patch));
+  return (
+    <div data-testid="effects-panel">
+      <Row>
+        <Select value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
+      </Row>
+      {n.effects.map((e) => (
+        <div key={e.id} className="effect-item" data-testid="effect-item">
+          <Row>
+            <input type="checkbox" checked={e.enabled} aria-label={t('label.enabled')} onChange={(ev) => U(e, { enabled: ev.target.checked })} />
+            <strong>{t(`effect.${e.type}`)}</strong>
+            <IconButton icon="chevronDown" small label={t('action.moveDown')} onClick={() => g(() => moveEffect(engine, n.id, e.id, 1))} />
+            <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => updateEffect(engine, n.id, e.id, null))} />
+          </Row>
+          {e.type === 'gaussianBlur' && <Slider label={t('fx.radius')} value={e.radius} min={0} max={200} step={0.5} precision={1} onChange={(v) => U(e, { radius: v })} testId="fx-radius" />}
+          {e.type === 'motionBlur' && (
+            <>
+              <Slider label={t('fx.angle')} value={e.angle} min={-180} max={180} onChange={(v) => U(e, { angle: v })} />
+              <Slider label={t('fx.distance')} value={e.distance} min={0} max={500} onChange={(v) => U(e, { distance: v })} />
+            </>
+          )}
+          {(e.type === 'dropShadow' || e.type === 'outerGlow') && (
+            <>
+              {e.type === 'dropShadow' && (
+                <Row>
+                  <NumberField label="X" value={e.dx} onChange={(v) => U(e, { dx: v })} width={90} />
+                  <NumberField label="Y" value={e.dy} onChange={(v) => U(e, { dy: v })} width={90} />
+                </Row>
+              )}
+              <Slider label={t('fx.blur')} value={e.blur} min={0} max={200} step={0.5} precision={1} onChange={(v) => U(e, { blur: v })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} />
+              <input type="color" aria-label={t('label.color')} value={`#${[e.color.r, e.color.g, e.color.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(ev) => { const h = ev.target.value; U(e, { color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: 1 } }); }} />
+            </>
+          )}
+          {e.type === 'noise' && (
+            <>
+              <Slider label={t('fx.amount')} value={e.amount} min={0} max={100} onChange={(v) => U(e, { amount: v })} />
+              <Check label={t('fx.monochrome')} checked={e.monochrome} onChange={(v) => U(e, { monochrome: v })} />
+            </>
+          )}
+          {e.type === 'unsharpMask' && (
+            <>
+              <Slider label={t('fx.amount')} value={e.amount} min={1} max={500} onChange={(v) => U(e, { amount: v })} />
+              <Slider label={t('fx.radius')} value={e.radius} min={0.1} max={50} step={0.1} precision={1} onChange={(v) => U(e, { radius: v })} />
+            </>
+          )}
+          {e.type === 'adjustment' && (
+            <>
+              <Select value={e.adjustment.kind} onChange={(k) => import('../../core/document/factory').then((m) => U(e, { adjustment: m.defaultAdjustment(k) } as Partial<Effect>))} options={(['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'] as const).map((k) => ({ value: k, label: t(`adjkind.${k}`) }))} />
+              <AdjustmentControls value={e.adjustment} onChange={(a) => U(e, { adjustment: a } as Partial<Effect>)} />
+            </>
+          )}
+        </div>
+      ))}
+      {!n.effects.length && <div className="muted">{t('effects.none')}</div>}
+    </div>
+  );
+}
+
+// ── History (§16.1) ────────────────────────────────────────────────────────
+
+export function HistoryPanel() {
+  const t = useTr();
+  const s = useSession();
+  if (!s) return null;
+  const { past, future } = s.history.entries();
+  return (
+    <div className="history" data-testid="history-panel">
+      <button type="button" className={`history-item${past.length === 0 ? ' current' : ''}`} onClick={() => s.jumpTo(0)}>{t('history.open')}</button>
+      {past.map((e, i) => (
+        <button key={e.id} type="button" className={`history-item${i === past.length - 1 ? ' current' : ''}`} onClick={() => s.jumpTo(i + 1)} data-testid="history-item">
+          {t(e.label)}
+        </button>
+      ))}
+      {future.slice().reverse().map((e, i) => (
+        <button key={e.id} type="button" className="history-item future" onClick={() => s.jumpTo(past.length + i + 1)}>
+          {t(e.label)}
+        </button>
+      ))}
+      <div className="muted small">{t('history.memory', Math.round(s.history.totalBytes / 1048576))}</div>
+    </div>
+  );
+}
+
+// ── Align, distribute & pathfinder ─────────────────────────────────────────
+
+export function AlignPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [to, setTo] = useState<'selection' | 'artboard'>('selection');
+  if (!s) return null;
+  const n = engine.editableSelection().length;
+  const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
+  const g = (f: () => void) => engine.guard(f);
+  return (
+    <div data-testid="align-panel">
+      <Row>
+        {(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] as const).map((op) => (
+          <IconButton key={op} icon={`align${op[0].toUpperCase()}${op.slice(1).replace('center', 'Center')}`} small label={t(`align.${op}`)} disabled={!n} onClick={() => g(() => align(engine, op, to))} testId={`align-${op}`} />
+        ))}
+      </Row>
+      <Row>
+        <IconButton icon="distH" small label={t('align.distH')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'x', 'center'))} />
+        <IconButton icon="distV" small label={t('align.distV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'center'))} />
+        <IconButton icon="distH" small label={t('align.spaceH')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'x', 'spacing'))} />
+        <IconButton icon="distV" small label={t('align.spaceV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'spacing'))} />
+        <Select value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'artboard', label: t('align.toArtboard') }]} />
+      </Row>
+      <div className="sub-title">{t('panel.pathfinder')}</div>
+      <Row>
+        {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (
+          <IconButton key={op} icon={op} small label={t(`cmd.object.pathfinder.${op}`)} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => pathfinder(engine, op))} testId={`pathfinder-${op}`} />
+        ))}
+        <IconButton icon="divide" small label={t('cmd.object.pathfinder.divide')} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => dividePathsOp(engine))} testId="pathfinder-divide" />
+      </Row>
+    </div>
+  );
+}
+
+// ── Brush presets ──────────────────────────────────────────────────────────
+
+const PRESETS = [
+  { id: 'hardRound', size: 12, hardness: 1, flow: 1, spacing: 0.1 },
+  { id: 'softRound', size: 40, hardness: 0, flow: 0.6, spacing: 0.1 },
+  { id: 'airbrush', size: 80, hardness: 0, flow: 0.12, spacing: 0.05 },
+  { id: 'pencil', size: 2, hardness: 1, flow: 1, spacing: 0.05 },
+  { id: 'marker', size: 24, hardness: 0.7, flow: 0.8, spacing: 0.08 },
+];
+
+export function BrushPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const b = useEditor((s) => s.options.brush);
+  return (
+    <div className="brush-presets" data-testid="brush-panel">
+      {PRESETS.map((p) => (
+        <button key={p.id} type="button" className={`btn small${b.size === p.size && b.hardness === p.hardness ? ' active' : ''}`} onClick={() => { engine.setOptions((o) => ({ brush: { ...o.brush, size: p.size, hardness: p.hardness, flow: p.flow, spacing: p.spacing } })); if (!['brush', 'eraser'].includes(engine.state.tool)) engine.setTool('brush'); }}>
+          {t(`brush.${p.id}`)}
+        </button>
+      ))}
+      <Slider label={t('opt.size')} value={b.size} min={1} max={500} onChange={(v) => engine.setOptions((o) => ({ brush: { ...o.brush, size: v } }))} />
+    </div>
+  );
+}
+
+export { setNodeProps };

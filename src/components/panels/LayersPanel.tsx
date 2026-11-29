@@ -1,0 +1,230 @@
+import { useEffect, useRef, useState } from 'react';
+import { useEngine, useSession, useTr } from '../context';
+import { Icon } from '../ui/Icon';
+import { IconButton, Select } from '../ui/controls';
+import type { ID, SceneNode, GroupNode, BlendMode } from '../../core/document/types';
+import { BLEND_MODES } from '../../core/document/types';
+import { setNodeProps, setMaskTarget, deleteSelection, addLayerMask } from '../../app/ops/layers';
+import { reparent } from '../../app/ops/vector';
+import { newRasterLayer } from '../../app/ops/raster';
+import { runCommand } from '../../app/commands';
+import { selectionFromLayer } from '../../app/ops/selection';
+import { nodePixels } from '../../app/ops/raster';
+import { worldBounds } from '../../engine/render/bounds';
+import { isMac } from '../../app/shortcuts';
+import type { DocSession } from '../../app/session';
+
+const ICON: Record<SceneNode['type'], string> = { group: 'group', path: 'path', text: 'text', image: 'image', raster: 'raster', adjustment: 'adjust' };
+
+/** Small layer thumbnail rendered with the shared renderer (cached by revision). */
+function Thumb({ s, id }: { s: DocSession; id: ID }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const n = s.doc.nodes[id];
+  const surfV = n?.type === 'raster' ? s.res.rasters.get(n.rasterId)?.version : 0;
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !n || n.type === 'adjustment') return;
+    const wb = worldBounds(s.doc, id, s.res.measurer, true);
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, c.width, c.height);
+    if (!wb || wb.width <= 0 || wb.height <= 0) return;
+    try {
+      const scale = Math.min(c.width / wb.width, c.height / wb.height, 4);
+      const px = nodePixels(s, id, scale, false);
+      if (!px) return;
+      const img = new ImageData(new Uint8ClampedArray(px.buf.data), px.buf.width, px.buf.height);
+      g.putImageData(img, Math.round((c.width - px.buf.width) / 2), Math.round((c.height - px.buf.height) / 2));
+    } catch {
+      /* thumbnails are best-effort */
+    }
+  }, [s, id, n, n?.rev, surfV]);
+  return <canvas ref={ref} width={28} height={28} className="thumb" />;
+}
+
+function MaskThumb({ s, n }: { s: DocSession; n: SceneNode }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const v = n.mask ? s.res.rasters.get(n.mask.rasterId)?.version : 0;
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !n.mask) return;
+    const src = s.res.rasterCanvas(n.mask.rasterId, 'gray');
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, c.width, c.height);
+    if (src) g.drawImage(src as CanvasImageSource, 0, 0, c.width, c.height);
+  }, [s, n, v]);
+  return <canvas ref={ref} width={28} height={28} className="thumb mask" />;
+}
+
+export function LayersPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [collapsed, setCollapsed] = useState<Set<ID>>(new Set());
+  const [drag, setDrag] = useState<{ id: ID; over: ID | null; pos: 'above' | 'below' | 'inside' } | null>(null);
+  const [rename, setRename] = useState<ID | null>(null);
+  if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
+  const sel = new Set(s.selection);
+  const rows: Array<{ n: SceneNode; depth: number }> = [];
+  const walk = (gid: ID, depth: number) => {
+    const g = s.doc.nodes[gid] as GroupNode;
+    for (let i = g.children.length - 1; i >= 0; i--) {
+      const n = s.doc.nodes[g.children[i]];
+      if (!n) continue;
+      rows.push({ n, depth });
+      if (n.type === 'group' && !collapsed.has(n.id)) walk(n.id, depth + 1);
+    }
+  };
+  walk(s.doc.rootId, 0);
+  const primary = s.selection.length ? s.doc.nodes[s.selection[s.selection.length - 1]] : null;
+  const click = (e: React.MouseEvent, id: ID) => {
+    const mod = isMac() ? e.metaKey : e.ctrlKey;
+    if (e.shiftKey && s.selection.length) {
+      const ids = rows.map((r) => r.n.id);
+      const a = ids.indexOf(s.selection[s.selection.length - 1]);
+      const b = ids.indexOf(id);
+      const [lo, hi] = a < b ? [a, b] : [b, a];
+      engine.select(Array.from(new Set([...s.selection, ...ids.slice(lo, hi + 1)])));
+    } else if (mod) engine.select(sel.has(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id]);
+    else {
+      engine.select([id]);
+      s.maskTarget = false;
+    }
+  };
+  const drop = () => {
+    if (!drag?.over || drag.over === drag.id) return setDrag(null);
+    const target = s.doc.nodes[drag.over];
+    const ids = sel.has(drag.id) ? s.selection : [drag.id];
+    engine.guard(() => {
+      if (drag.pos === 'inside' && target.type === 'group') reparent(engine, ids, target.id);
+      else {
+        const parent = target.parent ?? s.doc.rootId;
+        const p = s.doc.nodes[parent] as GroupNode;
+        const idx = p.children.indexOf(target.id) + (drag.pos === 'above' ? 1 : 0);
+        reparent(engine, ids, parent, idx);
+      }
+    });
+    setDrag(null);
+  };
+  return (
+    <div className="layers" data-testid="layers-panel">
+      <div className="row tight layer-props">
+        <Select<BlendMode>
+          value={primary?.blendMode ?? 'normal'}
+          onChange={(v) => engine.guard(() => setNodeProps(engine, engine.editableSelection(), { blendMode: v }))}
+          options={BLEND_MODES.map((m) => ({ value: m, label: t(`blend.${m}`) }))}
+          title={t('label.blendMode')}
+          testId="layer-blend"
+        />
+        <label className="field num" title={t('label.opacity')}>
+          <span className="field-label">{t('label.opacityShort')}</span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            data-testid="layer-opacity"
+            value={primary ? Math.round(primary.opacity * 100) : ''}
+            disabled={!primary}
+            onChange={(e) => engine.guard(() => setNodeProps(engine, engine.editableSelection(), { opacity: Number(e.target.value) / 100 }, 'opacity'))}
+          />
+          <span className="field-unit">%</span>
+        </label>
+        {primary?.type === 'raster' && (
+          <IconButton icon="lock" small label={t('label.lockAlpha')} active={primary.lockAlpha} onClick={() => engine.guard(() => s.execute('history.lockAlpha', (d) => ({ ...d, nodes: { ...d.nodes, [primary.id]: { ...primary, lockAlpha: !primary.lockAlpha, rev: primary.rev + 1 } } })))} />
+        )}
+      </div>
+      <div className="layer-list" role="tree" aria-label={t('panel.layers')} onPointerUp={drop}>
+        {rows.map(({ n, depth }) => (
+          <div
+            key={n.id}
+            role="treeitem"
+            aria-selected={sel.has(n.id)}
+            aria-expanded={n.type === 'group' ? !collapsed.has(n.id) : undefined}
+            className={`layer-row${sel.has(n.id) ? ' selected' : ''}${!n.visible ? ' hidden' : ''}${drag?.over === n.id ? ` drop-${drag.pos}` : ''}`}
+            style={{ paddingLeft: 4 + depth * 14 }}
+            data-testid="layer-row"
+            data-name={n.name}
+            data-type={n.type}
+            draggable={false}
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('button,input')) return;
+              setDrag({ id: n.id, over: null, pos: 'above' });
+            }}
+            onPointerMove={(e) => {
+              if (!drag || !e.buttons) return;
+              const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              const f = (e.clientY - r.top) / r.height;
+              setDrag({ ...drag, over: n.id, pos: n.type === 'group' && f > 0.3 && f < 0.7 ? 'inside' : f < 0.5 ? 'above' : 'below' });
+            }}
+            onClick={(e) => click(e, n.id)}
+            onDoubleClick={() => setRename(n.id)}
+          >
+            {n.type === 'group' ? (
+              <button type="button" className="icon-btn small tw" aria-label={t('label.expand')} onClick={(e) => { e.stopPropagation(); const c = new Set(collapsed); c.has(n.id) ? c.delete(n.id) : c.add(n.id); setCollapsed(c); }}>
+                <Icon name={collapsed.has(n.id) ? 'chevronRight' : 'chevronDown'} size={12} />
+              </button>
+            ) : (
+              <span className="tw" />
+            )}
+            <button type="button" className="icon-btn small" aria-label={t(n.visible ? 'action.hide' : 'action.show')} data-testid="layer-visibility" onClick={(e) => { e.stopPropagation(); engine.guard(() => setNodeProps(engine, [n.id], { visible: !n.visible })); }}>
+              <Icon name={n.visible ? 'eye' : 'eyeOff'} size={14} />
+            </button>
+            {n.clipped && <span className="clip-arrow" title={t('label.clipped')}>↳</span>}
+            <span
+              className={`thumb-wrap${!s.maskTarget || !sel.has(n.id) ? ' target' : ''}`}
+              title={t('label.layerContent')}
+              onClick={(e) => {
+                const mod = isMac() ? e.metaKey : e.ctrlKey;
+                if (mod) {
+                  e.stopPropagation();
+                  engine.guard(() => selectionFromLayer(engine, n.id));
+                } else if (n.mask) {
+                  e.stopPropagation();
+                  setMaskTarget(engine, n.id, false);
+                }
+              }}
+            >
+              {n.type === 'adjustment' ? <Icon name="adjust" size={16} /> : <Thumb s={s} id={n.id} />}
+            </span>
+            {n.mask && (
+              <span className={`thumb-wrap${s.maskTarget && sel.has(n.id) ? ' target' : ''}${!n.mask.enabled ? ' disabled' : ''}`} title={t('label.layerMask')} data-testid="mask-thumb" onClick={(e) => { e.stopPropagation(); setMaskTarget(engine, n.id, true); }}>
+                <MaskThumb s={s} n={n} />
+              </span>
+            )}
+            {n.vectorMask && <Icon name="path" size={12} title={t('label.vectorMask')} />}
+            <Icon name={ICON[n.type]} size={12} />
+            {rename === n.id ? (
+              <input
+                className="rename"
+                autoFocus
+                defaultValue={n.name}
+                onBlur={(e) => {
+                  engine.guard(() => setNodeProps(engine, [n.id], { name: e.target.value || n.name }));
+                  setRename(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                  if (e.key === 'Escape') setRename(null);
+                }}
+              />
+            ) : (
+              <span className="layer-name">{n.name}</span>
+            )}
+            {n.effects.some((x) => x.enabled) && <span className="fx-badge">fx</span>}
+            <button type="button" className={`icon-btn small lock${n.locked ? ' on' : ''}`} aria-label={t(n.locked ? 'action.unlock' : 'action.lock')} onClick={(e) => { e.stopPropagation(); engine.guard(() => setNodeProps(engine, [n.id], { locked: !n.locked })); }}>
+              <Icon name={n.locked ? 'lock' : 'unlock'} size={13} />
+            </button>
+          </div>
+        ))}
+        {!rows.length && <div className="empty">{t('layers.empty')}</div>}
+      </div>
+      <div className="row tight panel-foot">
+        <IconButton icon="raster" small label={t('cmd.layer.newPixel')} onClick={() => engine.guard(() => newRasterLayer(engine))} testId="new-pixel-layer" />
+        <IconButton icon="folder" small label={t('cmd.layer.newGroup')} onClick={() => runCommand(engine, 'layer.newGroup')} />
+        <IconButton icon="mask" small label={t('cmd.layer.mask.reveal')} disabled={!primary || !!primary.mask} onClick={() => engine.guard(() => addLayerMask(engine, s.rasterSelection ? 'selection' : 'reveal'))} testId="add-mask" />
+        <IconButton icon="adjust" small label={t('cmd.layer.adjustment.hueSaturation')} onClick={() => runCommand(engine, 'layer.adjustment.hueSaturation')} />
+        <IconButton icon="fx" small label={t('cmd.effect.dropShadow')} disabled={!primary} onClick={() => runCommand(engine, 'effect.dropShadow')} />
+        <IconButton icon="trash" small label={t('action.delete')} disabled={!primary} onClick={() => engine.guard(() => deleteSelection(engine))} testId="delete-layer" />
+      </div>
+    </div>
+  );
+}

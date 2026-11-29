@@ -1,0 +1,127 @@
+import type { DocSession } from '../app/session';
+import type { FormativeDocument, ID, SceneNode, GroupNode } from '../core/document/types';
+import { isEffectivelyLocked, worldMatrix, ancestors } from '../core/document/tree';
+import { type Mat, apply, invert, meanScale, multiply } from '../core/geometry/matrix';
+import { distanceToOutline, pointInGeometry } from '../core/geometry/path';
+import { type Rect, BoundsBuilder, rectContainsPoint, rectsIntersect, rectContainsRect, transformRect } from '../core/geometry/rect';
+import type { Vec2 } from '../core/geometry/vec';
+import { TOL } from '../core/geometry/tolerance';
+import { localBounds, worldBounds } from '../engine/render/bounds';
+
+/** Hit test a single (leaf) node at a world point. tol is in world units. */
+export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat): boolean {
+  const m = wm ?? worldMatrix(s.doc, n.id);
+  const inv = invert(m);
+  if (!inv) return false;
+  const lp = apply(inv, wp);
+  const ltol = tol / Math.max(1e-9, meanScale(m));
+  switch (n.type) {
+    case 'path': {
+      const hasFill = n.fills.some((f) => f.enabled && f.paint.type !== 'none');
+      if (hasFill && pointInGeometry(n.geometry, lp)) return true;
+      const sw = Math.max(0, ...n.strokes.filter((x) => x.enabled).map((x) => x.width));
+      return distanceToOutline(n.geometry, lp) <= sw / 2 + ltol;
+    }
+    case 'text':
+    case 'image': {
+      const b = localBounds(s.doc, n, s.res.measurer);
+      return !!b && rectContainsPoint({ x: b.x - ltol, y: b.y - ltol, width: b.width + 2 * ltol, height: b.height + 2 * ltol }, lp);
+    }
+    case 'raster': {
+      if (lp.x < 0 || lp.y < 0 || lp.x >= n.width || lp.y >= n.height) return false;
+      const surf = s.res.rasters.get(n.rasterId);
+      if (!surf) return true;
+      // transparent pixels pass clicks through (§42)
+      const r = Math.max(1, Math.ceil(ltol));
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((surf.getPixel(Math.floor(lp.x) + dx, Math.floor(lp.y) + dy)[3] ?? 0) > 8) return true;
+      return false;
+    }
+    case 'group':
+      return n.children.some((c) => {
+        const cn = s.doc.nodes[c];
+        return cn && cn.visible && hitNode(s, cn, wp, tol, multiply(m, cn.transform));
+      });
+    case 'adjustment':
+      return false;
+  }
+}
+
+/**
+ * Top-most hit at a world point. `deep` returns the leaf; otherwise the
+ * top-level child of `scope` (root or an entered group) is returned.
+ */
+export function hitTest(s: DocSession, wp: Vec2, opts: { deep?: boolean; scope?: ID; skipLocked?: boolean; tolScreen?: number; below?: ID } = {}): ID | null {
+  const tol = (opts.tolScreen ?? TOL.hitScreenPx) / s.viewport.zoom;
+  const scope = opts.scope ?? s.doc.rootId;
+  let passedBelow = !opts.below;
+  const visit = (gid: ID, wm: Mat): ID | null => {
+    const g = s.doc.nodes[gid] as GroupNode;
+    for (let i = g.children.length - 1; i >= 0; i--) {
+      const n = s.doc.nodes[g.children[i]];
+      if (!n || !n.visible) continue;
+      const m = multiply(wm, n.transform);
+      if (n.type === 'group' && opts.deep) {
+        const r = visit(n.id, m);
+        if (r) return r;
+        continue;
+      }
+      if (opts.skipLocked !== false && isEffectivelyLocked(s.doc, n.id)) continue;
+      if (hitNode(s, n, wp, tol, m)) {
+        if (!passedBelow) {
+          if (n.id === opts.below) passedBelow = true;
+          continue;
+        }
+        return n.id;
+      }
+    }
+    return null;
+  };
+  return visit(scope, scope === s.doc.rootId ? s.doc.nodes[scope].transform : worldMatrix(s.doc, scope));
+}
+
+/** All nodes (top-level in scope) whose bounds intersect / are contained in a world rect. */
+export function nodesInRect(s: DocSession, r: Rect, mode: 'intersect' | 'contain' = 'intersect', scope?: ID): ID[] {
+  const g = s.doc.nodes[scope ?? s.doc.rootId] as GroupNode;
+  const out: ID[] = [];
+  for (const id of g.children) {
+    const n = s.doc.nodes[id];
+    if (!n || !n.visible || isEffectivelyLocked(s.doc, id) || n.type === 'adjustment') continue;
+    const b = worldBounds(s.doc, id, s.res.measurer, false);
+    if (!b) continue;
+    if (mode === 'contain' ? rectContainsRect(r, b) : rectsIntersect(r, b)) out.push(id);
+  }
+  return out;
+}
+
+/** Axis-aligned world bounds of the selection (geometry only). */
+export function selectionBounds(s: DocSession, ids = s.selection): Rect | null {
+  const b = new BoundsBuilder();
+  for (const id of ids) b.addRect(worldBounds(s.doc, id, s.res.measurer, false));
+  return b.rect();
+}
+
+/**
+ * Oriented selection frame: for a single node the frame follows its rotation
+ * (local bounds × world matrix); for several nodes it is axis-aligned.
+ */
+export function selectionFrame(s: DocSession, ids = s.selection): { local: Rect; matrix: Mat } | null {
+  if (ids.length === 1) {
+    const n = s.doc.nodes[ids[0]];
+    if (n && n.type !== 'adjustment') {
+      const lb = localBounds(s.doc, n, s.res.measurer);
+      if (lb) return { local: lb, matrix: worldMatrix(s.doc, n.id) };
+    }
+  }
+  const r = selectionBounds(s, ids);
+  return r ? { local: r, matrix: [1, 0, 0, 1, 0, 0] } : null;
+}
+
+export function topLevelInScope(doc: FormativeDocument, id: ID, scope: ID): ID {
+  const chain = [id, ...ancestors(doc, id)];
+  const idx = chain.indexOf(scope);
+  return idx > 0 ? chain[idx - 1] : id;
+}
+
+export function worldRectOfFrame(f: { local: Rect; matrix: Mat }): Rect {
+  return transformRect(f.local, f.matrix);
+}

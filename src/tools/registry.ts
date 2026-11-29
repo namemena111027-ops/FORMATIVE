@@ -1,0 +1,55 @@
+import type { Tool } from './types';
+import type { ToolId } from '../app/types';
+import { selectTool } from './select';
+import { directTool, penTool, addAnchorTool, deleteAnchorTool, convertAnchorTool, curvatureTool } from './pathTools';
+import { rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool } from './shapeTools';
+import { typeTool, typePathTool } from './typeTools';
+import {
+  brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, liquifyTool, marqueeRectTool, marqueeEllipseTool,
+  lassoTool, polyLassoTool, magicWandTool, eyedropperTool, gradientTool, handTool, zoomTool,
+} from './rasterTools';
+import { cropTool, shapeBuilderTool, artboardTool } from './miscTools';
+
+/** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
+export const TOOLS: Tool[] = [
+  selectTool, directTool, artboardTool,
+  penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool,
+  typeTool, typePathTool,
+  rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
+  shapeBuilderTool,
+  marqueeRectTool, marqueeEllipseTool, lassoTool, polyLassoTool, magicWandTool, cropTool,
+  brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, liquifyTool,
+  gradientTool, eyedropperTool, handTool, zoomTool,
+];
+
+const byId = new Map<ToolId, Tool>(TOOLS.map((t) => [t.meta.id, t]));
+
+export function getTool(id: ToolId): Tool {
+  const t = byId.get(id);
+  if (!t) throw new Error(`Unknown tool ${id}`);
+  return t;
+}
+
+/** Toolbar layout: one button per group (first member shown until another is used). */
+export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
+  { group: 'select', tools: ['select'] },
+  { group: 'direct', tools: ['direct'] },
+  { group: 'artboard', tools: ['artboard'] },
+  { group: 'pen', tools: ['pen', 'curvature', 'addAnchor', 'deleteAnchor', 'convertAnchor'] },
+  { group: 'type', tools: ['type', 'typePath'] },
+  { group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral'] },
+  { group: 'shapeBuilder', tools: ['shapeBuilder'] },
+  { group: 'marquee', tools: ['marqueeRect', 'marqueeEllipse'] },
+  { group: 'lasso', tools: ['lasso', 'polyLasso'] },
+  { group: 'magicWand', tools: ['magicWand'] },
+  { group: 'crop', tools: ['crop'] },
+  { group: 'brush', tools: ['brush'] },
+  { group: 'eraser', tools: ['eraser'] },
+  { group: 'retouch', tools: ['clone', 'heal'] },
+  { group: 'tone', tools: ['dodge', 'burn', 'sponge'] },
+  { group: 'liquify', tools: ['liquify'] },
+  { group: 'gradient', tools: ['gradient'] },
+  { group: 'eyedropper', tools: ['eyedropper'] },
+  { group: 'hand', tools: ['hand'] },
+  { group: 'zoom', tools: ['zoom'] },
+];

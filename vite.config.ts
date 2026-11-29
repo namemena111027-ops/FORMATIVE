@@ -23,9 +23,18 @@ const buildDate = new Date().toISOString();
 // GitHub Pages serves the project at /FORMATIVE/. BASE_PATH lets local tooling override it.
 const base = process.env.BASE_PATH ?? '/FORMATIVE/';
 
-export default defineConfig(({ command }) => ({
-  base: command === 'serve' && !process.env.BASE_PATH ? '/' : base,
-  plugins: [react(), serviceWorkerPlugin({ version: `${pkg.version}-${sha.slice(0, 8)}` })],
+// Strict CSP for the production build (dev needs inline scripts for HMR).
+const CSP = "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'";
+const cspPlugin = {
+  name: 'formative-csp',
+  apply: 'build' as const,
+  transformIndexHtml: (html: string) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+};
+
+export default defineConfig(({ command, isPreview }) => ({
+  // dev server runs at /, build + preview use the real Pages base path
+  base: command === 'serve' && !isPreview && !process.env.BASE_PATH ? '/' : base,
+  plugins: [react(), cspPlugin, serviceWorkerPlugin({ version: `${pkg.version}-${sha.slice(0, 8)}` })],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
