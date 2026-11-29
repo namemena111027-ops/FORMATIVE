@@ -28,6 +28,7 @@ const P: Record<string, string> = {
   polyLasso: 'M3 12l4-8 9 2 1 7-6 1-5 3',
   magicWand: 'M3 17L12 8 M13 3v3 M16 4l-2 2 M17 8h-3 M11 5l1 2',
   crop: 'M6 2v12h12 M2 6h12v12',
+  distort: 'M4 4l12 2-2 10-9-2z M4 4h.01 M16 6h.01 M14 16h.01 M5 14h.01',
   brush: 'M14 3l3 3-7 7-3-3z M7 10c-3 0-4 2-4 4 0 1-1 2-1 2 3 0 6-1 6-4',
   eraser: 'M12 3l5 5-8 8H5l-2-2z M7 16h10',
   clone: 'M7 3h6v4H7z M10 7v4 M4 11h12v3H4z M6 14v3h8v-3',

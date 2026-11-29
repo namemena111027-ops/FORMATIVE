@@ -893,3 +893,15 @@ a11y.alignTarget|對齊對象|Align to
 a11y.commandResults|指令搜尋結果|Command results
 a11y.documents|開啟的文件|Open documents
 label.mainMenu|主選單|Main menu
+tool.distort|扭曲／透視|Distort / Perspective
+tooldesc.distort|拖曳像素圖層的四個角落進行扭曲或透視變形；Enter 套用、Esc 還原。|Drag the four corners of a pixel layer to distort it or change its perspective; Enter applies, Esc resets.
+cmd.image.distort|扭曲／透視…|Distort / Perspective…
+opt.distortMode|模式|Mode
+opt.distortMode.distort|自由扭曲|Distort (free corners)
+opt.distortMode.perspective|透視（對稱）|Perspective (symmetric)
+distort.hint|拖曳角落・Enter 套用・Esc 還原|Drag corners · Enter applies · Esc resets
+distort.needsPixels|請先選取一個像素圖層（向量、文字或影像請先點陣化）。|Select a pixel layer first (rasterize vector, text or image objects first).
+error.distortNeedsPixels|扭曲只能套用在像素圖層上。|Distort works on pixel layers only.
+error.distortInvalidQuad|四個角落必須形成不自我交叉的凸四邊形。|The four corners must form a convex, non-crossing quadrilateral.
+error.distortTooLarge|扭曲後的圖層超過最大尺寸（16384×16384）。|The distorted layer would exceed the maximum size (16384×16384).
+history.distort|扭曲／透視|Distort / Perspective

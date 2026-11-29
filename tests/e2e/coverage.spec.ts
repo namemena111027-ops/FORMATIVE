@@ -136,6 +136,42 @@ test.describe('Raster and type', () => {
   });
 });
 
+test.describe('Distort / Perspective (RAS-18)', () => {
+  test('drag a corner, Esc resets, perspective mode is symmetric, Enter applies as one undo step', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Distort');
+    await command(page, 'layer.newPixel');
+    await command(page, 'select.allPixels');
+    await page.evaluate(() => (window as unknown as { __formative: { engine: { setColors(c: unknown): void } } }).__formative.engine.setColors({ fill: { r: 200, g: 30, b: 30, a: 1 } }));
+    await command(page, 'edit.fillPixels');
+    await command(page, 'select.deselect');
+    const layer = nodesOfType(await doc(page), 'raster')[0];
+    await command(page, 'image.distort');
+    expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('distort');
+    // drag the top-right corner (400, 0) inwards; Esc resets without changing the document
+    const rev = (await doc(page)).rev;
+    await dragWorld(page, 400, 0, 300, 60, 6);
+    await page.keyboard.press('Escape');
+    expect((await doc(page)).rev).toBe(rev);
+    // perspective: moving TR left by 100 moves TL right by 100 (keystone)
+    await page.getByTestId('opt-distort-mode').selectOption('perspective');
+    await dragWorld(page, 400, 0, 300, 0, 6);
+    await page.keyboard.press('Enter');
+    const d = await doc(page);
+    const n = d.nodes[layer.id] as unknown as { width: number; height: number; transform: number[] };
+    expect(n.width).toBe(400);
+    expect(n.height).toBe(300);
+    // top edge now spans x 100..300: outside it at the top is transparent → white artboard, centre still red
+    expect((await sample(page, 50, 5)).slice(0, 3)).toEqual([255, 255, 255]);
+    expect((await sample(page, 200, 5)).slice(0, 3)).toEqual([200, 30, 30]);
+    expect((await sample(page, 10, 295)).slice(0, 3)).toEqual([200, 30, 30]);
+    const labels = await engineEval<string[]>(page, `(e) => e.active().history.entries().past.map((x) => x.label)`);
+    expect(labels.at(-1)).toBe('history.distort');
+    await page.keyboard.press('Control+z');
+    expect((await sample(page, 50, 5)).slice(0, 3)).toEqual([200, 30, 30]);
+  });
+});
+
 test.describe('Storage and projects', () => {
   test('a full disk (QuotaExceededError) is reported, offers a download and keeps the previous version', async ({ page }) => {
     await page.addInitScript(() => {

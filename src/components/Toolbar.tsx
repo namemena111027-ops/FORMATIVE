@@ -275,6 +275,14 @@ export function OptionsBar() {
       );
       break;
     }
+    case 'distort':
+      body = (
+        <>
+          <Select label={t('opt.distortMode')} value={o.distort.mode} onChange={(v) => set({ distort: { mode: v } })} options={[{ value: 'distort', label: t('opt.distortMode.distort') }, { value: 'perspective', label: t('opt.distortMode.perspective') }]} testId="opt-distort-mode" />
+          <span className="muted">{t('distort.hint')}</span>
+        </>
+      );
+      break;
     case 'eyedropper':
       body = (
         <>

@@ -17,6 +17,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   clone: { ...defaultBrush(), size: 40, hardness: 0.5, aligned: true },
   tone: { ...defaultBrush(), size: 60, hardness: 0.3, range: 'midtones', exposure: 0.5, saturate: false },
   liquify: { size: 80, pressure: 0.5, mode: 'push' },
+  distort: { mode: 'distort' },
   shape: { cornerRadius: 16, sides: 6, starPoints: 5, starInner: 0.5, spiralTurns: 3, spiralDecay: 0.8, arcSweep: 90, arcClosed: false },
   selection: { mode: 'replace', feather: 0, antialias: true },
   wand: { tolerance: 32, contiguous: true, sampleMerged: false },

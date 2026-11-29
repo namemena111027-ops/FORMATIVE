@@ -894,5 +894,17 @@ export const zhTW: Record<string, string> = {
  "a11y.alignTarget": "對齊對象",
  "a11y.commandResults": "指令搜尋結果",
  "a11y.documents": "開啟的文件",
- "label.mainMenu": "主選單"
+ "label.mainMenu": "主選單",
+ "tool.distort": "扭曲／透視",
+ "tooldesc.distort": "拖曳像素圖層的四個角落進行扭曲或透視變形；Enter 套用、Esc 還原。",
+ "cmd.image.distort": "扭曲／透視…",
+ "opt.distortMode": "模式",
+ "opt.distortMode.distort": "自由扭曲",
+ "opt.distortMode.perspective": "透視（對稱）",
+ "distort.hint": "拖曳角落・Enter 套用・Esc 還原",
+ "distort.needsPixels": "請先選取一個像素圖層（向量、文字或影像請先點陣化）。",
+ "error.distortNeedsPixels": "扭曲只能套用在像素圖層上。",
+ "error.distortInvalidQuad": "四個角落必須形成不自我交叉的凸四邊形。",
+ "error.distortTooLarge": "扭曲後的圖層超過最大尺寸（16384×16384）。",
+ "history.distort": "扭曲／透視"
 };

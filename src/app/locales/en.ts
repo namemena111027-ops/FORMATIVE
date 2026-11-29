@@ -894,5 +894,17 @@ export const en: Record<string, string> = {
  "a11y.alignTarget": "Align to",
  "a11y.commandResults": "Command results",
  "a11y.documents": "Open documents",
- "label.mainMenu": "Main menu"
+ "label.mainMenu": "Main menu",
+ "tool.distort": "Distort / Perspective",
+ "tooldesc.distort": "Drag the four corners of a pixel layer to distort it or change its perspective; Enter applies, Esc resets.",
+ "cmd.image.distort": "Distort / Perspective…",
+ "opt.distortMode": "Mode",
+ "opt.distortMode.distort": "Distort (free corners)",
+ "opt.distortMode.perspective": "Perspective (symmetric)",
+ "distort.hint": "Drag corners · Enter applies · Esc resets",
+ "distort.needsPixels": "Select a pixel layer first (rasterize vector, text or image objects first).",
+ "error.distortNeedsPixels": "Distort works on pixel layers only.",
+ "error.distortInvalidQuad": "The four corners must form a convex, non-crossing quadrilateral.",
+ "error.distortTooLarge": "The distorted layer would exceed the maximum size (16384×16384).",
+ "history.distort": "Distort / Perspective"
 };

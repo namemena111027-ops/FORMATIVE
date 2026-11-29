@@ -153,6 +153,7 @@ export const COMMANDS: Command[] = [
   { id: 'edit.fillPixels', menu: 'edit', shortcut: 'Shift+F5', sep: true, keywords: 'fill 填滿', enabled: anyPixelTarget, run: (e) => run(e, () => lay.fillPixels(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 })) },
   { id: 'edit.palette', menu: 'edit', shortcut: 'Mod+K', sep: true, keywords: 'command search 指令 搜尋', run: (e) => e.store.set({ palette: true }) },
   // Image
+  { id: 'image.distort', menu: 'image', keywords: 'distort perspective skew keystone warp transform 扭曲 透視 變形', enabled: writable, run: (e) => e.setTool('distort') },
   { id: 'image.imageSize', menu: 'image', shortcut: 'Mod+Alt+I', keywords: 'image size resample 影像尺寸 重新取樣', enabled: writable, run: (e) => dialog(e, { kind: 'image-size' }) },
   { id: 'image.canvasSize', menu: 'image', shortcut: 'Mod+Alt+C', keywords: 'canvas size 版面尺寸', enabled: writable, run: (e) => dialog(e, { kind: 'canvas-size' }) },
   {
