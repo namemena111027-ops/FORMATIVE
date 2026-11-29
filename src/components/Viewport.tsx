@@ -194,8 +194,14 @@ export function Viewport() {
   }, [engine, requestRender]);
 
   useEffect(() => {
-    // new document → fit once its size is known
-    if (activeId) setTimeout(() => engine.fitToScreen(), 0);
+    // new document → fit using the real, current viewport size (layout may have just changed)
+    if (!activeId) return;
+    const raf = requestAnimationFrame(() => {
+      const r = wrap.current?.getBoundingClientRect();
+      if (r && r.width > 0) engine.ui.viewportSize = { width: r.width, height: r.height };
+      engine.fitToScreen();
+    });
+    return () => cancelAnimationFrame(raf);
   }, [activeId, engine]);
 
   // render loop

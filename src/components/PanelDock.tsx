@@ -36,7 +36,11 @@ export function PanelDock() {
   const panels = useEditor((s) => s.panels);
   const width = useEditor((s) => s.dockWidth);
   const drag = useRef<{ x: number; w: number } | null>(null);
-  const ids = WORKSPACE_PANELS[ws].filter((id) => panels[id]?.visible !== false);
+  const all = WORKSPACE_PANELS[ws].filter((id) => panels[id]?.visible !== false);
+  // Layers is pinned to the bottom of the dock with its own scroll area, as in professional suites
+  const ids = all.filter((id) => id !== 'layers');
+  const showLayers = all.includes('layers');
+  const layersCollapsed = panels.layers?.collapsed ?? false;
   return (
     <aside className="dock" style={{ width }} aria-label={t('label.panels')} data-testid="dock">
       <div
@@ -64,6 +68,13 @@ export function PanelDock() {
           );
         })}
       </div>
+      {showLayers && (
+        <div className={`dock-bottom${layersCollapsed ? ' collapsed' : ''}`}>
+          <Section title={t('panel.layers')} collapsed={layersCollapsed} testId="panel-layers" onToggle={() => engine.store.set((s) => ({ panels: { ...s.panels, layers: { ...(s.panels.layers ?? { visible: true }), collapsed: !layersCollapsed } } }))}>
+            <LayersPanel />
+          </Section>
+        </div>
+      )}
     </aside>
   );
 }

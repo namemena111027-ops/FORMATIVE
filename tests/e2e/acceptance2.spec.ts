@@ -157,13 +157,13 @@ test.describe('Core acceptance (§30) B–G', () => {
     // the clipped tint only appears inside the hexagon (clipping), and its blend mode changes the result
     const inside = await sample(page, 600, 350);
     const outsideClip = await sample(page, 320, 160);
-    await engineEval(page, `(e) => { const s = e.active(); const t = Object.values(s.doc.nodes).find(n => n.name === 'Clipped tint'); s.execute('t', d => ({...d, nodes: {...d.nodes, [t.id]: {...t, blendMode: 'normal', rev: t.rev+1}}})); }`);
+    await engineEval(page, `(e) => { const s = e.active(); const t = Object.values(s.doc.nodes).find(n => n.name === 'Clipped tint'); s.execute('t', d => ({...d, nodes: {...d.nodes, [t.id]: {...t, blendMode: 'screen', rev: t.rev+1}}})); }`);
     const insideNormal = await sample(page, 600, 350);
     expect(insideNormal.slice(0, 3)).not.toEqual(inside.slice(0, 3));
     // outside the hexagon the tint never shows, whatever its blend mode
     expect((await sample(page, 320, 160)).slice(0, 3)).toEqual(outsideClip.slice(0, 3));
-    // clipped content inherits the base's 15 % alpha: normal pink lowers green vs. overlay-on-white
-    expect(insideNormal[1]).toBeLessThan(inside[1]);
+    // multiply keeps the pink tint; screen over the white base turns it white (green rises)
+    expect(insideNormal[1]).toBeGreaterThan(inside[1]);
     // transparent PNG export: pixels outside content keep alpha 0
     await newDocument(page, 200, 100, 'Alpha F');
     await engineEval(page, `(e) => { const s = e.active(); s.execute('bg', d => ({...d, artboards: d.artboards.map(a => ({...a, background: null}))})); }`);

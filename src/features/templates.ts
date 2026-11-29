@@ -134,10 +134,12 @@ export const TEMPLATES: Template[] = [
         let d = insertNode(r.doc, createRaster(r.id, 1200, 900, { name: 'Painted base' }));
         const g = createGroup('Vector overlay');
         d = insertNode(d, g);
-        d = insertNode(d, createShape({ kind: 'polygon', cx: 600, cy: 450, radius: 300, sides: 6, rotation: 0 }, { name: 'Hexagon', fills: [makeFill(solid(rgba(255, 255, 255, 0.15)))], strokes: [makeStroke(solid(rgba(255, 255, 255)), 4)] }), g.id);
+        const hex = createShape({ kind: 'polygon', cx: 600, cy: 450, radius: 300, sides: 6, rotation: 0 }, { name: 'Hexagon', fills: [makeFill(solid(rgba(255, 255, 255, 1)))], strokes: [makeStroke(solid(rgba(255, 255, 255)), 4)] });
+        hex.opacity = 0.55;
+        d = insertNode(d, hex, g.id);
         const clipped = createShape({ kind: 'rect', x: 300, y: 150, width: 600, height: 300, radius: 0 }, { name: 'Clipped tint', fills: [makeFill(solid(rgba(255, 79, 154)))], strokes: [] });
         d = insertNode(d, clipped, g.id);
-        d = updateNode(d, clipped.id, { clipped: true, blendMode: 'overlay' });
+        d = updateNode(d, clipped.id, { clipped: true, blendMode: 'multiply' });
         d = insertNode(d, createText('Hybrid · 向量 × 點陣', { style: { fontFamily: 'Inter, "Noto Sans TC", sans-serif', fontSize: 56, fontWeight: 700, color: rgba(255, 255, 255) }, paragraph: { align: 'center' }, transform: translate(600, 760) }));
         return d;
       });

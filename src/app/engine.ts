@@ -118,7 +118,6 @@ export class EditorEngine {
     s.res.onChange(() => this.notify());
     this.store.set((st) => ({ sessions: [...st.sessions, s.id], activeId: activate ? s.id : st.activeId, home: false }));
     this.onSessionOpen?.(s);
-    if (activate) this.fitToScreen();
     this.notify();
     return s;
   }
