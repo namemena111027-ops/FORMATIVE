@@ -1,0 +1,523 @@
+import type { BlendMode, FormativeDocument, ID, Paint, PathNode, RGBA, SceneNode, Stroke, TextNode, AdjustmentNode, GroupNode, Artboard } from '../../core/document/types';
+import { type Mat, IDENTITY, multiply, translate, scaling, meanScale, compose } from '../../core/geometry/matrix';
+import { tracePath, type PathGeometry } from '../../core/geometry/path';
+import { type Rect, intersectRect, transformRect, inflateRect } from '../../core/geometry/rect';
+import { variableWidthOutline } from '../../core/geometry/offset';
+import { applyAdjustment } from '../filters/adjustments';
+import { cssColor } from '../raster/color';
+import { type AnyCanvas, type Ctx2D, createCanvas, ctx2d, MAX_LAYER_PIXELS } from './canvas';
+import { cachedLayout, effectPadding, worldBounds } from './bounds';
+import { cssFont, type RenderResources } from './resources';
+import { applyEffectChain } from './effects';
+
+/**
+ * The single compositor used for the editor viewport, layer thumbnails and
+ * raster export (§17.3, §39): identical geometry, compositing and colour
+ * rules everywhere. Editor overlays are drawn elsewhere and never reach exports.
+ */
+
+export interface RenderOptions {
+  /** world → device pixels */
+  view: Mat;
+  /** device canvas size (culling + layer clipping) */
+  width: number;
+  height: number;
+  /** draw artboard backgrounds (export of a transparent artboard passes false) */
+  backgrounds?: boolean | Set<ID>;
+  /** nodes not drawn (e.g. while a live preview draws them elsewhere) */
+  hide?: Set<ID>;
+  /** substitute canvases for rasters (live filter preview without touching the document) */
+  rasterOverride?: Map<string, AnyCanvas>;
+}
+
+interface RC {
+  doc: FormativeDocument;
+  res: RenderResources;
+  opts: RenderOptions;
+  clip: Rect;
+  warnings: Set<string>;
+}
+
+interface Origin {
+  x: number;
+  y: number;
+}
+
+const blendOp = (m: BlendMode): GlobalCompositeOperation => (m === 'normal' ? 'source-over' : (m as GlobalCompositeOperation));
+
+const setT = (ctx: Ctx2D, m: Mat) => ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+
+export function renderScene(ctx: Ctx2D, doc: FormativeDocument, res: RenderResources, opts: RenderOptions): { warnings: string[] } {
+  const rc: RC = { doc, res, opts, clip: { x: 0, y: 0, width: opts.width, height: opts.height }, warnings: new Set() };
+  ctx.save();
+  if (opts.backgrounds !== false)
+    for (const ab of doc.artboards) {
+      if (!ab.background) continue;
+      if (opts.backgrounds instanceof Set && !opts.backgrounds.has(ab.id)) continue;
+      setT(ctx, opts.view);
+      ctx.fillStyle = cssColor(ab.background);
+      ctx.fillRect(ab.x, ab.y, ab.width, ab.height);
+    }
+  const root = doc.nodes[doc.rootId] as GroupNode;
+  renderChildren(rc, ctx, root.children, IDENTITY, { x: 0, y: 0 });
+  ctx.restore();
+  return { warnings: [...rc.warnings] };
+}
+
+function deviceMatrix(rc: RC, world: Mat, origin: Origin): Mat {
+  return multiply(translate(-origin.x, -origin.y), multiply(rc.opts.view, world));
+}
+
+function renderChildren(rc: RC, target: Ctx2D, children: ID[], parentWorld: Mat, origin: Origin): void {
+  const hide = rc.opts.hide;
+  let i = 0;
+  while (i < children.length) {
+    const n = rc.doc.nodes[children[i]];
+    if (!n || !n.visible || hide?.has(n.id)) {
+      i++;
+      continue;
+    }
+    if (n.type === 'adjustment') {
+      applyAdjustmentLayer(rc, target, n, parentWorld, origin);
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    const clipped: SceneNode[] = [];
+    while (j < children.length) {
+      const c = rc.doc.nodes[children[j]];
+      if (!c || !c.clipped) break;
+      if (c.visible && !hide?.has(c.id)) clipped.push(c);
+      j++;
+    }
+    if (clipped.length) renderClipGroup(rc, target, n, clipped, parentWorld, origin);
+    else renderNode(rc, target, n, parentWorld, origin);
+    i = j;
+  }
+}
+
+function needsLayer(rc: RC, n: SceneNode): boolean {
+  if (n.opacity < 1 || n.blendMode !== 'normal') return true;
+  if (n.mask?.enabled || n.vectorMask?.enabled) return true;
+  if (n.effects.some((e) => e.enabled)) return true;
+  if (n.type === 'group') return n.children.some((c) => rc.doc.nodes[c]?.type === 'adjustment' || rc.doc.nodes[c]?.clipped);
+  return false;
+}
+
+function renderNode(rc: RC, target: Ctx2D, n: SceneNode, parentWorld: Mat, origin: Origin): void {
+  const world = multiply(parentWorld, n.transform);
+  if (!needsLayer(rc, n)) {
+    if (n.type === 'group') {
+      renderChildren(rc, target, n.children, world, origin);
+      return;
+    }
+    if (!visibleOnCanvas(rc, n.id, world)) return;
+    target.save();
+    setT(target, deviceMatrix(rc, world, origin));
+    drawContent(rc, target, n, world, origin);
+    target.restore();
+    return;
+  }
+  const layer = renderToLayer(rc, n, world);
+  if (!layer) return;
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.globalAlpha = n.opacity;
+  target.globalCompositeOperation = blendOp(n.blendMode);
+  target.drawImage(layer.canvas as CanvasImageSource, 0, 0, layer.w, layer.h, layer.x - origin.x, layer.y - origin.y, layer.w, layer.h);
+  target.restore();
+}
+
+function visibleOnCanvas(rc: RC, id: ID, world: Mat): boolean {
+  const wb = worldBounds(rc.doc, id, rc.res.measurer, true, world);
+  if (!wb) return false;
+  const db = transformRect(wb, rc.opts.view);
+  return !!intersectRect(inflateRect(db, 2), rc.clip);
+}
+
+interface Layer {
+  canvas: AnyCanvas;
+  ctx: Ctx2D;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function layerBounds(rc: RC, n: SceneNode, world: Mat): Rect | null {
+  const wb = worldBounds(rc.doc, n.id, rc.res.measurer, true, world);
+  if (!wb) return null;
+  const db = transformRect(wb, rc.opts.view);
+  const pad = effectPadding(n) * meanScale(multiply(rc.opts.view, world)) + 2;
+  const clip = inflateRect(rc.clip, pad);
+  const r = intersectRect(inflateRect(db, 1), clip);
+  if (!r) return null;
+  const x = Math.floor(r.x), y = Math.floor(r.y);
+  const w = Math.ceil(r.x + r.width) - x, h = Math.ceil(r.y + r.height) - y;
+  if (w <= 0 || h <= 0) return null;
+  return { x, y, width: w, height: h };
+}
+
+function newLayer(rc: RC, r: Rect): Layer | null {
+  if (r.width * r.height > MAX_LAYER_PIXELS) {
+    rc.warnings.add('A layer was too large to composite at this zoom; it was skipped.');
+    return null;
+  }
+  const canvas = createCanvas(r.width, r.height);
+  return { canvas, ctx: ctx2d(canvas), x: r.x, y: r.y, w: r.width, h: r.height };
+}
+
+function contentKey(rc: RC, n: SceneNode): string {
+  if (n.type === 'group') return `${n.rev}[${n.children.map((c) => (rc.doc.nodes[c] ? contentKey(rc, rc.doc.nodes[c]) : '')).join(',')}]`;
+  let k = `${n.id}:${n.rev}`;
+  if (n.type === 'raster') k += `:${rc.res.rasters.get(n.rasterId)?.version ?? 0}`;
+  if (n.mask) k += `:m${rc.res.rasters.get(n.mask.rasterId)?.version ?? 0}`;
+  if (n.type === 'image') k += `:${rc.res.images.get(n.assetId)?.status}`;
+  return k;
+}
+
+/** Render a node isolated into its own device-space layer, applying masks and effects (not opacity/blend). */
+function renderToLayer(rc: RC, n: SceneNode, world: Mat): Layer | null {
+  const r = layerBounds(rc, n, world);
+  if (!r) return null;
+  const hasEffects = n.effects.some((e) => e.enabled);
+  const dev = multiply(rc.opts.view, world);
+  let cacheKey = '';
+  if (hasEffects) {
+    cacheKey = `${contentKey(rc, n)}|${JSON.stringify(n.effects)}|${dev.slice(0, 4).map((v) => v.toFixed(5)).join(',')}|${(dev[4] - r.x).toFixed(2)},${(dev[5] - r.y).toFixed(2)}|${r.width}x${r.height}|${JSON.stringify(n.mask)}|${n.vectorMask ? 'v' : ''}`;
+    const hit = rc.res.effectCache.get(n.id);
+    if (hit && hit.key === cacheKey) return { canvas: hit.canvas, ctx: ctx2d(hit.canvas), x: r.x, y: r.y, w: r.width, h: r.height };
+  }
+  const L = newLayer(rc, r);
+  if (!L) return null;
+  const origin = { x: r.x, y: r.y };
+  if (n.type === 'group') renderChildren(rc, L.ctx, n.children, world, origin);
+  else {
+    L.ctx.save();
+    setT(L.ctx, deviceMatrix(rc, world, origin));
+    drawContent(rc, L.ctx, n, world, origin);
+    L.ctx.restore();
+  }
+  applyMasks(rc, L, n, world);
+  if (hasEffects) {
+    const img = L.ctx.getImageData(0, 0, L.w, L.h);
+    const out = applyEffectChain({ width: L.w, height: L.h, channels: 4, data: img.data }, n.effects, meanScale(dev));
+    L.ctx.putImageData(new ImageData(new Uint8ClampedArray(out.data), L.w, L.h), 0, 0);
+    rc.res.effectCache.set(n.id, { key: cacheKey, canvas: L.canvas, x: r.x, y: r.y });
+  }
+  return L;
+}
+
+function applyMasks(rc: RC, L: Layer, n: SceneNode, world: Mat): void {
+  const origin = { x: L.x, y: L.y };
+  const dev = deviceMatrix(rc, world, origin);
+  if (n.vectorMask?.enabled) {
+    const ctx = L.ctx;
+    ctx.save();
+    setT(ctx, dev);
+    ctx.globalCompositeOperation = n.vectorMask.inverted ? 'destination-out' : 'destination-in';
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    tracePath(ctx, n.vectorMask.geometry);
+    ctx.fill(n.vectorMask.geometry.fillRule);
+    ctx.restore();
+  }
+  const m = n.mask;
+  if (m?.enabled) {
+    const mc = rc.res.rasterCanvas(m.rasterId, m.inverted ? 'mask-inverted' : 'mask');
+    if (!mc) {
+      rc.warnings.add('A layer mask is missing its pixel data.');
+      return;
+    }
+    const outside = m.inverted ? 255 - m.outside : m.outside;
+    const M = createCanvas(L.w, L.h);
+    const mx = ctx2d(M);
+    if (outside) {
+      mx.fillStyle = '#000';
+      mx.fillRect(0, 0, L.w, L.h);
+      setT(mx, dev);
+      mx.clearRect(m.x, m.y, m.width, m.height);
+    }
+    setT(mx, dev);
+    mx.imageSmoothingEnabled = true;
+    mx.drawImage(mc as CanvasImageSource, m.x, m.y, m.width, m.height);
+    L.ctx.save();
+    L.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    L.ctx.globalCompositeOperation = 'destination-in';
+    L.ctx.drawImage(M as CanvasImageSource, 0, 0);
+    L.ctx.restore();
+  }
+}
+
+/** Clipping mask group: clipped layers composite onto the base's pixels and inherit its alpha exactly. */
+function renderClipGroup(rc: RC, target: Ctx2D, base: SceneNode, clipped: SceneNode[], parentWorld: Mat, origin: Origin): void {
+  const world = multiply(parentWorld, base.transform);
+  const r = layerBounds(rc, base, world);
+  if (!r) return;
+  const L = newLayer(rc, r);
+  if (!L) return;
+  const lo = { x: r.x, y: r.y };
+  if (base.type === 'group') renderChildren(rc, L.ctx, base.children, world, lo);
+  else {
+    L.ctx.save();
+    setT(L.ctx, deviceMatrix(rc, world, lo));
+    drawContent(rc, L.ctx, base, world, lo);
+    L.ctx.restore();
+  }
+  applyMasks(rc, L, base, world);
+  // make the base opaque, composite clipped content with blend modes, then restore base alpha
+  const img = L.ctx.getImageData(0, 0, L.w, L.h);
+  const alpha = new Uint8ClampedArray(L.w * L.h);
+  for (let i = 0, p = 0; i < img.data.length; i += 4, p++) {
+    alpha[p] = img.data[i + 3];
+    img.data[i + 3] = 255;
+  }
+  L.ctx.putImageData(img, 0, 0);
+  for (const c of clipped) renderNode(rc, L.ctx, c, parentWorld, lo);
+  const out = L.ctx.getImageData(0, 0, L.w, L.h);
+  for (let i = 0, p = 0; i < out.data.length; i += 4, p++) out.data[i + 3] = alpha[p];
+  L.ctx.putImageData(out, 0, 0);
+  if (base.effects.some((e) => e.enabled)) {
+    const eff = applyEffectChain({ width: L.w, height: L.h, channels: 4, data: out.data }, base.effects, meanScale(multiply(rc.opts.view, world)));
+    L.ctx.putImageData(new ImageData(new Uint8ClampedArray(eff.data), L.w, L.h), 0, 0);
+  }
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.globalAlpha = base.opacity;
+  target.globalCompositeOperation = blendOp(base.blendMode);
+  target.drawImage(L.canvas as CanvasImageSource, 0, 0, L.w, L.h, L.x - origin.x, L.y - origin.y, L.w, L.h);
+  target.restore();
+}
+
+/** Adjustment layer: recolours everything already composited beneath it in the same group. */
+function applyAdjustmentLayer(rc: RC, target: Ctx2D, n: AdjustmentNode, parentWorld: Mat, origin: Origin): void {
+  const W = target.canvas.width, H = target.canvas.height;
+  if (!W || !H) return;
+  const src = target.getImageData(0, 0, W, H);
+  const adj = new Uint8ClampedArray(src.data);
+  applyAdjustment(adj, n.adjustment);
+  const T = createCanvas(W, H);
+  const tx = ctx2d(T);
+  tx.putImageData(new ImageData(adj, W, H), 0, 0);
+  const world = multiply(parentWorld, n.transform);
+  applyMasks(rc, { canvas: T, ctx: tx, x: origin.x, y: origin.y, w: W, h: H }, n, world);
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.globalAlpha = n.opacity;
+  target.globalCompositeOperation = blendOp(n.blendMode);
+  target.drawImage(T as CanvasImageSource, 0, 0);
+  target.restore();
+}
+
+export function paintToStyle(ctx: Ctx2D, paint: Paint, res: RenderResources): string | CanvasGradient | CanvasPattern | null {
+  switch (paint.type) {
+    case 'none':
+      return null;
+    case 'solid':
+      return cssColor(paint.color);
+    case 'linear': {
+      const g = ctx.createLinearGradient(paint.x1, paint.y1, paint.x2, paint.y2);
+      for (const s of paint.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), cssColor(s.color));
+      return g;
+    }
+    case 'radial': {
+      const g = ctx.createRadialGradient(paint.fx, paint.fy, 0, paint.cx, paint.cy, Math.max(0.0001, paint.r));
+      for (const s of paint.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), cssColor(s.color));
+      return g;
+    }
+    case 'pattern': {
+      const img = res.image(paint.assetId);
+      if (!img) return null;
+      const p = ctx.createPattern(img as CanvasImageSource, 'repeat');
+      if (!p) return null;
+      const m = compose(translate(paint.offsetX, paint.offsetY), [Math.cos(paint.rotation), Math.sin(paint.rotation), -Math.sin(paint.rotation), Math.cos(paint.rotation), 0, 0], scaling(paint.scale));
+      p.setTransform(new DOMMatrix([m[0], m[1], m[2], m[3], m[4], m[5]]));
+      return p;
+    }
+  }
+}
+
+function pathOf(rc: RC, g: PathGeometry): Path2D {
+  let p = rc.res.path2d.get(g);
+  if (!p) {
+    p = new Path2D();
+    tracePath(p, g);
+    rc.res.path2d.set(g, p);
+  }
+  return p;
+}
+
+const outlineCache = new WeakMap<object, PathGeometry>();
+
+function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
+  const path = pathOf(rc, n.geometry);
+  for (const f of n.fills) {
+    if (!f.enabled) continue;
+    const st = paintToStyle(ctx, f.paint, rc.res);
+    if (!st) continue;
+    ctx.globalAlpha = f.opacity;
+    ctx.fillStyle = st;
+    ctx.fill(path, n.geometry.fillRule);
+  }
+  for (const s of n.strokes) {
+    if (!s.enabled || s.width <= 0) continue;
+    const st = paintToStyle(ctx, s.paint, rc.res);
+    if (!st) continue;
+    ctx.globalAlpha = s.opacity;
+    if (s.widthProfile && s.widthProfile.length) {
+      let outline = outlineCache.get(s);
+      const key = n.geometry;
+      if (!outline || (outline as PathGeometry & { _src?: object })._src !== key) {
+        const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
+        const fn = (t: number) => {
+          if (t <= prof[0].t) return prof[0].w * s.width;
+          for (let i = 0; i < prof.length - 1; i++)
+            if (t <= prof[i + 1].t) {
+              const k = (t - prof[i].t) / Math.max(1e-9, prof[i + 1].t - prof[i].t);
+              return (prof[i].w + (prof[i + 1].w - prof[i].w) * k) * s.width;
+            }
+          return prof[prof.length - 1].w * s.width;
+        };
+        outline = Object.assign(variableWidthOutline(n.geometry, fn), { _src: key });
+        outlineCache.set(s, outline);
+      }
+      ctx.fillStyle = st;
+      ctx.fill(pathOf(rc, outline), 'nonzero');
+      continue;
+    }
+    strokePath(ctx, path, s, st);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function strokePath(ctx: Ctx2D, path: Path2D, s: Stroke, style: string | CanvasGradient | CanvasPattern): void {
+  ctx.strokeStyle = style;
+  ctx.lineCap = s.cap;
+  ctx.lineJoin = s.join;
+  ctx.miterLimit = s.miterLimit;
+  ctx.setLineDash(s.dash.length ? s.dash : []);
+  ctx.lineDashOffset = s.dashOffset;
+  if (s.align === 'center') {
+    ctx.lineWidth = s.width;
+    ctx.stroke(path);
+    return;
+  }
+  ctx.save();
+  if (s.align === 'inside') ctx.clip(path, 'nonzero');
+  else {
+    const outside = new Path2D();
+    outside.rect(-1e7, -1e7, 2e7, 2e7);
+    outside.addPath(path);
+    ctx.clip(outside, 'evenodd');
+  }
+  ctx.lineWidth = s.width * 2;
+  ctx.stroke(path);
+  ctx.restore();
+}
+
+function drawText(rc: RC, ctx: Ctx2D, n: TextNode): void {
+  const layout = cachedLayout(n, rc.res.measurer);
+  if ('fontKerning' in ctx) (ctx as CanvasRenderingContext2D).fontKerning = 'none';
+  ctx.textBaseline = 'alphabetic';
+  for (const line of layout.lines) {
+    if (n.mode === 'area' && line.baseline + line.descent > n.boxHeight + 0.5 && line !== layout.lines[0]) break;
+    for (const g of line.glyphs) {
+      if (g.text === '\n') continue;
+      const s = g.style;
+      const color = cssColor(s.color);
+      if (!g.isSpace) {
+        ctx.font = cssFont(s);
+        ctx.fillStyle = color;
+        if (g.rotation || s.horizontalScale !== 1 || s.verticalScale !== 1) {
+          ctx.save();
+          ctx.translate(g.x, g.y);
+          if (g.rotation) ctx.rotate(g.rotation);
+          ctx.scale(s.horizontalScale, s.verticalScale);
+          ctx.fillText(g.text, 0, 0);
+          ctx.restore();
+        } else ctx.fillText(g.text, g.x, g.y);
+      }
+      if ((s.underline || s.strikethrough) && !g.vertical) {
+        const th = Math.max(0.5, s.fontSize / 15);
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        if (g.rotation) ctx.rotate(g.rotation);
+        ctx.fillStyle = color;
+        if (s.underline) ctx.fillRect(0, s.fontSize * 0.12, g.advance, th);
+        if (s.strikethrough) ctx.fillRect(0, -s.fontSize * 0.3, g.advance, th);
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function drawContent(rc: RC, ctx: Ctx2D, n: SceneNode, _world: Mat, _origin: Origin): void {
+  switch (n.type) {
+    case 'path':
+      drawPath(rc, ctx, n);
+      return;
+    case 'text':
+      drawText(rc, ctx, n);
+      return;
+    case 'image': {
+      const img = rc.res.image(n.assetId);
+      if (!img) {
+        // decoding or missing: draw a neutral placeholder so layout is visible
+        ctx.fillStyle = 'rgba(128,128,128,0.25)';
+        ctx.fillRect(0, 0, n.width, n.height);
+        if (rc.res.images.get(n.assetId)?.status === 'error') rc.warnings.add(`Image “${n.name}” could not be decoded.`);
+        return;
+      }
+      ctx.imageSmoothingEnabled = n.smoothing;
+      ctx.imageSmoothingQuality = 'high';
+      if (n.crop) ctx.drawImage(img as CanvasImageSource, n.crop.x, n.crop.y, n.crop.width, n.crop.height, 0, 0, n.crop.width, n.crop.height);
+      else ctx.drawImage(img as CanvasImageSource, 0, 0, n.width, n.height);
+      return;
+    }
+    case 'raster': {
+      const c = rc.opts.rasterOverride?.get(n.rasterId) ?? rc.res.rasterCanvas(n.rasterId);
+      if (!c) {
+        rc.warnings.add(`Pixel data for “${n.name}” is not loaded.`);
+        return;
+      }
+      const t = ctx.getTransform();
+      // smooth when minifying, show crisp pixels when zoomed in (≥ 200 %)
+      ctx.imageSmoothingEnabled = Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)) < 2;
+      ctx.drawImage(c as CanvasImageSource, 0, 0);
+      return;
+    }
+    case 'group':
+    case 'adjustment':
+      return;
+  }
+}
+
+export interface RasterExportOptions {
+  region: Rect;
+  /** output px per document px */
+  scale: number;
+  /** artboard backgrounds to draw (false = transparent export) */
+  backgrounds: boolean | Set<ID>;
+  /** solid matte under everything (JPEG has no alpha) */
+  matte?: RGBA | null;
+}
+
+/** Render a world region to a new canvas (used by PNG/JPEG/WebP export and thumbnails). */
+export function renderRegion(doc: FormativeDocument, res: RenderResources, o: RasterExportOptions): { canvas: AnyCanvas; warnings: string[] } {
+  const w = Math.max(1, Math.round(o.region.width * o.scale));
+  const h = Math.max(1, Math.round(o.region.height * o.scale));
+  if (w * h > 16384 * 16384) throw new RangeError(`Export size ${w}×${h} exceeds the supported maximum.`);
+  const canvas = createCanvas(w, h);
+  const ctx = ctx2d(canvas);
+  if (o.matte) {
+    ctx.fillStyle = cssColor(o.matte);
+    ctx.fillRect(0, 0, w, h);
+  }
+  const view = compose(scaling(w / o.region.width, h / o.region.height), translate(-o.region.x, -o.region.y));
+  const r = renderScene(ctx, doc, res, { view, width: w, height: h, backgrounds: o.backgrounds });
+  return { canvas, warnings: r.warnings };
+}
+
+export function artboardRegion(ab: Artboard): Rect {
+  return { x: ab.x, y: ab.y, width: ab.width, height: ab.height };
+}

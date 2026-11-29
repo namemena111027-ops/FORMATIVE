@@ -1,0 +1,97 @@
+import type { FormativeDocument, ID, SceneNode, TextNode } from '../../core/document/types';
+import { type Mat, multiply, meanScale } from '../../core/geometry/matrix';
+import { geometryBounds } from '../../core/geometry/path';
+import { BoundsBuilder, type Rect, transformRect, inflateRect } from '../../core/geometry/rect';
+import { worldMatrix } from '../../core/document/tree';
+import { layoutText, type Measurer, type TextLayout } from '../text/layout';
+
+/** Cache text layouts by node identity+revision (layout is the expensive part of text rendering). */
+const layoutCache = new WeakMap<TextNode, TextLayout>();
+export function cachedLayout(node: TextNode, m: Measurer): TextLayout {
+  let l = layoutCache.get(node);
+  if (!l) {
+    l = layoutText(node, m);
+    layoutCache.set(node, l);
+  }
+  return l;
+}
+
+/** Local-space content bounds (no stroke/effects). */
+export function localBounds(doc: FormativeDocument, node: SceneNode, m: Measurer): Rect | null {
+  switch (node.type) {
+    case 'path':
+      return geometryBounds(node.geometry);
+    case 'text': {
+      const l = cachedLayout(node, m);
+      if (node.mode === 'area') return { x: 0, y: 0, width: node.boxWidth, height: node.boxHeight };
+      return l.bounds.width || l.bounds.height ? l.bounds : { x: 0, y: 0, width: 1, height: node.runs[0]?.style.fontSize ?? 12 };
+    }
+    case 'image':
+      return node.crop ? { x: 0, y: 0, width: node.crop.width, height: node.crop.height } : { x: 0, y: 0, width: node.width, height: node.height };
+    case 'raster':
+      return { x: 0, y: 0, width: node.width, height: node.height };
+    case 'adjustment':
+      return null;
+    case 'group': {
+      const b = new BoundsBuilder();
+      for (const c of node.children) {
+        const cn = doc.nodes[c];
+        if (!cn || !cn.visible) continue;
+        const lb = localBounds(doc, cn, m);
+        if (lb) b.addRect(transformRect(lb, cn.transform));
+      }
+      return b.rect();
+    }
+  }
+}
+
+/** Extra paint extent beyond geometry: strokes and effects, in local units. */
+export function paintPadding(node: SceneNode): number {
+  let pad = 0;
+  if (node.type === 'path')
+    for (const s of node.strokes)
+      if (s.enabled) {
+        const w = s.width * (s.widthProfile ? Math.max(...s.widthProfile.map((p) => p.w), 1) : 1);
+        const k = s.join === 'miter' ? Math.max(1, s.miterLimit / 2) : 1;
+        pad = Math.max(pad, (s.align === 'outside' ? w : s.align === 'center' ? w / 2 : 0) * k + 1);
+      }
+  if (node.type === 'text') pad = Math.max(pad, (node.runs[0]?.style.fontSize ?? 12) * 0.3);
+  return pad;
+}
+
+export function effectPadding(node: SceneNode): number {
+  let pad = 0;
+  for (const e of node.effects) {
+    if (!e.enabled) continue;
+    if (e.type === 'gaussianBlur') pad = Math.max(pad, e.radius * 3);
+    else if (e.type === 'motionBlur') pad = Math.max(pad, e.distance);
+    else if (e.type === 'dropShadow') pad = Math.max(pad, Math.hypot(e.dx, e.dy) + e.blur * 3);
+    else if (e.type === 'outerGlow') pad = Math.max(pad, e.blur * 3);
+  }
+  return pad;
+}
+
+/** World-space visual bounds (incl. stroke, effects). */
+export function worldBounds(doc: FormativeDocument, id: ID, m: Measurer, includePaint = true, worldM?: Mat): Rect | null {
+  const node = doc.nodes[id];
+  if (!node) return null;
+  const wm = worldM ?? worldMatrix(doc, id);
+  if (node.type === 'group') {
+    const b = new BoundsBuilder();
+    for (const c of node.children) {
+      const cn = doc.nodes[c];
+      if (!cn || !cn.visible) continue;
+      b.addRect(worldBounds(doc, c, m, includePaint, multiply(wm, cn.transform)));
+    }
+    const r = b.rect();
+    if (r && includePaint) return inflateRect(r, effectPadding(node) * meanScale(wm));
+    return r;
+  }
+  const lb = localBounds(doc, node, m);
+  if (!lb) return null;
+  if (node.type === 'path' && !includePaint) return geometryBounds(node.geometry, wm);
+  const pad = includePaint ? paintPadding(node) + effectPadding(node) : 0;
+  const base = node.type === 'path' ? geometryBounds(node.geometry, wm) : transformRect(lb, wm);
+  if (!base) return null;
+  return pad ? inflateRect(base, pad * meanScale(wm)) : base;
+}
