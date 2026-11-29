@@ -47,29 +47,45 @@ export function gaussianKernel(sigma: number): Float32Array {
   return k;
 }
 
-/** Separable 1-D convolution over premultiplied float data. */
+/** Separable 1-D convolution over premultiplied float data (interior fast path, clamped/transparent borders). */
 function convolve1D(p: Float32Array, w: number, h: number, k: Float32Array, horizontal: boolean, edge: EdgeMode): Float32Array {
   const out = new Float32Array(p.length);
   const r = (k.length - 1) >> 1;
   const len = horizontal ? w : h;
   const lines = horizontal ? h : w;
+  // element stride along the line and between lines (in floats)
+  const step = horizontal ? 4 : w * 4;
+  const lineStride = horizontal ? w * 4 : 4;
+  const kl = k.length;
   for (let line = 0; line < lines; line++) {
+    const base = line * lineStride;
     for (let i = 0; i < len; i++) {
       let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
-      for (let j = -r; j <= r; j++) {
-        let q = i + j;
-        if (q < 0 || q >= len) {
-          if (edge === 'transparent') continue;
-          q = q < 0 ? 0 : len - 1;
+      if (i >= r && i < len - r) {
+        let o = base + (i - r) * step;
+        for (let j = 0; j < kl; j++, o += step) {
+          const kv = k[j];
+          s0 += p[o] * kv;
+          s1 += p[o + 1] * kv;
+          s2 += p[o + 2] * kv;
+          s3 += p[o + 3] * kv;
         }
-        const o = (horizontal ? line * w + q : q * w + line) * 4;
-        const kv = k[j + r];
-        s0 += p[o] * kv;
-        s1 += p[o + 1] * kv;
-        s2 += p[o + 2] * kv;
-        s3 += p[o + 3] * kv;
+      } else {
+        for (let j = -r; j <= r; j++) {
+          let q = i + j;
+          if (q < 0 || q >= len) {
+            if (edge === 'transparent') continue;
+            q = q < 0 ? 0 : len - 1;
+          }
+          const o = base + q * step;
+          const kv = k[j + r];
+          s0 += p[o] * kv;
+          s1 += p[o + 1] * kv;
+          s2 += p[o + 2] * kv;
+          s3 += p[o + 3] * kv;
+        }
       }
-      const d = (horizontal ? line * w + i : i * w + line) * 4;
+      const d = base + i * step;
       out[d] = s0;
       out[d + 1] = s1;
       out[d + 2] = s2;
@@ -95,27 +111,52 @@ function recursiveGaussian1D(p: Float32Array, w: number, h: number, sigma: numbe
   const len = horizontal ? w : h;
   const lines = horizontal ? h : w;
   const pad = Math.ceil(sigma * 3);
-  const buf = new Float32Array(len + 2 * pad);
-  const tmp = new Float32Array(len + 2 * pad);
-  for (let line = 0; line < lines; line++)
-    for (let c = 0; c < 4; c++) {
-      for (let i = -pad; i < len + pad; i++) {
-        let qi = i;
-        let v = 0;
-        if (qi < 0 || qi >= len) {
-          if (edge === 'clamp') qi = qi < 0 ? 0 : len - 1;
-          else qi = -1;
+  const n = len + 2 * pad;
+  const step = horizontal ? 4 : w * 4;
+  const lineStride = horizontal ? w * 4 : 4;
+  const buf = new Float32Array(n * 4);
+  const tmp = new Float32Array(n * 4);
+  const ib0 = 1 / b0;
+  for (let line = 0; line < lines; line++) {
+    const base = line * lineStride;
+    for (let i = -pad; i < len + pad; i++) {
+      let qi = i;
+      const d = (i + pad) * 4;
+      if (qi < 0 || qi >= len) {
+        if (edge === 'transparent') {
+          buf[d] = buf[d + 1] = buf[d + 2] = buf[d + 3] = 0;
+          continue;
         }
-        if (qi >= 0) v = p[(horizontal ? line * w + qi : qi * w + line) * 4 + c];
-        buf[i + pad] = v;
+        qi = qi < 0 ? 0 : len - 1;
       }
-      const n = buf.length;
-      tmp[0] = tmp[1] = tmp[2] = buf[0];
-      for (let i = 3; i < n; i++) tmp[i] = B * buf[i] + (b1 * tmp[i - 1] + b2 * tmp[i - 2] + b3 * tmp[i - 3]) / b0;
-      buf[n - 1] = buf[n - 2] = buf[n - 3] = tmp[n - 1];
-      for (let i = n - 4; i >= 0; i--) buf[i] = B * tmp[i] + (b1 * buf[i + 1] + b2 * buf[i + 2] + b3 * buf[i + 3]) / b0;
-      for (let i = 0; i < len; i++) out[(horizontal ? line * w + i : i * w + line) * 4 + c] = buf[i + pad];
+      const o = base + qi * step;
+      buf[d] = p[o];
+      buf[d + 1] = p[o + 1];
+      buf[d + 2] = p[o + 2];
+      buf[d + 3] = p[o + 3];
     }
+    for (let c = 0; c < 4; c++) {
+      tmp[c] = tmp[4 + c] = tmp[8 + c] = buf[c];
+      for (let i = 3; i < n; i++) {
+        const o = i * 4 + c;
+        tmp[o] = B * buf[o] + (b1 * tmp[o - 4] + b2 * tmp[o - 8] + b3 * tmp[o - 12]) * ib0;
+      }
+      const last = (n - 1) * 4 + c;
+      buf[last] = buf[last - 4] = buf[last - 8] = tmp[last];
+      for (let i = n - 4; i >= 0; i--) {
+        const o = i * 4 + c;
+        buf[o] = B * tmp[o] + (b1 * buf[o + 4] + b2 * buf[o + 8] + b3 * buf[o + 12]) * ib0;
+      }
+    }
+    for (let i = 0; i < len; i++) {
+      const o = base + i * step;
+      const d = (i + pad) * 4;
+      out[o] = buf[d];
+      out[o + 1] = buf[d + 1];
+      out[o + 2] = buf[d + 2];
+      out[o + 3] = buf[d + 3];
+    }
+  }
   return out;
 }
 

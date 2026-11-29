@@ -13,6 +13,8 @@ import { setServices, runCommand } from '../app/commands';
 import { importFiles, packageBytes, download } from '../app/ops/io';
 import { importFontFile, loadBuiltinFonts } from '../app/ops/fonts';
 import { mergedPixels } from '../app/ops/raster';
+import { renderScene } from '../engine/render/renderer';
+import { createCanvas, ctx2d } from '../engine/render/canvas';
 import type { EditorState } from '../app/types';
 import { tr } from '../app/i18n';
 
@@ -59,6 +61,17 @@ export function App() {
       engine,
       persistence,
       run: (id: string) => runCommand(engine, id),
+      /** benchmark hook: full-viewport render time in ms (same code path as the editor) */
+      renderTime: (w = 1280, h = 800) => {
+        const s = engine.active();
+        if (!s) return -1;
+        const c = createCanvas(w, h);
+        const g = ctx2d(c);
+        const t0 = performance.now();
+        renderScene(g, s.doc, s.res, { view: s.viewMatrix(), width: w, height: h, backgrounds: true });
+        g.getImageData(0, 0, 1, 1); // force GPU flush
+        return performance.now() - t0;
+      },
       sample: (x: number, y: number) => {
         const s = engine.active();
         return s ? Array.from(mergedPixels(s, { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 }).data) : null;
