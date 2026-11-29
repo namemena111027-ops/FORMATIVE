@@ -23,7 +23,7 @@
 | Playwright E2E（Chromium，正式建置） | 23／23 通過 | 核心驗收 A–G、§70 三個流程、IME、濾鏡預覽、復原、多分頁、損毀檔、惡意 SVG、16 種混合模式、轉外框、剪貼簿、指令搜尋、批次匯出、影像尺寸、離線 PWA |
 | Firefox／WebKit E2E | **未執行** | 設定已備（`E2E_ALL_BROWSERS=1`），尚未安裝瀏覽器執行 |
 | 部署後 Smoke Test | 對本機 preview 執行通過；**未對公開網址執行**（尚未部署） | |
-| GitHub Actions（功能分支） | run #1–#4 成功（之後每次 push 皆觸發） | deploy／smoke job 因非 `main` 而跳過 |
+| GitHub Actions（功能分支） | run #1–#6 全部成功（含程式碼最後 commit `04f8da6`） | deploy／smoke job 因非 `main` 而跳過 |
 | 效能基準 | 已量測，見 `performance.md` | 非通過／失敗門檻 |
 | 真實使用者測試 | **未進行** | 見 `user-testing-plan.md` |
 
