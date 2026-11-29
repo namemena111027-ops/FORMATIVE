@@ -88,7 +88,9 @@ test.describe('Feature verification', () => {
     });
     await page.reload();
     await context.setOffline(true);
-    await page.reload();
+    // a fresh navigation (not reload): Playwright's WebKit reports an internal
+    // error for reload() while offline, even when a service worker answers
+    await page.goto('./');
     await expect(page.getByTestId('home')).toBeVisible();
     await page.getByTestId('home-new').click();
     await page.getByTestId('create-document').click();

@@ -58,6 +58,9 @@ test.describe('Creative workflows (§70)', () => {
     await expect.poll(async () => nodesOfType(await doc(page), 'image').length).toBe(1);
     // crop the artboard (non-destructive) with the crop tool
     await tool(page, 'crop');
+    // at 50 % a 100-px crop is exactly 50 screen pixels, so whole-pixel mouse
+    // input (all browsers) can express it exactly
+    await engineEval(page, `(e) => e.setZoom(0.5)`);
     await dragWorld(page, 600, 800, 600, 700, 4); // drag bottom-right corner handle up 100
     await page.keyboard.press('Enter');
     let d = await doc(page);

@@ -235,20 +235,29 @@ export async function exportSvg(doc: FormativeDocument, src: SvgSources, opts: S
     return out;
   };
 
-  const common = (n: SceneNode): string => {
-    let a = matAttr(n.transform);
+  /** opacity + blend mode (+ isolation) of a node, as attributes on its outermost element */
+  const compositing = (n: SceneNode, isolate: boolean): string => {
+    let a = '';
     if (n.opacity < 1) a += ` opacity="${num(n.opacity, 4)}"`;
-    if (n.blendMode !== 'normal') a += ` style="mix-blend-mode:${n.blendMode}"`;
+    const style: string[] = [];
+    if (n.blendMode !== 'normal') style.push(`mix-blend-mode:${n.blendMode}`);
+    if (isolate) style.push('isolation:isolate');
+    if (style.length) a += ` style="${style.join(';')}"`;
     return a;
   };
 
-  const nodeEl = async (n: SceneNode): Promise<string> => {
+  /**
+   * `bare`: the node's own content, transform and masks only — no opacity,
+   * blend mode or effects. Used for the base of a clipping set, whose
+   * compositing is applied to the whole set (as the renderer does).
+   */
+  const nodeEl = async (n: SceneNode, bare = false): Promise<string> => {
     if (!n.visible) return '';
     if (n.type === 'adjustment') {
       report.add(`Adjustment layer “${n.name}” cannot be represented in SVG and was omitted (use PNG export for an exact result).`);
       return '';
     }
-    const fx = svgFilter(n.effects, n.name);
+    const fx = bare ? { attr: '', unsupported: [] as Effect[] } : svgFilter(n.effects, n.name);
     if (fx.unsupported.length) {
       const r = src.rasterizeNode ? await src.rasterizeNode(n.id) : null;
       if (r) {
@@ -278,12 +287,11 @@ export async function exportSvg(doc: FormativeDocument, src: SvgSources, opts: S
         break;
     }
     if (!inner) return '';
-    const iso = n.type === 'group' ? ' isolation="isolate"' : '';
     const nm = ` data-name="${esc(n.name)}"`;
     // masks/filters apply in the node's local space → nested inner groups
     let body = fx.attr ? `<g${fx.attr}>${inner}</g>` : inner;
     for (const a of maskAttrs(n).reverse()) body = `<g${a}>${body}</g>`;
-    return `<g${common(n)}${nm}${iso}>${body}</g>`;
+    return `<g${matAttr(n.transform)}${bare ? '' : compositing(n, n.type === 'group')}${nm}>${body}</g>`;
   };
 
   const childrenEl = async (g: GroupNode): Promise<string> => {
@@ -298,14 +306,24 @@ export async function exportSvg(doc: FormativeDocument, src: SvgSources, opts: S
         out.push(await nodeEl(n));
         continue;
       }
+      // Same model as the renderer: clipped layers composite onto the base made
+      // opaque, the result takes exactly the base's alpha, and the base's
+      // opacity, blend mode and effects apply to the whole set.
+      i = j - 1;
+      const base = await nodeEl(n, true);
+      if (!base) continue;
       const baseId = uid('b');
       const mid = uid('m');
-      const base = await nodeEl(n);
+      const oid = uid('o');
       defs.push(`<mask id="${mid}" mask-type="alpha" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><use href="#${baseId}"/></mask>`);
-      const cl = (await Promise.all(clipped.map(nodeEl))).join('');
-      out.push(`<g isolation="isolate"><g id="${baseId}">${base}</g><g mask="url(#${mid})">${cl}</g></g>`);
+      defs.push(`<filter id="${oid}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer></filter>`);
+      const cl = (await Promise.all(clipped.map((c) => nodeEl(c)))).join('');
+      const fx = svgFilter(n.effects, n.name);
+      if (fx.unsupported.length) report.add(`Effects on “${n.name}” (${fx.unsupported.map((e) => e.type).join(', ')}) are not supported in SVG and were dropped.`);
+      let set = `<g mask="url(#${mid})"><g filter="url(#${oid})"><g id="${baseId}">${base}</g></g>${cl}</g>`;
+      if (fx.attr) set = `<g${fx.attr}>${set}</g>`;
+      out.push(`<g${compositing(n, true)} data-name="${esc(n.name)} (clipping set)">${set}</g>`);
       report.add('Clipping masks are exported as SVG alpha masks.');
-      i = j - 1;
     }
     return out.join('');
   };

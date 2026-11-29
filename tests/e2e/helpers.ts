@@ -54,7 +54,9 @@ export async function toScreen(page: Page, x: number, y: number): Promise<{ x: n
     const f = (window as unknown as { __formative: { engine: { active(): { worldToScreen(p: { x: number; y: number }): { x: number; y: number } } } } }).__formative;
     return f.engine.active().worldToScreen({ x: wx, y: wy });
   }, [x, y]);
-  return { x: box.x + p.x, y: box.y + p.y };
+  // Whole CSS pixels: Firefox and WebKit deliver integer mouse coordinates
+  // (fractional ones are truncated), so tests must not rely on sub-pixel input.
+  return { x: Math.round(box.x + p.x), y: Math.round(box.y + p.y) };
 }
 
 export async function clickWorld(page: Page, x: number, y: number, opts: { modifiers?: Array<'Shift' | 'Alt' | 'Control' | 'Meta'> } = {}) {
