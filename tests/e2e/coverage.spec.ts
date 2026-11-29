@@ -172,6 +172,32 @@ test.describe('Distort / Perspective (RAS-18)', () => {
   });
 });
 
+test.describe('Mesh Warp (FLT-06)', () => {
+  test('dragging the centre grid point bends the layer; Enter applies; undo restores', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 300, 'Warp');
+    await command(page, 'layer.newPixel');
+    // a vertical black bar at x 140..160 on a transparent layer
+    await engineEval(page, `(e) => e.setTool('marqueeRect')`);
+    await dragWorld(page, 140, 0, 160, 300);
+    await page.evaluate(() => (window as unknown as { __formative: { engine: { setColors(c: unknown): void } } }).__formative.engine.setColors({ fill: { r: 0, g: 0, b: 0, a: 1 } }));
+    await command(page, 'edit.fillPixels');
+    await command(page, 'select.deselect');
+    await command(page, 'image.warp');
+    await page.getByTestId('opt-warp-grid').selectOption('2');
+    expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('warp');
+    await dragWorld(page, 150, 150, 210, 150, 6);
+    await page.keyboard.press('Enter');
+    // the bar bends right at mid-height and stays at the top and bottom edges
+    expect((await sample(page, 210, 150)).slice(0, 3)).toEqual([0, 0, 0]);
+    expect((await sample(page, 150, 150)).slice(0, 3)).toEqual([255, 255, 255]);
+    expect((await sample(page, 150, 2)).slice(0, 3)).toEqual([0, 0, 0]);
+    expect((await sample(page, 150, 297)).slice(0, 3)).toEqual([0, 0, 0]);
+    await page.keyboard.press('Control+z');
+    expect((await sample(page, 150, 150)).slice(0, 3)).toEqual([0, 0, 0]);
+  });
+});
+
 test.describe('Quick Selection (RAS-14, colour-based)', () => {
   test('painting grows the selection over similar colours only; Alt subtracts; one undo step per stroke', async ({ page }) => {
     await freshApp(page);

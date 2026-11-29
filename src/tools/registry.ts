@@ -11,6 +11,7 @@ import {
 import { cropTool, shapeBuilderTool, artboardTool } from './miscTools';
 import { distortTool } from './distortTool';
 import { quickSelectTool } from './quickSelectTool';
+import { warpTool } from './warpTool';
 
 /** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
 export const TOOLS: Tool[] = [
@@ -20,7 +21,7 @@ export const TOOLS: Tool[] = [
   rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
   shapeBuilderTool,
   marqueeRectTool, marqueeEllipseTool, lassoTool, polyLassoTool, magicWandTool, cropTool,
-  brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, liquifyTool, distortTool, quickSelectTool,
+  brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, liquifyTool, distortTool, quickSelectTool, warpTool,
   gradientTool, eyedropperTool, handTool, zoomTool,
 ];
 
@@ -44,7 +45,7 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
   { group: 'marquee', tools: ['marqueeRect', 'marqueeEllipse'] },
   { group: 'lasso', tools: ['lasso', 'polyLasso'] },
   { group: 'magicWand', tools: ['magicWand', 'quickSelect'] },
-  { group: 'crop', tools: ['crop', 'distort'] },
+  { group: 'crop', tools: ['crop', 'distort', 'warp'] },
   { group: 'brush', tools: ['brush'] },
   { group: 'eraser', tools: ['eraser'] },
   { group: 'retouch', tools: ['clone', 'heal'] },

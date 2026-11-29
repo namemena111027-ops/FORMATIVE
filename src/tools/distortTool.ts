@@ -48,7 +48,7 @@ function setup(ctx: ToolCtx): void {
 }
 
 /** Draw `img` triangle (s0,s1,s2) onto the screen triangle (d0,d1,d2) with an affine map. */
-function drawTriangle(g: CanvasRenderingContext2D, img: CanvasImageSource, s: Vec2[], d: Vec2[]): void {
+export function drawTriangle(g: CanvasRenderingContext2D, img: CanvasImageSource, s: Vec2[], d: Vec2[]): void {
   const [s0, s1, s2] = s, [d0, d1, d2] = d;
   const den = (s1.x - s0.x) * (s2.y - s0.y) - (s2.x - s0.x) * (s1.y - s0.y);
   if (Math.abs(den) < 1e-9) return;

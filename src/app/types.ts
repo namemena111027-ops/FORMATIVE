@@ -7,7 +7,7 @@ export type ToolId =
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
   | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
-  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect';
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp';
 
 export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
 
@@ -18,6 +18,7 @@ export interface ToolOptions {
   tone: BrushSettings & { range: 'shadows' | 'midtones' | 'highlights'; exposure: number; saturate: boolean };
   liquify: { size: number; pressure: number; mode: 'push' | 'restore' };
   distort: { mode: 'distort' | 'perspective' };
+  warp: { grid: 2 | 3 | 4 | 5 };
   shape: { cornerRadius: number; sides: number; starPoints: number; starInner: number; spiralTurns: number; spiralDecay: number; arcSweep: number; arcClosed: boolean };
   selection: { mode: SelectionOp; feather: number; antialias: boolean };
   wand: { tolerance: number; contiguous: boolean; sampleMerged: boolean };

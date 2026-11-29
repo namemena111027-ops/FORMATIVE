@@ -106,3 +106,45 @@ describe('distort / perspective (RAS-18)', () => {
     expect(() => distortRaster(e, id, [{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 10, y: 0 }, { x: 0, y: 10 }])).toThrow(/distortInvalidQuad/);
   });
 });
+
+import { meshWarpRaster, rasterWorldGrid } from '../../src/app/ops/distort';
+
+describe('mesh warp (FLT-06)', () => {
+  it('an unmoved grid keeps every pixel', () => {
+    const { e, s, id } = setup();
+    const before = s.res.rasters.get('r1')!.toBuffer().data.slice();
+    meshWarpRaster(e, id, rasterWorldGrid(s, id, 3, 3)!, 3, 3);
+    const n = s.doc.nodes[id] as RasterNode;
+    expect([n.width, n.height, n.transform[4], n.transform[5]]).toEqual([64, 64, 50, 40]);
+    expect(Array.from(s.res.rasters.get(n.rasterId)!.toBuffer().data)).toEqual(Array.from(before));
+  });
+
+  it('moving the centre point bends the image piecewise-linearly; edges stay put', () => {
+    const { e, s, id } = setup();
+    const g = rasterWorldGrid(s, id, 2, 2)!; // 3×3 points; centre is index 4 at world (82, 72)
+    expect(g[4]).toEqual({ x: 82, y: 72 });
+    g[4] = { x: 100, y: 72 }; // push the centre 18 px right
+    meshWarpRaster(e, id, g, 2, 2);
+    const n = s.doc.nodes[id] as RasterNode;
+    expect([n.transform[4], n.transform[5], n.width, n.height]).toEqual([50, 40, 64, 64]);
+    // the source centre (32, 32) — R = 128 — now sits at world x ≈ 100
+    expect(Math.abs(pixelAt(s, id, 100, 72)[0] - 128)).toBeLessThanOrEqual(8);
+    // halfway between the left edge (x 50) and the moved centre (x 100), the source x is 16 → R ≈ 64
+    expect(Math.abs(pixelAt(s, id, 75, 72)[0] - 64)).toBeLessThanOrEqual(8);
+    // corners do not move
+    expect(Math.abs(pixelAt(s, id, 50.5, 40.5)[0] - 0)).toBeLessThanOrEqual(4);
+    expect(Math.abs(pixelAt(s, id, 113.5, 103.5)[0] - 252)).toBeLessThanOrEqual(4);
+    s.undo();
+    expect((s.doc.nodes[id] as RasterNode).rasterId).toBe('r1');
+  });
+
+  it('the layer mask follows the mesh', () => {
+    const { e, s, id } = setup(true);
+    const g = rasterWorldGrid(s, id, 2, 2)!;
+    for (const k of [1, 4, 7]) g[k] = { x: g[k].x + 20, y: g[k].y }; // move the middle column right by 20
+    meshWarpRaster(e, id, g, 2, 2);
+    // mask edge (source x = 32, the middle column) is now at world x ≈ 102
+    expect(pixelAt(s, id, 98, 72, true)[0]).toBe(255);
+    expect(pixelAt(s, id, 106, 72, true)[0]).toBe(0);
+  });
+});

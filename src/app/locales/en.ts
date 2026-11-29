@@ -910,5 +910,10 @@ export const en: Record<string, string> = {
  "tool.quickSelect": "Quick Selection",
  "tooldesc.quickSelect": "Paint over an area and the selection grows to neighbouring pixels of similar colour (colour-based, not AI). Shift adds, Alt subtracts.",
  "quick.hint": "Paint to grow the selection · Alt subtracts",
- "history.quickSelect": "Quick Selection"
+ "history.quickSelect": "Quick Selection",
+ "tool.warp": "Mesh Warp",
+ "tooldesc.warp": "Drag grid points to bend a pixel layer; the preview matches the result. Enter applies, Esc resets.",
+ "cmd.image.warp": "Mesh Warp…",
+ "opt.warpGrid": "Grid",
+ "history.meshWarp": "Mesh Warp"
 };

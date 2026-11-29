@@ -135,3 +135,47 @@ export class DisplacementField {
     return { ...src, data: out };
   }
 }
+
+/**
+ * Mesh warp (FLT-06): the source rectangle is divided into cols × rows cells;
+ * `grid` gives the destination of every grid point ((rows+1)·(cols+1), row by
+ * row, in output pixel coordinates). Each cell is split into two triangles
+ * and mapped affinely (piecewise-linear warp); every output pixel is
+ * inverse-mapped and sampled bilinearly. Where folded cells overlap, the
+ * later cell wins.
+ */
+export function meshWarp(src: PixelBuffer, grid: Vec2[], cols: number, rows: number, outW: number, outH: number): PixelBuffer {
+  if (grid.length !== (cols + 1) * (rows + 1)) throw new Error('Mesh size mismatch');
+  const out = new Uint8ClampedArray(outW * outH * 4);
+  const px = [0, 0, 0, 0];
+  const S = (i: number, j: number): Vec2 => ({ x: (src.width * i) / cols, y: (src.height * j) / rows });
+  const D = (i: number, j: number): Vec2 => grid[j * (cols + 1) + i];
+  const tri = (s0: Vec2, s1: Vec2, s2: Vec2, d0: Vec2, d1: Vec2, d2: Vec2) => {
+    const den = (d1.y - d2.y) * (d0.x - d2.x) + (d2.x - d1.x) * (d0.y - d2.y);
+    if (Math.abs(den) < 1e-12) return;
+    const minX = Math.max(0, Math.floor(Math.min(d0.x, d1.x, d2.x))), maxX = Math.min(outW - 1, Math.ceil(Math.max(d0.x, d1.x, d2.x)));
+    const minY = Math.max(0, Math.floor(Math.min(d0.y, d1.y, d2.y))), maxY = Math.min(outH - 1, Math.ceil(Math.max(d0.y, d1.y, d2.y)));
+    const eps = -1e-7;
+    for (let y = minY; y <= maxY; y++)
+      for (let x = minX; x <= maxX; x++) {
+        const qx = x + 0.5, qy = y + 0.5;
+        const a = ((d1.y - d2.y) * (qx - d2.x) + (d2.x - d1.x) * (qy - d2.y)) / den;
+        const b = ((d2.y - d0.y) * (qx - d2.x) + (d0.x - d2.x) * (qy - d2.y)) / den;
+        const c = 1 - a - b;
+        if (a < eps || b < eps || c < eps) continue;
+        const sx = a * s0.x + b * s1.x + c * s2.x, sy = a * s0.y + b * s1.y + c * s2.y;
+        bilinearRGBA(src, sx - 0.5, sy - 0.5, px);
+        const o = (y * outW + x) * 4;
+        out[o] = px[0];
+        out[o + 1] = px[1];
+        out[o + 2] = px[2];
+        out[o + 3] = px[3];
+      }
+  };
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      tri(S(i, j), S(i + 1, j), S(i + 1, j + 1), D(i, j), D(i + 1, j), D(i + 1, j + 1));
+      tri(S(i, j), S(i + 1, j + 1), S(i, j + 1), D(i, j), D(i + 1, j + 1), D(i, j + 1));
+    }
+  return { width: outW, height: outH, channels: 4, data: out };
+}

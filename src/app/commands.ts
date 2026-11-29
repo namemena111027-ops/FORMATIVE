@@ -154,6 +154,7 @@ export const COMMANDS: Command[] = [
   { id: 'edit.palette', menu: 'edit', shortcut: 'Mod+K', sep: true, keywords: 'command search 指令 搜尋', run: (e) => e.store.set({ palette: true }) },
   // Image
   { id: 'image.distort', menu: 'image', keywords: 'distort perspective skew keystone warp transform 扭曲 透視 變形', enabled: writable, run: (e) => e.setTool('distort') },
+  { id: 'image.warp', menu: 'image', keywords: 'warp mesh bend 彎曲 網格 變形', enabled: writable, run: (e) => e.setTool('warp') },
   { id: 'image.imageSize', menu: 'image', shortcut: 'Mod+Alt+I', keywords: 'image size resample 影像尺寸 重新取樣', enabled: writable, run: (e) => dialog(e, { kind: 'image-size' }) },
   { id: 'image.canvasSize', menu: 'image', shortcut: 'Mod+Alt+C', keywords: 'canvas size 版面尺寸', enabled: writable, run: (e) => dialog(e, { kind: 'canvas-size' }) },
   {

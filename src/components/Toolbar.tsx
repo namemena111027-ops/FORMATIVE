@@ -285,6 +285,14 @@ export function OptionsBar() {
         </>
       );
       break;
+    case 'warp':
+      body = (
+        <>
+          <Select label={t('opt.warpGrid')} value={String(o.warp.grid)} onChange={(v) => set({ warp: { grid: Number(v) as 2 | 3 | 4 | 5 } })} options={['2', '3', '4', '5'].map((g) => ({ value: g, label: `${g} × ${g}` }))} testId="opt-warp-grid" />
+          <span className="muted">{t('distort.hint')}</span>
+        </>
+      );
+      break;
     case 'distort':
       body = (
         <>

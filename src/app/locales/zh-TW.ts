@@ -910,5 +910,10 @@ export const zhTW: Record<string, string> = {
  "tool.quickSelect": "快速選取",
  "tooldesc.quickSelect": "在區域上塗抹，選取範圍會延伸到顏色相近的相鄰像素（依顏色判斷，非 AI）。Shift 加入、Alt 減去。",
  "quick.hint": "塗抹以延伸選取・Alt 減去",
- "history.quickSelect": "快速選取"
+ "history.quickSelect": "快速選取",
+ "tool.warp": "網格彎曲",
+ "tooldesc.warp": "拖曳網格上的點彎曲像素圖層；預覽與套用結果一致。Enter 套用、Esc 還原。",
+ "cmd.image.warp": "網格彎曲…",
+ "opt.warpGrid": "網格",
+ "history.meshWarp": "網格彎曲"
 };

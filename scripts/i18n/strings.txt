@@ -909,3 +909,8 @@ tool.quickSelect|快速選取|Quick Selection
 tooldesc.quickSelect|在區域上塗抹，選取範圍會延伸到顏色相近的相鄰像素（依顏色判斷，非 AI）。Shift 加入、Alt 減去。|Paint over an area and the selection grows to neighbouring pixels of similar colour (colour-based, not AI). Shift adds, Alt subtracts.
 quick.hint|塗抹以延伸選取・Alt 減去|Paint to grow the selection · Alt subtracts
 history.quickSelect|快速選取|Quick Selection
+tool.warp|網格彎曲|Mesh Warp
+tooldesc.warp|拖曳網格上的點彎曲像素圖層；預覽與套用結果一致。Enter 套用、Esc 還原。|Drag grid points to bend a pixel layer; the preview matches the result. Enter applies, Esc resets.
+cmd.image.warp|網格彎曲…|Mesh Warp…
+opt.warpGrid|網格|Grid
+history.meshWarp|網格彎曲|Mesh Warp
