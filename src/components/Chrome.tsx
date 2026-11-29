@@ -88,17 +88,19 @@ export function MenuBar() {
   }, [open]);
   const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, COMMANDS.filter((c) => c.menu === m)])), []);
   return (
-    <div className="menubar" ref={ref} role="menubar">
+    <div className="menubar" ref={ref}>
       <div className="brand" title="FORMATIVE">
         <Icon name="formative" size={18} />
         <span>FORMATIVE</span>
       </div>
+      <div className="menus" role="menubar" aria-label={t('label.mainMenu')}>
       {MENUS.map((m) => (
-        <div key={m} className="menu">
+        <div key={m} className="menu" role="none">
           <button
             type="button"
+            role="menuitem"
             className={`menu-title${open === m ? ' open' : ''}`}
-            aria-haspopup="true"
+            aria-haspopup="menu"
             aria-expanded={open === m}
             data-testid={`menu-${m}`}
             onClick={() => setOpen(open === m ? null : m)}
@@ -113,6 +115,7 @@ export function MenuBar() {
           )}
         </div>
       ))}
+      </div>
       <div className="menubar-right">
         <select aria-label={t('label.workspace')} className="ws-select" value={workspace} onChange={(e) => engine.setWorkspace(e.target.value as Workspace)} data-testid="workspace-select">
           {(['essentials', 'vector', 'raster', 'hybrid', 'photo', 'typography', 'illustration'] as Workspace[]).map((w) => (
@@ -121,7 +124,7 @@ export function MenuBar() {
             </option>
           ))}
         </select>
-        <button type="button" className="icon-btn" aria-label={t('cmd.window.language')} title={t('cmd.window.language')} onClick={() => engine.store.set({ lang: lang === 'zh-TW' ? 'en' : 'zh-TW' })}>
+        <button type="button" className="icon-btn" aria-label={`${lang === 'zh-TW' ? '中' : 'EN'} — ${t('cmd.window.language')}`} title={t('cmd.window.language')} onClick={() => engine.store.set({ lang: lang === 'zh-TW' ? 'en' : 'zh-TW' })}>
           <span className="lang-chip">{lang === 'zh-TW' ? '中' : 'EN'}</span>
         </button>
         <button type="button" className="icon-btn" aria-label={t('cmd.view.theme')} title={t('cmd.view.theme')} onClick={() => engine.store.set({ theme: theme === 'light' ? 'dark' : 'light' })}>
@@ -139,30 +142,57 @@ export function DocTabs() {
   const active = useEditor((s) => s.activeId);
   useEditor((s) => s.rev);
   return (
-    <div className="doc-tabs" role="tablist">
-      {ids.map((id) => {
-        const s = engine.session(id);
-        if (!s) return null;
-        return (
-          <div key={id} role="tab" aria-selected={id === active} className={`doc-tab${id === active ? ' active' : ''}`} onClick={() => engine.activate(id)} data-testid="doc-tab">
-            <span className="doc-name">{s.doc.name}</span>
-            {s.dirty && <span className="dirty-dot" title={t('save.unsaved')}>●</span>}
-            {s.readOnly && <span className="ro" title={t('label.readOnly')}>🔒</span>}
-            <button
-              type="button"
-              className="tab-close"
-              aria-label={t('cmd.file.close')}
-              onClick={(e) => {
-                e.stopPropagation();
-                engine.activate(id);
-                runCommand(engine, 'file.close');
+    <div className="doc-tabs">
+      <div className="doc-tablist" role="tablist" aria-label={t('a11y.documents')}>
+        {ids.map((id) => {
+          const s = engine.session(id);
+          if (!s) return null;
+          const selected = id === active;
+          const close = () => {
+            engine.activate(id);
+            runCommand(engine, 'file.close');
+          };
+          // The tab itself is the only interactive element (a tab may not contain
+          // a button); the × is a pointer shortcut, keyboard users press Delete
+          // on the tab or use File › Close.
+          return (
+            <div
+              key={id}
+              role="tab"
+              tabIndex={selected ? 0 : -1}
+              aria-selected={selected}
+              aria-keyshortcuts="Delete"
+              className={`doc-tab${selected ? ' active' : ''}`}
+              onClick={() => engine.activate(id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Delete') close();
+                else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                  const i = ids.indexOf(id) + (e.key === 'ArrowRight' ? 1 : -1);
+                  const next = ids[(i + ids.length) % ids.length];
+                  engine.activate(next);
+                  requestAnimationFrame(() => (document.querySelector('.doc-tab.active') as HTMLElement | null)?.focus());
+                }
               }}
+              data-testid="doc-tab"
             >
-              <Icon name="close" size={12} />
-            </button>
-          </div>
-        );
-      })}
+              <span className="doc-name">{s.doc.name}</span>
+              {s.dirty && <span className="dirty-dot" title={t('save.unsaved')}>●<span className="sr-only">{t('save.unsaved')}</span></span>}
+              {s.readOnly && <span className="ro" title={t('label.readOnly')}>🔒<span className="sr-only">{t('label.readOnly')}</span></span>}
+              <span
+                className="tab-close"
+                aria-hidden="true"
+                title={t('cmd.file.close')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  close();
+                }}
+              >
+                <Icon name="close" size={12} />
+              </span>
+            </div>
+          );
+        })}
+      </div>
       <button type="button" className="doc-tab add" onClick={() => runCommand(engine, 'file.new')} aria-label={t('cmd.file.new')} title={t('cmd.file.new')}>
         <Icon name="plus" size={14} />
       </button>
@@ -314,7 +344,7 @@ export function CommandPalette() {
             data-testid="palette-input"
           />
         </div>
-        <div className="palette-list" role="listbox">
+        <div className="palette-list" role="listbox" aria-label={t('a11y.commandResults')}>
           {results.map((c, i) => {
             const en = isEnabled(engine, c);
             return (

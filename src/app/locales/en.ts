@@ -887,5 +887,12 @@ export const en: Record<string, string> = {
  "cmd.window.language": "Switch Language (中文/English)",
  "cmd.help.shortcuts": "Keyboard Shortcuts…",
  "cmd.help.about": "About FORMATIVE",
- "cmd.help.backup": "Download Backup of Document"
+ "cmd.help.backup": "Download Backup of Document",
+ "a11y.colorModel": "Colour model",
+ "a11y.paintType": "Paint type",
+ "a11y.effectAdjustment": "Adjustment type",
+ "a11y.alignTarget": "Align to",
+ "a11y.commandResults": "Command results",
+ "a11y.documents": "Open documents",
+ "label.mainMenu": "Main menu"
 };

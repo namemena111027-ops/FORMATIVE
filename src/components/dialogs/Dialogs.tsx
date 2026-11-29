@@ -50,7 +50,8 @@ function Modal({ title, children, footer, onClose, wide, testId }: { title: stri
             <Icon name="close" size={14} />
           </button>
         </header>
-        <div className="dialog-body">{children}</div>
+        {/* focusable so long content (e.g. the shortcut list) can be scrolled from the keyboard */}
+        <div className="dialog-body" tabIndex={0}>{children}</div>
         {footer && <footer className="dialog-foot">{footer}</footer>}
       </div>
     </div>

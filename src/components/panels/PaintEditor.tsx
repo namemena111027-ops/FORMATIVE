@@ -22,6 +22,7 @@ export function PaintEditor({ paint, onChange, bounds }: { paint: Paint; onChang
   return (
     <div className="paint-editor">
       <Select<Paint['type']>
+        ariaLabel={t('a11y.paintType')}
         value={paint.type === 'pattern' ? 'solid' : paint.type}
         onChange={toType}
         options={(['none', 'solid', 'linear', 'radial'] as const).map((v) => ({ value: v, label: t(`paint.${v}`) }))}

@@ -86,7 +86,7 @@ export function ColorPicker({ value, onChange, onCommit }: { value: RGBA; onChan
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
           />
         </label>
-        <Select value={mode} onChange={setMode} options={[{ value: 'rgb', label: 'RGB' }, { value: 'hsl', label: 'HSL' }, { value: 'hsv', label: 'HSV' }]} />
+        <Select ariaLabel={t('a11y.colorModel')} value={mode} onChange={setMode} options={[{ value: 'rgb', label: 'RGB' }, { value: 'hsl', label: 'HSL' }, { value: 'hsv', label: 'HSV' }]} />
         {eyeDropper && (
           <button
             type="button"

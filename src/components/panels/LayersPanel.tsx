@@ -132,7 +132,7 @@ export function LayersPanel() {
           <IconButton icon="lock" small label={t('label.lockAlpha')} active={primary.lockAlpha} onClick={() => engine.guard(() => s.execute('history.lockAlpha', (d) => ({ ...d, nodes: { ...d.nodes, [primary.id]: { ...primary, lockAlpha: !primary.lockAlpha, rev: primary.rev + 1 } } })))} />
         )}
       </div>
-      <div className="layer-list" role="tree" aria-label={t('panel.layers')} onPointerUp={drop}>
+      <div className="layer-list" role={rows.length ? 'tree' : undefined} aria-label={t('panel.layers')} onPointerUp={drop}>
         {rows.map(({ n, depth }) => (
           <div
             key={n.id}

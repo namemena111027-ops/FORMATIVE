@@ -886,3 +886,10 @@ cmd.window.language|切換語言（中文／English）|Switch Language (中文/E
 cmd.help.shortcuts|鍵盤快捷鍵…|Keyboard Shortcuts…
 cmd.help.about|關於 FORMATIVE|About FORMATIVE
 cmd.help.backup|下載目前文件備份|Download Backup of Document
+a11y.colorModel|色彩模型|Colour model
+a11y.paintType|填色類型|Paint type
+a11y.effectAdjustment|調整類型|Adjustment type
+a11y.alignTarget|對齊對象|Align to
+a11y.commandResults|指令搜尋結果|Command results
+a11y.documents|開啟的文件|Open documents
+label.mainMenu|主選單|Main menu

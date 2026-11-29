@@ -887,5 +887,12 @@ export const zhTW: Record<string, string> = {
  "cmd.window.language": "切換語言（中文／English）",
  "cmd.help.shortcuts": "鍵盤快捷鍵…",
  "cmd.help.about": "關於 FORMATIVE",
- "cmd.help.backup": "下載目前文件備份"
+ "cmd.help.backup": "下載目前文件備份",
+ "a11y.colorModel": "色彩模型",
+ "a11y.paintType": "填色類型",
+ "a11y.effectAdjustment": "調整類型",
+ "a11y.alignTarget": "對齊對象",
+ "a11y.commandResults": "指令搜尋結果",
+ "a11y.documents": "開啟的文件",
+ "label.mainMenu": "主選單"
 };

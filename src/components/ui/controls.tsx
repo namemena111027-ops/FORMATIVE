@@ -119,11 +119,12 @@ export function Slider(props: { label?: string; value: number; min: number; max:
   );
 }
 
-export function Select<T extends string>(props: { label?: string; value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void; title?: string; testId?: string }) {
+/** Every select needs an accessible name: a visible `label`, or `ariaLabel` / `title` when space is tight. */
+export function Select<T extends string>(props: { label?: string; ariaLabel?: string; value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void; title?: string; testId?: string }) {
   return (
     <label className="field select" title={props.title}>
       {props.label && <span className="field-label">{props.label}</span>}
-      <select data-testid={props.testId} value={props.value} onChange={(e) => props.onChange(e.target.value as T)}>
+      <select data-testid={props.testId} aria-label={props.label ? undefined : (props.ariaLabel ?? props.title)} value={props.value} onChange={(e) => props.onChange(e.target.value as T)}>
         {props.options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

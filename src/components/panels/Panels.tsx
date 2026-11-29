@@ -423,7 +423,7 @@ export function EffectsPanel() {
   return (
     <div data-testid="effects-panel">
       <Row>
-        <Select value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
+        <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
       </Row>
       {n.effects.map((e) => (
         <div key={e.id} className="effect-item" data-testid="effect-item">
@@ -467,7 +467,7 @@ export function EffectsPanel() {
           )}
           {e.type === 'adjustment' && (
             <>
-              <Select value={e.adjustment.kind} onChange={(k) => import('../../core/document/factory').then((m) => U(e, { adjustment: m.defaultAdjustment(k) } as Partial<Effect>))} options={(['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'] as const).map((k) => ({ value: k, label: t(`adjkind.${k}`) }))} />
+              <Select ariaLabel={t('a11y.effectAdjustment')} value={e.adjustment.kind} onChange={(k) => import('../../core/document/factory').then((m) => U(e, { adjustment: m.defaultAdjustment(k) } as Partial<Effect>))} options={(['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'] as const).map((k) => ({ value: k, label: t(`adjkind.${k}`) }))} />
               <AdjustmentControls value={e.adjustment} onChange={(a) => U(e, { adjustment: a } as Partial<Effect>)} />
             </>
           )}
@@ -526,7 +526,7 @@ export function AlignPanel() {
         <IconButton icon="distV" small label={t('align.distV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'center'))} />
         <IconButton icon="distH" small label={t('align.spaceH')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'x', 'spacing'))} />
         <IconButton icon="distV" small label={t('align.spaceV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'spacing'))} />
-        <Select value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'artboard', label: t('align.toArtboard') }]} />
+        <Select ariaLabel={t('a11y.alignTarget')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'artboard', label: t('align.toArtboard') }]} />
       </Row>
       <div className="sub-title">{t('panel.pathfinder')}</div>
       <Row>

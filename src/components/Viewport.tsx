@@ -477,6 +477,13 @@ export function Viewport() {
   const onPointerDown = (e: React.PointerEvent) => {
     const s = engine.active();
     if (!s) return;
+    // palm rejection (§59.4): while a pen is in use, touch contacts are ignored
+    // entirely — they must neither draw nor count as a second finger, which
+    // would start a pinch and cancel the pen stroke
+    if (e.pointerType === 'touch' && penActive.current) {
+      rejected.current.add(e.pointerId);
+      return;
+    }
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     engine.store.set({ contextMenu: null });
@@ -493,8 +500,6 @@ export function Viewport() {
       return;
     }
     if (e.button === 2) return;
-    // palm rejection: while a pen is active, ignore touch contacts (§59.4)
-    if (e.pointerType === 'touch' && penActive.current) return;
     if (e.pointerType === 'pen') penActive.current = true;
     const p = toPointer(e);
     if (engine.state.activeTextNode && engine.state.tool !== 'type' && engine.state.tool !== 'typePath') endTextEdit(engine);
@@ -502,10 +507,11 @@ export function Viewport() {
     requestRender();
   };
   const penActive = useRef(false);
+  const rejected = useRef(new Set<number>());
 
   const onPointerMove = (e: React.PointerEvent) => {
     const s = engine.active();
-    if (!s) return;
+    if (!s || rejected.current.has(e.pointerId)) return;
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch.current && pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
@@ -537,6 +543,7 @@ export function Viewport() {
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    if (rejected.current.delete(e.pointerId)) return;
     pointers.current.delete(e.pointerId);
     if (e.pointerType === 'pen') setTimeout(() => (penActive.current = false), 500);
     if (pinch.current) {
@@ -553,6 +560,7 @@ export function Viewport() {
   };
 
   const onPointerCancel = (e: React.PointerEvent) => {
+    if (rejected.current.delete(e.pointerId)) return;
     pointers.current.delete(e.pointerId);
     pinch.current = null;
     panDrag.current = null;
