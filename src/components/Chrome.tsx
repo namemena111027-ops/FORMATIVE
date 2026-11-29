@@ -339,7 +339,11 @@ export function CommandPalette() {
               if (e.key === 'Escape') close();
               if (e.key === 'ArrowDown') setIdx((i) => Math.min(results.length - 1, i + 1));
               if (e.key === 'ArrowUp') setIdx((i) => Math.max(0, i - 1));
-              if (e.key === 'Enter' && results[idx]) exec(results[idx]);
+              if (e.key === 'Enter' && results[idx]) {
+                // the palette closes and focus moves: without this the same key press would activate the newly focused control
+                e.preventDefault();
+                exec(results[idx]);
+              }
             }}
             data-testid="palette-input"
           />
@@ -393,7 +397,7 @@ export function ContextMenu() {
           if (!c) return null;
           const en = isEnabled(engine, c);
           return (
-            <button key={id} type="button" role="menuitem" className="menu-item" disabled={en !== true} onClick={() => { close(); runCommand(engine, id); }}>
+            <button key={id} type="button" role="menuitem" className="menu-item" disabled={en !== true} onClick={() => { close(); runCommand(engine, id); }} data-testid={`ctx-${id}`}>
               <span className="check-mark" />
               <span className="menu-label">{t(`cmd.${id}`)}</span>
               {c.shortcut && <kbd>{displayShortcut(c.shortcut)}</kbd>}

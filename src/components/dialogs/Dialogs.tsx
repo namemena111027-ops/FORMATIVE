@@ -442,7 +442,7 @@ export function Dialogs() {
         <Modal title={t(d.title)} onClose={close} footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={() => { close(); d.onSubmit(val); }} data-testid="prompt-ok">{t('action.ok')}</button></>}>
           <label className="field">
             <span className="field-label">{t(d.label)}</span>
-            <input value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { close(); d.onSubmit(val); } }} data-testid="prompt-input" />
+            <input value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); close(); d.onSubmit(val); } }} data-testid="prompt-input" />
           </label>
         </Modal>
       );

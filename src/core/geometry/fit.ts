@@ -185,6 +185,20 @@ export function fitPolylineToSubPath(points: Vec2[], closed: boolean, maxError: 
   }
   if (pts.length < 2) return { closed: false, points: pts.map((p) => corner(p.x, p.y)) };
   let corners = findCorners(pts, closed, cornerAngleDeg);
+  // A polygon edge much longer than its neighbours is a straight edge of the
+  // original shape (flattening subdivides curves into short pieces). Keep it as
+  // an exact line by anchoring both ends; fitting across it would bulge.
+  const n = pts.length;
+  const segLen = (i: number) => Math.hypot(pts[(i + 1) % n].x - pts[i].x, pts[(i + 1) % n].y - pts[i].y);
+  const extra: number[] = [];
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const L = segLen(i);
+    const prev = closed || i > 0 ? segLen((i - 1 + n) % n) : 0;
+    const next = closed || i + 1 < n - 1 ? segLen((i + 1) % n) : 0;
+    if (L > Math.max(1, 20 * maxError) && L > 3 * prev && L > 3 * next) extra.push(i, (i + 1) % n);
+  }
+  if (extra.length) corners = [...new Set([...corners, ...extra.filter((i) => closed || (i > 0 && i < n - 1))])].sort((a, b) => a - b);
   let ring = pts;
   if (closed) {
     if (corners.length === 0) {
@@ -213,9 +227,21 @@ export function fitPolylineToSubPath(points: Vec2[], closed: boolean, maxError: 
       const a = run[0];
       const b = run[run.length - 1];
       cubics.push({ p0: a, p1: { ...a }, p2: { ...b }, p3: b });
-    } else cubics.push(...fitCubics(run, maxError));
+    } else cubics.push(...fitCubics(densify(run, Math.max(0.5, 20 * maxError)), maxError));
   }
   return cubicsToSubPath(cubics, closed);
+}
+
+/** Insert points so no segment is longer than `maxSeg`: the fitter measures its error at the data points only. */
+function densify(run: Vec2[], maxSeg: number): Vec2[] {
+  const out: Vec2[] = [run[0]];
+  for (let i = 1; i < run.length; i++) {
+    const a = run[i - 1], b = run[i];
+    const k = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / maxSeg);
+    for (let j = 1; j < k; j++) out.push({ x: a.x + ((b.x - a.x) * j) / k, y: a.y + ((b.y - a.y) * j) / k });
+    out.push(b);
+  }
+  return out;
 }
 
 function isStraight(run: Vec2[], tol: number): boolean {

@@ -1,0 +1,318 @@
+import { test, expect } from '@playwright/test';
+import opentype from 'opentype.js';
+import { freshApp, newDocument, tool, command, clickWorld, dragWorld, doc, nodesOfType, sample, engineEval, toScreen } from './helpers';
+
+/**
+ * End-to-end coverage for features that were integrated but not yet tested:
+ * curvature tool, Shape Builder, rasterize, font import + embedding, storage
+ * quota failure, project management, .formative export/open, nested tools,
+ * workspaces, rulers/guides/rotation, context menus and the phone layout.
+ */
+
+/** The font-building part of opentype.js (the app's own type declarations only cover parsing). */
+interface OtPath { moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; close(): void }
+interface OtBuilder {
+  Path: new () => OtPath;
+  Glyph: new (o: { name: string; unicode: number; advanceWidth: number; path: OtPath }) => unknown;
+  Font: new (o: { familyName: string; styleName: string; unitsPerEm: number; ascender: number; descender: number; glyphs: unknown[] }) => { toArrayBuffer(): ArrayBuffer };
+}
+const ot = opentype as unknown as OtBuilder;
+
+/** A real OpenType font built in the test: 'A' is a solid 600×700 square. */
+function squareFont(): Buffer {
+  const notdef = new ot.Glyph({ name: '.notdef', unicode: 0, advanceWidth: 650, path: new ot.Path() });
+  const p = new ot.Path();
+  p.moveTo(50, 0);
+  p.lineTo(650, 0);
+  p.lineTo(650, 700);
+  p.lineTo(50, 700);
+  p.close();
+  const a = new ot.Glyph({ name: 'A', unicode: 65, advanceWidth: 700, path: p });
+  const space = new ot.Glyph({ name: 'space', unicode: 32, advanceWidth: 300, path: new ot.Path() });
+  const font = new ot.Font({ familyName: 'FormativeTestSquare', styleName: 'Regular', unitsPerEm: 1000, ascender: 800, descender: -200, glyphs: [notdef, a, space] });
+  return Buffer.from(font.toArrayBuffer());
+}
+
+test.describe('Vector tools', () => {
+  test('curvature tool: clicks become a smooth path through the clicked points', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Curvature');
+    await page.getByTestId('tool-pen').click({ button: 'right' });
+    await page.getByTestId('tool-curvature').click();
+    for (const [x, y] of [[50, 200], [150, 80], [250, 200], [350, 80]]) await clickWorld(page, x, y);
+    await page.keyboard.press('Escape');
+    const p = nodesOfType(await doc(page), 'path')[0];
+    expect(p).toBeTruthy();
+    const pts = p.geometry!.subpaths[0].points;
+    expect(pts.map((q) => [Math.round(q.x), Math.round(q.y)])).toEqual([[50, 200], [150, 80], [250, 200], [350, 80]]);
+    // interior anchors are smooth: handles on opposite sides, collinear with the anchor
+    for (const q of pts.slice(1, -1)) {
+      const cross = (q.inX - q.x) * (q.outY - q.y) - (q.inY - q.y) * (q.outX - q.x);
+      expect(Math.abs(cross)).toBeLessThan(1e-3 * Math.hypot(q.inX - q.x, q.inY - q.y) * Math.hypot(q.outX - q.x, q.outY - q.y) + 1e-6);
+      expect(Math.hypot(q.outX - q.x, q.outY - q.y)).toBeGreaterThan(5);
+    }
+  });
+
+  test('Shape Builder: drag across regions merges them; Alt-click deletes a region', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Builder');
+    await tool(page, 'rect');
+    await dragWorld(page, 50, 50, 200, 200);
+    await dragWorld(page, 150, 100, 300, 250);
+    await page.keyboard.press('Control+a');
+    await tool(page, 'shapeBuilder');
+    // three regions: A-only, overlap, B-only. Drag from A-only to the overlap → merged
+    await dragWorld(page, 80, 80, 175, 150, 10);
+    let paths = nodesOfType(await doc(page), 'path');
+    // merged (A-only ∪ overlap) + B-only
+    expect(paths).toHaveLength(2);
+    // Alt-click the B-only region removes it
+    await page.keyboard.press('Control+a');
+    await tool(page, 'shapeBuilder');
+    await clickWorld(page, 270, 230, { modifiers: ['Alt'] });
+    paths = nodesOfType(await doc(page), 'path');
+    expect(paths).toHaveLength(1);
+    expect((await sample(page, 270, 230)).slice(0, 3)).toEqual([255, 255, 255]);
+    expect((await sample(page, 80, 80))[3]).toBe(255);
+  });
+});
+
+test.describe('Raster and type', () => {
+  test('rasterize turns a text object into a pixel layer that looks the same', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 120, 'Rasterize');
+    await tool(page, 'type');
+    await clickWorld(page, 20, 80);
+    await page.keyboard.type('Pixel');
+    await page.keyboard.press('Escape');
+    const before = await Promise.all([[30, 70], [60, 65], [90, 75], [140, 70]].map(([x, y]) => sample(page, x, y)));
+    const t = nodesOfType(await doc(page), 'text')[0];
+    await engineEval(page, `(e) => e.select(['${t.id}'])`);
+    await command(page, 'layer.rasterize');
+    const d = await doc(page);
+    expect(nodesOfType(d, 'text')).toHaveLength(0);
+    expect(nodesOfType(d, 'raster')).toHaveLength(1);
+    const after = await Promise.all([[30, 70], [60, 65], [90, 75], [140, 70]].map(([x, y]) => sample(page, x, y)));
+    for (let i = 0; i < before.length; i++) for (let c = 0; c < 3; c++) expect(Math.abs(after[i][c] - before[i][c])).toBeLessThanOrEqual(2);
+  });
+
+  test('importing a font embeds it in the document; text uses it before and after save/reload', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 150, 'Fonts');
+    await page.getByTestId('file-font').setInputFiles({ name: 'FormativeTestSquare.otf', mimeType: 'font/otf', buffer: squareFont() });
+    await expect.poll(async () => Object.values((await engineEval<{ assets: Record<string, { kind: string; fontFamily?: string }> }>(page, `(e) => e.active().doc`)).assets).some((a) => a.kind === 'font' && a.fontFamily === 'FormativeTestSquare')).toBe(true);
+    await tool(page, 'type');
+    await clickWorld(page, 20, 110);
+    await page.keyboard.type('A');
+    await page.keyboard.press('Escape');
+    const t = nodesOfType(await doc(page), 'text')[0];
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${t.id}']; s.execute('font', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, runs: n.runs.map((r) => ({ ...r, style: { ...r.style, fontFamily: 'FormativeTestSquare', fontSize: 100, color: { r: 0, g: 0, b: 0, a: 1 } } })) } } })); }`);
+    await page.waitForTimeout(200);
+    // The test font's 'A' is a solid 60×70 px square at this size; a fallback
+    // font's 'A' covers far less of its box. Count fully black samples.
+    const blackSamples = () => page.evaluate(() => {
+      const f = (window as unknown as { __formative: { sample(x: number, y: number): number[] } }).__formative;
+      let n = 0;
+      for (let y = 0; y < 150; y += 2) for (let x = 0; x < 300; x += 2) if (f.sample(x, y)[0] < 10) n++;
+      return n;
+    });
+    if (process.env.EXT_DEBUG_DIR) {
+      await page.screenshot({ path: `${process.env.EXT_DEBUG_DIR}/font.png` });
+      console.log(JSON.stringify(await engineEval(page, `(e) => e.active().doc.nodes['${t.id}'].runs`)), JSON.stringify(await page.evaluate(() => [...document.fonts].map((f) => `${f.family} ${f.status}`))));
+    }
+    const before = await blackSamples();
+    // ≈ (60/2) × (70/2) = 1050 samples for the square glyph
+    expect(before).toBeGreaterThan(900);
+    expect(before).toBeLessThan(1200);
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    await page.waitForTimeout(300);
+    const d = await engineEval<{ assets: Record<string, { kind: string; fontFamily?: string }> }>(page, `(e) => e.active().doc`);
+    expect(Object.values(d.assets).filter((a) => a.kind === 'font').map((a) => a.fontFamily)).toEqual(['FormativeTestSquare']);
+    await expect.poll(blackSamples).toBe(before);
+  });
+});
+
+test.describe('Storage and projects', () => {
+  test('a full disk (QuotaExceededError) is reported, offers a download and keeps the previous version', async ({ page }) => {
+    await page.addInitScript(() => {
+      const orig = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<typeof orig>) {
+        if ((window as unknown as { __failQuota?: boolean }).__failQuota) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        return orig.apply(this, args);
+      };
+    });
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Quota');
+    await tool(page, 'rect');
+    await dragWorld(page, 20, 20, 100, 100);
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    // a second change that cannot be stored
+    await dragWorld(page, 150, 50, 250, 150);
+    await page.evaluate(() => ((window as unknown as { __failQuota?: boolean }).__failQuota = true));
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('[data-testid^="toast-"]').filter({ hasText: /storage|儲存空間|quota|空間/i }).first()).toBeVisible();
+    await expect(page.getByTestId('save-state')).not.toHaveText(/^(Saved|已保存)$/);
+    // the offered download contains the current (unsaved) work
+    const dl = page.waitForEvent('download');
+    await page.locator('[data-testid^="toast-"] button').filter({ hasText: /download|下載/i }).first().click();
+    const file = await dl;
+    expect(file.suggestedFilename()).toMatch(/\.formative$/);
+    // the previously saved version is intact
+    await page.evaluate(() => ((window as unknown as { __failQuota?: boolean }).__failQuota = false));
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(1);
+  });
+
+  test('project list: rename, duplicate, download, delete', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 200, 200, 'Original');
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    const card = () => page.getByTestId('project-card');
+    await expect(card()).toHaveCount(1);
+    await card().first().getByRole('button', { name: /Rename|重新命名/ }).click();
+    const input = page.locator('.dialog input[type="text"], .dialog input:not([type])').first();
+    await input.fill('Renamed');
+    await input.press('Enter');
+    await expect(card().first()).toContainText('Renamed');
+    await card().first().getByRole('button', { name: /Duplicate|複製/ }).click();
+    await expect(card()).toHaveCount(2);
+    const dl = page.waitForEvent('download');
+    await card().first().getByRole('button', { name: /Download|下載/ }).click();
+    expect((await dl).suggestedFilename()).toMatch(/\.formative$/);
+    await card().first().getByRole('button', { name: /Delete|刪除/ }).click();
+    await page.locator('.dialog button.danger, .dialog .btn.danger').first().click();
+    await expect(card()).toHaveCount(1);
+  });
+
+  test('export as .formative and open the file again gives the same document', async ({ page }) => {
+    await freshApp(page);
+    await page.getByTestId('home-template-logo').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    const before = await doc(page);
+    await page.keyboard.press('Control+Shift+e');
+    await page.getByTestId('export-format').selectOption('formative');
+    const dl = page.waitForEvent('download');
+    await page.getByTestId('do-export').click();
+    const file = await dl;
+    expect(file.suggestedFilename()).toMatch(/\.formative$/);
+    const bytes = Buffer.concat(await (await file.createReadStream())!.toArray());
+    await page.getByTestId('file-open').setInputFiles({ name: 'logo.formative', mimeType: 'application/octet-stream', buffer: bytes });
+    await expect(page.getByTestId('doc-tab')).toHaveCount(2);
+    const after = await doc(page);
+    expect(Object.keys(after.nodes).length).toBe(Object.keys(before.nodes).length);
+    for (const [id, n] of Object.entries(before.nodes)) expect(after.nodes[id]).toEqual(n);
+  });
+});
+
+test.describe('Workspace chrome', () => {
+  test('nested tools open from the toolbar (right-click) and tooltips show name, shortcut and description', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 200, 200, 'Tools');
+    await page.getByTestId('tool-rect').click({ button: 'right' });
+    await expect(page.locator('.tool-flyout [role="menuitem"]')).toHaveCount(8);
+    await page.getByTestId('tool-star').click();
+    expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('star');
+    await expect(page.getByTestId('tool-star')).toHaveAttribute('title', /\n/);
+    // keyboard shortcut selects the brush
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('b');
+    expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('brush');
+  });
+
+  test('workspaces change the visible tools/panels but never the document', async ({ page }) => {
+    await freshApp(page);
+    await page.getByTestId('home-template-hybrid').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    const before = await doc(page);
+    const toolsIn = async (w: string) => {
+      await page.getByTestId('workspace-select').selectOption(w);
+      return page.locator('[data-testid="toolbar"] .tool').count();
+    };
+    const vector = await toolsIn('vector');
+    const photo = await toolsIn('photo');
+    expect(vector).toBeGreaterThan(0);
+    expect(photo).toBeGreaterThan(0);
+    expect(vector).not.toBe(photo);
+    await toolsIn('essentials');
+    expect(await doc(page)).toEqual(before);
+  });
+
+  test('rulers create guides by dragging; Alt+wheel rotates the view; guides are saved', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Rulers');
+    const ruler = page.locator('.ruler-x');
+    const rb = (await ruler.boundingBox())!;
+    const target = await toScreen(page, 200, 120);
+    await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 5 });
+    await page.mouse.up();
+    const guides = await engineEval<Array<{ axis: string; position: number }>>(page, `(e) => e.active().doc.guides`);
+    expect(guides).toHaveLength(1);
+    expect(guides[0].axis).toBe('y');
+    expect(Math.abs(guides[0].position - 120)).toBeLessThan(1.5);
+    const vp = page.getByTestId('viewport');
+    const vb = (await vp.boundingBox())!;
+    await page.mouse.move(vb.x + vb.width / 2, vb.y + vb.height / 2);
+    await page.keyboard.down('Alt');
+    await page.mouse.wheel(0, 200);
+    await page.keyboard.up('Alt');
+    expect(Math.abs(await engineEval<number>(page, `(e) => e.active().viewport.rotation`))).toBeGreaterThan(0.1);
+  });
+
+  test('context menu offers commands for the object type under the cursor', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Context');
+    await tool(page, 'type');
+    await clickWorld(page, 40, 100);
+    await page.keyboard.type('Menu');
+    await page.keyboard.press('Escape');
+    await tool(page, 'select');
+    const p = await toScreen(page, 60, 90);
+    await page.mouse.click(p.x, p.y);
+    await page.mouse.click(p.x, p.y, { button: 'right' });
+    const menu = page.getByTestId('context-menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByTestId('ctx-type.outlines')).toBeVisible();
+    await expect(menu.getByTestId('ctx-layer.rasterize')).toBeVisible();
+    await page.keyboard.press('Escape');
+    // empty canvas: a different set
+    const q = await toScreen(page, 350, 250);
+    await page.mouse.click(q.x, q.y);
+    await page.mouse.click(q.x, q.y, { button: 'right' });
+    await expect(page.getByTestId('context-menu').getByTestId('ctx-layer.newPixel')).toBeVisible();
+    await expect(page.getByTestId('context-menu').getByTestId('ctx-type.outlines')).toHaveCount(0);
+  });
+});
+
+test.describe('Phone layout', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('no horizontal overflow; projects, new document, canvas and drawing work', async ({ page, browserName }) => {
+    test.skip(browserName === 'firefox', 'Firefox does not support isMobile emulation');
+    await freshApp(page);
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await newDocument(page, 300, 300, 'Phone');
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await expect(page.getByTestId('viewport')).toBeVisible();
+    const vb = (await page.getByTestId('viewport').boundingBox())!;
+    expect(vb.width).toBeGreaterThan(200);
+    expect(vb.height).toBeGreaterThan(200);
+    await tool(page, 'rect');
+    const a = await toScreen(page, 60, 60), b = await toScreen(page, 200, 200);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await page.mouse.up();
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(1);
+  });
+});
