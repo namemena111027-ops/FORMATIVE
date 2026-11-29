@@ -60,6 +60,39 @@ jobs:
         with:
           path: dist/
 
+  cross-browser:
+    name: E2E · ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build (production, base /FORMATIVE/)
+        run: npm run build
+      - name: Install ${{ matrix.browser }} for Playwright
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: End-to-end tests (${{ matrix.browser }}, production build)
+        env:
+          E2E_ALL_BROWSERS: '1'
+        run: npx playwright test --project=${{ matrix.browser }} --trace off
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ matrix.browser }}-${{ github.sha }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 30
+
   deploy:
     name: Deploy to GitHub Pages
     needs: verify
