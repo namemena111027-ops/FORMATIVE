@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "raster": 1,
+    "adjustment": 1
+  },
+  "anchors": 0,
+  "text": [],
+  "masks": 1,
+  "effects": 0,
+  "blend": [
+    "multiply"
+  ]
+}

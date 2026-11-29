@@ -68,6 +68,18 @@ describe('SVG export', () => {
     expect(r.svg).toContain('mask-type="alpha"');
   });
 
+  it('hidden layers are not exported and the canvas size follows the region', async () => {
+    let doc = createDocument({ width: 100, height: 100 });
+    const a = createShape({ kind: 'rect', x: 0, y: 0, width: 10, height: 10, radius: 0 }, { name: 'visible-one' });
+    const b = createShape({ kind: 'rect', x: 20, y: 0, width: 10, height: 10, radius: 0 }, { name: 'hidden-one' });
+    doc = insertNode(insertNode(doc, a), b);
+    doc = updateNode(doc, b.id, { visible: false });
+    const r = await exportSvg(doc, sources(), { region: { x: 0, y: 0, width: 120, height: 80 }, backgrounds: false, adjustments: 'omit' });
+    expect(r.svg).toContain('visible-one');
+    expect(r.svg).not.toContain('hidden-one');
+    expect(r.svg).toContain('width="120" height="80"');
+  });
+
   it('export → import round-trip keeps editable paths', async () => {
     let doc = createDocument({ width: 100, height: 100 });
     const rect = createShape({ kind: 'rect', x: 10, y: 20, width: 30, height: 40, radius: 0 });

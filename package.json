@@ -21,7 +21,8 @@
     "test:e2e": "playwright test --trace off",
     "bench": "vitest run --config vitest.perf.config.ts",
     "ci": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "bench:browser": "playwright test --config playwright.perf.config.ts"
+    "bench:browser": "playwright test --config playwright.perf.config.ts",
+    "test:mutation": "node scripts/mutation-check.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.2.5",

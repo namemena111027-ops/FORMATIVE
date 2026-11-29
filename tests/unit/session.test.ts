@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { DocSession } from '../../src/app/session';
+import { RenderResources } from '../../src/engine/render/resources';
+import { monoMeasurer } from '../../src/engine/text/layout';
+import { createDocument, createShape } from '../../src/core/document/factory';
+import { insertNode, updateNode } from '../../src/core/document/tree';
+import { Surface } from '../../src/engine/raster/surface';
+import { StrokeSession, defaultBrush } from '../../src/engine/raster/brush';
+
+const mk = () => new DocSession(createDocument({ width: 100, height: 100 }), new RenderResources(monoMeasurer));
+const rect = () => createShape({ kind: 'rect', x: 0, y: 0, width: 10, height: 10, radius: 0 });
+
+describe('DocSession transactions (§16, §37)', () => {
+  it('execute → undo restores an equivalent document; redo reapplies (§69.2)', () => {
+    const s = mk();
+    const before = s.doc;
+    const r = rect();
+    s.execute('add', (d) => insertNode(d, r));
+    const after = s.doc;
+    expect(s.dirty).toBe(true);
+    s.undo();
+    expect(s.doc.nodes).toEqual(before.nodes);
+    expect(s.doc.nodes[r.id]).toBeUndefined();
+    s.redo();
+    expect(s.doc.nodes).toEqual(after.nodes);
+  });
+
+  it('a drag (many live updates) is one undo step', () => {
+    const s = mk();
+    const r = rect();
+    s.execute('add', (d) => insertNode(d, r));
+    s.begin('move');
+    for (let i = 1; i <= 50; i++) s.update((d) => updateNode(d, r.id, { transform: [1, 0, 0, 1, i, 0] }));
+    s.commit();
+    expect(s.history.entries().past.length).toBe(2);
+    s.undo();
+    expect(s.doc.nodes[r.id].transform[4]).toBe(0);
+  });
+
+  it('exceptions roll back atomically and invalid documents are rejected', () => {
+    const s = mk();
+    const r = rect();
+    s.execute('add', (d) => insertNode(d, r));
+    const snap = s.doc;
+    expect(() => s.execute('bad', (d) => insertNode(d, r))).toThrow(); // duplicate id
+    expect(s.doc).toBe(snap);
+    expect(() =>
+      s.execute('orphan', (d) => ({ ...d, nodes: { ...d.nodes, x: { ...d.nodes[r.id], id: 'x', parent: 'nope' } } })),
+    ).toThrow(/rejected/);
+    expect(s.doc).toBe(snap);
+  });
+
+  it('pixel strokes undo through tile patches; read-only blocks edits', () => {
+    const s = mk();
+    const surf = new Surface(64, 64);
+    s.begin('paint');
+    const st = new StrokeSession(surf, { ...defaultBrush({ r: 255, g: 0, b: 0, a: 1 }), size: 10, smoothing: 0 }, { mode: 'paint' });
+    st.addPoint({ x: 32, y: 32, pressure: 1 });
+    s.addEffect(st.end());
+    s.commit();
+    expect(surf.getPixel(32, 32)[3]).toBe(255);
+    s.undo();
+    expect(surf.getPixel(32, 32)[3]).toBe(0);
+    s.redo();
+    expect(surf.getPixel(32, 32)[3]).toBe(255);
+    s.readOnly = true;
+    expect(() => s.execute('x', (d) => d)).toThrow();
+  });
+
+  it('editor-only steps (pixel selection) are undoable without dirtying the document', () => {
+    const s = mk();
+    const rev = s.doc.rev;
+    s.begin('sel', undefined, true);
+    let flag = false;
+    s.addEffect({ undo: () => (flag = false), redo: () => (flag = true), bytes: 0 });
+    flag = true;
+    s.commit();
+    expect(s.doc.rev).toBe(rev);
+    expect(s.dirty).toBe(false);
+    s.undo();
+    expect(flag).toBe(false);
+  });
+});
