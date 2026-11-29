@@ -62,6 +62,8 @@ export type DialogState =
   | { kind: 'projects' }
   | { kind: 'templates' }
   | { kind: 'offset-path' }
+  | { kind: 'blend' }
+  | { kind: 'repeat' }
   | { kind: 'prompt'; title: string; label: string; value: string; onSubmit: (v: string) => void };
 
 export interface PanelState {

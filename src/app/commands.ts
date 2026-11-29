@@ -188,6 +188,8 @@ export const COMMANDS: Command[] = [
   { id: 'object.simplify', menu: 'object', sub: 'menu.path', keywords: 'simplify 簡化', enabled: nPaths(1), run: (e) => run(e, () => vec.simplifyOp(e, 1)) },
   { id: 'object.reverse', menu: 'object', sub: 'menu.path', keywords: 'reverse direction 反轉方向', enabled: nPaths(1), run: (e) => run(e, () => vec.reversePathOp(e)) },
   { id: 'object.expandShape', menu: 'object', sub: 'menu.path', keywords: 'expand shape convert to path 轉換為路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.convertToPath(e)) },
+  { id: 'object.blend', menu: 'object', keywords: 'blend interpolate steps morph 漸變 混合 補間', enabled: nPaths(2), run: (e) => dialog(e, { kind: 'blend' }) },
+  { id: 'object.repeat', menu: 'object', keywords: 'repeat grid radial array copies 重複 陣列 放射', enabled: hasSel, run: (e) => dialog(e, { kind: 'repeat' }) },
   { id: 'object.compound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+8', keywords: 'compound path 複合路徑', enabled: nPaths(2), run: (e) => run(e, () => vec.makeCompound(e)) },
   { id: 'object.releaseCompound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+Alt+Shift+8', keywords: 'release compound 釋放複合路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.releaseCompound(e)) },
   { id: 'object.clipPath', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+7', keywords: 'clipping path mask 剪裁路徑 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => vec.makeClippingPath(e)) },

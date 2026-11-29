@@ -1,3 +1,4 @@
+import { blendPaths, repeatGrid, repeatRadial } from '../../app/ops/generate';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useEditor, useEngine, useSession, useTr } from '../context';
 import { Check, NumberField, Row, Select, Slider } from '../ui/controls';
@@ -188,6 +189,59 @@ function ImageSizeDialog({ close }: { close: () => void }) {
         <Select label={t('imageSize.method')} value={method} onChange={setMethod} options={(['nearest', 'bilinear', 'bicubic', 'lanczos3'] as const).map((m) => ({ value: m, label: t(`resample.${m}`) }))} />
       </Row>
       <div className="muted">{t('imageSize.print', (fromPx(ab.width * (resample ? scale : 1), 'in', ppi)).toFixed(2), (fromPx(ab.height * (resample ? scale : 1), 'in', ppi)).toFixed(2))}</div>
+    </Modal>
+  );
+}
+
+function BlendDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [steps, setSteps] = useState(5);
+  return (
+    <Modal title={t('cmd.object.blend')} onClose={close} testId="dialog-blend" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-blend" onClick={() => { engine.guard(() => blendPaths(engine, Math.round(steps))); close(); }}>{t('action.apply')}</button></>}>
+      <NumberField label={t('blend.steps')} value={steps} min={1} max={200} precision={0} onChange={setSteps} width={150} testId="blend-steps" />
+      <div className="muted">{t('generate.expandedNote')}</div>
+    </Modal>
+  );
+}
+
+function RepeatDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [mode, setMode] = useState<'grid' | 'radial'>('grid');
+  const [cols, setCols] = useState(3);
+  const [rows, setRows] = useState(2);
+  const [gapX, setGapX] = useState(10);
+  const [gapY, setGapY] = useState(10);
+  const [count, setCount] = useState(8);
+  const [radius, setRadius] = useState(100);
+  const [angle, setAngle] = useState(360);
+  const apply = () => {
+    engine.guard(() => (mode === 'grid' ? repeatGrid(engine, Math.round(cols), Math.round(rows), gapX, gapY) : repeatRadial(engine, Math.round(count), radius, angle)));
+    close();
+  };
+  return (
+    <Modal title={t('cmd.object.repeat')} onClose={close} testId="dialog-repeat" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-repeat" onClick={apply}>{t('action.apply')}</button></>}>
+      <Select label={t('repeat.mode')} value={mode} onChange={setMode} options={[{ value: 'grid', label: t('repeat.grid') }, { value: 'radial', label: t('repeat.radial') }]} testId="repeat-mode" />
+      {mode === 'grid' ? (
+        <>
+          <Row>
+            <NumberField label={t('repeat.columns')} value={cols} min={1} max={50} precision={0} onChange={setCols} width={120} testId="repeat-cols" />
+            <NumberField label={t('repeat.rows')} value={rows} min={1} max={50} precision={0} onChange={setRows} width={120} testId="repeat-rows" />
+          </Row>
+          <Row>
+            <NumberField label={t('repeat.gapX')} value={gapX} unit="px" onChange={setGapX} width={120} testId="repeat-gapx" />
+            <NumberField label={t('repeat.gapY')} value={gapY} unit="px" onChange={setGapY} width={120} testId="repeat-gapy" />
+          </Row>
+        </>
+      ) : (
+        <Row>
+          <NumberField label={t('repeat.count')} value={count} min={2} max={360} precision={0} onChange={setCount} width={110} testId="repeat-count" />
+          <NumberField label={t('repeat.radius')} value={radius} unit="px" onChange={setRadius} width={120} testId="repeat-radius" />
+          <NumberField label={t('repeat.angle')} value={angle} min={1} max={360} unit="°" onChange={setAngle} width={110} testId="repeat-angle" />
+        </Row>
+      )}
+      <div className="muted">{t('generate.expandedNote')}</div>
     </Modal>
   );
 }
@@ -407,6 +461,10 @@ export function Dialogs() {
       return <ExportDialog close={close} />;
     case 'image-size':
       return <ImageSizeDialog close={close} />;
+    case 'blend':
+      return <BlendDialog close={close} />;
+    case 'repeat':
+      return <RepeatDialog close={close} />;
     case 'canvas-size':
       return <CanvasSizeDialog close={close} />;
     case 'filter':

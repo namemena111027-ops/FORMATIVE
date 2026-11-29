@@ -77,6 +77,39 @@ test.describe('Vector tools', () => {
   });
 });
 
+test.describe('Blend and Repeat (VEC-22, expanded)', () => {
+  test('Blend dialog creates intermediate steps; Repeat dialog makes a radial array', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 600, 400, 'Generate');
+    await tool(page, 'rect');
+    await dragWorld(page, 20, 20, 80, 80);
+    await dragWorld(page, 300, 20, 330, 50);
+    await page.keyboard.press('Control+a');
+    await command(page, 'object.blend');
+    await expect(page.getByTestId('dialog-blend')).toBeVisible();
+    await page.getByTestId('blend-steps').fill('4');
+    await page.getByTestId('blend-steps').press('Tab');
+    await page.getByTestId('apply-blend').click();
+    let d = await doc(page);
+    expect(nodesOfType(d, 'path')).toHaveLength(6);
+    const group = nodesOfType(d, 'group').find((g) => g.name === 'Blend')!;
+    expect(group.children).toHaveLength(6);
+    // repeat: one small square radially, 6 copies
+    await page.keyboard.press('Control+z');
+    await tool(page, 'select');
+    await engineEval(page, `(e) => e.select([])`);
+    await clickWorld(page, 315, 35);
+    await command(page, 'object.repeat');
+    await page.getByTestId('repeat-mode').selectOption('radial');
+    await page.getByTestId('repeat-count').fill('6');
+    await page.getByTestId('repeat-count').press('Tab');
+    await page.getByTestId('apply-repeat').click();
+    d = await doc(page);
+    expect(nodesOfType(d, 'path')).toHaveLength(7); // the big square + 6 in the ring
+    expect(nodesOfType(d, 'group').find((g) => g.name === 'Radial Repeat')!.children).toHaveLength(6);
+  });
+});
+
 test.describe('Raster and type', () => {
   test('rasterize turns a text object into a pixel layer that looks the same', async ({ page }) => {
     await freshApp(page);
