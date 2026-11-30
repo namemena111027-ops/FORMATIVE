@@ -70,7 +70,7 @@
 | RAS-04 | 仿製印章（對齊取樣、取樣前狀態） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush | 無 E2E | TESTED |
 | RAS-05 | 基本修復筆刷（仿製 + 周邊色調匹配） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush | 非 Poisson 修復 | TESTED (Beta) |
 | RAS-06 | 加亮／加深（範圍＋曝光）、海綿（增減飽和） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush | – | TESTED |
-| RAS-07 | 液化（推移／重建） | PS | engine/raster/warp | ✓ | ✓ | ✓ | u:raster.filters（位移場） | 大圖每次移動重算整層，較慢 | IMPLEMENTED (Experimental) |
+| RAS-07 | 液化（推移／重建） | PS | engine/raster/warp | ✓ | ✓ | ✓ | u:raster.filters（逐區更新與整張重算逐像素相同）, e2e:coverage（推移、遠處不變、一步 Undo） | 每次筆觸只重算筆刷範圍（4096² 每點約 6 ms） | VERIFIED (Beta) |
 | RAS-08 | 矩形／橢圓選取畫面 | PS | core/selections | ✓* | – | – | u:selection, e2e:70.2, filter | *選取變更可 Undo 但不弄髒文件 | VERIFIED |
 | RAS-09 | 套索、多邊形套索 | PS | core/selections | ✓ | – | – | u:selection（polygon） | 工具無 E2E | TESTED |
 | RAS-10 | 魔術棒（容許度、連續、取樣所有圖層） | PS | engine/raster/select | ✓ | – | – | u:selection | – | TESTED |
@@ -139,10 +139,10 @@
 | IO-09 | 匯入 SVG（清除 script／事件／外部連結／foreignObject；相容性報告） | u:svg, i:fuzz（1500 個突變 SVG）, e2e:malicious SVG | 不套用 `<style>`、SVG mask/filter/pattern | VERIFIED |
 | IO-10 | 剪貼簿：內部複製貼上（新 ID）、貼至原處、外部圖片／SVG／文字 | e2e:clipboard | 系統剪貼簿寫入依瀏覽器權限 | VERIFIED |
 | IO-11 | 匯出 PNG（含 pHYs DPI）／JPEG／WebP、縮放、透明背景、品質、選取範圍、批次 zip | e2e:D, 70.2, features | – | VERIFIED |
-| IO-12 | 匯出 SVG（真向量、文字、漸層、遮色片、混合模式；像素圖層 PNG 嵌入；降級報告） | u:svg, e2e:D, 70.1, e2e:external（librsvg 與瀏覽器 <img> 對照） | 調整圖層無法表達 → 省略並報告；文字依閱讀器字型；librsvg 對照找到並修正剪裁組合透明度錯誤 | VERIFIED |
+| IO-12 | 匯出 SVG（真向量、文字、漸層、遮色片、混合模式；像素圖層 PNG 嵌入；降級報告） | u:svg, e2e:D, 70.1, e2e:external（librsvg 與瀏覽器 <img> 對照） | 調整圖層無法表達 → 省略並報告；文字依閱讀器字型（同樣式的字元合併為一個 <text>，逐字元 x 位置）；librsvg 對照找到並修正剪裁組合透明度錯誤 | VERIFIED |
 | IO-13 | 匯出 PDF（每畫板一頁、實際尺寸、向量路徑、ExtGState 混合／透明；其他以 2× 影像並報告） | u:formats, i:external-readers（Poppler）, e2e:external（5 個範本以 pdftocairo 對照 PNG） | 無字型嵌入、CMYK、ICC、PDF/X | VERIFIED (Beta) |
 | IO-14 | PSD 部分匯入（8-bit RGB：圖層、群組、不透明度、混合、剪裁、遮色片、合併圖） | u:formats, i:psd-independent（ag-psd 產生的 PSD）, i:fuzz（2000 個突變） | 文字／Smart Object 轉像素；調整圖層略過；16-bit／CMYK 拒絕；未以 Photoshop 實際檔案測試 | TESTED (Beta) |
-| IO-15 | AI／PDF 匯入 | – | 未實作，誠實提示不支援 | SPECIFIED |
+| IO-15 | PDF／AI（PDF 相容）匯入：路徑、填色／筆畫／虛線、透明度、16 種混合、剪裁路徑、Form XObject、JPEG／Flate 影像（含 SMask）、文字（ToUnicode）、多頁 → 多畫板 | i:pdf-import（本程式匯出的 PDF 往返、cairo 產生的 PDF、損毀 xref、加密拒絕）, i:fuzz（2000 個突變）, e2e:external（範本 → PDF → 匯入 → PNG 與原圖比對；.ai） | 漸層網格（shading）、圖樣、內嵌影像、soft mask、Type 3 字型不匯入並報告；CMYK 無色彩管理；文字以最接近的字型顯示；Illustrator 專屬資料不可用 | VERIFIED (Beta) |
 | IO-16 | 匯出 `.formative`（下載或 File System Access API） | e2e:coverage（匯出後重新開啟內容相同） | – | VERIFIED |
 
 ## 8. 工作區、UI、無障礙
@@ -152,7 +152,7 @@
 | UI-01 | 12 個選單，依狀態啟用／停用並顯示原因 | e2e（多處經由選單／指令） | VERIFIED |
 | UI-02 | e2e:coverage（右鍵巢狀工具、提示、快捷鍵） | – | VERIFIED |
 | UI-03 | e2e:coverage（切換工作區不改變文件） | e2e（hybrid/photo 範本） | VERIFIED |
-| UI-04 | 面板：內容、外觀、顏色、色票、字元與段落、效果、圖層（固定底部）、步驟記錄、對齊與路徑管理員、筆刷；收合、寬度調整、重設 | – | INTEGRATED |
+| UI-04 | e2e:coverage（收合／展開、鍵盤、寬度調整、重新整理後保留、重設面板） | – | VERIFIED |
 | UI-05 | e2e:coverage（尺規拖出參考線、Alt+滾輪旋轉） | – | VERIFIED |
 | UI-06 | 集中式快捷鍵（Ctrl／⌘、衝突檢查、輸入欄位安全、空白鍵手形） | u:registry, e2e:IME | TESTED |
 | UI-07 | 指令搜尋（中英文） | e2e:features | VERIFIED |
@@ -169,14 +169,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 64 |
+| VERIFIED | 67 |
 | TESTED | 38 |
-| INTEGRATED | 1（UI-04 面板收合／寬度調整未自動化測試） |
-| IMPLEMENTED | 1（RAS-07 液化，實驗性） |
-| SPECIFIED | 3（VEC-23 Symbols／Live Paint、RAS-20 ML 選取、IO-15 AI／PDF 匯入） |
+| INTEGRATED | 0 |
+| IMPLEMENTED | 0 |
+| SPECIFIED | 2（VEC-23 Symbols／Live Paint／即時 Blend、RAS-20 ML 選取） |
 | RELEASED | 0 |
 | **合計** | **107** |
 
-完成率解讀：「VERIFIED + TESTED」= 102／107 ≈ 95%（以本矩陣列出的 107 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分。
+完成率解讀：「VERIFIED + TESTED」= 105／107 ≈ 98%（以本矩陣列出的 107 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
-瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。
+瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。

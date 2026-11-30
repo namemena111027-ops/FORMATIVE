@@ -8,13 +8,13 @@
 |---|---|---|
 | TypeScript 型別檢查 | Node 22, ubuntu-latest | 通過 |
 | ESLint | 同上 | 通過（0 error） |
-| 單元 + 整合（Vitest） | 同上 | 180 / 180 通過（24 檔） |
-| 模糊測試 | 同上 | `.formative` 2500、SVG 1500、PSD 2000 個突變輸入，全部「載入為可用文件」或「以自身錯誤拒絕」 |
+| 單元 + 整合（Vitest） | 同上 | 187 / 187 通過（25 檔） |
+| 模糊測試 | 同上 | `.formative` 2500、SVG 1500、PSD 2000、PDF 2000 個突變輸入，全部「載入為可用文件」或「以自身錯誤拒絕」 |
 | 外部閱讀器 | Poppler（pdftoppm／pdftocairo）、librsvg（rsvg-convert） | 參考文件逐點顏色正確；5 個範本 PDF／SVG 與 PNG 匯出逐像素比對通過 |
 | 獨立 PSD 寫入器 | ag-psd 34.1.0（只作測試用） | 圖層、名稱（Unicode）、群組、混合、不透明度、剪裁、遮色片正確匯入 |
 | 突變測試（6 個刻意植入錯誤） | 同上 | 6 / 6 被測試抓到 |
 | 正式版建置 | 同上 | 通過 |
-| E2E — Chromium（正式版建置 + `vite preview`） | Playwright Chromium | 69 通過 |
+| E2E — Chromium（正式版建置 + `vite preview`） | Playwright Chromium | 75 通過 |
 | E2E — Firefox | Playwright Firefox（CI） | run #18（commit 0c2b665）全部通過（部分跳過，見下） |
 | E2E — WebKit | Playwright WebKit（CI） | run #18（commit 0c2b665）全部通過（部分跳過，見下） |
 | 無障礙（axe-core WCAG 2.1 A/AA） | 三種引擎 | 通過 |
@@ -65,4 +65,6 @@
 | PDF 匯出 → Acrobat、macOS Preview | **未測試** |
 | PSD 匯入 → ag-psd 產生的檔案 | 通過 |
 | PSD 匯入 → Photoshop 實際存檔 | **未測試** |
+| PDF 匯入 → 本程式匯出、cairo 產生的檔案、2000 個突變 | 通過 |
+| PDF／AI 匯入 → Acrobat、Illustrator 產生的實際檔案 | **未測試** |
 | 大型檔案（4096² 多圖層） | 效能測試（見 `performance.md`） |

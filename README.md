@@ -12,16 +12,17 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 
 | 項目 | 狀態 |
 |---|---|
-| 向量編輯（鋼筆、錨點、即時形狀、Pathfinder、漸層、SVG） | 可用，端對端驗證 |
-| 點陣編輯（分塊像素圖層、筆刷、橡皮擦、選取、遮色片、濾鏡） | 可用，端對端驗證 |
-| 可編輯文字（IME、繁中排版、路徑文字、轉外框） | 可用；直排與轉外框為 Beta |
-| 保存／重新載入／當機復原／多分頁保護 | 可用，端對端驗證 |
-| 匯出 PNG／JPEG／WebP／SVG | 可用，端對端驗證 |
-| 匯出 PDF、匯入 PSD | 部分支援（Beta），限制見 `docs/format-compatibility.md` |
-| 匯入 AI／PDF、ML 選取（選取主體等）、Warp | **未實作** |
-| GitHub Pages 正式部署 | **未完成**：CI 已在功能分支通過，部署只在 `main` 執行 |
+| 向量編輯（鋼筆、曲率、錨點、即時形狀、Pathfinder、形狀建立程式、漸層、可變寬度筆畫、Blend／Repeat） | 可用，端對端驗證（Blend／Repeat 為展開式） |
+| 點陣編輯（分塊像素圖層、筆刷、橡皮擦、選取、快速選取（依顏色）、遮色片、濾鏡、扭曲／透視、網格彎曲、液化） | 可用，端對端驗證（後四者 Beta） |
+| 可編輯文字（IME、繁中排版、路徑文字、轉外框、字型匯入與嵌入） | 可用；直排與轉外框為 Beta |
+| 保存／重新載入／當機復原／多分頁保護／空間不足處理 | 可用，端對端驗證 |
+| 匯出 PNG／JPEG／WebP／SVG | 可用，端對端驗證；SVG 經 librsvg 與瀏覽器對照 |
+| 匯出 PDF、匯入 PDF／AI（PDF 相容）、匯入 PSD | 部分支援（Beta），PDF 經 Poppler 對照；限制見 `docs/format-compatibility.md` |
+| ML 選取（選取主體、物件選取）、Symbols、Live Paint | **未實作**（不假裝存在） |
+| 瀏覽器 | Chromium、Firefox、WebKit 的 E2E 皆在 CI 通過（少數項目依引擎跳過，見 release-test-matrix） |
+| GitHub Pages 正式部署 | **未完成**：部署只在 `main` 執行，需要儲存庫擁有者合併並啟用 Pages |
 
-完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（105 項；VERIFIED 44、TESTED 32、INTEGRATED 23、IMPLEMENTED 2、SPECIFIED 4、RELEASED 0）。
+完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（107 項；VERIFIED 67、TESTED 38、SPECIFIED 2、RELEASED 0）。
 
 ## 快速開始
 
@@ -39,15 +40,15 @@ npm run preview       # http://localhost:4173/FORMATIVE/
 ```bash
 npm run typecheck                # TypeScript strict
 npm run lint                     # ESLint
-npm test                         # Vitest：單元 + 整合（152 tests）
+npm test                         # Vitest：單元 + 整合 + 模糊測試 + 外部閱讀器（187 tests）
 npm run test:mutation            # 變異測試：刻意破壞 6 個核心行為，測試必須失敗
-npm run build && npm run test:e2e   # Playwright（Chromium，正式建置版，23 tests）
+npm run build && npm run test:e2e   # Playwright（Chromium，正式建置版，75 tests）
 npm run bench                    # 引擎效能基準（Node）
 npm run build && npm run bench:browser  # 瀏覽器效能基準
-E2E_ALL_BROWSERS=1 npm run test:e2e     # 需先安裝 Firefox／WebKit（尚未執行過，見 release-test-matrix）
+E2E_ALL_BROWSERS=1 npm run test:e2e     # Firefox／WebKit（CI 每次 push 執行；本機需先安裝瀏覽器）
 ```
 
-測試以**實際文件資料與輸出像素**判定（例如：保存→重新整理→重新開啟後，路徑錨點仍可編輯；16 種混合模式的 Canvas 輸出與 W3C 公式逐像素比對）。
+測試以**實際文件資料與輸出像素**判定（例如：保存→重新整理→重新開啟後，路徑錨點仍可編輯；16 種混合模式的 Canvas 輸出與 W3C 公式逐像素比對；匯出的 PDF／SVG 以 Poppler、librsvg 開啟後與 PNG 匯出逐像素比對；解析器以 8000 個突變輸入做模糊測試；axe-core 無障礙檢查）。外部閱讀器測試需要 `poppler-utils` 與 `librsvg2-bin`，未安裝時會跳過並說明。
 
 ## 部署
 
@@ -69,9 +70,9 @@ ZIP 容器：`mimetype`、`manifest.json`（每個項目的 SHA-256 與大小）
 | FORMATIVE | 完整 | 完整 |
 | PNG／JPEG／WebP／GIF | 影像（嵌入或像素圖層） | PNG（含 DPI）／JPEG／WebP |
 | SVG | 向量、文字、漸層、單一路徑 clip-path（清除不安全內容並報告） | 真向量；像素圖層以 PNG 嵌入；調整圖層省略並報告 |
-| PDF | 不支援 | Beta：向量路徑＋影像退回 |
+| PDF | Beta：路徑、文字、影像、透明度、混合、剪裁 | Beta：向量路徑＋影像退回 |
 | PSD | Beta：8-bit RGB 圖層／群組／遮色片 | 不支援 |
-| AI | 不支援 | 不支援 |
+| AI | Beta：PDF 相容的 .ai（經由 PDF 內容） | 不支援 |
 
 詳見 [`docs/format-compatibility.md`](docs/format-compatibility.md)。
 
@@ -86,7 +87,7 @@ src/app/       EditorEngine、DocSession（交易）、指令登錄、快捷鍵�
 src/tools/     工具登錄（選取、鋼筆、筆刷……，每個工具皆為明確狀態機）
 src/components React UI（選單、工具列、面板、對話框、Viewport）
 src/storage/   IndexedDB、自動保存、當機復原、分頁鎖
-src/features/  濾鏡登錄、範本、PSD 匯入、PDF 匯出
+src/features/  濾鏡登錄、範本、PSD 匯入、PDF 匯入與匯出
 ```
 
 設計決策與理由：[`docs/architecture.md`](docs/architecture.md)。
@@ -96,7 +97,8 @@ src/features/  濾鏡登錄、範本、PSD 匯入、PDF 匯出
 - 高斯模糊等濾鏡為純 JS：2048² 約 1 秒（在 Worker 執行，不卡 UI）；非破壞性效果在主執行緒計算（有快取）。
 - 調整圖層每次重繪需讀回畫布像素，畫面很大時拖曳較不流暢。
 - 系統字型無法轉外框（瀏覽器不提供字型檔），需匯入字型檔。
-- 只在 Chromium 上執行過自動化測試；Firefox、WebKit、真實平板／手機尚未測試。
+- 自動化測試在 Chromium、Firefox、WebKit（Playwright）執行；真實平板／手機、繪圖筆、實際中文輸入法、螢幕閱讀器、Safari／Chrome 正式版尚未測試。
+- 色彩只有 sRGB 8-bit；CMYK 匯入以簡單公式轉換，無 ICC 色彩管理。
 
 完整清單：[`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md)。
 
@@ -122,7 +124,7 @@ src/features/  濾鏡登錄、範本、PSD 匯入、PDF 匯出
 
 ## 版本紀錄
 
-- **0.1.0**（2026-11-29）：第一個可用版本——文件核心、向量與點陣引擎、文字、遮色片、效果、保存與復原、匯入匯出、雙語 UI、CI。
+- **0.1.0**（2026-11-29～30）：第一個可用版本——文件核心、向量與點陣引擎、文字、遮色片、效果、保存與復原、匯入匯出、雙語 UI、CI。後續同版本內加入：Firefox／WebKit E2E、外部閱讀器驗證、模糊測試與完整 schema 檢查、無障礙修正、觸控／筆輸入修正、扭曲／透視、網格彎曲、快速選取、Blend／Repeat、PDF／AI 匯入、§77 整合測試、液化效能，以及這些測試找到的錯誤修正（見 `docs/debug-log.md`）。
 
 ## AI 協作
 

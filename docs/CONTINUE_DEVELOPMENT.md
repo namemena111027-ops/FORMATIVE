@@ -17,7 +17,8 @@ npm run build && npm run test:e2e   # 端對端（Chromium）
 
 1. **所有文件修改都經由交易**：`session.execute(label, doc => newDoc)` 或 `begin / update / commit`。不得直接修改 `session.doc`、不得只改 Canvas。像素修改透過 `TileRecorder` 產生 patch，用 `session.addEffect(patch)` 掛進交易。
 2. **文件是不可變資料**：`core/document/tree.ts` 的函式都回傳新物件。歷史快照依賴這點。
-3. **每次 commit 都會執行 `validateDocument`**，無效文件會被拒絕並回滾——新增節點類型或欄位時，同步更新驗證、序列化、渲染器、SVG 匯出、fixtures 與測試（§62）。
+3. **每次 commit 都會執行 `validateDocument`**，無效文件會被拒絕並回滾；**讀檔與保存還會執行 `core/serialization/schema.ts` 的完整型別檢查**——新增節點類型或欄位時，同步更新 schema、驗證、序列化、渲染器、SVG／PDF 匯出、fixtures 與測試（§62）。忘了更新 schema 的話，保存會被拒絕（這是刻意的：不寫出無法重新開啟的檔案）。
+8. **不可信輸入的解析器**（`format.ts`、`svgImport.ts`、`psdImport.ts`、`pdfImport.ts`）修改後要跑模糊測試：`npx vitest run tests/integration/fuzz.test.ts`；`FUZZ_COLLECT=<檔案>` 會列出所有不同的失敗位置。
 4. **改格式就要升版本**：修改 `FormativeDocument` 的持久化欄位時，把 `FORMAT_VERSION` +1，在 `core/serialization/migrations.ts` 新增 `migrations[舊版本]`，**保留** `tests/fixtures/*.formative`（舊版讀取測試），新增新版 fixture（`UPDATE_FIXTURES=1 npx vitest run tests/integration`，只用於新增，不可用來掩蓋讀取失敗）。
 5. **不做假功能**：未完成的工具不得以正常狀態出現在 UI；用 `maturity: 'beta' | 'experimental'` 或不加入登錄。
 6. **所有 UI 文字走 i18n**：在 `scripts/i18n/strings.txt` 新增 `key|中文|English`，執行 `node scripts/i18n/build.mjs`。`tests/unit/registry.test.ts` 會檢查缺漏。
@@ -33,6 +34,9 @@ npm run build && npm run test:e2e   # 端對端（Chromium）
 | 新調整 | `core/document/types.ts` 的 `Adjustment` 聯集 + `engine/filters/adjustments.ts` + `AdjustmentControls` |
 | 新效果 | `EffectBody` + `render/effects.ts` + `svgExport` 的 `svgFilter`（無法表達就回報） |
 | 新匯出格式 | `app/ops/io.ts` 的 `exportDocument` |
+| 新匯入格式 | `app/ops/io.ts` 的 `sniff`（依檔頭，不依副檔名）＋ `importFiles`；解析器放 `src/features/`，輸出必須通過 `checkDocumentSchema`，並加入 `fuzz.test.ts` |
+| 新的像素變形 | 參考 `app/ops/distort.ts`（四角透視、網格彎曲；遮色片同步變形、一步 Undo）與 `tools/distortTool.ts`（三角網格即時預覽） |
+| 產生物件（展開式） | 參考 `app/ops/generate.ts`（Blend、Repeat） |
 | 新面板 | `components/panels/`，在 `PanelDock.tsx` 的 `PANELS` 與工作區清單登記 |
 
 ## 4. 測試指引
@@ -40,6 +44,9 @@ npm run build && npm run test:e2e   # 端對端（Chromium）
 - E2E 透過 `window.__formative`（`engine`、`persistence`、`run(commandId)`、`sample(x,y)`、`renderTime()`）驗證**真實文件資料與像素**，不要只檢查按鈕存在。
 - 不要為了變綠刪測試或放寬斷言；若測試本身錯，修正並在 `docs/debug-log.md` 記錄原因（例：acceptance F 中 overlay 疊在白色上數學上就是白色）。
 - 新增核心行為時，考慮在 `scripts/mutation-check.mjs` 增加一個變異。
+- 外部閱讀器測試需要 `poppler-utils`（pdftoppm／pdftocairo）與 `librsvg2-bin`（rsvg-convert）；未安裝時那些測試會**跳過並說明原因**，CI 會安裝。
+- 跨瀏覽器：`E2E_ALL_BROWSERS=1 npx playwright test --project=firefox`（需先 `npx playwright install firefox webkit`）。Firefox／WebKit 的滑鼠座標是整數像素，測試輔助函式已處理。
+- 無障礙：`tests/e2e/a11y.spec.ts`（axe-core）；新增畫面或對話框時加入稽核。
 
 ## 5. 部署
 
@@ -54,7 +61,8 @@ Pointer → Viewport.tsx → engine.tool().down/move/up → tools/*  → session
 Menu/Shortcut/Palette → runCommand(id) → app/ops/* → session.execute(...)
 Render: Viewport rAF → renderScene(ctx, doc, res, {view}) ← 同一個函式也用於匯出與縮圖
 Save:  Persistence.save → packageBytes → writePackage → IndexedDB（原子交易 + ~prev）
-Load:  Home → persistence.openProject → readPackage（驗證 SHA-256、遷移）→ engine.openPackage
+Load:  Home → persistence.openProject → readPackage（驗證 SHA-256、遷移、schema、修復懸空參照）→ engine.openPackage
+Import: File › Open → sniff（檔頭）→ svgImport / psdImport / pdfImport / 影像 → 新文件或放入目前文件 → 相容性報告
 ```
 
 ## 7. 下一步建議

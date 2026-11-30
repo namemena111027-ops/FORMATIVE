@@ -30,10 +30,11 @@
 | T13 | 多分頁同時寫入造成資料損毀 | Web Locks 以專案為單位；第二個分頁唯讀並提示 | E2E「two tabs」 |
 | T14 | 保存中斷造成檔案半寫入 | IndexedDB 單一交易寫入新版本 + metadata + 保留上一版（`~prev`）；失敗即整體回滾 | `session.test.ts`、E2E 復原 |
 | T15 | 使用者誤以為作品已上傳雲端 | UI 與 README 明示資料只存在此瀏覽器；建議匯出 `.formative` 備份 | 文件 |
+| T16 | 惡意 PDF／AI（解壓炸彈、無限遞迴的 Form XObject、巨大影像、損毀 xref、加密） | 解壓總量上限 768 MB、運算子 500 萬、巢狀深度 24、物件 20 萬、影像像素 16384² 皆有上限；Form XObject 遞迴深度限制；xref 損毀時掃描重建；加密檔拒絕；不執行任何 PDF JavaScript、不解析表單與註解動作；輸出必須通過 schema | `pdf-import.test.ts`、`fuzz.test.ts`（2000 個突變 PDF，每個 < 2 s） |
 
 ## 模糊測試
 
-`tests/integration/fuzz.test.ts` 以固定種子的 PRNG 產生突變輸入（可重現）。第一次執行找到約 60 個崩潰位置、非有限座標與一個 25 秒／耗盡記憶體的 PSD，皆已修正（見 `debug-log.md` #25–#27）。`FUZZ_COLLECT=<檔案>` 可列出所有不同的失敗位置。
+`tests/integration/fuzz.test.ts` 以固定種子的 PRNG 產生突變輸入（可重現）：`.formative` 2500、SVG 1500、PSD 2000、PDF 2000 個。第一次執行找到約 60 個崩潰位置、非有限座標與一個 25 秒／耗盡記憶體的 PSD，皆已修正（見 `debug-log.md` #25–#27）。`FUZZ_COLLECT=<檔案>` 可列出所有不同的失敗位置。
 
 ## 尚未處理 / 已知風險
 - 字型檔（使用者匯入的 TTF/OTF）交給瀏覽器 `FontFace` 解析，依賴瀏覽器本身的字型清理（OTS）。

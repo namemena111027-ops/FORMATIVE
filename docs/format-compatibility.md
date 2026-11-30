@@ -7,9 +7,9 @@
 | FORMATIVE | ✓ | ✓ | 全部 | ✓ | ✓ | `tests/unit/serialization.test.ts`, `tests/integration/fixtures.test.ts`, E2E A／D／G |
 | PNG／JPEG／WebP／GIF | ✓ | ✓（嵌入影像或像素圖層） | 原始位元組 | PNG／JPEG／WebP | 不適用（攤平） | E2E B／D／70.2 |
 | SVG | ✓ | ✓ | 路徑、填色、筆畫、虛線、漸層、文字（單一物件）、群組、transform、單一路徑 clip-path、內嵌影像 | ✓（真向量） | 路徑幾何（`svg.test.ts` 匯出→匯入） | `tests/unit/svg.test.ts`, `fuzz.test.ts`, E2E 惡意 SVG；匯出以 librsvg 與瀏覽器 `<img>` 逐像素對照（`external.spec.ts`） |
-| PDF | – | – | – | Beta | – | `tests/unit/formats.test.ts`；以 Poppler 開啟並逐像素對照（`external-readers.test.ts`、`external.spec.ts`） |
+| PDF | ✓ | Beta | 路徑、顏色、透明度、混合、剪裁、影像、文字（可編輯） | Beta | 本程式匯出 → 匯入後外觀相同（平均差 < 0.3／255） | `formats.test.ts`、`pdf-import.test.ts`、`fuzz.test.ts`；匯出以 Poppler 對照（`external-readers.test.ts`、`external.spec.ts`） |
 | PSD | 部分 | Beta | 見下 | – | – | `tests/unit/formats.test.ts`, `psd-independent.test.ts`（ag-psd 產生的檔案）, `fuzz.test.ts` |
-| AI | – | – | – | – | – | 未實作 |
+| AI（PDF 相容） | ✓ | Beta（經由 PDF 內容） | 同 PDF；Illustrator 專屬資料不可用 | – | – | `external.spec.ts`（.ai 檔名的 PDF 相容檔） |
 
 ## SVG 匯入
 
@@ -57,6 +57,27 @@
 | 測試來源 | 本專案的測試產生器與獨立實作 ag-psd 產生的檔案；**尚未以 Photoshop 實際存檔測試** |
 | 圖層效果（lfx2）、向量遮色片 | 未讀取 |
 
-## AI 檔案
+## PDF／AI 匯入（Beta）
 
-未實作。Illustrator 檔案多為 PDF 相容格式，但完整讀取需要 PDF 內容流直譯器；未完成前一律明確提示不支援，不宣稱相容。
+以檔頭（`%PDF-`）判斷，不依副檔名。每頁一個畫板，1 pt = 1 px（文件單位 pt、72 PPI）。
+
+| 項目 | 結果 |
+|---|---|
+| 檔案結構：傳統 xref、xref stream、混合檔、object stream | ✓ |
+| xref 損毀 | 掃描檔案重建並在報告中說明 |
+| Flate（含 PNG 預測器）、ASCIIHex、ASCII85 | ✓ |
+| 加密檔案 | 拒絕並說明 |
+| 路徑（m l c v y h re）、所有填色／筆畫運算子、偶奇規則 | ✓ 可編輯路徑，Bézier 控制點精確保留 |
+| 筆畫寬度、端點、轉角、尖角限度、虛線 | ✓（依 CTM 縮放） |
+| 灰階、RGB、CMYK（ICCBased 依通道數） | ✓；CMYK 以簡單公式轉 RGB，**無色彩管理**（報告） |
+| ExtGState：填色／筆畫透明度、16 種混合模式 | ✓ |
+| 剪裁路徑 | ✓ 轉為帶向量遮色片的群組 |
+| Form XObject（含 BBox 剪裁） | ✓ 遞迴（深度有上限） |
+| 影像：JPEG、8-bit Flate Gray／RGB／CMYK、SMask | ✓ 轉為嵌入影像物件 |
+| 文字：ToUnicode、WinAnsi／Differences、寬度表（含 CID /W） | ✓ 可編輯點文字；相鄰片段合併；字型以最接近的名稱與通用字族顯示 |
+| 頁面旋轉（/Rotate） | ✓ |
+| Shading、圖樣、內嵌影像、soft mask、Type 3 字型、Indexed／1-bit 影像 | **不匯入**，報告中逐項列出 |
+| Illustrator（PDF 相容 .ai） | 讀取其 PDF 內容；Illustrator 專屬編輯資料（即時效果、符號、畫板設定）不可用，報告中說明 |
+| 舊版（PostScript 型）.ai | 不支援（不是 PDF） |
+
+驗證：本程式匯出的 PDF 往返（幾何、顏色、Multiply、透明度、偶奇、Bézier 控制點、虛線逐值相同）；cairo 產生的 PDF（object stream、壓縮、ToUnicode 文字）；2000 個模糊測試輸入；範本 → PDF → 匯入 → PNG 與原圖比對。**尚未以 Acrobat／Illustrator 產生的檔案測試。**
