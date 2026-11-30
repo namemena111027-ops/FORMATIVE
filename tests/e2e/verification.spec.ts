@@ -892,3 +892,34 @@ test.describe('Variable-width strokes and paragraphs (VEC-13, TXT-05)', () => {
     expect(((await doc(page)).nodes[id] as unknown as { paragraph: Record<string, unknown> }).paragraph).toMatchObject({ align: 'left', indentLeft: 60, spaceBefore: 40, leading: 90 });
   });
 });
+
+test.describe('Selection display (RAS-13)', () => {
+  test('a pixel selection is outlined with moving black/white dashes on screen only (not in the document)', async ({ page }) => {
+    const { parsePng } = await import('../helpers/images');
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Ants');
+    await tool(page, 'marqueeRect');
+    await dragWorld(page, 100, 80, 300, 220);
+    await page.mouse.move(5, 5);
+    const y = Math.round((await toScreen(page, 200, 80)).y);
+    const xs: number[] = [];
+    for (let x = 130; x <= 270; x += 1) xs.push(Math.round((await toScreen(page, x, 80)).x));
+    const row = async () => {
+      const img = parsePng(await page.screenshot());
+      // darkest pixel within ±1 px of the edge, per column
+      return xs.map((x) => Math.min(...[-1, 0, 1].map((dy) => { const o = ((y + dy) * img.width + x) * img.channels; return img.data[o] + img.data[o + 1] + img.data[o + 2]; })));
+    };
+    const a = await row();
+    await page.waitForTimeout(250);
+    const b = await row();
+    // the 1-px dashes are anti-aliased over two rows, so "dark" means clearly not white (channel sum < 600)
+    const dark = (r: number[]) => r.filter((v) => v < 600).length;
+    // dashes: part of the edge is dark, part is not
+    expect(dark(a)).toBeGreaterThan(xs.length * 0.25);
+    expect(dark(a)).toBeLessThan(xs.length * 0.75);
+    // they move
+    expect(a.some((v, i) => (v < 600) !== (b[i] < 600))).toBe(true);
+    // the outline is an overlay: the document itself is untouched at the edge
+    expect(await rgb(page, 200, 80)).toEqual(WHITE);
+  });
+});

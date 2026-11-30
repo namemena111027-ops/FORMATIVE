@@ -38,7 +38,7 @@
 | Serialization Tests（fixtures、golden、往返、schema、模糊） | ✓ | 0 | – | – |
 | Rendering Tests（16 種混合模式公式、漸層、透明邊緣；PDF／SVG 外部閱讀器對照） | ✓ | 0 | – | – |
 | 突變測試 | 6／6 被捕捉 | 0 | – | – |
-| E2E — Chromium（正式建置） | 112 | 0 | 0 | – |
+| E2E — Chromium（正式建置） | 113 | 0 | 0 | – |
 | E2E — Firefox、WebKit（CI） | 見 `DEVELOPMENT_STATUS.md`（最後完成的一輪全部通過） | 0 | 依引擎跳過少數項目，原因寫在測試中 | – |
 | 無障礙（axe-core WCAG 2.1 AA） | ✓ | 0 | – | – |
 | Performance Tests | 已量測（含 1×／4×／6× CPU 節流） | – | – | – |
@@ -47,7 +47,7 @@
 
 ## 92.4 功能完成率
 
-依 [`feature-matrix.md`](feature-matrix.md)（110 項）：VERIFIED 105、TESTED 4、SPECIFIED 1（選取主體）、RELEASED 0。
+依 [`feature-matrix.md`](feature-matrix.md)（110 項）：VERIFIED 106、TESTED 3、SPECIFIED 1（選取主體）、RELEASED 0。
 「VERIFIED + TESTED」≈ 98% **只代表本矩陣列出的項目**，不是與 Illustrator／Photoshop 的功能同等性；許多項目為 Beta 並在矩陣中列出限制。
 
 ## 92.5 已知限制
