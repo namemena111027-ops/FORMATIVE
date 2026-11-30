@@ -93,7 +93,8 @@ function NewDocumentDialog({ close }: { close: () => void }) {
         <NumberField label={t('label.height')} value={h} min={0.01} onChange={setH} unit={units} width={150} testId="new-height" />
       </Row>
       <Row>
-        <Select label={t('props.units')} value={units} onChange={(u) => { setW(+fromPx(toPx(w, units, ppi), u, ppi).toFixed(2)); setH(+fromPx(toPx(h, units, ppi), u, ppi).toFixed(2)); setUnits(u); }} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} />
+        {/* sizes keep full precision when the unit changes (the field rounds only for display), so mm → in → mm returns 210, not 210.06 */}
+        <Select label={t('props.units')} value={units} onChange={(u) => { setW(fromPx(toPx(w, units, ppi), u, ppi)); setH(fromPx(toPx(h, units, ppi), u, ppi)); setUnits(u); }} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} />
         <NumberField label="PPI" value={ppi} min={1} max={2400} precision={0} onChange={setPpi} width={110} />
         <Select label={t('props.background')} value={bg} onChange={setBg} options={[{ value: 'white', label: t('bg.white') }, { value: 'transparent', label: t('bg.transparent') }]} />
       </Row>

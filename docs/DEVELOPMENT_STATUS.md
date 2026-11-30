@@ -20,8 +20,8 @@
 | ESLint | 通過（0 error） | |
 | Vitest 單元 + 整合 | 214／214 通過（28 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
 | 變異測試 | 6／6 變異被捕捉 | `npm run test:mutation` |
-| Playwright E2E — Chromium（正式建置） | 104 通過、0 失敗 | 本機與 CI；含 §77 整合文件測試 |
-| Playwright E2E — Firefox（CI） | run #27（commit a35bcf4）全部通過，部分跳過；run #28／#29 物件選取（ML）失敗（headless Firefox 無 WebGL），其餘通過；之後改為明確回報並驗證此錯誤路徑 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
+| Playwright E2E — Chromium（正式建置） | 110 通過、0 失敗 | 本機與 CI；含 §77 整合文件測試 |
+| Playwright E2E — Firefox（CI） | run #30（commit c51acfb）全部通過，部分跳過（物件選取在此只驗證「需要 WebGL」的錯誤路徑，因為 headless Firefox 沒有 WebGL）；run #28／#29 在改正前失敗 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
 | Playwright E2E — WebKit（CI） | run #28（commit 6b00037，含物件選取 ML）全部通過，部分跳過 | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
 | 無障礙（axe-core，WCAG 2.1 AA） | 通過 | 首頁、編輯器（深／淺色）、對話框、指令面板、選單 |
 | 部署後 Smoke Test | **未對公開網址執行**（尚未部署） | |

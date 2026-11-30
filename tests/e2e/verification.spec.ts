@@ -664,3 +664,159 @@ test.describe('More selection, retouching, clipping and type (RAS-11, RAS-05, VE
     expect(nodesOfType(await doc(page), 'path')).toHaveLength(0); // the drag did not draw a rectangle
   });
 });
+
+test.describe('Document units, strokes, boolean curves, snapping, vector masks (DOC-08, DOC-09, VEC-12, VEC-09, VEC-21, MSK-03)', () => {
+  test('size presets and units: A4 at 300 ppi, unit conversion in the dialog, an 18×24 in poster at 150 ppi', async ({ page }) => {
+    await freshApp(page);
+    await page.getByTestId('home-new').click();
+    await expect(page.getByTestId('dialog-new')).toBeVisible();
+    await page.locator('.preset', { hasText: 'A4' }).first().click();
+    await expect(page.getByTestId('new-width')).toHaveValue(/^210(\.0+)?$/);
+    await expect(page.getByTestId('new-height')).toHaveValue(/^297(\.0+)?$/);
+    const units = page.getByTestId('dialog-new').getByLabel(/單位|Units/);
+    await units.selectOption('in');
+    await expect(page.getByTestId('new-width')).toHaveValue(/^8\.27/);
+    await units.selectOption('mm');
+    await expect(page.getByTestId('new-width')).toHaveValue(/^210(\.0+)?$/);
+    await page.getByTestId('create-document').click();
+    let info = await engineEval<{ w: number; h: number; units: string; ppi: number }>(page, `(e) => { const d = e.active().doc; return { w: d.artboards[0].width, h: d.artboards[0].height, units: d.units, ppi: d.ppi }; }`);
+    expect(info).toEqual({ w: 2480, h: 3508, units: 'mm', ppi: 300 });
+    await command(page, 'file.new');
+    await page.locator('.preset', { hasText: 'Poster' }).first().click();
+    await page.getByTestId('create-document').click();
+    info = await engineEval(page, `(e) => { const d = e.active().doc; return { w: d.artboards[0].width, h: d.artboards[0].height, units: d.units, ppi: d.ppi }; }`);
+    expect(info).toEqual({ w: 2700, h: 3600, units: 'in', ppi: 150 });
+  });
+
+  test('stroke options in the Appearance panel: width, cap, join and dash change the rendering', async ({ page }) => {
+    test.setTimeout(180_000);
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Strokes');
+    await tool(page, 'pen');
+    await clickWorld(page, 100, 100);
+    await clickWorld(page, 300, 100);
+    await clickWorld(page, 300, 220); // an open path with one corner
+    await page.keyboard.press('Escape');
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('k', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, fills: [], strokes: n.strokes.map((st) => ({ ...st, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } } })), rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    await page.getByTestId('stroke-width-0').fill('20');
+    await page.getByTestId('stroke-width-0').press('Enter');
+    const box = () => inkBox(page, 60, 60, 340, 260, 2);
+    const butt = await box();
+    expect(butt.h).toBeGreaterThanOrEqual(126); // 120 + half the stroke above (butt caps add nothing at the ends)
+    await page.locator('.swatch-btn.stroke').first().click();
+    const ed = page.locator('.stroke-editor');
+    await ed.getByLabel(/端點|Cap/).selectOption('round');
+    const round = await box();
+    expect(round.minX).toBeLessThan(butt.minX - 6); // the round cap extends past the start point
+    await ed.getByLabel(/轉角|Join/).selectOption('miter');
+    const miter = await rgb(page, 308, 92); // outer corner tip
+    await ed.getByLabel(/轉角|Join/).selectOption('bevel');
+    const bevel = await rgb(page, 308, 92);
+    expect(miter).not.toEqual(WHITE);
+    expect(bevel).toEqual(WHITE); // the bevel cuts the corner tip off
+    // butt caps for the dash check (round caps add half the width to both ends of every dash)
+    await ed.getByLabel(/端點|Cap/).selectOption('butt');
+    const dash = ed.getByLabel(/^(虛線|Dash)$/);
+    await dash.fill('20 20');
+    await dash.blur();
+    const solidInk = butt.ink;
+    const dashed = await box();
+    expect(dashed.ink).toBeLessThan(solidInk * 0.8);
+    expect(((await doc(page)).nodes[id] as unknown as { strokes: Array<{ cap: string; join: string; dash: number[] }> }).strokes[0]).toMatchObject({ cap: 'butt', join: 'bevel', dash: [20, 20] });
+  });
+
+  test('stroke alignment (inside / centre / outside) and a second stroke on a closed shape', async ({ page }) => {
+    test.setTimeout(180_000);
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Stroke align');
+    await tool(page, 'rect');
+    await dragWorld(page, 100, 100, 200, 200);
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('k', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, fills: [], strokes: n.strokes.map((st) => ({ ...st, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } } })), rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    await page.getByTestId('stroke-width-0').fill('20');
+    await page.getByTestId('stroke-width-0').press('Enter');
+    await page.locator('.swatch-btn.stroke').first().click();
+    const align = page.locator('.stroke-editor').getByLabel(/對齊筆畫|Align stroke/);
+    const box = () => inkBox(page, 60, 60, 240, 240, 1);
+    await align.selectOption('center');
+    const c = await box();
+    await align.selectOption('inside');
+    const i = await box();
+    await align.selectOption('outside');
+    const o = await box();
+    expect(Math.round(c.minX)).toBeGreaterThanOrEqual(89);
+    expect(Math.round(c.minX)).toBeLessThanOrEqual(91);
+    expect(Math.round(i.minX)).toBeGreaterThanOrEqual(99);
+    expect(Math.round(i.minX)).toBeLessThanOrEqual(101);
+    expect(Math.round(o.minX)).toBeGreaterThanOrEqual(79);
+    expect(Math.round(o.minX)).toBeLessThanOrEqual(81);
+    expect(await rgb(page, 150, 150)).toEqual(WHITE); // the inside stays empty with every alignment
+    // a second stroke (Appearance › +) draws as well
+    await page.getByTestId('add-stroke').click();
+    await page.getByTestId('stroke-width-1').fill('60');
+    await page.getByTestId('stroke-width-1').press('Enter');
+    expect(((await doc(page)).nodes[id] as unknown as { strokes: unknown[] }).strokes).toHaveLength(2);
+    const two = await box();
+    expect(two.minX).toBeLessThan(o.minX - 5);
+  });
+
+  test('Pathfinder union of two ellipses keeps real Bézier curves (not a polyline)', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Curves');
+    await tool(page, 'ellipse');
+    await dragWorld(page, 60, 60, 200, 200);
+    await dragWorld(page, 140, 60, 280, 200);
+    await command(page, 'select.allObjects');
+    await command(page, 'object.pathfinder.union');
+    const p = nodesOfType(await doc(page), 'path');
+    expect(p).toHaveLength(1);
+    const pts = p[0].geometry!.subpaths.flatMap((sp) => sp.points);
+    expect(pts.length).toBeLessThan(20); // a flattened circle would need dozens of points
+    const curved = pts.filter((q) => Math.hypot(q.outX - q.x, q.outY - q.y) > 5 || Math.hypot(q.inX - q.x, q.inY - q.y) > 5);
+    expect(curved.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test('smart snapping: a dragged object snaps its edge to a nearby object edge', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Snap');
+    await tool(page, 'rect');
+    await dragWorld(page, 50, 100, 150, 200);
+    await dragWorld(page, 200, 100, 260, 160);
+    const [, b] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await tool(page, 'select');
+    await engineEval(page, `(e) => e.select([])`);
+    // drag B so its left edge lands 1.5 units right of A's right edge (inside the 6-screen-pixel snap tolerance)
+    await dragWorld(page, 230, 130, 181.5, 130, 12);
+    const left = await engineEval<number>(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${b}']; const xs = n.geometry.subpaths[0].points.map((p) => p.x * n.transform[0] + p.y * n.transform[2] + n.transform[4]); return Math.min(...xs); }`);
+    expect(left).toBeCloseTo(150, 3);
+    // farther than the tolerance (≈ 15 units at this zoom) nothing snaps
+    await page.keyboard.press('Control+z');
+    await dragWorld(page, 230, 130, 195, 130, 12);
+    const free = await engineEval<number>(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${b}']; const xs = n.geometry.subpaths[0].points.map((p) => p.x * n.transform[0] + p.y * n.transform[2] + n.transform[4]); return Math.min(...xs); }`);
+    expect(Math.abs(free - 165)).toBeLessThan(1);
+  });
+
+  test('vector mask (from Ctrl+7) can be switched off and on in Properties without changing the artwork', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Vector mask');
+    await tool(page, 'rect');
+    await dragWorld(page, 50, 50, 250, 250);
+    await tool(page, 'ellipse');
+    await dragWorld(page, 100, 100, 200, 200);
+    const [rect, ell] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, rect, [40, 120, 220]);
+    await select(page, [rect, ell]);
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('Control+7');
+    const masked = Object.values((await doc(page)).nodes).find((n) => (n as unknown as { vectorMask: unknown }).vectorMask)!;
+    await select(page, [masked.id]);
+    expect(await rgb(page, 70, 70)).toEqual(WHITE);
+    const toggle = page.getByLabel(/啟用向量遮色片|Vector mask enabled/);
+    await toggle.uncheck();
+    expect(await rgb(page, 70, 70)).toEqual([40, 120, 220]); // the hidden part was never deleted
+    await toggle.check();
+    expect(await rgb(page, 70, 70)).toEqual(WHITE);
+    expect(await rgb(page, 150, 150)).toEqual([40, 120, 220]);
+  });
+});

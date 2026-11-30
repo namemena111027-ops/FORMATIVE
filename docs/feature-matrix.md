@@ -29,8 +29,8 @@
 | DOC-05 | 像素編輯以分塊 patch 記錄 Undo（不複製整張圖） | PS | engine/raster/surface | ✓ | – | – | u:surface, u:session | – | TESTED |
 | DOC-06 | 多文件分頁（獨立選取／歷史／縮放／保存狀態） | AI/PS | app/engine | ✓ | ✓ | – | e2e:acceptance F | – | VERIFIED |
 | DOC-07 | 多畫板：新增／複製／刪除／命名／尺寸／排列 | AI | ops/document, tools/artboard | ✓ | ✓ | ✓ | e2e:features（批次匯出） | 畫板不擁有物件（與 AI 相同） | VERIFIED |
-| DOC-08 | 單位 px／mm／cm／pt／in 與 PPI | AI/PS | core/document/units | ✓ | ✓ | ✓ | u:vector-ops（單位換算來回）, e2e | – | TESTED |
-| DOC-09 | 尺寸預設（A4／A3／B4／海報／社群／桌布） | – | units | – | – | – | u:vector-ops（A4／A3／B4 實際尺寸） | – | TESTED |
+| DOC-08 | 單位 px／mm／cm／pt／in 與 PPI | AI/PS | core/document/units | ✓ | ✓ | ✓ | u:vector-ops（單位換算來回）, e2e, e2e:verification（新文件對話框 mm→in→mm 精確來回、建立後 px／單位／PPI 正確） | – | VERIFIED |
+| DOC-09 | 尺寸預設（A4／A3／B4／海報／社群／桌布） | – | units | – | – | – | u:vector-ops（A4／A3／B4 實際尺寸）, e2e:verification（A4 @300 ppi = 2480×3508 px、海報 18×24 in @150 ppi = 2700×3600 px） | – | VERIFIED |
 
 ## 2. 向量引擎
 
@@ -44,10 +44,10 @@
 | VEC-06 | 即時形狀：矩形、圓角矩形、橢圓、線段、多邊形、星形、弧形、螺旋，可改參數 | AI | geometry/shapes | ✓ | ✓ | ✓ | u:geometry.path, e2e:C, D, 70.1 | 直接編輯錨點後轉為一般路徑 | VERIFIED |
 | VEC-07 | Pathfinder：聯集 | AI | geometry/boolean | ✓ | ✓ | ✓ | u:geometry.boolean, e2e:70.1 | 交點位置誤差 ≤ 0.02px | VERIFIED |
 | VEC-08 | Pathfinder：減去、交集、差集、分割 | AI | geometry/boolean | ✓ | ✓ | ✓ | u:geometry.boolean, e2e:verification（減去／交集／差集／分割的像素區域） | UI 路徑同 VEC-07 | VERIFIED |
-| VEC-09 | 布林結果保留原始 Bézier 曲線（非折線） | – | geometry/boolean | – | ✓ | ✓ | u:geometry.boolean | 自交且 winding>1 的多環 nonzero 情形為近似 | TESTED |
+| VEC-09 | 布林結果保留原始 Bézier 曲線（非折線） | – | geometry/boolean | – | ✓ | ✓ | u:geometry.boolean, e2e:verification（兩橢圓聯集後錨點 < 20 且有曲線控制柄） | 自交且 winding>1 的多環 nonzero 情形為近似 | VERIFIED |
 | VEC-10 | 形狀建立程式（拖曳合併、Alt 刪除） | AI | tools/miscTools | ✓ | ✓ | – | u:（divide）, e2e:coverage（拖曳合併、Alt 刪除） | – | VERIFIED (Beta) |
 | VEC-11 | 填色：純色、線性、放射、多色標、Alpha、多重填色 | AI | renderer, PaintEditor | ✓ | ✓ | ✓ | r:gradient, e2e:70.1 | 圖樣填色只能由程式／匯入產生 | VERIFIED |
-| VEC-12 | 筆畫：寬度、端點、轉角、尖角限度、虛線、位移、對齊（內／中／外）、多重筆畫 | AI | renderer | ✓ | ✓ | ✓ | u:svg, u:formats(PDF dash) | – | TESTED |
+| VEC-12 | 筆畫：寬度、端點、轉角、尖角限度、虛線、位移、對齊（內／中／外）、多重筆畫 | AI | renderer | ✓ | ✓ | ✓ | u:svg, u:formats(PDF dash), e2e:verification（外觀面板：寬度、端點、轉角、虛線、內／中／外對齊、第二筆畫的實際渲染；尖角限度與虛線位移只有單元測試） | – | VERIFIED |
 | VEC-13 | 可變寬度筆畫（寬度描述檔） | AI | geometry/offset | ✓ | ✓ | ✓（外框化） | u:vector-ops（寬度依描述檔） | 5 種預設描述檔，無手動寬度點；測試找到並修正曲線擬合在長直邊外凸的錯誤 | TESTED (Beta) |
 | VEC-14 | 漸層工具（向量物件上拖曳設定方向） | AI | tools/rasterTools | ✓ | ✓ | ✓ | e2e:70.1 | – | VERIFIED |
 | VEC-15 | 位移路徑、外框筆畫 | AI | geometry/offset | ✓ | ✓ | ✓ | u:geometry.boolean（offset/outline）, e2e:verification（位移 +10 px 的實際邊界；外框筆畫後像素不變且為填色） | 結果為曲線擬合 | VERIFIED |
@@ -56,7 +56,7 @@
 | VEC-18 | 剪裁路徑（向量遮色片，可再編輯） | AI | ops/vector, renderer | ✓ | ✓ | ✓ | u:svg（clipPath）, i:fixtures, e2e:verification（Ctrl+7 剪裁外側變白、Ctrl+Alt+7 釋放） | – | VERIFIED |
 | VEC-19 | 對齊（6 向）、均分（中心／等距）、對齊畫板 | AI | ops/vector | ✓ | ✓ | – | u:vector-ops（選取範圍／畫板、中心／間距）, e2e:verification（對齊面板按鈕、像素位置） | – | VERIFIED |
 | VEC-20 | 翻轉、旋轉 90°、數值變形（X/Y/W/H/角度、鎖定比例） | AI | ops/vector | ✓ | ✓ | – | e2e:C（旋轉） | – | VERIFIED |
-| VEC-21 | 智慧參考線吸附（畫板、物件、參考線、格線、錨點） | AI | tools/snap | – | – | – | u:vector-ops（參考線、物件邊、畫板中心） | – | TESTED |
+| VEC-21 | 智慧參考線吸附（畫板、物件、參考線、格線、錨點） | AI | tools/snap | – | – | – | u:vector-ops（參考線、物件邊、畫板中心）, e2e:verification（拖曳物件時邊緣吸附到相鄰物件，超出 6 螢幕像素不吸附；參考線／格線／錨點吸附只有單元測試） | – | VERIFIED |
 | VEC-22 | Blend（兩路徑補間）、Repeat（格狀／放射）— 展開式 | AI | ops/generate | ✓ | ✓ | ✓ | u:generate, e2e:coverage | 產生一般物件，修改原物件不會自動更新（即時版本見 VEC-24） | VERIFIED (Beta) |
 | VEC-23 | Symbols（符號：建立 F8、置入實體、重新定義後所有實體更新、中斷連結、刪除時實體轉為群組、重新命名；可含像素） | AI | core/document/symbols, ops/symbols | ✓ | ✓ | ✓ | u:symbols, e2e:coverage（F8→置入→重新定義兩實體皆變色→中斷連結→保存→重開） | 定義不可巢狀（建立時內含的實體先展開）；實體無法覆寫定義內個別物件的屬性；無 9-slice；匯出 SVG／PDF 時展開成一般物件 | VERIFIED (Beta) |
 | VEC-24 | 即時（Live）Repeat（格狀／放射）與即時 Blend：原始物件留在群組內可編輯，複本／中間步驟隨原始物件與參數即時更新；屬性面板調整參數；展開、釋放；解散群組時先展開 | AI | core/document/live, ops/live | ✓ | ✓ | ✓ | u:live（含 2500 個複本、格式 v3、schema 範圍）, e2e:coverage（改原始物件與參數後逐像素確認、保存→重開、展開；Blend 改色與移動） | 複本不能單獨選取或覆寫屬性；無「鏡像」Repeat；Blend 只支援兩個路徑、無沿路徑（spine）分佈；匯出 SVG／PDF 時展開為一般物件 | VERIFIED (Beta) |
@@ -94,7 +94,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | MSK-01 | 圖層遮色片：建立（全顯示／全隱藏／依選取）、啟停、反轉、筆刷編輯、刪除、套用 | PS | ops/layers, renderer | ✓ | ✓ | ✓ | e2e:B, 70.2, u:svg | 「套用」僅限像素圖層 | VERIFIED |
 | MSK-02 | 遮色片保留原始內容（停用即恢復） | PS | renderer | ✓ | ✓ | – | e2e:B | – | VERIFIED |
-| MSK-03 | 向量遮色片 | PS/AI | renderer | ✓ | ✓ | ✓ | u:svg, i:fixtures | – | TESTED |
+| MSK-03 | 向量遮色片 | PS/AI | renderer | ✓ | ✓ | ✓ | u:svg, i:fixtures, e2e:verification（Ctrl+7 產生的向量遮色片可在屬性面板停用／啟用，被遮住的部分完整保留） | 遮色片路徑不能直接以工具編輯：需釋放（Ctrl+Alt+7）、修改後重新剪裁 | VERIFIED |
 | MSK-04 | 剪裁遮色片（上層依下層 Alpha 顯示，含混合模式） | PS | renderer.renderClipGroup | ✓ | ✓ | ✓（SVG alpha mask） | e2e:F, u:svg | – | VERIFIED |
 | MSK-05 | 調整圖層：亮度/對比、曝光度、色階、曲線、色相/飽和度、自然飽和度、色彩平衡、黑白、負片、臨界值、色調分離 | PS | filters/adjustments | ✓ | ✓ | PNG ✓／SVG 省略並報告 | u:raster.filters, i:fixtures, e2e:verification（11 種調整圖層經屬性面板／曲線編輯器設定後改變下方像素，刪除後還原） | 影響同群組內下方內容；不支援混合模式下的 pass-through 群組 | VERIFIED |
 | MSK-06 | 非破壞性效果鏈（投影、外光暈、高斯／動態模糊、雜訊、銳利化、色彩調整）＋快取失效 | PS/AI | render/effects | ✓ | ✓ | PNG ✓／SVG 部分 | e2e:70.2, i:fixtures | 效果在主執行緒計算（有快取） | VERIFIED |
@@ -172,14 +172,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 97 |
-| TESTED | 12 |
+| VERIFIED | 103 |
+| TESTED | 6 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
 | **合計** | **110** |
 
-完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 97／110 ≈ 88%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 103／110 ≈ 94%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。
