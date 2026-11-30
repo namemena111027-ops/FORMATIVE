@@ -923,3 +923,46 @@ test.describe('Selection display (RAS-13)', () => {
     expect(await rgb(page, 200, 80)).toEqual(WHITE);
   });
 });
+
+test.describe('Traditional Chinese line breaking (TXT-06)', () => {
+  test('kinsoku: "。" never starts a line while the CJK rules are on; turning them off lets it', async ({ page }) => {
+    test.setTimeout(180_000);
+    await freshApp(page);
+    await newDocument(page, 500, 300, 'Kinsoku');
+    await engineEval(page, `(e) => e.setColors({ fill: { r: 0, g: 0, b: 0, a: 1 } })`);
+    await tool(page, 'type');
+    await clickWorld(page, 40, 80);
+    await page.keyboard.type('一二三四。五六');
+    await page.keyboard.press('Escape');
+    const id = nodesOfType(await doc(page), 'text')[0].id;
+    // an area exactly four 40-px characters wide
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, mode: 'area', boxWidth: 164, boxHeight: 200, runs: n.runs.map((r) => ({ ...r, style: { ...r.style, fontSize: 40, tracking: 0 } })), rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, typography: { collapsed: false, visible: true } } }))`);
+    const all = await inkBox(page, 4, 4, 496, 296, 2);
+    const firstLine = () => inkBox(page, 4, all.minY, 496, all.minY + 30, 2);
+    const on = await firstLine();
+    const rule = page.getByTestId('typography-panel').getByLabel(/禁則|CJK line-break/);
+    await expect(rule).toBeChecked();
+    await rule.uncheck();
+    const off = await firstLine();
+    // rule on: "一二三" / "四。五六"; rule off: "一二三四" / "。五六"
+    expect(on.w).toBeLessThan(off.w - 25);
+    expect(off.w).toBeGreaterThan(130);
+    expect(((await doc(page)).nodes[id] as unknown as { paragraph: { cjkLineBreak: boolean } }).paragraph.cjkLineBreak).toBe(false);
+  });
+
+  test('Type › full-width / half-width converts Latin letters and digits of the selected text', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 200, 'Width');
+    await tool(page, 'type');
+    await clickWorld(page, 40, 80);
+    await page.keyboard.type('ABC 123 中文');
+    await page.keyboard.press('Escape');
+    const id = nodesOfType(await doc(page), 'text')[0].id;
+    await select(page, [id]);
+    await command(page, 'type.fullWidth');
+    expect(nodesOfType(await doc(page), 'text')[0].runs!.map((r) => r.text).join('')).toBe('ＡＢＣ　１２３　中文');
+    await command(page, 'type.halfWidth');
+    expect(nodesOfType(await doc(page), 'text')[0].runs!.map((r) => r.text).join('')).toBe('ABC 123 中文');
+  });
+});

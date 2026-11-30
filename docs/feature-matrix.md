@@ -121,7 +121,7 @@
 | TXT-03 | 中文輸入法（compositionstart/update/end；組字時快捷鍵不觸發） | e2e:IME | 以合成事件模擬；未在真實 IME 硬體驗證 | VERIFIED |
 | TXT-04 | 字元樣式（字型、字重、字級、顏色、字元間距、字距微調、基線位移、水平／垂直縮放、斜體、底線、刪除線）、混合樣式 runs | u:text, e2e:verification（字體排版面板：字級、字元間距、字重改變實際渲染） | – | VERIFIED |
 | TXT-05 | 段落（對齊含左右對齊、縮排、段前後、行距） | u:text, e2e:verification（區域文字：靠右／置中／靠左、左側縮排、段前間距、行距的實際位置） | 段落樣式以物件為單位 | VERIFIED |
-| TXT-06 | 繁中排版：Grapheme Cluster、中英混排、禁則（行首／行尾）、全半形轉換 | u:text | 未做標點擠壓 | TESTED |
+| TXT-06 | 繁中排版：Grapheme Cluster、中英混排、禁則（行首／行尾）、全半形轉換 | u:text, e2e:verification（禁則開啟時「。」不在行首、關閉後會；全形／半形轉換指令；Grapheme Cluster 編輯只有單元測試） | 未做標點擠壓 | VERIFIED |
 | TXT-07 | 直排文字 | u:text, e2e:verification（文字›直排後墨跡由橫向變縱向） | CJK 直立、拉丁旋轉；無標點直排字形替換 | VERIFIED (Beta) |
 | TXT-08 | 路徑文字（路徑修改後重排） | u:text, e2e:verification（路徑文字工具建立、以直接選取修改路徑後重新排列） | – | VERIFIED (Beta) |
 | TXT-09 | 文字轉外框（確認對話框） | e2e:features | 僅限內建 Inter 與使用者匯入字型；系統字型無法讀取外框 | VERIFIED (Beta) |
@@ -172,14 +172,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 106 |
-| TESTED | 3 |
+| VERIFIED | 107 |
+| TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
 | **合計** | **110** |
 
-完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 106／110 ≈ 96%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 107／110 ≈ 97%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。
