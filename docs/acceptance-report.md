@@ -12,7 +12,7 @@
 | 分支 | `claude/formative-professional-editor-o72vpm`（所有工作都在此分支；`main` 仍只有初始 commit） |
 | Commit SHA | 以 `git log -1` 為準；本報告最後更新時的程式碼 commit 見 `DEVELOPMENT_STATUS.md` 與 `git log` |
 | Build Date | 每次建置寫入程式（Help › About 可查） |
-| GitHub Pages URL | 預期 <https://namemena111027-ops.github.io/FORMATIVE/> — **尚未部署，不能宣稱可用** |
+| GitHub Pages URL | <https://namemena111027-ops.github.io/FORMATIVE/> — 已部署，部署後 Smoke Test 通過（CI #43，commit 7e04b87） |
 
 ## 92.2 核心能力
 
@@ -42,7 +42,7 @@
 | E2E — Firefox、WebKit（CI） | 見 `DEVELOPMENT_STATUS.md`（最後完成的一輪全部通過） | 0 | 依引擎跳過少數項目，原因寫在測試中 | – |
 | 無障礙（axe-core WCAG 2.1 AA） | ✓ | 0 | – | – |
 | Performance Tests | 已量測（含 1×／4×／6× CPU 節流） | – | – | – |
-| 部署後 Smoke Test（公開網址） | – | – | – | **未執行**（未部署） |
+| 部署後 Smoke Test（公開網址） | 1 | 0 | 0 | – |
 | 真實使用者測試、真機（平板＋筆、手機）、實際中文輸入法、螢幕閱讀器、Safari／Chrome 正式版 | – | – | – | **未執行** |
 
 ## 92.4 功能完成率
@@ -69,16 +69,14 @@
 | GitHub 儲存庫確實存在 | ✓ |
 | 程式已提交 | ✓（功能分支，每個里程碑一個 commit） |
 | GitHub Actions 已執行 | ✓（功能分支：verify＋Firefox＋WebKit；deploy／smoke 依設計只在 `main` 執行，因此被跳過） |
-| GitHub Pages 已部署 | **否** |
-| 公開網址可以開啟 | **未確認**（未部署） |
-| 編輯器可以實際創作、保存與匯出 | ✓ 在正式建置版（`vite preview`）上以 E2E 驗證；公開網址尚未驗證 |
-
-**部署被什麼擋住**：推送到 `main` 需要儲存庫擁有者的明確授權（本工作環境的權限檢查拒絕了自動推送）；GitHub Pages 的來源也必須由擁有者設為「GitHub Actions」。完成這兩件事後，CI 會自動 verify → deploy → 對公開網址執行 Smoke Test。
+| GitHub Pages 已部署 | ✓（CI #43） |
+| 公開網址可以開啟 | ✓（HTTP 200，Smoke Test 通過） |
+| 編輯器可以實際創作、保存與匯出 | ✓ 在正式建置版（`vite preview`）上以 E2E 驗證；CI #43 已對公開網址驗證核心流程 |
 
 ## 92.7 交付清單
 
 1. GitHub 儲存庫：`namemena111027-ops/FORMATIVE`
-2. 公開網站網址：預期 <https://namemena111027-ops.github.io/FORMATIVE/>（未部署）
+2. 公開網站網址：<https://namemena111027-ops.github.io/FORMATIVE/>
 3. Commit SHA：功能分支最新 commit（`git log -1`）
 4. 完成功能矩陣：[`feature-matrix.md`](feature-matrix.md)
 5. 測試報告：CI artifacts（`test-reports-<sha>`、`test-reports-firefox-<sha>`、`test-reports-webkit-<sha>`）與本文件

@@ -573,6 +573,7 @@ export const zhTW: Record<string, string> = {
  "status.noSelection": "未選取",
  "status.pixelSelection": "像素選取中",
  "status.editingMask": "正在編輯遮色片",
+ "storage.volatile": "瀏覽器無法保存本機專案。請在關閉分頁前下載 .formative 備份。",
  "storage.quota": "裝置儲存空間不足：作品未被覆蓋，請下載備份並釋放空間。",
  "stroke.align": "對齊筆畫",
  "stroke.align.center": "居中",

@@ -376,7 +376,7 @@ export const penTool: Tool = {
   down(ctx, e) {
     const s = ctx.session;
     if (!s || e.button !== 0) return;
-    let w = snapPoint(ctx.engine, s, e.world, pstate.kind === 'drawing' ? [] : []);
+    let w = snapPoint(ctx.engine, s, e.world, []);
     if (pstate.kind === 'drawing') {
       const st = pstate;
       const n = s.doc.nodes[st.nodeId];
@@ -512,14 +512,18 @@ export const penTool: Tool = {
     finishPen(ctx);
   },
   key(ctx, e) {
-    if (pstate.kind === 'drawing' && (e.key === 'Enter' || e.key === 'Escape')) {
+    if (pstate.kind !== 'idle' && e.key === 'Escape') {
+      penTool.cancel!(ctx);
+      return true;
+    }
+    if (pstate.kind === 'drawing' && e.key === 'Enter' && !ctx.session?.inTransaction) {
       finishPen(ctx);
       return true;
     }
     return false;
   },
   cancel(ctx) {
-    if (ctx.session?.inTransaction) ctx.session.commit();
+    if (pstate.kind !== 'idle' && ctx.session?.inTransaction) ctx.session.cancel();
     finishPen(ctx);
   },
   deactivate(ctx) {

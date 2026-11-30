@@ -24,7 +24,7 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 | 物件選取（機器學習）：點按物件即選取；MediaPipe MagicTouch 模型（Apache-2.0）在瀏覽器中執行，影像不上傳，第一次使用時從本網站下載約 21 MB | 可用，端對端驗證（Beta） |
 | 選取主體（自動找出主體） | **未實作**（沒有授權已確認的模型；不以假結果替代） |
 | 瀏覽器 | Chromium、Firefox、WebKit 的 E2E 皆在 CI 通過（少數項目依引擎跳過，見 release-test-matrix） |
-| GitHub Pages 正式部署 | **未完成**：部署只在 `main` 執行，需要儲存庫擁有者合併並啟用 Pages |
+| GitHub Pages 正式部署 | 已部署：<https://namemena111027-ops.github.io/FORMATIVE/>（部署後 Smoke Test 通過） |
 
 完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（110 項；VERIFIED 107、TESTED 2、SPECIFIED 1、RELEASED 0）。
 

@@ -2,7 +2,7 @@ import type { EditorEngine } from '../app/engine';
 import type { DocSession } from '../app/session';
 import { packageBytes, thumbnail, download } from '../app/ops/io';
 import { FORMAT_VERSION } from '../core/document/types';
-import { saveProject, writeAutosave, loadProject, readAutosave, StorageError, clearAutosave } from './db';
+import { openStorage, saveProject, writeAutosave, loadProject, readAutosave, StorageError, clearAutosave } from './db';
 import { acquireProjectLock, releaseProjectLock, broadcast } from './tabLock';
 
 /**
@@ -12,6 +12,7 @@ import { acquireProjectLock, releaseProjectLock, broadcast } from './tabLock';
 export class Persistence {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private saving = new Set<string>();
+  private recoveryWrites = new Map<string, Promise<void>>();
   autosaveDelay = 2500;
 
   constructor(private engine: EditorEngine) {
@@ -29,6 +30,7 @@ export class Persistence {
     engine.onSessionClose = (s) => {
       const t = this.timers.get(s.id);
       if (t) clearTimeout(t);
+      this.timers.delete(s.id);
       releaseProjectLock(s.projectId);
     };
   }
@@ -47,9 +49,28 @@ export class Persistence {
       this.scheduleAutosave(s);
       return;
     }
+    if (this.recoveryWrites.has(s.id)) {
+      this.scheduleAutosave(s);
+      return;
+    }
+    const pending = this.writeRecovery(s);
+    this.recoveryWrites.set(s.id, pending);
+    try {
+      await pending;
+    } finally {
+      this.recoveryWrites.delete(s.id);
+    }
+  }
+
+  private async writeRecovery(s: DocSession): Promise<void> {
     const rev = s.doc.rev;
     try {
       const bytes = await packageBytes(s, 1, false);
+      if (!(await openStorage()).persistent) {
+        this.engine.store.set({ storageWarning: 'storage.volatile' });
+        return;
+      }
+      if (this.saving.has(s.id) || !this.engine.allSessions().includes(s) || s.doc.rev !== rev) return;
       await writeAutosave({ id: s.projectId, time: new Date().toISOString(), rev, bytes });
       s.autosavedRev = rev;
     } catch (e) {
@@ -66,18 +87,22 @@ export class Persistence {
     if (this.saving.has(s.id)) return false;
     this.saving.add(s.id);
     if (s.inTransaction) s.commit();
-    const rev = s.doc.rev;
+    const { rev, name, created } = s.doc;
     s.saveState = 'saving';
     s.touch();
     try {
+      const thumb = thumbnail(s, 192);
       const bytes = await packageBytes(s, 6, true);
-      const thumb = await thumbnail(s, 192);
-      await saveProject({ id: s.projectId, name: s.doc.name, created: s.doc.created, modified: new Date().toISOString(), size: bytes.byteLength, rev, thumbnail: thumb, formatVersion: FORMAT_VERSION }, bytes);
+      const { persistent } = await openStorage();
+      if (!persistent && !s.fileHandle) throw new StorageError('storage.volatile');
+      await this.recoveryWrites.get(s.id);
+      if (persistent) await saveProject({ id: s.projectId, name, created, modified: new Date().toISOString(), size: bytes.byteLength, rev, thumbnail: thumb, formatVersion: FORMAT_VERSION }, bytes);
       if (s.fileHandle) {
         const w = await s.fileHandle.createWritable();
         await w.write(bytes as BlobPart);
         await w.close();
       }
+      s.autosavedRev = rev;
       s.markSaved(rev);
       broadcast({ type: 'saved', id: s.projectId });
       return true;
@@ -92,6 +117,7 @@ export class Persistence {
       return false;
     } finally {
       this.saving.delete(s.id);
+      if (s.doc.rev !== rev && this.engine.allSessions().includes(s)) this.scheduleAutosave(s);
     }
   }
 

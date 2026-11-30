@@ -315,7 +315,7 @@ export function download(blob: Blob, name: string): void {
 }
 
 /** Thumbnail of the first artboard (≤ 256 px) for project lists and the package preview. */
-export async function thumbnail(s: DocSession, max = 256): Promise<Uint8Array | null> {
+export function thumbnail(s: DocSession, max = 256): Uint8Array | null {
   const ab = s.doc.artboards[0];
   if (!ab) return null;
   try {
@@ -329,7 +329,7 @@ export async function thumbnail(s: DocSession, max = 256): Promise<Uint8Array | 
 }
 
 export async function packageBytes(s: DocSession, level: 0 | 1 | 6 = 6, withPreview = true): Promise<Uint8Array> {
-  const preview = withPreview ? await thumbnail(s) : null;
+  const preview = withPreview ? thumbnail(s) : null;
   return writePackage({ doc: s.doc, rasters: (id) => s.res.rasters.get(id), assets: (id) => s.res.imageBytes(id), preview, appVersion: APP_VERSION, level });
 }
 

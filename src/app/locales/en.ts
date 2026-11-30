@@ -573,6 +573,7 @@ export const en: Record<string, string> = {
  "status.noSelection": "No selection",
  "status.pixelSelection": "Pixel selection",
  "status.editingMask": "Editing mask",
+ "storage.volatile": "Browser project storage is unavailable. Download a .formative backup before closing this tab.",
  "storage.quota": "Storage is full: nothing was overwritten. Download a backup and free up space.",
  "stroke.align": "Align stroke",
  "stroke.align.center": "Center",
