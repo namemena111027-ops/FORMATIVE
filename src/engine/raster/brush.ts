@@ -72,7 +72,7 @@ export class StrokeSession {
   private coverage = new Map<number, Float32Array>();
   private last: InputPoint | null = null;
   private smoothed: InputPoint | null = null;
-  private residual = 0;
+  private distanceToNextDab = 0;
   readonly dabs: Array<{ x: number; y: number; r: number }> = [];
   private ended = false;
   /** heal: per-dab colour offset (target mean − source mean) */
@@ -92,6 +92,7 @@ export class StrokeSession {
     if (!this.smoothed) {
       this.smoothed = { ...target };
       this.last = { ...target };
+      this.distanceToNextDab = this.dabSpacing(target.pressure);
       return this.stamp(target.x, target.y, target.pressure);
     }
     const k = 1 - Math.min(0.95, s * 0.9);
@@ -109,23 +110,23 @@ export class StrokeSession {
     const dx = next.x - prev.x, dy = next.y - prev.y;
     const dist = Math.hypot(dx, dy);
     let dirty: { x0: number; y0: number; x1: number; y1: number } | null = null;
-    const radiusAt = (pr: number) => Math.max(0.5, (this.brush.size / 2) * (this.brush.pressureSize ? Math.max(0.05, pr) : 1));
-    // residual = distance travelled since the last dab
-    let step = Math.max(0.5, this.brush.spacing * radiusAt(prev.pressure) * 2);
-    let d = step - this.residual;
-    let lastDabAt = -this.residual;
+    let d = this.distanceToNextDab;
     while (d <= dist && dist > 0) {
       const t = d / dist;
       const pr = prev.pressure + (next.pressure - prev.pressure) * t;
       const r = this.stamp(prev.x + dx * t, prev.y + dy * t, pr);
       if (r) dirty = dirty ? { x0: Math.min(dirty.x0, r.x), y0: Math.min(dirty.y0, r.y), x1: Math.max(dirty.x1, r.x + r.width), y1: Math.max(dirty.y1, r.y + r.height) } : { x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height };
-      lastDabAt = d;
-      step = Math.max(0.5, this.brush.spacing * radiusAt(pr) * 2);
-      d += step;
+      d += this.dabSpacing(pr);
     }
-    this.residual = dist - lastDabAt;
+    this.distanceToNextDab = d - dist;
     this.last = next;
     return dirty ? { x: dirty.x0, y: dirty.y0, width: dirty.x1 - dirty.x0, height: dirty.y1 - dirty.y0 } : null;
+  }
+
+  private dabSpacing(pressure: number): number {
+    const sizeFactor = this.brush.pressureSize ? Math.max(0.05, Math.min(1, pressure)) : 1;
+    const diameter = Math.max(1, this.brush.size * sizeFactor);
+    return Math.max(0.5, this.brush.spacing * diameter);
   }
 
   private originalPixel(tileIndex: number, offset: number, out: number[]): void {

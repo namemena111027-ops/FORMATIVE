@@ -47,6 +47,27 @@ describe('brush engine', () => {
     expect(s.getPixel(52, 50)[3]).toBeGreaterThan(a1);
   });
 
+  it('resamples the same pressure ramp identically across sparse and dense pointer events', () => {
+    const paint = (step: number) => {
+      const surface = new Surface(160, 64);
+      const settings = { ...defaultBrush(red), size: 40, spacing: 0.5, smoothing: 0 };
+      const stroke = new StrokeSession(surface, settings, { mode: 'paint' });
+      for (let x = 0; x <= 120; x += step) {
+        stroke.addPoint({ x: 20 + x, y: 32, pressure: 1 - 0.875 * x / 120 });
+      }
+      stroke.end();
+      return { dabs: stroke.dabs, pixels: surface.toBuffer().data };
+    };
+    const sparse = paint(120);
+    const dense = paint(2);
+    expect(dense.dabs).toHaveLength(sparse.dabs.length);
+    dense.dabs.forEach((dab, i) => {
+      expect(dab.x).toBeCloseTo(sparse.dabs[i].x, 8);
+      expect(dab.r).toBeCloseTo(sparse.dabs[i].r, 8);
+    });
+    expect(dense.pixels).toEqual(sparse.pixels);
+  });
+
   it('pressure changes dab size', () => {
     const s = new Surface(200, 100);
     const st = new StrokeSession(s, { ...defaultBrush(red), size: 40, smoothing: 0, pressureSize: true }, { mode: 'paint' });
