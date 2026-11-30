@@ -918,6 +918,19 @@ test.describe('Selection display (RAS-13)', () => {
     const b = await row();
     // the 1-px dashes are anti-aliased over two rows, so "dark" means clearly not white (channel sum < 600)
     const dark = (r: number[]) => r.filter((v) => v < 600).length;
+    if (dark(a) <= xs.length * 0.25) {
+      // diagnostics for a browser-specific miss: attach what was captured and where dark rows are
+      const shot = await page.screenshot();
+      await test.info().attach('selection-outline', { body: shot, contentType: 'image/png' });
+      const img = parsePng(shot);
+      const rows: string[] = [];
+      for (let dy = -12; dy <= 12; dy++) {
+        let n = 0;
+        for (const x of xs) { const o = ((y + dy) * img.width + x) * img.channels; if (img.data[o] + img.data[o + 1] + img.data[o + 2] < 600) n++; }
+        if (n) rows.push(`${dy}:${n}`);
+      }
+      console.log(`outline diagnostics: img ${img.width}x${img.height}, dpr ${await page.evaluate(() => devicePixelRatio)}, y ${y}, x ${xs[0]}..${xs[xs.length - 1]}, top ${top}, dark rows ${rows.join(' ') || 'none'}`);
+    }
     // dashes: part of the edge is dark, part is not
     expect(dark(a)).toBeGreaterThan(xs.length * 0.25);
     expect(dark(a)).toBeLessThan(xs.length * 0.75);

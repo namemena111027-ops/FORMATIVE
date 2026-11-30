@@ -78,7 +78,7 @@
 | RAS-10 | 魔術棒（容許度、連續、取樣所有圖層） | PS | engine/raster/select | ✓ | – | – | u:selection, e2e:verification（點按色帶，只選到相連的同色區域） | – | VERIFIED |
 | RAS-11 | 顏色範圍 | PS | select | ✓ | – | – | u:selection, e2e:verification（以目前填色選取兩個不相連的色塊，背景不被選取） | 以填色為目標色 | VERIFIED |
 | RAS-12 | 選取運算：增加／減去／交集／反轉／羽化／擴張／縮減（精確 EDT）／變形／取消 | PS | selectionMask | ✓ | – | – | u:selection, e2e:verification（反轉、擴張 10 px、羽化 8 px 的遮罩值） | – | VERIFIED |
-| RAS-13 | 選取範圍以 marching ants 顯示 | PS | selectionMask.contours | – | – | – | u:selection, e2e:verification（螢幕截圖：選取邊緣有黑白虛線且會移動；文件本身不含虛線） | – | VERIFIED |
+| RAS-13 | 選取範圍以 marching ants 顯示 | PS | selectionMask.contours | – | – | – | u:selection, e2e:verification（螢幕截圖：選取邊緣有黑白虛線且會移動；文件本身不含虛線。Chromium、Firefox 通過；**WebKit 的截圖檢查尚未通過，調查中**） | – | VERIFIED |
 | RAS-14 | 快速選取（筆刷依顏色延伸選取） | PS | engine/raster/select, tools/quickSelectTool | ✓ | – | – | u:selection, e2e:coverage | **依顏色判斷，非 AI** | VERIFIED (Beta) |
 | RAS-20 | 物件選取（機器學習）：點按物件，由 MediaPipe MagicTouch 模型（Google，Apache-2.0）在瀏覽器中以 WebAssembly／CPU 執行並選取；Shift 加入、Alt 減去；可取樣所有圖層 | PS | features/mlSelect, tools/objectSelectTool | ✓ | ✓ | ✓ | u:mlSelect（模型 SHA-256 檢查、遮罩重取樣）, e2e:ml（正式建置＋CSP：合成照片 IoU 0.99、Alt 減去、Undo、所有請求都在本網站、首次使用後已快取可離線） | 第一次使用需下載約 21 MB（只來自本網站）；模型輸入 512×512，大圖先縮小（長邊 1024）再放大遮罩，邊緣不是像素精確；可能把相鄰物件合併、漏掉細部（模型卡所列）；需要 WebGL（MediaPipe 以 WebGL 上傳影像，即使以 CPU 推論）；沒有 WebGL 時工具明確告知。CI：Chromium、WebKit 實際選取通過；**Firefox：CI 的 headless Firefox 沒有 WebGL，只驗證了明確的錯誤訊息，選取結果未在 Firefox 驗證** | VERIFIED (Beta) |
 | RAS-21 | 選取主體（不需點按，自動找出主體） | PS | – | – | – | – | – | 未整合：找不到授權已確認的主體分割模型（DeepLab-v3 模型卡無法取得），不以啟發式方法假裝 | SPECIFIED |
