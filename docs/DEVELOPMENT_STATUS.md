@@ -8,7 +8,7 @@
 | 原生格式版本 | 3（v1、v2 檔案自動遷移） |
 | 開發分支 | `claude/formative-professional-editor-o72vpm` |
 | 最後可用 commit | 以 `git log -1` 為準；CI 綠燈的 commit 都可視為可用版本 |
-| 部署狀態 | **未部署**。部署 job 只在 `main` 執行；功能分支尚未合併；GitHub Pages 來源需設定為 GitHub Actions |
+| 部署狀態 | **已部署**（2026-11-30）：PR #1 合併到 `main`（7e04b87），CI #43 部署成功，部署後 Smoke Test 對公開網址通過 |
 | 預期網址 | https://namemena111027-ops.github.io/FORMATIVE/ |
 | 最後更新 | 2026-11-30 |
 
@@ -24,7 +24,7 @@
 | Playwright E2E — Firefox（CI） | run #40（commit 5f510a0）120 通過、5 跳過、0 失敗，部分跳過（物件選取在此只驗證「需要 WebGL」的錯誤路徑，因為 headless Firefox 沒有 WebGL）；run #28／#29 在改正前失敗 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
 | Playwright E2E — WebKit（CI） | run #40（commit 5f510a0）120 通過、5 跳過、0 失敗 | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
 | 無障礙（axe-core，WCAG 2.1 AA） | 通過 | 首頁、編輯器（深／淺色）、對話框、指令面板、選單 |
-| 部署後 Smoke Test | **未對公開網址執行**（尚未部署） | |
+| 部署後 Smoke Test | 對公開網址通過（CI #43） | 資源載入、編輯器初始化、建立文件、保存、匯出、深層連結不 404 |
 | 效能基準 | 已量測（含 1×／4×／6× CPU 節流），見 `performance.md` | 非通過／失敗門檻 |
 | 真實使用者測試、真機（平板＋筆、實際輸入法）、螢幕閱讀器 | **未進行** | 見 `user-testing-plan.md` |
 

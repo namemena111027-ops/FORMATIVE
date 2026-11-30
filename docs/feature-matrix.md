@@ -14,7 +14,7 @@
 | VERIFIED | 在**正式建置版**中以 Playwright 端對端操作驗證（含實際文件資料／像素檢查，適用時含保存→重新載入） |
 | RELEASED | 已部署到公開網址並通過部署後 Smoke Test |
 
-**目前沒有任何項目是 RELEASED**：GitHub Pages 部署流程已寫好且在 CI 中測試過建置，但正式部署只會在 `main` 分支執行，尚未合併（見 `DEVELOPMENT_STATUS.md`）。
+**部署狀態（2026-11-30）**：已部署到 <https://namemena111027-ops.github.io/FORMATIVE/>，部署後 Smoke Test 通過。項目仍標為 VERIFIED，逐項在公開網址重新驗證後才改為 RELEASED。以下為舊說明：GitHub Pages 部署流程已寫好且在 CI 中測試過建置，但正式部署只會在 `main` 分支執行，尚未合併（見 `DEVELOPMENT_STATUS.md`）。
 
 欄位：U = Undo 支援，S = 保存於 `.formative`，E = 匯出行為。測試欄列出主要測試檔（`u:` 單元、`i:` 整合、`e2e:` 端對端、`r:` 渲染一致性）。
 
