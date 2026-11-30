@@ -530,3 +530,137 @@ test.describe('PSD import (IO-14)', () => {
     expect(await rgb(page, 40, 36)).toEqual(WHITE); // hidden by the layer mask
   });
 });
+
+test.describe('More selection, retouching, clipping and type (RAS-11, RAS-05, VEC-18, TXT-07, TXT-08, UI-06)', () => {
+  async function paintLayer(page: Page, bg: [number, number, number]) {
+    await freshApp(page);
+    await newDocument(page, 400, 200, 'Pixels');
+    await command(page, 'layer.newPixel');
+    await tool(page, 'brush');
+    await engineEval(page, `(e) => { e.setColors({ fill: { r: ${bg[0]}, g: ${bg[1]}, b: ${bg[2]}, a: 1 } }); e.setOptions({ brush: { ...e.state.options.brush, size: 260, hardness: 1 } }); }`);
+    await dragWorld(page, 4, 100, 396, 100, 24);
+  }
+  const brushDot = async (page: Page, c: [number, number, number], x: number, y: number, size: number) => {
+    await tool(page, 'brush');
+    await engineEval(page, `(e) => { e.setColors({ fill: { r: ${c[0]}, g: ${c[1]}, b: ${c[2]}, a: 1 } }); e.setOptions({ brush: { ...e.state.options.brush, size: ${size}, hardness: 1 } }); }`);
+    await dragWorld(page, x - 2, y, x + 2, y, 3);
+  };
+  const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  test('color range selects the pixels of the current fill colour', async ({ page }) => {
+    await paintLayer(page, [240, 240, 240]);
+    await brushDot(page, [200, 30, 30], 100, 100, 40);
+    await brushDot(page, [200, 30, 30], 300, 100, 40);
+    await command(page, 'select.colorRange');
+    await page.getByTestId('prompt-input').fill('40');
+    await page.getByTestId('prompt-ok').click();
+    expect(await selAt(page, 100, 100)).toBe(255);
+    expect(await selAt(page, 300, 100)).toBe(255); // not contiguous, still selected
+    expect(await selAt(page, 200, 100)).toBe(0);
+  });
+
+  test('healing brush replaces a blemish with the surrounding tone', async ({ page }) => {
+    await paintLayer(page, [150, 190, 220]);
+    await brushDot(page, [40, 20, 10], 200, 100, 16); // the blemish
+    const bg = await rgb(page, 100, 100);
+    expect(dist(await rgb(page, 200, 100), bg)).toBeGreaterThan(150);
+    await tool(page, 'heal');
+    await clickWorld(page, 100, 60, { modifiers: ['Alt'] }); // clean source
+    await dragWorld(page, 190, 100, 210, 100, 6);
+    expect(dist(await rgb(page, 200, 100), bg)).toBeLessThan(30);
+  });
+
+  test('clipping path (Ctrl+7) hides what is outside the front shape; release (Ctrl+Alt+7) shows it again', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Clip');
+    await tool(page, 'rect');
+    await dragWorld(page, 50, 50, 250, 250);
+    await tool(page, 'ellipse');
+    await dragWorld(page, 100, 100, 200, 200);
+    const [rect, ell] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, rect, [220, 40, 40]);
+    await select(page, [rect, ell]);
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('Control+7');
+    expect(await rgb(page, 150, 150)).toEqual([220, 40, 40]); // inside the clip
+    expect(await rgb(page, 70, 70)).toEqual(WHITE); // inside the rectangle, outside the clip
+    const clipped = Object.values((await doc(page)).nodes).find((n) => (n as unknown as { vectorMask: unknown }).vectorMask)!;
+    await select(page, [clipped.id]);
+    await page.keyboard.press('Control+Alt+7');
+    expect(await rgb(page, 70, 70)).toEqual([220, 40, 40]);
+  });
+
+  test('vertical type (Type › Vertical) turns a line into a column; path type follows its path', async ({ page }) => {
+    test.setTimeout(120_000);
+    await freshApp(page);
+    await newDocument(page, 500, 400, 'Type 2');
+    await tool(page, 'type');
+    await clickWorld(page, 60, 60);
+    await page.keyboard.type('直排文字測試');
+    await page.keyboard.press('Escape');
+    const t = nodesOfType(await doc(page), 'text')[0].id;
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${t}']; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, runs: n.runs.map((r) => ({ ...r, style: { ...r.style, fontSize: 28, color: { r: 0, g: 0, b: 0, a: 1 } } })), rev: n.rev + 1 } } })); e.select(['${t}']); }`);
+    const h = await inkBox(page, 20, 20, 480, 380, 3);
+    expect(h.w).toBeGreaterThan(h.h * 2);
+    await command(page, 'type.vertical');
+    expect((await doc(page)).nodes[t] as unknown as { writingMode: string }).toMatchObject({ writingMode: 'vertical' });
+    const v = await inkBox(page, 20, 20, 480, 380, 3);
+    expect(v.h).toBeGreaterThan(v.w * 2);
+    // path type: click a curved path with the Type on a Path tool and type
+    await engineEval(page, `(e) => e.select([])`);
+    await tool(page, 'pen');
+    await clickWorld(page, 150, 330);
+    await dragWorld(page, 300, 250, 380, 250, 4);
+    await clickWorld(page, 460, 330);
+    await page.keyboard.press('Escape');
+    await engineEval(page, `(e) => e.setColors({ fill: { r: 0, g: 0, b: 0, a: 1 } })`); // new text uses the current fill
+    await tool(page, 'typePath');
+    await clickWorld(page, 150, 330);
+    await page.keyboard.type('沿著路徑 along the path');
+    await page.keyboard.press('Escape');
+    const pt = nodesOfType(await doc(page), 'text').find((n) => (n as unknown as { mode: string }).mode === 'path');
+    expect(pt).toBeTruthy();
+    const ink = await inkBox(page, 120, 200, 480, 360, 3);
+    expect(ink.ink).toBeGreaterThan(20);
+    expect(ink.minY).toBeLessThan(300); // the text rises with the curve
+    // edit the text's path with Direct Selection: the text is laid out again along the new path
+    const before = (await doc(page)).nodes[pt!.id] as unknown as { path: { subpaths: Array<{ points: Array<{ x: number; y: number }> }> } };
+    await engineEval(page, `(e) => e.select([])`);
+    await tool(page, 'direct');
+    await dragWorld(page, 150, 330, 150, 380, 6);
+    const after = (await doc(page)).nodes[pt!.id] as unknown as { path: { subpaths: Array<{ points: Array<{ x: number; y: number }> }> } };
+    expect(after.path.subpaths[0].points[0].y).toBeGreaterThan(before.path.subpaths[0].points[0].y + 30);
+    const moved = await inkBox(page, 120, 200, 480, 395, 3);
+    expect(moved.maxY).toBeGreaterThan(ink.maxY + 15);
+  });
+
+  test('single-key tool shortcuts select the matching tool (and are ignored while typing text)', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Keys');
+    await page.mouse.move(5, 5);
+    for (const [key, id] of [['v', 'select'], ['a', 'direct'], ['p', 'pen'], ['t', 'type'], ['l', 'lasso'], ['w', 'magicWand'], ['i', 'eyedropper'], ['g', 'gradient'], ['h', 'hand'], ['z', 'zoom'], ['k', 'livePaint'], ['c', 'crop']] as const) {
+      await page.keyboard.press(key);
+      expect(await engineEval<string>(page, `(e) => e.state.tool`), key).toBe(id);
+    }
+    await page.keyboard.press('Escape');
+    await tool(page, 'type');
+    await clickWorld(page, 50, 100);
+    await page.keyboard.type('vpl');
+    expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('type');
+    await page.keyboard.press('Escape');
+    expect(nodesOfType(await doc(page), 'text')[0].runs![0].text).toBe('vpl');
+    // holding Space pans with any tool, and the tool comes back afterwards
+    await tool(page, 'rect');
+    const pan0 = await engineEval<number>(page, `(e) => e.active().viewport.panX`);
+    const a = await toScreen(page, 150, 100);
+    await page.mouse.move(a.x, a.y);
+    await page.keyboard.down(' ');
+    await page.mouse.down();
+    await page.mouse.move(a.x + 80, a.y, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.up(' ');
+    expect(await engineEval<number>(page, `(e) => e.active().viewport.panX`)).toBeCloseTo(pan0 + 80, 0);
+    expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('rect');
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(0); // the drag did not draw a rectangle
+  });
+});

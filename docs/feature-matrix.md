@@ -53,7 +53,7 @@
 | VEC-15 | 位移路徑、外框筆畫 | AI | geometry/offset | ✓ | ✓ | ✓ | u:geometry.boolean（offset/outline）, e2e:verification（位移 +10 px 的實際邊界；外框筆畫後像素不變且為填色） | 結果為曲線擬合 | VERIFIED |
 | VEC-16 | 簡化（Schneider 擬合）、反轉方向、連接、套用變形 | AI | geometry/fit, ops/vector | ✓ | ✓ | ✓ | u:vector-ops（簡化容差、反轉、連接、套用變形）, e2e:verification（簡化減少錨點而線不動、反轉、連接、套用 90° 旋轉後像素不變） | – | VERIFIED |
 | VEC-17 | 複合路徑（製作／釋放）、evenodd／nonzero | AI | ops/vector | ✓ | ✓ | ✓ | u:vector-ops（製作／釋放、偶奇孔洞）, e2e:verification（Ctrl+8 孔洞像素、釋放） | – | VERIFIED |
-| VEC-18 | 剪裁路徑（向量遮色片，可再編輯） | AI | ops/vector, renderer | ✓ | ✓ | ✓ | u:svg（clipPath）, i:fixtures | – | TESTED |
+| VEC-18 | 剪裁路徑（向量遮色片，可再編輯） | AI | ops/vector, renderer | ✓ | ✓ | ✓ | u:svg（clipPath）, i:fixtures, e2e:verification（Ctrl+7 剪裁外側變白、Ctrl+Alt+7 釋放） | – | VERIFIED |
 | VEC-19 | 對齊（6 向）、均分（中心／等距）、對齊畫板 | AI | ops/vector | ✓ | ✓ | – | u:vector-ops（選取範圍／畫板、中心／間距）, e2e:verification（對齊面板按鈕、像素位置） | – | VERIFIED |
 | VEC-20 | 翻轉、旋轉 90°、數值變形（X/Y/W/H/角度、鎖定比例） | AI | ops/vector | ✓ | ✓ | – | e2e:C（旋轉） | – | VERIFIED |
 | VEC-21 | 智慧參考線吸附（畫板、物件、參考線、格線、錨點） | AI | tools/snap | – | – | – | u:vector-ops（參考線、物件邊、畫板中心） | – | TESTED |
@@ -70,13 +70,13 @@
 | RAS-02 | 筆刷：尺寸、硬度、不透明度上限、流量、間距、平滑、壓力→尺寸／不透明度 | PS | engine/raster/brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:B, D, 70.3 | 無傾斜角控制、無筆尖材質 | VERIFIED |
 | RAS-03 | 橡皮擦（圖層變透明；遮色片上恢復顯示） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:70.3 | – | VERIFIED |
 | RAS-04 | 仿製印章（對齊取樣、取樣前狀態） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:verification（Alt 點按取樣後塗抹） | 無 E2E | VERIFIED |
-| RAS-05 | 基本修復筆刷（仿製 + 周邊色調匹配） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush | 非 Poisson 修復 | TESTED (Beta) |
+| RAS-05 | 基本修復筆刷（仿製 + 周邊色調匹配） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:verification（Alt 取樣後塗抹，瑕疵變成周圍色調） | 非 Poisson 修復 | VERIFIED (Beta) |
 | RAS-06 | 加亮／加深（範圍＋曝光）、海綿（增減飽和） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:verification（加亮、加深、海綿的像素變化） | – | VERIFIED |
 | RAS-07 | 液化（推移／重建） | PS | engine/raster/warp | ✓ | ✓ | ✓ | u:raster.filters（逐區更新與整張重算逐像素相同）, e2e:coverage（推移、遠處不變、一步 Undo） | 每次筆觸只重算筆刷範圍（4096² 每點約 6 ms） | VERIFIED (Beta) |
 | RAS-08 | 矩形／橢圓選取畫面 | PS | core/selections | ✓* | – | – | u:selection, e2e:70.2, filter | *選取變更可 Undo 但不弄髒文件 | VERIFIED |
 | RAS-09 | 套索、多邊形套索 | PS | core/selections | ✓ | – | – | u:selection（polygon）, e2e:verification（套索拖曳、多邊形套索點按＋Enter） | 工具無 E2E | VERIFIED |
 | RAS-10 | 魔術棒（容許度、連續、取樣所有圖層） | PS | engine/raster/select | ✓ | – | – | u:selection, e2e:verification（點按色帶，只選到相連的同色區域） | – | VERIFIED |
-| RAS-11 | 顏色範圍 | PS | select | ✓ | – | – | u:selection | 以填色為目標色 | TESTED |
+| RAS-11 | 顏色範圍 | PS | select | ✓ | – | – | u:selection, e2e:verification（以目前填色選取兩個不相連的色塊，背景不被選取） | 以填色為目標色 | VERIFIED |
 | RAS-12 | 選取運算：增加／減去／交集／反轉／羽化／擴張／縮減（精確 EDT）／變形／取消 | PS | selectionMask | ✓ | – | – | u:selection, e2e:verification（反轉、擴張 10 px、羽化 8 px 的遮罩值） | – | VERIFIED |
 | RAS-13 | 選取範圍以 marching ants 顯示 | PS | selectionMask.contours | – | – | – | u:selection | – | TESTED |
 | RAS-14 | 快速選取（筆刷依顏色延伸選取） | PS | engine/raster/select, tools/quickSelectTool | ✓ | – | – | u:selection, e2e:coverage | **依顏色判斷，非 AI** | VERIFIED (Beta) |
@@ -122,8 +122,8 @@
 | TXT-04 | 字元樣式（字型、字重、字級、顏色、字元間距、字距微調、基線位移、水平／垂直縮放、斜體、底線、刪除線）、混合樣式 runs | u:text, e2e:verification（字體排版面板：字級、字元間距、字重改變實際渲染） | – | VERIFIED |
 | TXT-05 | 段落（對齊含左右對齊、縮排、段前後、行距） | u:text | 段落樣式以物件為單位 | TESTED |
 | TXT-06 | 繁中排版：Grapheme Cluster、中英混排、禁則（行首／行尾）、全半形轉換 | u:text | 未做標點擠壓 | TESTED |
-| TXT-07 | 直排文字 | u:text | CJK 直立、拉丁旋轉；無標點直排字形替換 | TESTED (Beta) |
-| TXT-08 | 路徑文字（路徑修改後重排） | u:text | – | TESTED (Beta) |
+| TXT-07 | 直排文字 | u:text, e2e:verification（文字›直排後墨跡由橫向變縱向） | CJK 直立、拉丁旋轉；無標點直排字形替換 | VERIFIED (Beta) |
+| TXT-08 | 路徑文字（路徑修改後重排） | u:text, e2e:verification（路徑文字工具建立、以直接選取修改路徑後重新排列） | – | VERIFIED (Beta) |
 | TXT-09 | 文字轉外框（確認對話框） | e2e:features | 僅限內建 Inter 與使用者匯入字型；系統字型無法讀取外框 | VERIFIED (Beta) |
 | TXT-10 | 字型管理：內建 Inter（OFL）、匯入 TTF/OTF/WOFF 並嵌入文件、缺字型提示並保留原參照 | e2e:coverage（以 opentype.js 產生的字型匯入、嵌入、保存後重開仍使用） | – | VERIFIED |
 
@@ -157,7 +157,7 @@
 | UI-03 | e2e:coverage（切換工作區不改變文件） | e2e（hybrid/photo 範本） | VERIFIED |
 | UI-04 | e2e:coverage（收合／展開、鍵盤、寬度調整、重新整理後保留、重設面板） | – | VERIFIED |
 | UI-05 | e2e:coverage（尺規拖出參考線、Alt+滾輪旋轉） | – | VERIFIED |
-| UI-06 | 集中式快捷鍵（Ctrl／⌘、衝突檢查、輸入欄位安全、空白鍵手形） | u:registry, e2e:IME | TESTED |
+| UI-06 | 集中式快捷鍵（Ctrl／⌘、衝突檢查、輸入欄位安全、空白鍵手形） | u:registry, e2e:IME, e2e:verification（12 個單鍵工具快捷鍵、文字輸入時不觸發、按住空白鍵平移後回到原工具） | VERIFIED |
 | UI-07 | 指令搜尋（中英文） | e2e:features | VERIFIED |
 | UI-08 | e2e:coverage（文字／空白畫布選單不同） | – | VERIFIED |
 | UI-09 | 深色／淺色主題、繁中／英文 | u:registry（語系完整性）, e2e:verification（切換主題與語言、重新載入後保留） | VERIFIED |
@@ -172,14 +172,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 91 |
-| TESTED | 18 |
+| VERIFIED | 97 |
+| TESTED | 12 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
 | **合計** | **110** |
 
-完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 97／110 ≈ 88%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。
