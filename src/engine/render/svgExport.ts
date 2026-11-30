@@ -140,16 +140,40 @@ export async function exportSvg(doc: FormativeDocument, src: SvgSources, opts: S
         report.add(`Overflowing text in “${n.name}” was not exported (it is hidden in the editor too).`);
         break;
       }
+      // Consecutive glyphs with the same style become one <text> with a per-character x list:
+      // exact positions, but the words stay whole (searchable, editable elsewhere).
+      let seg: { attrs: string; y: number; xs: string[]; text: string } | null = null;
+      const flush = () => {
+        if (seg && seg.text.trim()) out.push(`<text x="${seg.xs.join(' ')}" y="${num(seg.y, p)}"${seg.attrs} xml:space="preserve">${esc(seg.text)}</text>`);
+        seg = null;
+      };
       for (const g of line.glyphs) {
-        if (g.text === '\n' || (g.isSpace && !g.style.underline && !g.style.strikethrough)) continue;
+        if (g.text === '\n') {
+          flush();
+          continue;
+        }
         const s = g.style;
         const font = ` font-family="${esc(cssFamily(s.fontFamily))}" font-size="${num(s.fontSize)}"${s.fontWeight !== 400 ? ` font-weight="${s.fontWeight}"` : ''}${s.fontStyle === 'italic' ? ' font-style="italic"' : ''}`;
         const deco = s.underline || s.strikethrough ? ` text-decoration="${[s.underline && 'underline', s.strikethrough && 'line-through'].filter(Boolean).join(' ')}"` : '';
         const fill = ` fill="${rgb(s.color)}"${s.color.a < 1 ? ` fill-opacity="${num(s.color.a, 4)}"` : ''}`;
         const needsT = g.rotation || s.horizontalScale !== 1 || s.verticalScale !== 1;
+        // SVG 1.1 and 2 count multi-unit clusters differently: keep those (and transformed glyphs) separate
+        if (!needsT && g.text.length === 1) {
+          const attrs = `${font}${fill}${deco}`;
+          if (!seg || seg.attrs !== attrs || Math.abs(seg.y - g.y) > 1e-6) {
+            flush();
+            seg = { attrs, y: g.y, xs: [], text: '' };
+          }
+          seg.xs.push(num(g.x, p));
+          seg.text += g.text;
+          continue;
+        }
+        flush();
+        if (g.isSpace && !s.underline && !s.strikethrough) continue;
         const t = needsT ? ` transform="translate(${num(g.x, p)} ${num(g.y, p)})${g.rotation ? ` rotate(${num((g.rotation * 180) / Math.PI, 4)})` : ''}${s.horizontalScale !== 1 || s.verticalScale !== 1 ? ` scale(${num(s.horizontalScale, 4)} ${num(s.verticalScale, 4)})` : ''}"` : ` x="${num(g.x, p)}" y="${num(g.y, p)}"`;
         out.push(`<text${t}${font}${fill}${deco} xml:space="preserve">${esc(g.text)}</text>`);
       }
+      flush();
     }
     return out.join('');
   };

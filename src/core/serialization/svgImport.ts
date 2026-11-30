@@ -102,6 +102,11 @@ function parseLength(v: string | null, ref = 100, fallback = 0): number {
   }
 }
 
+/** x/y on <text> may be a list (one value per character): the first value positions the text. */
+function firstLength(v: string | null): number {
+  return parseLength(v ? v.trim().split(/[\s,]+/)[0] : v);
+}
+
 export function parseTransform(t: string | null): Mat {
   if (!t) return IDENTITY;
   let m: Mat = IDENTITY;
@@ -369,7 +374,7 @@ export function importSvg(text: string, opts: { name?: string } = {}): SvgImport
         g.opacity = s.opacity;
         g.visible = s.visibility;
         if (tag === 'svg' && el !== svg) {
-          const x = parseLength(el.getAttribute('x')), y = parseLength(el.getAttribute('y'));
+          const x = firstLength(el.getAttribute('x')), y = firstLength(el.getAttribute('y'));
           g.transform = translate(x, y);
         }
         add(g);
@@ -421,7 +426,7 @@ export function importSvg(text: string, opts: { name?: string } = {}): SvgImport
         const color = parseCssColor(s.fill, s.color) ?? { r: 0, g: 0, b: 0, a: 1 };
         const style = defaultTextStyle({ fontFamily: s.fontFamily, fontSize: s.fontSize, fontWeight: s.fontWeight, fontStyle: s.fontStyle, color: { ...color, a: color.a * s.fillOpacity } });
         const tn: TextNode = createText(content, { style, paragraph: { align: s.textAnchor === 'middle' ? 'center' : s.textAnchor === 'end' ? 'right' : 'left' } });
-        const x = parseLength(el.getAttribute('x')), y = parseLength(el.getAttribute('y'));
+        const x = firstLength(el.getAttribute('x')), y = firstLength(el.getAttribute('y'));
         // SVG text y is the baseline; FORMATIVE point text origin is the top of the first line
         tn.transform = translate(x, y - s.fontSize * 0.8);
         tn.opacity = s.opacity;

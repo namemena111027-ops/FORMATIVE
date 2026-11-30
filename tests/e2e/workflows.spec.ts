@@ -39,8 +39,6 @@ test.describe('Creative workflows (§70)', () => {
     d = await doc(page);
     expect(nodesOfType(d, 'path')[0].geometry!.subpaths[0].points[0].x).toBeCloseTo(p.x + 10, 0);
     // SVG export contains a gradient and the path
-    const svg = await engineEval<string>(page, `async (e) => (await (await import('/FORMATIVE/__nope__').catch(() => ({})), window.__formativeExport ? '' : ''))`).catch(() => '');
-    void svg;
     await page.keyboard.press('Control+Shift+e');
     await page.getByTestId('export-format').selectOption('svg');
     const dl = page.waitForEvent('download');

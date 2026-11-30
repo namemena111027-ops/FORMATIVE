@@ -30,7 +30,10 @@ describe('SVG export', () => {
     expect(r.svg).toContain('stroke-dasharray="4 2"');
     expect(r.svg).toContain('mix-blend-mode:multiply');
     expect(r.svg).toContain('opacity="0.8"');
-    expect(r.svg).toContain('>繁</text>');
+    // one <text> per styled run: the words stay whole, each character keeps its exact x
+    const m = /<text x="([\d. -]+)" y="[\d.-]+"[^>]*font-weight="700"[^>]*>繁體 Hi<\/text>/.exec(r.svg);
+    expect(m).toBeTruthy();
+    expect(m![1].trim().split(' ')).toHaveLength(5);
     expect(r.svg).toContain('font-weight="700"');
     expect(r.svg).not.toContain('<image');
     expect(r.stats.paths).toBe(1);
