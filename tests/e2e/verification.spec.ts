@@ -271,35 +271,39 @@ test.describe('Filters and adjustment layers (FLT-02, FLT-03, FLT-04, MSK-05)', 
     await expect(page.getByTestId('dialog-pixel-op')).toBeHidden();
   }
 
-  test('every filter changes the pixels it should, as one undo step', async ({ page }) => {
-    test.setTimeout(360_000); // ten filters in plain JS are slow in WebKit
-    await bar(page);
-    // probes across the bar's edges in several directions and places (top/bottom edges at
-    // x = 60, 200, 340; the rounded ends), read in one call
-    const pts: Array<[number, number]> = [];
-    for (const x of [60, 200, 340]) for (const y of [56, 60, 64, 96, 100, 104]) pts.push([x, y]);
-    for (const x of [0, 4, 8, 12, 388, 392, 396, 400]) pts.push([x, 80]);
-    const probe = () => page.evaluate((ps) => ps.map(([x, y]) => (window as unknown as { __formative: { sample(x: number, y: number): number[] } }).__formative.sample(x, y).slice(0, 3)), pts);
-    const flat = () => line(page, [150, 160, 170, 180, 190, 200, 210, 220], 80);
-    const before = await probe();
-    const flat0 = await flat();
-    for (const id of ['boxBlur', 'motionBlur', 'radialBlur', 'gaussianBlur', 'sharpen', 'unsharpMask', 'highPass', 'addNoise', 'median', 'denoise']) {
+  // one test per filter, so a slow or stuck filter in one browser is identified by name
+  const pts: Array<[number, number]> = [];
+  for (const x of [60, 200, 340]) for (const y of [56, 60, 64, 96, 100, 104]) pts.push([x, y]);
+  for (const x of [0, 4, 8, 12, 388, 392, 396, 400]) pts.push([x, 80]);
+  const probe = (page: Page) => page.evaluate((ps) => ps.map(([x, y]) => (window as unknown as { __formative: { sample(x: number, y: number): number[] } }).__formative.sample(x, y).slice(0, 3)), pts);
+  const flat = (page: Page) => line(page, [150, 160, 170, 180, 190, 200, 210, 220], 80);
+  for (const id of ['boxBlur', 'motionBlur', 'radialBlur', 'gaussianBlur', 'sharpen', 'unsharpMask', 'highPass', 'addNoise', 'median', 'denoise']) {
+    test(`filter ${id} changes the pixels it should, as one undo step`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await bar(page);
+      const before = await probe(page);
+      const flat0 = await flat(page);
       await applyFilter(page, id);
-      const after = await probe();
-      const flatA = await flat();
-      if (id === 'addNoise') expect(diff(flatA, flat0), id).toBeGreaterThan(20); // a flat area is no longer flat
-      else if (id === 'highPass') expect(Math.abs(flatA[3][0] - 128), id).toBeLessThan(30); // flat → mid grey
-      else if (id === 'median' || id === 'denoise') expect(diff(flatA, flat0), id).toBeLessThan(10); // smoothing keeps a flat area flat
-      else expect(diff(after, before), id).toBeGreaterThan(30); // blurs and sharpening change the edges
-      if (id !== 'addNoise' && id !== 'highPass') test.info().annotations.push({ type: id, description: `edge change ${diff(after, before)}` });
+      const after = await probe(page);
+      const flatA = await flat(page);
+      if (id === 'addNoise') expect(diff(flatA, flat0)).toBeGreaterThan(20); // a flat area is no longer flat
+      else if (id === 'highPass') expect(Math.abs(flatA[3][0] - 128)).toBeLessThan(30); // flat → mid grey
+      else if (id === 'median' || id === 'denoise') expect(diff(flatA, flat0)).toBeLessThan(10); // smoothing keeps a flat area flat
+      else expect(diff(after, before)).toBeGreaterThan(30); // blurs and sharpening change the edges
       await page.keyboard.press('Control+z');
-      expect(diff(await probe(), before), `${id} undo`).toBe(0);
-    }
-    // noise then median: the median removes most of the noise again
+      expect(diff(await probe(page), before)).toBe(0);
+    });
+  }
+
+  test('noise then median: the median removes most of the noise again', async ({ page }) => {
+    test.setTimeout(240_000);
+    await bar(page);
+    const flat0 = await flat(page);
     await applyFilter(page, 'addNoise');
-    const noisy = diff(await flat(), flat0);
+    const noisy = diff(await flat(page), flat0);
+    expect(noisy).toBeGreaterThan(20);
     await applyFilter(page, 'median');
-    expect(diff(await flat(), flat0)).toBeLessThan(noisy / 2);
+    expect(diff(await flat(page), flat0)).toBeLessThan(noisy / 2);
   });
 
   test('each of the 11 adjustment layers changes the pixels below it; deleting it restores them', async ({ page }) => {
@@ -909,7 +913,7 @@ test.describe('Selection display (RAS-13)', () => {
     const xs: number[] = [];
     for (let x = 130; x <= 270; x += 1) xs.push(Math.round((await toScreen(page, x, top)).x));
     const row = async () => {
-      const img = parsePng(await page.screenshot());
+      const img = parsePng(await page.screenshot({ scale: 'css' }));
       // darkest pixel within ±1 px of the edge, per column
       return xs.map((x) => Math.min(...[-1, 0, 1].map((dy) => { const o = ((y + dy) * img.width + x) * img.channels; return img.data[o] + img.data[o + 1] + img.data[o + 2]; })));
     };
@@ -920,7 +924,7 @@ test.describe('Selection display (RAS-13)', () => {
     const dark = (r: number[]) => r.filter((v) => v < 600).length;
     if (dark(a) <= xs.length * 0.25) {
       // diagnostics for a browser-specific miss: attach what was captured and where dark rows are
-      const shot = await page.screenshot();
+      const shot = await page.screenshot({ scale: 'css' });
       await test.info().attach('selection-outline', { body: shot, contentType: 'image/png' });
       const img = parsePng(shot);
       const rows: string[] = [];
