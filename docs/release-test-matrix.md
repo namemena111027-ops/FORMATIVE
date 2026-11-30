@@ -14,9 +14,9 @@
 | 獨立 PSD 寫入器 | ag-psd 34.1.0（只作測試用） | 圖層、名稱（Unicode）、群組、混合、不透明度、剪裁、遮色片正確匯入 |
 | 突變測試（6 個刻意植入錯誤） | 同上 | 6 / 6 被測試抓到 |
 | 正式版建置 | 同上 | 通過 |
-| E2E — Chromium（正式版建置 + `vite preview`） | Playwright Chromium | 115 通過（本機） |
-| E2E — Firefox | Playwright Firefox（CI） | run #30（commit c51acfb）全部通過（部分跳過，見下） |
-| E2E — WebKit | Playwright WebKit（CI） | run #30（commit c51acfb）全部通過（部分跳過，見下） |
+| E2E — Chromium（正式版建置 + `vite preview`） | Playwright Chromium | 125 通過（本機與 CI #40） |
+| E2E — Firefox | Playwright Firefox（CI） | run #40（commit 5f510a0）120 通過、5 跳過（見下） |
+| E2E — WebKit | Playwright WebKit（CI） | run #40（commit 5f510a0）120 通過、5 跳過（見下） |
 | 無障礙（axe-core WCAG 2.1 A/AA） | 三種引擎 | 通過 |
 | 部署後煙霧測試 | GitHub Pages 正式網址 | **尚未執行**（尚未部署到 main） |
 
