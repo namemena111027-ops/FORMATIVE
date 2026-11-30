@@ -25,6 +25,20 @@ describe('DocSession transactions (§16, §37)', () => {
     expect(s.doc.nodes).toEqual(after.nodes);
   });
 
+  it('a node edited after an undo never reuses a revision it had with other content (render caches compare id:rev)', () => {
+    const s = mk();
+    const r = rect();
+    s.execute('add', (d) => insertNode(d, r));
+    s.execute('red', (d) => updateNode(d, r.id, { opacity: 0.5 }));
+    const undone = s.doc.nodes[r.id];
+    s.undo();
+    s.execute('other', (d) => updateNode(d, r.id, { opacity: 0.25 }));
+    const now = s.doc.nodes[r.id];
+    expect(now.opacity).toBe(0.25);
+    expect(now.rev).not.toBe(undone.rev);
+    expect(now.rev).toBeGreaterThan(undone.rev);
+  });
+
   it('a drag (many live updates) is one undo step', () => {
     const s = mk();
     const r = rect();

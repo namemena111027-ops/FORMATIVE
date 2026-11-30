@@ -90,8 +90,16 @@ export function isEffectivelyLocked(doc: FormativeDocument, id: ID): boolean {
   return ancestors(doc, id).some((a) => doc.nodes[a]?.locked);
 }
 
+/**
+ * Node revisions only move forward, across undo: after edit → undo → a
+ * different edit, the node must not get the revision the undone version had,
+ * because render caches (effect layers, symbol / live views, thumbnails)
+ * identify content by `id:rev`. A process-wide clock guarantees that.
+ */
+let revClock = 0;
 function bump<T extends SceneNode>(n: T): T {
-  return { ...n, rev: n.rev + 1 };
+  revClock = Math.max(revClock + 1, n.rev + 1);
+  return { ...n, rev: revClock };
 }
 
 function withNodes(doc: FormativeDocument, nodes: Record<ID, SceneNode>): FormativeDocument {
