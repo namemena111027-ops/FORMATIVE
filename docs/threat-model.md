@@ -31,6 +31,7 @@
 | T14 | 保存中斷造成檔案半寫入 | IndexedDB 單一交易寫入新版本 + metadata + 保留上一版（`~prev`）；失敗即整體回滾 | `session.test.ts`、E2E 復原 |
 | T15 | 使用者誤以為作品已上傳雲端 | UI 與 README 明示資料只存在此瀏覽器；建議匯出 `.formative` 備份 | 文件 |
 | T16 | 惡意 PDF／AI（解壓炸彈、無限遞迴的 Form XObject、巨大影像、損毀 xref、加密） | 解壓總量上限 768 MB、運算子 500 萬、巢狀深度 24、物件 20 萬、影像像素 16384² 皆有上限；Form XObject 遞迴深度限制；xref 損毀時掃描重建；加密檔拒絕；不執行任何 PDF JavaScript、不解析表單與註解動作；輸出必須通過 schema | `pdf-import.test.ts`、`fuzz.test.ts`（2000 個突變 PDF，每個 < 2 s） |
+| T18 | 物件選取的模型或執行環境被竄改，或把影像送到第三方 | 執行環境來自固定版本的 npm 套件（`@mediapipe/tasks-vision` 1.2.3），與模型一起由本網站提供，不連其他主機；模型在使用前比對 SHA-256 與大小，不符即拒絕；CSP 只多允許 `'wasm-unsafe-eval'`（編譯 WebAssembly），JS `eval` 仍禁止，`connect-src 'self'` 不變；影像只在記憶體中交給 WASM | `mlSelect.test.ts`（竄改的模型被拒絕）、`ml.spec.ts`（正式建置＋CSP，記錄所有請求，只有本網站） |
 | T17 | 檔案以即時 Repeat／Blend 或符號要求大量繪製（例如巢狀的 100×100 重複）造成凍結 | schema 限制參數範圍（格狀 ≤ 2500 個、放射 ≤ 360、Blend ≤ 200 步、Live Paint 顏色 ≤ 10000 筆）；每個即時群組產生的節點上限 10 萬，超過部分不繪製並在屬性面板顯示；符號定義不可巢狀 | `live.test.ts`（schema 範圍、2500 個複本）、`symbols.test.ts` |
 
 ## 模糊測試

@@ -11,8 +11,8 @@ import { ACCENT } from './draw';
 /**
  * Quick Selection (RAS-14): paint over an area and the selection grows to
  * neighbouring pixels of similar colour. Colour-based region growing — no
- * machine-learning model is involved (Select Subject / Object Selection are
- * not implemented). Shift adds, Alt subtracts; a stroke is one undo step.
+ * machine-learning model is involved (the ML-based Object Selection tool is
+ * objectSelectTool). Shift adds, Alt subtracts; a stroke is one undo step.
  */
 interface Stroke {
   buf: PixelBuffer;

@@ -47,3 +47,5 @@
 | 41 | 編輯 → Undo → 另一種編輯後，節點得到與被復原版本相同的 revision；若兩次編輯之間沒有繪製，效果快取會顯示舊影像 | `bump` 只做 `rev + 1`，Undo 讓 revision 退回 | revision 改由全程式單調遞增的時鐘決定（`max(clock + 1, rev + 1)`） | 程式（設計 Live Paint 快取時發現；`session.test.ts` 先失敗後通過） |
 | 42 | **保存狀態錯誤（可能遺失作品）**：保存 → Undo → 另一種編輯後顯示「已保存」，自動保存也跳過；關閉分頁時不會提醒 | `dirty` 比較文件 revision 與已保存的 revision，而文件 revision 在 Undo 後退回、下一次編輯又回到同一個數字 | 文件 revision 也使用單調時鐘；每次提交的變更都取得新的 revision | 程式（設計 Live Paint 時檢查 revision 用法發現；`session.test.ts` 先失敗後通過） |
 | 43 | 只改文件層欄位的操作（重新命名符號、文件名稱等）不會讓文件變成「未保存」 | `commit` 不更新文件 revision，只有改到節點時才更新 | 提交時一律給新的 revision | 程式（同上，測試先失敗後通過） |
+| 44 | （整合檢查）MediaPipe 1.x 的 `InteractiveSegmenter` 需要編碼器／解碼器分離的新模型，MagicTouch 不能用 | API 在 1.x 改版 | 使用同套件的 `InteractiveSegmenterLegacy`（單張影像＋點） | 函式庫差異（原型驗證） |
+| 45 | 正式建置的 CSP 會阻擋 WebAssembly 編譯 | `script-src 'self'` 不含 `'wasm-unsafe-eval'` | 只加入 `'wasm-unsafe-eval'`；JS eval 仍禁止 | 設定（ML 整合時預先處理，E2E 在 CSP 下通過） |

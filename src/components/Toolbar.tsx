@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { TOOLBAR, getTool } from '../tools/registry';
 import type { ToolId } from '../app/types';
 import { useEditor, useEngine, useSession, useTr } from './context';
@@ -11,6 +11,7 @@ import { cropToRect } from '../app/ops/document';
 import { activeArtboard } from '../app/ops/raster';
 import { updateArtboard, addArtboard, deleteArtboard } from '../app/ops/document';
 import { COMMON_FAMILIES } from '../app/ops/fonts';
+import { mlStatus, onMlStatus } from '../features/mlSelect';
 
 function visibleIn(id: ToolId, ws: string): boolean {
   const w = getTool(id).meta.workspaces;
@@ -285,6 +286,15 @@ export function OptionsBar() {
         </>
       );
       break;
+    case 'objectSelect':
+      body = (
+        <>
+          <Check label={t('opt.sampleMerged')} checked={o.objectSelect.sampleMerged} onChange={(v) => set({ objectSelect: { ...o.objectSelect, sampleMerged: v } })} />
+          <MlStatusText />
+          <span className="muted">{t('objectSelect.hint')}</span>
+        </>
+      );
+      break;
     case 'warp':
       body = (
         <>
@@ -341,5 +351,17 @@ export function OptionsBar() {
       </span>
       {body}
     </div>
+  );
+}
+
+/** Object Selection model status: not loaded yet / loading / ready (local) / failed. */
+function MlStatusText() {
+  const t = useTr();
+  const st = useSyncExternalStore(onMlStatus, mlStatus);
+  return (
+    <span className={st.state === 'error' ? 'warn' : 'muted'} data-testid="ml-status" data-state={st.state}>
+      {t(`objectSelect.status.${st.state}`)}
+      {st.error ? ` (${st.error})` : ''}
+    </span>
   );
 }

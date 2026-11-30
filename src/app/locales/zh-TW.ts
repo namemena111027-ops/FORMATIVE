@@ -987,5 +987,16 @@ export const zhTW: Record<string, string> = {
  "livePaint.hint": "路徑本身只提供輪廓（筆畫）；區域的顏色由油漆桶決定，移動或修改路徑後，顏色會跟著該位置的區域。",
  "history.livePaintMake": "建立即時上色群組",
  "history.livePaint": "即時上色",
- "history.livePaintClear": "移除即時上色顏色"
+ "history.livePaintClear": "移除即時上色顏色",
+ "tool.objectSelect": "物件選取工具（機器學習）",
+ "tooldesc.objectSelect": "點按物件，由在本機執行的機器學習模型選取它；Shift 加入、Alt 減去。",
+ "objectSelect.hint": "點按要選取的物件。模型（MediaPipe MagicTouch，Apache-2.0）在此瀏覽器中執行，影像不會上傳。",
+ "objectSelect.status.idle": "第一次使用時會從本網站下載模型（約 21 MB），之後可離線使用。",
+ "objectSelect.status.loading": "正在載入模型…",
+ "objectSelect.status.ready": "模型已就緒（在此裝置上執行）",
+ "objectSelect.status.error": "無法載入模型",
+ "error.objectSelectOutside": "點按的位置不在影像範圍內。",
+ "error.objectSelectFailed": "模型沒有傳回選取結果。",
+ "history.objectSelect": "物件選取",
+ "error.mlModelIntegrity": "模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。"
 };

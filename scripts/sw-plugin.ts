@@ -11,7 +11,8 @@ export function serviceWorkerPlugin(opts: { version: string }): Plugin {
     name: 'formative-sw',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
+      // the ML runtime (ml/, ~15 MB) is cached when first used, not at install
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.startsWith('ml/'));
       const assets = ['./', ...files.map((f) => `./${f}`)];
       const source = `/* FORMATIVE service worker — generated at build time */
 const CACHE = 'formative-${opts.version}';

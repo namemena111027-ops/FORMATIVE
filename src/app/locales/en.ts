@@ -987,5 +987,16 @@ export const en: Record<string, string> = {
  "livePaint.hint": "The paths only contribute outlines (strokes); region colours come from the bucket and follow whatever region is at their spot when the paths change.",
  "history.livePaintMake": "Make Live Paint Group",
  "history.livePaint": "Live Paint",
- "history.livePaintClear": "Remove Live Paint Colour"
+ "history.livePaintClear": "Remove Live Paint Colour",
+ "tool.objectSelect": "Object Selection (machine learning)",
+ "tooldesc.objectSelect": "Click an object and a machine-learning model running on this device selects it; Shift adds, Alt subtracts.",
+ "objectSelect.hint": "Click the object to select. The model (MediaPipe MagicTouch, Apache-2.0) runs in this browser; the image is not uploaded.",
+ "objectSelect.status.idle": "The model (about 21 MB) is downloaded from this site on first use, then works offline.",
+ "objectSelect.status.loading": "Loading the model…",
+ "objectSelect.status.ready": "Model ready (runs on this device)",
+ "objectSelect.status.error": "The model could not be loaded",
+ "error.objectSelectOutside": "The click is outside the image.",
+ "error.objectSelectFailed": "The model returned no result.",
+ "history.objectSelect": "Object Selection",
+ "error.mlModelIntegrity": "The model file does not match the reviewed version (SHA-256 differs) and was refused."
 };

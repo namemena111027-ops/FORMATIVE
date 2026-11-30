@@ -986,3 +986,14 @@ livePaint.hint|路徑本身只提供輪廓（筆畫）；區域的顏色由油�
 history.livePaintMake|建立即時上色群組|Make Live Paint Group
 history.livePaint|即時上色|Live Paint
 history.livePaintClear|移除即時上色顏色|Remove Live Paint Colour
+tool.objectSelect|物件選取工具（機器學習）|Object Selection (machine learning)
+tooldesc.objectSelect|點按物件，由在本機執行的機器學習模型選取它；Shift 加入、Alt 減去。|Click an object and a machine-learning model running on this device selects it; Shift adds, Alt subtracts.
+objectSelect.hint|點按要選取的物件。模型（MediaPipe MagicTouch，Apache-2.0）在此瀏覽器中執行，影像不會上傳。|Click the object to select. The model (MediaPipe MagicTouch, Apache-2.0) runs in this browser; the image is not uploaded.
+objectSelect.status.idle|第一次使用時會從本網站下載模型（約 21 MB），之後可離線使用。|The model (about 21 MB) is downloaded from this site on first use, then works offline.
+objectSelect.status.loading|正在載入模型…|Loading the model…
+objectSelect.status.ready|模型已就緒（在此裝置上執行）|Model ready (runs on this device)
+objectSelect.status.error|無法載入模型|The model could not be loaded
+error.objectSelectOutside|點按的位置不在影像範圍內。|The click is outside the image.
+error.objectSelectFailed|模型沒有傳回選取結果。|The model returned no result.
+history.objectSelect|物件選取|Object Selection
+error.mlModelIntegrity|模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。|The model file does not match the reviewed version (SHA-256 differs) and was refused.

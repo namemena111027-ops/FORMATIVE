@@ -34,6 +34,7 @@ npm run build && npm run test:e2e   # 端對端（Chromium）
 | 新調整 | `core/document/types.ts` 的 `Adjustment` 聯集 + `engine/filters/adjustments.ts` + `AdjustmentControls` |
 | 新效果 | `EffectBody` + `render/effects.ts` + `svgExport` 的 `svgFilter`（無法表達就回報） |
 | 新匯出格式 | `app/ops/io.ts` 的 `exportDocument` |
+| 更新物件選取的模型或執行環境 | 只用授權已確認（看模型卡）的檔案；更新 `public/ml/`、`src/features/mlSelect.ts` 的 `OBJECT_MODEL`（SHA-256、大小）、`public/ml/NOTICE.txt`；`@mediapipe/tasks-vision` 固定精確版本並至少發佈兩週；`ml.spec.ts` 必須仍確認所有請求都在本網站 |
 | 新匯入格式 | `app/ops/io.ts` 的 `sniff`（依檔頭，不依副檔名）＋ `importFiles`；解析器放 `src/features/`，輸出必須通過 `checkDocumentSchema`，並加入 `fuzz.test.ts` |
 | 新的像素變形 | 參考 `app/ops/distort.ts`（四角透視、網格彎曲；遮色片同步變形、一步 Undo）與 `tools/distortTool.ts`（三角網格即時預覽） |
 | 產生物件（展開式） | 參考 `app/ops/generate.ts`（Blend、Repeat） |

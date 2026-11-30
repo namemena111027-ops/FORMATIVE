@@ -30,6 +30,7 @@ const P: Record<string, string> = {
   quickSelect: 'M3 5h2 M7 5h2 M3 5v2 M3 9v2 M12 6a4 4 0 1 1-.01 0z M15 13l3 4',
   crop: 'M6 2v12h12 M2 6h12v12',
   symbol: 'M10 2l7 4v8l-7 4-7-4V6z M10 2v16 M3 6l7 4 7-4',
+  objectSelect: 'M3 3h4 M3 3v4 M17 3h-4 M17 3v4 M3 17h4 M3 17v-4 M17 17h-4 M17 17v-4 M10 6a4 4 0 1 0 0 8a4 4 0 1 0 0-8z',
   livePaint: 'M4 9l6-6 6 6-6 6z M16 11c0 0 2 3 2 4.5a2 2 0 0 1-4 0c0-1.5 2-4.5 2-4.5z M7 9h6',
   repeat: 'M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h5v5h-5z',
   blend: 'M3 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M8 10a3 3 0 1 0 6 0 M11 10a3 3 0 1 0 6 0a3 3 0 1 0-6 0',

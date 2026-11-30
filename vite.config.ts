@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serviceWorkerPlugin } from './scripts/sw-plugin';
+import { mlAssetsPlugin } from './scripts/ml-assets-plugin';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -24,7 +25,8 @@ const buildDate = new Date().toISOString();
 const base = process.env.BASE_PATH ?? '/FORMATIVE/';
 
 // Strict CSP for the production build (dev needs inline scripts for HMR).
-const CSP = "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'";
+// 'wasm-unsafe-eval' only allows compiling WebAssembly (the local Object Selection model runtime), not eval of JS.
+const CSP = "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'";
 const cspPlugin = {
   name: 'formative-csp',
   apply: 'build' as const,
@@ -34,7 +36,7 @@ const cspPlugin = {
 export default defineConfig(({ command, isPreview }) => ({
   // dev server runs at /, build + preview use the real Pages base path
   base: command === 'serve' && !isPreview && !process.env.BASE_PATH ? '/' : base,
-  plugins: [react(), cspPlugin, serviceWorkerPlugin({ version: `${pkg.version}-${sha.slice(0, 8)}` })],
+  plugins: [react(), cspPlugin, mlAssetsPlugin(), serviceWorkerPlugin({ version: `${pkg.version}-${sha.slice(0, 8)}` })],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

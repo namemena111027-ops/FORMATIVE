@@ -1,0 +1,16 @@
+FORMATIVE — machine-learning files used by Object Selection
+
+magic_touch.tflite
+  MediaPipe MagicTouch interactive segmentation model, by Google.
+  Licensed under the Apache License, Version 2.0 (per its model card, dated 2023-03-13).
+  Source: https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite
+  SHA-256: e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25 (6,227,884 bytes)
+  Intended use (model card): object segmentation from photos in interactive applications (photo editing,
+  object annotation). Out of scope: small/far objects, non-consented human segmentation, surveillance or
+  identity recognition. The model may merge objects that are very close and miss thin features.
+
+wasm/vision_wasm_internal.js, wasm/vision_wasm_internal.wasm
+  From the npm package @mediapipe/tasks-vision 1.2.3, licensed under the Apache License, Version 2.0.
+
+Both run locally in the browser; images are not sent anywhere.
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

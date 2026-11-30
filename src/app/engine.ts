@@ -23,6 +23,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   selection: { mode: 'replace', feather: 0, antialias: true },
   wand: { tolerance: 32, contiguous: true, sampleMerged: false },
   quick: { size: 30, tolerance: 24, sampleMerged: true },
+  objectSelect: { sampleMerged: true },
   text: { fontFamily: 'Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif', fontSize: 48, fontWeight: 400 },
   gradient: { kind: 'linear', stops: [{ offset: 0, color: { r: 0, g: 0, b: 0, a: 1 } }, { offset: 1, color: { r: 255, g: 255, b: 255, a: 1 } }] },
   crop: { ratio: 'free', deletePixels: false },
