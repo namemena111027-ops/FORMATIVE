@@ -14,7 +14,7 @@ import { worldBounds } from '../../engine/render/bounds';
 import { isMac } from '../../app/shortcuts';
 import type { DocSession } from '../../app/session';
 
-const ICON: Record<SceneNode['type'], string> = { group: 'group', path: 'path', text: 'text', image: 'image', raster: 'raster', adjustment: 'adjust' };
+const ICON: Record<SceneNode['type'], string> = { group: 'group', path: 'path', text: 'text', image: 'image', raster: 'raster', adjustment: 'adjust', symbol: 'symbol' };
 
 /** Small layer thumbnail rendered with the shared renderer (cached by revision). */
 function Thumb({ s, id }: { s: DocSession; id: ID }) {

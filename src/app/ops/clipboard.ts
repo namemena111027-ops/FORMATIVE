@@ -1,5 +1,5 @@
 import type { EditorEngine } from '../engine';
-import type { AssetMeta, ID, SceneNode, FormativeDocument, RasterMeta } from '../../core/document/types';
+import type { AssetMeta, ID, SceneNode, FormativeDocument, RasterMeta, SymbolDef } from '../../core/document/types';
 import { cloneSubtrees, insertSubtree, worldMatrix, topLevelOnly, sortByRenderOrder } from '../../core/document/tree';
 import { invert, multiply, translate, IDENTITY } from '../../core/geometry/matrix';
 import { Surface } from '../../engine/raster/surface';
@@ -22,6 +22,8 @@ interface ClipData {
   worlds: ReturnType<typeof worldMatrix>[];
   rasters: Map<string, { meta: RasterMeta; surface: Surface }>;
   assets: Map<string, { meta: AssetMeta; bytes: Uint8Array }>;
+  /** definitions of copied symbol instances, so pasting into another document works */
+  symbols: Map<string, SymbolDef>;
   bounds: { x: number; y: number; width: number; height: number } | null;
   time: number;
   /** text written to the system clipboard; used to detect whether it changed since */
@@ -67,7 +69,10 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
   const { roots } = cloneSubtrees(s.doc, ids);
   const rasters = new Map<string, { meta: RasterMeta; surface: Surface }>();
   const assets = new Map<string, { meta: AssetMeta; bytes: Uint8Array }>();
-  for (const list of roots)
+  const symbols = new Map<string, SymbolDef>();
+  for (const list of roots) for (const n of list) if (n.type === 'symbol' && s.doc.symbols[n.symbolId]) symbols.set(n.symbolId, structuredClone(s.doc.symbols[n.symbolId]));
+  const scan: SceneNode[][] = [...roots, ...[...symbols.values()].map((d) => Object.values(d.nodes))];
+  for (const list of scan)
     for (const n of list) {
       if (n.type === 'raster') {
         const surf = s.res.rasters.get(n.rasterId);
@@ -94,7 +99,7 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
       svgText = '';
     }
   }
-  clip = { roots, worlds: ids.map((id) => worldMatrix(s.doc, id)), rasters, assets, bounds, time: Date.now(), systemText: svgText };
+  clip = { roots, worlds: ids.map((id) => worldMatrix(s.doc, id)), rasters, assets, symbols, bounds, time: Date.now(), systemText: svgText };
   if (cut) (await import('./layers')).deleteSelection(engine);
   return { text: svgText };
 }
@@ -142,6 +147,16 @@ export function pasteInternal(engine: EditorEngine, inPlace = false): ID[] {
         d = { ...d, assets: { ...d.assets, [aid]: a.meta } };
         if (!s.res.images.has(aid)) void s.res.addImage(aid, a.bytes, a.meta.mime);
       }
+    }
+    // symbol definitions the target document does not have yet (pixels remapped like above)
+    for (const [sid, def] of c.symbols) {
+      if (d.symbols[sid]) continue;
+      const copy = structuredClone(def);
+      for (const n of Object.values(copy.nodes)) {
+        if (n.type === 'raster') n.rasterId = rasterMap.get(n.rasterId) ?? n.rasterId;
+        if (n.mask) n.mask = { ...n.mask, rasterId: rasterMap.get(n.mask.rasterId) ?? n.mask.rasterId };
+      }
+      d = { ...d, symbols: { ...d.symbols, [sid]: copy } };
     }
     let idx = ip.index;
     fresh.forEach((list, i) => {

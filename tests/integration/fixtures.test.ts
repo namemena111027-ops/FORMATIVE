@@ -1,21 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { createDocument, createPath, createShape, createText, createRaster, createGroup, createAdjustmentLayer, createImage, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
+import { createDocument, createPath, createShape, createText, createRaster, createGroup, createAdjustmentLayer, createImage, createSymbolInstance, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
 import { insertNode, updateNode, validateDocument } from '../../src/core/document/tree';
 import { parseSvgPathData } from '../../src/core/geometry/svgPath';
 import { readPackage, writePackage, PackageError } from '../../src/core/serialization/format';
+import { FORMAT_VERSION } from '../../src/core/document/types';
 import { Surface } from '../../src/engine/raster/surface';
 import { sha256Hex } from '../../src/core/serialization/hash';
 import { encodePng } from '../../src/engine/raster/png';
 import { booleanOp } from '../../src/core/geometry/boolean';
 import { shapeToGeometry } from '../../src/core/geometry/shapes';
 import type { FormativeDocument } from '../../src/core/document/types';
+import { worldBounds } from '../../src/engine/render/bounds';
+import { monoMeasurer } from '../../src/engine/text/layout';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
- * committed .formative files written by format v1; every future build must
- * keep reading them. Regenerate with UPDATE_FIXTURES=1 (only when adding new
- * fixtures — never to paper over a reading regression).
+ * committed .formative files (the first five were written by format v1,
+ * `symbols-v2` by format v2); every future build must keep reading them.
+ * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
+ * fixtures already at the current format version: files written by an older
+ * version are never overwritten, because they are the backward-compatibility
+ * test (never use it to paper over a reading regression).
  */
 const DIR = 'tests/fixtures';
 const update = !!process.env.UPDATE_FIXTURES;
@@ -83,11 +89,28 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createText('Hybrid 混合', { transform: [1, 0, 0, 1, 520, 40] }));
       break;
     }
+    case 'symbols-v2': {
+      // a definition holding a vector shape and a pixel layer, placed three times
+      const s = new Surface(20, 20);
+      s.writeRect(0, 0, 20, 20, new Uint8ClampedArray(20 * 20 * 4).map((_, i) => (i % 4 === 3 ? 255 : i % 4 === 0 ? 30 : 160)));
+      addRaster('symPx', s);
+      const root = createGroup('Symbol Root');
+      const badge = { ...createShape({ kind: 'ellipse', cx: 30, cy: 30, rx: 30, ry: 30 }, { fills: [makeFill(solid(rgba(255, 79, 154)))], strokes: [] }), parent: root.id };
+      const px = { ...createRaster('symPx', 20, 20, { transform: [1, 0, 0, 1, 20, 20] }), parent: root.id };
+      root.children = [badge.id, px.id];
+      doc = { ...doc, symbols: { symBadge: { id: 'symBadge', name: 'Badge 徽章', rootId: root.id, nodes: { [root.id]: root, [badge.id]: badge, [px.id]: px } } } };
+      doc = insertNode(doc, createSymbolInstance('symBadge', { name: 'Badge 1', transform: [1, 0, 0, 1, 20, 20] }));
+      doc = insertNode(doc, createSymbolInstance('symBadge', { name: 'Badge 2', transform: [2, 0, 0, 2, 120, 40] }));
+      const third = createSymbolInstance('symBadge', { name: 'Badge 3', transform: [1, 0, 0, 1, 300, 200] });
+      doc = insertNode(doc, third);
+      doc = updateNode(doc, third.id, { opacity: 0.5, blendMode: 'multiply', effects: [{ id: 'fx1', enabled: true, type: 'dropShadow', dx: 3, dy: 3, blur: 4, color: rgba(0, 0, 0), opacity: 0.6 }] });
+      break;
+    }
   }
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -102,15 +125,18 @@ function summary(doc: FormativeDocument) {
     masks: Object.values(doc.nodes).filter((n) => n.mask || n.vectorMask).length,
     effects: Object.values(doc.nodes).reduce((s, n) => s + n.effects.length, 0),
     blend: Object.values(doc.nodes).map((n) => n.blendMode).filter((b) => b !== 'normal').sort(),
+    // only present when the document has symbols (keeps the v1 golden files unchanged)
+    ...(Object.keys(doc.symbols ?? {}).length ? { symbols: Object.values(doc.symbols).map((d) => [d.name, Object.keys(d.nodes).length]) } : {}),
   };
 }
 
 describe('fixtures & golden files (§68, §82.3)', () => {
   for (const name of NAMES) {
-    it(`${name}: committed v1 fixture still loads and matches its golden summary`, async () => {
+    it(`${name}: committed fixture still loads and matches its golden summary`, async () => {
       const file = `${DIR}/${name}.formative`;
       const gold = `${DIR}/${name}.golden.json`;
-      if (update || !existsSync(file)) {
+      const writtenBy = existsSync(gold) ? (JSON.parse(readFileSync(gold, 'utf8')).formatVersion as number) : FORMAT_VERSION;
+      if (!existsSync(file) || (update && writtenBy === FORMAT_VERSION)) {
         const b = await build(name);
         expect(validateDocument(b.doc)).toEqual([]);
         const bytes = await writePackage({ doc: b.doc, rasters: (id) => b.rasters.get(id), assets: (id) => b.assets.get(id), appVersion: 'fixture', level: 9 });
@@ -120,7 +146,15 @@ describe('fixtures & golden files (§68, §82.3)', () => {
       const pkg = await readPackage(new Uint8Array(readFileSync(file)));
       expect(pkg.warnings).toEqual([]);
       expect(validateDocument(pkg.doc)).toEqual([]);
-      expect(summary(pkg.doc)).toEqual(JSON.parse(readFileSync(gold, 'utf8')));
+      // fixtures written by an older format version are migrated on load (§53.2) …
+      const golden = JSON.parse(readFileSync(gold, 'utf8'));
+      if (golden.formatVersion < FORMAT_VERSION) {
+        expect(pkg.migratedFrom).toBe(golden.formatVersion);
+        expect(pkg.doc.formatVersion).toBe(FORMAT_VERSION);
+        expect(pkg.doc.symbols).toEqual({});
+      }
+      // … and their content is unchanged
+      expect({ ...summary(pkg.doc), formatVersion: golden.formatVersion }).toEqual(golden);
       // save → load → save is stable (§69.3)
       const again = await writePackage({ doc: pkg.doc, rasters: (id) => pkg.rasters.get(id), assets: (id) => pkg.assets.get(id), appVersion: 'test' });
       const re = await readPackage(again);
@@ -128,6 +162,22 @@ describe('fixtures & golden files (§68, §82.3)', () => {
       for (const [id, s] of pkg.rasters) expect(re.rasters.get(id)!.toBuffer().data).toEqual(s.toBuffer().data);
     });
   }
+
+  it('symbols-v2: definition pixels and every instance placement survive loading the committed file', async () => {
+    const pkg = await readPackage(new Uint8Array(readFileSync(`${DIR}/symbols-v2.formative`)));
+    expect(pkg.migratedFrom).toBeNull();
+    expect(pkg.rasters.get('symPx')!.getPixel(5, 5)).toEqual([30, 160, 160, 255]);
+    const insts = Object.values(pkg.doc.nodes).filter((n) => n.type === 'symbol');
+    const boxes = insts.map((n) => {
+      const r = worldBounds(pkg.doc, n.id, monoMeasurer, false)!;
+      return [n.name, r.x, r.y, r.width, r.height].map((v) => (typeof v === 'number' ? Math.round(v) : v));
+    });
+    expect(boxes).toEqual([
+      ['Badge 1', 20, 20, 60, 60],
+      ['Badge 2', 120, 40, 120, 120],
+      ['Badge 3', 300, 200, 60, 60],
+    ]);
+  });
 
   it('corrupted-file fixture is rejected with a clear error', async () => {
     const file = `${DIR}/corrupted-file.formative`;

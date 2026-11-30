@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useEditor, useEngine, useTr } from './context';
 import { Section } from './ui/controls';
 import { LayersPanel } from './panels/LayersPanel';
-import { PropertiesPanel, AppearancePanel, ColorPanel, SwatchesPanel, TypographyPanel, EffectsPanel, HistoryPanel, AlignPanel, BrushPanel } from './panels/Panels';
+import { PropertiesPanel, AppearancePanel, ColorPanel, SwatchesPanel, SymbolsPanel, TypographyPanel, EffectsPanel, HistoryPanel, AlignPanel, BrushPanel } from './panels/Panels';
 import type { Workspace } from '../app/types';
 
 const PANELS: Record<string, React.ComponentType> = {
@@ -10,6 +10,7 @@ const PANELS: Record<string, React.ComponentType> = {
   appearance: AppearancePanel,
   color: ColorPanel,
   swatches: SwatchesPanel,
+  symbols: SymbolsPanel,
   typography: TypographyPanel,
   effects: EffectsPanel,
   layers: LayersPanel,
@@ -21,12 +22,12 @@ const PANELS: Record<string, React.ComponentType> = {
 /** Which panels each workspace shows (§3, §60). Layout is per-user state and can be reset. */
 const WORKSPACE_PANELS: Record<Workspace, string[]> = {
   essentials: ['properties', 'color', 'layers', 'history'],
-  vector: ['properties', 'appearance', 'align', 'color', 'swatches', 'layers'],
+  vector: ['properties', 'appearance', 'align', 'color', 'swatches', 'symbols', 'layers'],
   raster: ['properties', 'color', 'brush', 'effects', 'layers', 'history'],
   photo: ['properties', 'effects', 'color', 'brush', 'layers', 'history'],
-  hybrid: ['properties', 'appearance', 'typography', 'effects', 'align', 'color', 'layers', 'history', 'brush', 'swatches'],
+  hybrid: ['properties', 'appearance', 'typography', 'effects', 'align', 'color', 'layers', 'history', 'brush', 'swatches', 'symbols'],
   typography: ['properties', 'typography', 'color', 'swatches', 'layers'],
-  illustration: ['properties', 'appearance', 'color', 'swatches', 'brush', 'align', 'layers'],
+  illustration: ['properties', 'appearance', 'color', 'swatches', 'symbols', 'brush', 'align', 'layers'],
 };
 
 export function PanelDock() {

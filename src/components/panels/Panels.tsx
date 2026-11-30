@@ -18,6 +18,8 @@ import { setDocumentProps, updateArtboard } from '../../app/ops/document';
 import { fromPx, toPx } from '../../core/document/units';
 import { runCommand } from '../../app/commands';
 import { newId } from '../../core/document/ids';
+import { placeSymbol, redefineSymbol, deleteSymbol, renameSymbol } from '../../app/ops/symbols';
+import { symbolUsage } from '../../core/document/symbols';
 import { localBounds } from '../../engine/render/bounds';
 
 // ── Properties & Transform ─────────────────────────────────────────────────
@@ -333,6 +335,39 @@ export function SwatchesPanel() {
       <button type="button" className="swatch add" aria-label={t('swatch.add')} title={t('swatch.add')} onClick={() => engine.state.fill && engine.guard(() => s.execute('history.swatch', (d) => ({ ...d, swatches: [...d.swatches, { id: newId('sw'), name: `Swatch ${d.swatches.length + 1}`, color: { ...engine.state.fill! } }] })))}>
         <Icon name="plus" size={12} />
       </button>
+    </div>
+  );
+}
+
+// ── Symbols (VEC-23) ───────────────────────────────────────────────────────
+
+export function SymbolsPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  useEditor((x) => x.rev);
+  if (!s) return null;
+  const defs = Object.values(s.doc.symbols);
+  const usage = symbolUsage(s.doc);
+  const hasSel = engine.editableSelection().length > 0;
+  const hasInstance = engine.editableSelection().some((id) => s.doc.nodes[id]?.type === 'symbol');
+  return (
+    <div className="symbols" data-testid="symbols-panel">
+      {defs.length === 0 && <div className="empty">{t('symbols.empty')}</div>}
+      {defs.map((d, i) => (
+        <div key={d.id} className="symbol-row" data-testid={`symbol-row-${i}`}>
+          <span className="symbol-name" title={d.name}>{d.name}</span>
+          <span className="muted small" title={t('symbols.instances')}>×{usage.get(d.id) ?? 0}</span>
+          <IconButton icon="plus" small label={t('symbols.place')} onClick={() => engine.guard(() => placeSymbol(engine, d.id))} testId={`symbol-place-${i}`} />
+          <IconButton icon="swap" small label={t('symbols.redefine')} disabled={!hasSel} onClick={() => engine.guard(() => redefineSymbol(engine, d.id))} testId={`symbol-redefine-${i}`} />
+          <IconButton icon="pen" small label={t('action.rename')} onClick={() => engine.dialog({ kind: 'prompt', title: 'action.rename', label: 'label.name', value: d.name, onSubmit: (v) => engine.guard(() => renameSymbol(engine, d.id, v)) })} testId={`symbol-rename-${i}`} />
+          <IconButton icon="trash" small label={t('symbols.delete')} onClick={() => engine.dialog({ kind: 'confirm', title: 'symbols.deleteTitle', message: 'symbols.deleteBody', confirmLabel: 'action.delete', danger: true, onConfirm: () => engine.guard(() => deleteSymbol(engine, d.id)) })} testId={`symbol-delete-${i}`} />
+        </div>
+      ))}
+      <Row>
+        <button type="button" className="btn small" disabled={!hasSel} onClick={() => runCommand(engine, 'object.symbol.create')} data-testid="symbol-new">{t('cmd.object.symbol.create')}</button>
+        <button type="button" className="btn small" disabled={!hasInstance} onClick={() => runCommand(engine, 'object.symbol.break')} data-testid="symbol-break">{t('cmd.object.symbol.break')}</button>
+      </Row>
     </div>
   );
 }

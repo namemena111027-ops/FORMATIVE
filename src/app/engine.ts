@@ -30,7 +30,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   pen: { rubberBand: true },
 });
 
-export const DEFAULT_PANELS = ['properties', 'appearance', 'color', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'swatches'];
+export const DEFAULT_PANELS = ['properties', 'appearance', 'color', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'swatches', 'symbols'];
 
 export interface Ui {
   viewportSize: { width: number; height: number };
@@ -67,7 +67,7 @@ export class EditorEngine {
       theme: 'dark',
       lang: 'zh-TW',
       dockWidth: 300,
-      panels: Object.fromEntries(DEFAULT_PANELS.map((p) => [p, { collapsed: ['history', 'swatches', 'brush'].includes(p), visible: true }])),
+      panels: Object.fromEntries(DEFAULT_PANELS.map((p) => [p, { collapsed: ['history', 'swatches', 'brush', 'symbols'].includes(p), visible: true }])),
       panelOrder: DEFAULT_PANELS,
       view: { rulers: true, grid: false, guides: true, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
       dialog: null,

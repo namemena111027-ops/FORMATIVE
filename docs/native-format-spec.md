@@ -18,7 +18,7 @@ ZIP（deflate），檔案順序與內容如下：
 ```json
 {
   "format": "formative",
-  "formatVersion": 1,
+  "formatVersion": 2,
   "appVersion": "0.1.0",
   "documentId": "doc_…",
   "name": "海報",
@@ -33,7 +33,7 @@ ZIP（deflate），檔案順序與內容如下：
 
 ## 3. 文件模型（`document.json`）
 
-頂層欄位：`id, name, formatVersion, created, modified, units (px|mm|cm|pt|in), ppi, colorSpace ("srgb"), artboards[], rootId, nodes{}, assets{}, rasters{}, guides[], swatches[], grid, rev`。
+頂層欄位：`id, name, formatVersion, created, modified, units (px|mm|cm|pt|in), ppi, colorSpace ("srgb"), artboards[], rootId, nodes{}, symbols{}, assets{}, rasters{}, guides[], swatches[], grid, rev`。
 
 - **artboards**：`{ id, name, x, y, width, height, background: RGBA|null }`（world 座標，px）。
 - **nodes**：扁平 map，`id → SceneNode`；樹狀結構由 `parent` 與 group 的 `children`（由下而上的渲染順序）表示。根節點為 `rootId` 指向的 group。
@@ -45,10 +45,12 @@ ZIP（deflate），檔案順序與內容如下：
   - `image`：`assetId, width, height, crop, smoothing`（非破壞：原始位元組保存在 assets）
   - `raster`：`rasterId, width, height, lockAlpha`
   - `adjustment`：`adjustment`（11 種之一及其參數）
+  - `symbol`（v2 起）：`symbolId`——符號實體；以自己的 transform／opacity／blendMode／effects 繪製 `symbols[symbolId]` 的內容
 - **Paint**：`none | solid{color} | linear{stops,x1,y1,x2,y2} | radial{stops,cx,cy,r,fx,fy} | pattern{assetId,…}`；漸層座標在物件本地空間。顏色：`{ r,g,b 0..255, a 0..1 }`（sRGB、straight alpha）。
 - **LayerMask**：`{ rasterId, x, y, width, height, enabled, inverted, outside 0|255 }`，位於節點本地座標。
 - **VectorMask**：`{ geometry, enabled, inverted }`。
 - **Effect**：`{ id, enabled, type, …參數 }`，依序套用於節點的原始渲染結果（非破壞）。
+- **symbols**（v2 起）：`id → { id, name, rootId, nodes{} }`。`nodes` 是一個獨立的小場景（結構與頂層 `nodes` 相同），`rootId` 指向其中的 group；定義的本地原點為實體的原點。限制：定義內**不得**再含 `symbol` 節點（不巢狀，讀取時 schema 拒絕）；實體的 `symbolId` 必須存在（`validateDocument` 的 `missing-symbol`）。定義內的 raster／asset 與頂層共用 `rasters{}`／`assets{}`，保存時一併寫入。
 
 不屬於文件的編輯器狀態（工具、選取、縮放、面板）**不寫入**。
 
@@ -82,7 +84,10 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
 
 - `FORMAT_VERSION` 定義於 `src/core/document/types.ts`。
 - 遷移鏈：`src/core/serialization/migrations.ts` 的 `migrations[n]` 把 v`n` 轉成 v`n+1`；讀檔時依序套用，並回報「已從舊版格式升級」。
-- 回溯相容測試：`tests/fixtures/*.formative`（v1）必須永遠可讀，並與 `*.golden.json` 的語意摘要一致。
+- 目前版本：**2**。
+  - v1 → v2：新增頂層 `symbols`（舊檔沒有此欄位，遷移時補上 `{}`；沒有其他變更）。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+- 舊版程式（只支援 v1）開啟 v2 檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）
 

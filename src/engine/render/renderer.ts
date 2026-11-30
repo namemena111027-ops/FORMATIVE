@@ -8,6 +8,7 @@ import { cssColor } from '../raster/color';
 import { type AnyCanvas, type Ctx2D, createCanvas, ctx2d, MAX_LAYER_PIXELS } from './canvas';
 import { cachedLayout, effectPadding, worldBounds } from './bounds';
 import { cssFont, type RenderResources } from './resources';
+import { symbolView } from '../../core/document/symbols';
 import { applyEffectChain } from './effects';
 
 /**
@@ -90,8 +91,10 @@ function renderChildren(rc: RC, target: Ctx2D, children: ID[], parentWorld: Mat,
       if (c.visible && !hide?.has(c.id)) clipped.push(c);
       j++;
     }
-    if (clipped.length) renderClipGroup(rc, target, n, clipped, parentWorld, origin);
-    else renderNode(rc, target, n, parentWorld, origin);
+    if (clipped.length) {
+      const r = resolveSymbol(rc, n);
+      if (r) renderClipGroup(r[0], target, r[1], clipped, parentWorld, origin);
+    } else renderNode(rc, target, n, parentWorld, origin);
     i = j;
   }
 }
@@ -104,7 +107,17 @@ function needsLayer(rc: RC, n: SceneNode): boolean {
   return false;
 }
 
-function renderNode(rc: RC, target: Ctx2D, n: SceneNode, parentWorld: Mat, origin: Origin): void {
+/** A symbol instance renders as a group over its definition's content (see core/document/symbols). */
+function resolveSymbol(rc: RC, n: SceneNode): [RC, SceneNode] | null {
+  if (n.type !== 'symbol') return [rc, n];
+  const v = symbolView(rc.doc, n);
+  return v ? [{ ...rc, doc: v.doc }, v.group] : null;
+}
+
+function renderNode(rc0: RC, target: Ctx2D, n0: SceneNode, parentWorld: Mat, origin: Origin): void {
+  const r = resolveSymbol(rc0, n0);
+  if (!r) return;
+  const [rc, n] = r;
   const world = multiply(parentWorld, n.transform);
   if (!needsLayer(rc, n)) {
     if (n.type === 'group') {

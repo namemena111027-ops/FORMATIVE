@@ -10,6 +10,7 @@ import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
 import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
 import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
+import * as sym from './ops/symbols';
 import { endTextEdit } from './ops/text';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
@@ -188,6 +189,8 @@ export const COMMANDS: Command[] = [
   { id: 'object.simplify', menu: 'object', sub: 'menu.path', keywords: 'simplify 簡化', enabled: nPaths(1), run: (e) => run(e, () => vec.simplifyOp(e, 1)) },
   { id: 'object.reverse', menu: 'object', sub: 'menu.path', keywords: 'reverse direction 反轉方向', enabled: nPaths(1), run: (e) => run(e, () => vec.reversePathOp(e)) },
   { id: 'object.expandShape', menu: 'object', sub: 'menu.path', keywords: 'expand shape convert to path 轉換為路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.convertToPath(e)) },
+  { id: 'object.symbol.create', menu: 'object', sub: 'menu.symbols', shortcut: 'F8', keywords: 'symbol new create 符號 元件 建立', enabled: hasSel, run: (e) => run(e, () => sym.createSymbol(e)) },
+  { id: 'object.symbol.break', menu: 'object', sub: 'menu.symbols', keywords: 'symbol break link expand 符號 解除連結', enabled: (e) => { const w = writable(e); if (w !== true) return w; return e.editableSelection().some((id) => e.active()?.doc.nodes[id]?.type === 'symbol') ? true : 'reason.needSymbol'; }, run: (e) => run(e, () => sym.breakSymbolLink(e)) },
   { id: 'object.blend', menu: 'object', keywords: 'blend interpolate steps morph 漸變 混合 補間', enabled: nPaths(2), run: (e) => dialog(e, { kind: 'blend' }) },
   { id: 'object.repeat', menu: 'object', keywords: 'repeat grid radial array copies 重複 陣列 放射', enabled: hasSel, run: (e) => dialog(e, { kind: 'repeat' }) },
   { id: 'object.compound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+8', keywords: 'compound path 複合路徑', enabled: nPaths(2), run: (e) => run(e, () => vec.makeCompound(e)) },

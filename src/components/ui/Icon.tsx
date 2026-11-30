@@ -29,6 +29,7 @@ const P: Record<string, string> = {
   magicWand: 'M3 17L12 8 M13 3v3 M16 4l-2 2 M17 8h-3 M11 5l1 2',
   quickSelect: 'M3 5h2 M7 5h2 M3 5v2 M3 9v2 M12 6a4 4 0 1 1-.01 0z M15 13l3 4',
   crop: 'M6 2v12h12 M2 6h12v12',
+  symbol: 'M10 2l7 4v8l-7 4-7-4V6z M10 2v16 M3 6l7 4 7-4',
   warp: 'M3 4c4 2 10-2 14 0v12c-4-2-10 2-14 0z M8 3.5c1 4-1 9 0 13 M12.5 3c1 4-1 9 0 13',
   distort: 'M4 4l12 2-2 10-9-2z M4 4h.01 M16 6h.01 M14 16h.01 M5 14h.01',
   brush: 'M14 3l3 3-7 7-3-3z M7 10c-3 0-4 2-4 4 0 1-1 2-1 2 3 0 6-1 6-4',

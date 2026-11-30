@@ -18,11 +18,12 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 | 保存／重新載入／當機復原／多分頁保護／空間不足處理 | 可用，端對端驗證 |
 | 匯出 PNG／JPEG／WebP／SVG | 可用，端對端驗證；SVG 經 librsvg 與瀏覽器對照 |
 | 匯出 PDF、匯入 PDF／AI（PDF 相容）、匯入 PSD | 部分支援（Beta），PDF 經 Poppler 對照；限制見 `docs/format-compatibility.md` |
-| ML 選取（選取主體、物件選取）、Symbols、Live Paint | **未實作**（不假裝存在） |
+| Symbols（建立、置入、重新定義後所有實體更新、中斷連結；原生格式 v2） | 可用，端對端驗證（Beta） |
+| ML 選取（選取主體、物件選取）、Live Paint、即時連動的 Blend／Repeat | **未實作**（不假裝存在） |
 | 瀏覽器 | Chromium、Firefox、WebKit 的 E2E 皆在 CI 通過（少數項目依引擎跳過，見 release-test-matrix） |
 | GitHub Pages 正式部署 | **未完成**：部署只在 `main` 執行，需要儲存庫擁有者合併並啟用 Pages |
 
-完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（107 項；VERIFIED 67、TESTED 38、SPECIFIED 2、RELEASED 0）。
+完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（108 項；VERIFIED 68、TESTED 38、SPECIFIED 2、RELEASED 0）。
 
 ## 快速開始
 

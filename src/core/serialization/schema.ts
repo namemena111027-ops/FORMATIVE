@@ -375,6 +375,9 @@ function node(c: Checker, v: unknown, p: string) {
       return;
     case 'adjustment':
       return adjustment(c, v.adjustment, `${p}.adjustment`);
+    case 'symbol':
+      c.str(v.symbolId, `${p}.symbolId`, 200);
+      return;
     default:
       c.fail(`${p}.type`, 'unknown node type');
   }
@@ -463,5 +466,16 @@ export function checkDocumentSchema(doc: unknown): string[] {
     if (a.fontStyle !== undefined) c.oneOf(a.fontStyle, `${p}.fontStyle`, ['normal', 'italic'] as const);
   });
   record(d.nodes, 'nodes', (n, k) => node(c, n, `nodes.${k}`));
+  record(d.symbols, 'symbols', (def, k) => {
+    const p = `symbols.${k}`;
+    if (!c.obj(def, p)) return;
+    if (def.id !== k) c.fail(`${p}.id`, 'does not match its key');
+    c.str(def.name, `${p}.name`, 10000);
+    c.str(def.rootId, `${p}.rootId`, 200);
+    record(def.nodes, `${p}.nodes`, (n, nk) => {
+      node(c, n, `${p}.nodes.${nk}`);
+      if (n && typeof n === 'object' && (n as Obj).type === 'symbol') c.fail(`${p}.nodes.${nk}`, 'symbols cannot contain instances');
+    });
+  });
   return c.issues;
 }

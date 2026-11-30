@@ -6,11 +6,12 @@ import { distanceToOutline, pointInGeometry } from '../core/geometry/path';
 import { type Rect, BoundsBuilder, rectContainsPoint, rectsIntersect, rectContainsRect, transformRect } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
 import { TOL } from '../core/geometry/tolerance';
+import { symbolView } from '../core/document/symbols';
 import { localBounds, worldBounds } from '../engine/render/bounds';
 
 /** Hit test a single (leaf) node at a world point. tol is in world units. */
-export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat): boolean {
-  const m = wm ?? worldMatrix(s.doc, n.id);
+export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat, doc = s.doc): boolean {
+  const m = wm ?? worldMatrix(doc, n.id);
   const inv = invert(m);
   if (!inv) return false;
   const lp = apply(inv, wp);
@@ -24,7 +25,7 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
     }
     case 'text':
     case 'image': {
-      const b = localBounds(s.doc, n, s.res.measurer);
+      const b = localBounds(doc, n, s.res.measurer);
       return !!b && rectContainsPoint({ x: b.x - ltol, y: b.y - ltol, width: b.width + 2 * ltol, height: b.height + 2 * ltol }, lp);
     }
     case 'raster': {
@@ -38,9 +39,14 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
     }
     case 'group':
       return n.children.some((c) => {
-        const cn = s.doc.nodes[c];
-        return cn && cn.visible && hitNode(s, cn, wp, tol, multiply(m, cn.transform));
+        const cn = doc.nodes[c];
+        return cn && cn.visible && hitNode(s, cn, wp, tol, multiply(m, cn.transform), doc);
       });
+    case 'symbol': {
+      // an instance is hit where its definition's content is hit
+      const v = symbolView(doc, n);
+      return !!v && hitNode(s, v.group, wp, tol, m, v.doc);
+    }
     case 'adjustment':
       return false;
   }

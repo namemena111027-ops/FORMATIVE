@@ -5,7 +5,7 @@ import { newId } from './ids';
 import { toPx } from './units';
 import type {
   Adjustment, AdjustmentNode, Artboard, Fill, FormativeDocument, GroupNode, ImageNode, NodeBase, Paint, ParagraphStyle,
-  PathNode, RasterNode, RGBA, Stroke, TextNode, TextRun, TextStyle, Units,
+  PathNode, RasterNode, RGBA, Stroke, SymbolNode, TextNode, TextRun, TextStyle, Units,
 } from './types';
 import { FORMAT_VERSION } from './types';
 
@@ -138,6 +138,10 @@ export function createImage(assetId: string, width: number, height: number, opts
   return { ...base('image', opts.name ?? 'Image', opts.transform), type: 'image', assetId, width, height, crop: null, smoothing: true };
 }
 
+export function createSymbolInstance(symbolId: string, opts: { name?: string; transform?: Mat } = {}): SymbolNode {
+  return { ...base('symbol', opts.name ?? 'Symbol', opts.transform), type: 'symbol', symbolId };
+}
+
 export function createRaster(rasterId: string, width: number, height: number, opts: { name?: string; transform?: Mat } = {}): RasterNode {
   return { ...base('raster', opts.name ?? 'Pixel Layer', opts.transform), type: 'raster', rasterId, width, height, lockAlpha: false };
 }
@@ -217,6 +221,7 @@ export function createDocument(opts: NewDocumentOptions): FormativeDocument {
     nodes: { [root.id]: root },
     assets: {},
     rasters: {},
+    symbols: {},
     guides: [],
     swatches: defaultSwatches(),
     grid: { size: 20, subdivisions: 4 },

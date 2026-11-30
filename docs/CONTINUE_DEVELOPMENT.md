@@ -19,7 +19,7 @@ npm run build && npm run test:e2e   # 端對端（Chromium）
 2. **文件是不可變資料**：`core/document/tree.ts` 的函式都回傳新物件。歷史快照依賴這點。
 3. **每次 commit 都會執行 `validateDocument`**，無效文件會被拒絕並回滾；**讀檔與保存還會執行 `core/serialization/schema.ts` 的完整型別檢查**——新增節點類型或欄位時，同步更新 schema、驗證、序列化、渲染器、SVG／PDF 匯出、fixtures 與測試（§62）。忘了更新 schema 的話，保存會被拒絕（這是刻意的：不寫出無法重新開啟的檔案）。
 8. **不可信輸入的解析器**（`format.ts`、`svgImport.ts`、`psdImport.ts`、`pdfImport.ts`）修改後要跑模糊測試：`npx vitest run tests/integration/fuzz.test.ts`；`FUZZ_COLLECT=<檔案>` 會列出所有不同的失敗位置。
-4. **改格式就要升版本**：修改 `FormativeDocument` 的持久化欄位時，把 `FORMAT_VERSION` +1，在 `core/serialization/migrations.ts` 新增 `migrations[舊版本]`，**保留** `tests/fixtures/*.formative`（舊版讀取測試），新增新版 fixture（`UPDATE_FIXTURES=1 npx vitest run tests/integration`，只用於新增，不可用來掩蓋讀取失敗）。
+4. **改格式就要升版本**：修改 `FormativeDocument` 的持久化欄位時，把 `FORMAT_VERSION` +1，在 `core/serialization/migrations.ts` 新增 `migrations[舊版本]`，**保留** `tests/fixtures/*.formative`（舊版讀取測試），新增新版 fixture（在 `fixtures.test.ts` 的 `build`／`NAMES` 加一項後執行 `npx vitest run tests/integration/fixtures.test.ts`，缺少的檔案會自動產生；`UPDATE_FIXTURES=1` 只重寫目前版本的 fixture，不會覆寫舊版檔案；不可用來掩蓋讀取失敗）。v1→v2（Symbols）是第一個實際例子：`migrations[1]` 與 `tests/fixtures/symbols-v2.*`。
 5. **不做假功能**：未完成的工具不得以正常狀態出現在 UI；用 `maturity: 'beta' | 'experimental'` 或不加入登錄。
 6. **所有 UI 文字走 i18n**：在 `scripts/i18n/strings.txt` 新增 `key|中文|English`，執行 `node scripts/i18n/build.mjs`。`tests/unit/registry.test.ts` 會檢查缺漏。
 7. **快捷鍵只在 `COMMANDS`（app/commands.ts）或工具 `meta.shortcut` 宣告**；衝突由測試偵測。

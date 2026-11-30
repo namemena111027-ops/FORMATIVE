@@ -3,6 +3,7 @@ import { type Mat, multiply, meanScale } from '../../core/geometry/matrix';
 import { geometryBounds } from '../../core/geometry/path';
 import { BoundsBuilder, type Rect, transformRect, inflateRect } from '../../core/geometry/rect';
 import { worldMatrix } from '../../core/document/tree';
+import { symbolView } from '../../core/document/symbols';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
 
 /** Cache text layouts by node identity+revision (layout is the expensive part of text rendering). */
@@ -32,6 +33,10 @@ export function localBounds(doc: FormativeDocument, node: SceneNode, m: Measurer
       return { x: 0, y: 0, width: node.width, height: node.height };
     case 'adjustment':
       return null;
+    case 'symbol': {
+      const v = symbolView(doc, node);
+      return v ? localBounds(v.doc, v.group, m) : null;
+    }
     case 'group': {
       const b = new BoundsBuilder();
       for (const c of node.children) {
@@ -76,6 +81,10 @@ export function worldBounds(doc: FormativeDocument, id: ID, m: Measurer, include
   const node = doc.nodes[id];
   if (!node) return null;
   const wm = worldM ?? worldMatrix(doc, id);
+  if (node.type === 'symbol') {
+    const v = symbolView(doc, node);
+    return v ? worldBounds(v.doc, id, m, includePaint, wm) : null;
+  }
   if (node.type === 'group') {
     const b = new BoundsBuilder();
     for (const c of node.children) {

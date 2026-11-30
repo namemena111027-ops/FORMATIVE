@@ -309,60 +309,80 @@ export interface ValidationIssue {
 
 /** Structural invariants (§38, §80.5). Returns an empty list for a valid document. */
 export function validateDocument(doc: FormativeDocument): ValidationIssue[] {
+  const issues = validateScene(doc, doc.nodes, doc.rootId, '');
+  for (const n of Object.values(doc.nodes))
+    if (n.type === 'symbol' && !doc.symbols?.[n.symbolId]) issues.push({ code: 'missing-symbol', message: `Symbol ${n.symbolId} missing`, nodeId: n.id });
+  for (const [key, def] of Object.entries(doc.symbols ?? {})) {
+    if (key !== def.id) issues.push({ code: 'id-mismatch', message: `Symbol key ${key} ≠ id ${def.id}` });
+    issues.push(...validateScene(doc, def.nodes, def.rootId, `symbol ${def.name}: `));
+    for (const n of Object.values(def.nodes)) if (n.type === 'symbol') issues.push({ code: 'nested-symbol', message: `symbol ${def.name}: symbols cannot contain instances`, nodeId: n.id });
+  }
+  return issues;
+}
+
+/** Structural invariants of one scene (the document, or a symbol definition). */
+function validateScene(doc: FormativeDocument, nodes: Record<ID, SceneNode>, rootId: ID, where: string): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
-  const rootNode = doc.nodes[doc.rootId];
-  if (!rootNode || rootNode.type !== 'group') issues.push({ code: 'root', message: 'Root group missing' });
+  const rootNode = nodes[rootId];
+  if (!rootNode || rootNode.type !== 'group') issues.push({ code: 'root', message: `${where}Root group missing` });
   const seen = new Map<ID, number>();
-  for (const [key, n] of Object.entries(doc.nodes)) {
-    if (key !== n.id) issues.push({ code: 'id-mismatch', message: `Key ${key} ≠ id ${n.id}`, nodeId: key });
-    if (!isFiniteMat(n.transform)) issues.push({ code: 'nan', message: 'Non-finite transform', nodeId: n.id });
-    if (!(n.opacity >= 0 && n.opacity <= 1)) issues.push({ code: 'opacity', message: 'Opacity out of range', nodeId: n.id });
-    if (n.id !== doc.rootId) {
-      const p = n.parent ? doc.nodes[n.parent] : undefined;
-      if (!p || p.type !== 'group' || !p.children.includes(n.id)) issues.push({ code: 'orphan', message: 'Parent does not list node', nodeId: n.id });
+  for (const [key, n] of Object.entries(nodes)) {
+    if (key !== n.id) issues.push({ code: 'id-mismatch', message: `${where}Key ${key} ≠ id ${n.id}`, nodeId: key });
+    if (!isFiniteMat(n.transform)) issues.push({ code: 'nan', message: `${where}Non-finite transform`, nodeId: n.id });
+    if (!(n.opacity >= 0 && n.opacity <= 1)) issues.push({ code: 'opacity', message: `${where}Opacity out of range`, nodeId: n.id });
+    if (n.id !== rootId) {
+      const p = n.parent ? nodes[n.parent] : undefined;
+      if (!p || p.type !== 'group' || !p.children.includes(n.id)) issues.push({ code: 'orphan', message: `${where}Parent does not list node`, nodeId: n.id });
     }
     if (n.type === 'group')
       for (const c of n.children) {
         seen.set(c, (seen.get(c) ?? 0) + 1);
-        if (!doc.nodes[c]) issues.push({ code: 'dangling-child', message: `Missing child ${c}`, nodeId: n.id });
-        else if (doc.nodes[c].parent !== n.id) issues.push({ code: 'parent-mismatch', message: `Child ${c} has wrong parent`, nodeId: n.id });
+        if (!nodes[c]) issues.push({ code: 'dangling-child', message: `${where}Missing child ${c}`, nodeId: n.id });
+        else if (nodes[c].parent !== n.id) issues.push({ code: 'parent-mismatch', message: `${where}Child ${c} has wrong parent`, nodeId: n.id });
       }
-    if (n.type === 'image' && !doc.assets[n.assetId]) issues.push({ code: 'missing-asset', message: `Asset ${n.assetId} missing`, nodeId: n.id });
-    if (n.type === 'raster' && !doc.rasters[n.rasterId]) issues.push({ code: 'missing-raster', message: `Raster ${n.rasterId} missing`, nodeId: n.id });
-    if (n.mask && !doc.rasters[n.mask.rasterId]) issues.push({ code: 'missing-mask', message: 'Mask raster missing', nodeId: n.id });
+    if (n.type === 'image' && !doc.assets[n.assetId]) issues.push({ code: 'missing-asset', message: `${where}Asset ${n.assetId} missing`, nodeId: n.id });
+    if (n.type === 'raster' && !doc.rasters[n.rasterId]) issues.push({ code: 'missing-raster', message: `${where}Raster ${n.rasterId} missing`, nodeId: n.id });
+    if (n.mask && !doc.rasters[n.mask.rasterId]) issues.push({ code: 'missing-mask', message: `${where}Mask raster missing`, nodeId: n.id });
     if (n.type === 'path')
       for (const sp of n.geometry.subpaths)
         for (const p of sp.points)
           if (![p.x, p.y, p.inX, p.inY, p.outX, p.outY].every(Number.isFinite)) {
-            issues.push({ code: 'nan', message: 'Non-finite path coordinates', nodeId: n.id });
+            issues.push({ code: 'nan', message: `${where}Non-finite path coordinates`, nodeId: n.id });
             break;
           }
   }
-  for (const [id, count] of seen) if (count > 1) issues.push({ code: 'multi-parent', message: `Node ${id} listed ${count} times`, nodeId: id });
+  for (const [id, count] of seen) if (count > 1) issues.push({ code: 'multi-parent', message: `${where}Node ${id} listed ${count} times`, nodeId: id });
   // cycle detection from root
   const visited = new Set<ID>();
   const stack = new Set<ID>();
   const dfs = (id: ID): void => {
     if (stack.has(id)) {
-      issues.push({ code: 'cycle', message: 'Cycle in scene graph', nodeId: id });
+      issues.push({ code: 'cycle', message: `${where}Cycle in scene graph`, nodeId: id });
       return;
     }
     if (visited.has(id)) return;
     visited.add(id);
     stack.add(id);
-    const n = doc.nodes[id];
+    const n = nodes[id];
     if (n?.type === 'group') for (const c of n.children) dfs(c);
     stack.delete(id);
   };
-  dfs(doc.rootId);
-  for (const id of Object.keys(doc.nodes)) if (!visited.has(id)) issues.push({ code: 'unreachable', message: 'Node not reachable from root', nodeId: id });
+  dfs(rootId);
+  for (const id of Object.keys(nodes)) if (!visited.has(id)) issues.push({ code: 'unreachable', message: `${where}Node not reachable from root`, nodeId: id });
   return issues;
+}
+
+/** Every node of the document and of its symbol definitions. */
+function allNodes(doc: FormativeDocument): SceneNode[] {
+  const out = Object.values(doc.nodes);
+  for (const def of Object.values(doc.symbols ?? {})) out.push(...Object.values(def.nodes));
+  return out;
 }
 
 /** Raster ids referenced by the document (layers + masks). */
 export function referencedRasters(doc: FormativeDocument): Set<ID> {
   const s = new Set<ID>();
-  for (const n of Object.values(doc.nodes)) {
+  for (const n of allNodes(doc)) {
     if (n.type === 'raster') s.add(n.rasterId);
     if (n.mask) s.add(n.mask.rasterId);
   }
@@ -372,7 +392,7 @@ export function referencedRasters(doc: FormativeDocument): Set<ID> {
 /** Asset ids referenced by the document (images, pattern fills, fonts are kept explicitly). */
 export function referencedAssets(doc: FormativeDocument): Set<ID> {
   const s = new Set<ID>();
-  for (const n of Object.values(doc.nodes)) {
+  for (const n of allNodes(doc)) {
     if (n.type === 'image') s.add(n.assetId);
     if (n.type === 'path') for (const f of [...n.fills.map((x) => x.paint), ...n.strokes.map((x) => x.paint)]) if (f.type === 'pattern') s.add(f.assetId);
   }

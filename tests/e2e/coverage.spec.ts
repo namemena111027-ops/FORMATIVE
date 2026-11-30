@@ -321,6 +321,56 @@ test.describe('Panels (UI-04) and Liquify (RAS-07)', () => {
   });
 });
 
+test.describe('Symbols (VEC-23)', () => {
+  test('create a symbol (F8), place another instance, redefine updates both, break link, save and reopen', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Symbols');
+    await tool(page, 'rect');
+    await dragWorld(page, 20, 20, 80, 80);
+    await engineEval(page, `(e) => { const s = e.active(); const id = s.doc.nodes[s.doc.rootId].children[0]; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [id]: { ...d.nodes[id], fills: [{ ...d.nodes[id].fills[0], paint: { type: 'solid', color: { r: 220, g: 30, b: 30, a: 1 } } }], strokes: [] } } })); e.select([id]); }`);
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('F8');
+    let d = await doc(page);
+    expect(nodesOfType(d, 'symbol')).toHaveLength(1);
+    expect(nodesOfType(d, 'path')).toHaveLength(0);
+    // the Symbols panel lists it; place a second instance (artboard centre)
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, symbols: { collapsed: false, visible: true } } }))`);
+    await page.getByTestId('symbol-place-0').click();
+    d = await doc(page);
+    expect(nodesOfType(d, 'symbol')).toHaveLength(2);
+    expect((await sample(page, 50, 50)).slice(0, 3)).toEqual([220, 30, 30]);
+    expect((await sample(page, 200, 150)).slice(0, 3)).toEqual([220, 30, 30]);
+    // redefine from a new blue ellipse: both instances change
+    await engineEval(page, `(e) => e.select([])`);
+    await tool(page, 'ellipse');
+    await dragWorld(page, 300, 220, 360, 280);
+    await engineEval(page, `(e) => { const s = e.active(); const id = Object.values(s.doc.nodes).find((n) => n.type === 'path').id; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [id]: { ...d.nodes[id], fills: [{ ...d.nodes[id].fills[0], paint: { type: 'solid', color: { r: 30, g: 30, b: 220, a: 1 } } }], strokes: [] } } })); e.select([id]); }`);
+    await page.getByTestId('symbol-redefine-0').click();
+    d = await doc(page);
+    expect(nodesOfType(d, 'symbol')).toHaveLength(3);
+    expect((await sample(page, 50, 50)).slice(0, 3)).toEqual([30, 30, 220]);
+    expect((await sample(page, 200, 150)).slice(0, 3)).toEqual([30, 30, 220]);
+    // break the link of the first instance
+    const first = nodesOfType(d, 'symbol')[0].id;
+    await engineEval(page, `(e) => e.select(['${first}'])`);
+    await page.getByTestId('symbol-break').click();
+    d = await doc(page);
+    expect(nodesOfType(d, 'symbol')).toHaveLength(2);
+    expect((await sample(page, 50, 50)).slice(0, 3)).toEqual([30, 30, 220]);
+    // save → reload → the symbol, its instances and the broken-out copy are all back
+    const before = await doc(page);
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    const after = await doc(page);
+    expect(after.nodes).toEqual(before.nodes);
+    expect(await engineEval<number>(page, `(e) => Object.keys(e.active().doc.symbols).length`)).toBe(1);
+    expect((await sample(page, 200, 150)).slice(0, 3)).toEqual([30, 30, 220]);
+  });
+});
+
 test.describe('Storage and projects', () => {
   test('a full disk (QuotaExceededError) is reported, offers a download and keeps the previous version', async ({ page }) => {
     await page.addInitScript(() => {

@@ -6,7 +6,7 @@ import type { LineCap, LineJoin } from '../geometry/offset';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -114,7 +114,7 @@ export interface VectorMask {
   inverted: boolean;
 }
 
-export type NodeType = 'group' | 'path' | 'text' | 'image' | 'raster' | 'adjustment';
+export type NodeType = 'group' | 'path' | 'text' | 'image' | 'raster' | 'adjustment' | 'symbol';
 
 export interface NodeBase {
   id: ID;
@@ -228,7 +228,25 @@ export interface AdjustmentNode extends NodeBase {
   adjustment: Adjustment;
 }
 
-export type SceneNode = GroupNode | PathNode | TextNode | ImageNode | RasterNode | AdjustmentNode;
+/** An instance of a symbol: renders the definition's content through its own transform/opacity/effects. */
+export interface SymbolNode extends NodeBase {
+  type: 'symbol';
+  symbolId: ID;
+}
+
+export type SceneNode = GroupNode | PathNode | TextNode | ImageNode | RasterNode | AdjustmentNode | SymbolNode;
+
+/**
+ * A symbol definition (format v2): a self-contained scene (its own node map
+ * with a root group) in the definition's local coordinates. Instances never
+ * nest inside definitions; editing the definition updates every instance.
+ */
+export interface SymbolDef {
+  id: ID;
+  name: string;
+  rootId: ID;
+  nodes: Record<ID, SceneNode>;
+}
 
 export interface Artboard {
   id: ID;
@@ -289,6 +307,8 @@ export interface FormativeDocument {
   nodes: Record<ID, SceneNode>;
   assets: Record<ID, AssetMeta>;
   rasters: Record<ID, RasterMeta>;
+  /** symbol definitions (format v2+) */
+  symbols: Record<ID, SymbolDef>;
   guides: Guide[];
   swatches: Swatch[];
   grid: { size: number; subdivisions: number };

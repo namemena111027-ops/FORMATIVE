@@ -934,3 +934,23 @@ error.blendSubpaths|兩個路徑的子路徑數量或開閉狀態不同，無法
 error.blendSteps|步驟數必須是 1 到 200 的整數。|Steps must be a whole number from 1 to 200.
 error.repeatCount|複本數量超出範圍（最多 2500）。|The number of copies is out of range (at most 2500).
 report.pdf|PDF／AI 匯入報告|PDF / AI import report
+panel.symbols|符號|Symbols
+menu.symbols|符號|Symbols
+cmd.object.symbol.create|從選取建立符號|New Symbol from Selection
+cmd.object.symbol.break|解除符號連結|Break Link to Symbol
+reason.needSymbol|請選取一個符號實例|Select a symbol instance
+symbols.empty|尚無符號。選取物件後按「從選取建立符號」（F8）。|No symbols yet. Select objects and choose New Symbol from Selection (F8).
+symbols.instances|此文件中的實例數|Instances in this document
+symbols.place|放置實例|Place instance
+symbols.redefine|以目前選取重新定義（所有實例更新）|Redefine from selection (updates every instance)
+symbols.delete|刪除符號|Delete symbol
+symbols.deleteTitle|刪除符號？|Delete symbol?
+symbols.deleteBody|所有實例會轉為一般群組（外觀不變），然後刪除符號定義。|All instances become ordinary groups (they look the same), then the symbol definition is removed.
+error.notSymbol|請選取一個符號實例。|Select a symbol instance.
+error.symbolMissing|找不到這個符號的定義。|This symbol's definition is missing.
+history.symbolCreate|建立符號|New Symbol
+history.symbolPlace|放置符號|Place Symbol
+history.symbolBreak|解除符號連結|Break Link to Symbol
+history.symbolRedefine|重新定義符號|Redefine Symbol
+history.symbolDelete|刪除符號|Delete Symbol
+history.symbolRename|重新命名符號|Rename Symbol

@@ -353,3 +353,6 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
   .shortcut-cols { grid-template-columns: 1fr; }
   .statusbar span:nth-child(n + 3):not(.save-state) { display: none; }
 }
+.symbols { display: flex; flex-direction: column; gap: 6px; }
+.symbol-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.symbol-row .symbol-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

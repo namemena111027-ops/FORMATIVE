@@ -58,7 +58,8 @@
 | VEC-20 | 翻轉、旋轉 90°、數值變形（X/Y/W/H/角度、鎖定比例） | AI | ops/vector | ✓ | ✓ | – | e2e:C（旋轉） | – | VERIFIED |
 | VEC-21 | 智慧參考線吸附（畫板、物件、參考線、格線、錨點） | AI | tools/snap | – | – | – | u:vector-ops（參考線、物件邊、畫板中心） | – | TESTED |
 | VEC-22 | Blend（兩路徑補間）、Repeat（格狀／放射） | AI | ops/generate | ✓ | ✓ | ✓ | u:generate, e2e:coverage | **展開式**：產生一般物件，修改原物件不會自動更新（非即時連動） | VERIFIED (Beta) |
-| VEC-23 | Symbols、Live Paint、即時（Live）Blend／Repeat | AI | – | – | – | – | – | 未實作 | SPECIFIED |
+| VEC-23 | Symbols（符號：建立 F8、置入實體、重新定義後所有實體更新、中斷連結、刪除時實體轉為群組、重新命名；可含像素） | AI | core/document/symbols, ops/symbols | ✓ | ✓ | ✓ | u:symbols, e2e:coverage（F8→置入→重新定義兩實體皆變色→中斷連結→保存→重開） | 定義不可巢狀（建立時內含的實體先展開）；實體無法覆寫定義內個別物件的屬性；無 9-slice；匯出 SVG／PDF 時展開成一般物件 | VERIFIED (Beta) |
+| VEC-24 | Live Paint、即時（Live）Blend／Repeat | AI | – | – | – | – | – | 未實作（Blend／Repeat 目前為展開式，見 VEC-22） | SPECIFIED |
 
 ## 3. 點陣引擎
 
@@ -169,14 +170,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 67 |
+| VERIFIED | 68 |
 | TESTED | 38 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
-| SPECIFIED | 2（VEC-23 Symbols／Live Paint／即時 Blend、RAS-20 ML 選取） |
+| SPECIFIED | 2（VEC-24 Live Paint／即時 Blend／Repeat、RAS-20 ML 選取） |
 | RELEASED | 0 |
-| **合計** | **107** |
+| **合計** | **108** |
 
-完成率解讀：「VERIFIED + TESTED」= 105／107 ≈ 98%（以本矩陣列出的 107 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 106／108 ≈ 98%（以本矩陣列出的 108 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。

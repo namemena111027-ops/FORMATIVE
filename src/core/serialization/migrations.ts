@@ -2,11 +2,13 @@ import { FORMAT_VERSION } from '../document/types';
 
 /**
  * Ordered migrations: entry N upgrades a raw document JSON from version N to N+1.
- * Version 1 is the first released format, so the chain is currently empty —
- * add `migrations[1] = (doc) => {...}` together with FORMAT_VERSION = 2.
+ * v1 → v2: symbol definitions were added (`symbols`), empty for older files.
+ * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
-export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {};
+export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
+  1: (doc) => ({ ...doc, symbols: doc.symbols && typeof doc.symbols === 'object' ? doc.symbols : {} }),
+};
 
 export class FutureFormatError extends Error {
   constructor(readonly version: number) {
