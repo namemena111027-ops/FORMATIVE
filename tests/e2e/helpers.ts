@@ -117,3 +117,15 @@ export async function engineEval<T>(page: Page, fn: string): Promise<T> {
     return new Function('engine', `return (${src})(engine)`)(f.engine);
   }, fn) as Promise<T>;
 }
+
+/**
+ * Make sure the service worker controls the page. Waiting for
+ * "controllerchange" can hang: if the worker activated (clients.claim()) while
+ * this page's navigation was in flight, the page stays uncontrolled and no
+ * event comes. So wait for an active worker, then reload once if needed.
+ */
+export async function swControlled(page: Page): Promise<void> {
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+}

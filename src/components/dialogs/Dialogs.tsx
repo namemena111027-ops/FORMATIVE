@@ -382,8 +382,8 @@ function OffsetPathDialog({ close }: { close: () => void }) {
   const [d, setD] = useState(10);
   const [join, setJoin] = useState<'miter' | 'round' | 'bevel'>('miter');
   return (
-    <Modal title={t('cmd.object.offsetPath')} onClose={close} footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={() => { engine.guard(() => offsetPathOp(engine, d, join)); close(); }}>{t('action.apply')}</button></>}>
-      <NumberField label={t('offset.distance')} value={d} unit="px" onChange={setD} width={160} />
+    <Modal title={t('cmd.object.offsetPath')} onClose={close} footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-offset" onClick={() => { engine.guard(() => offsetPathOp(engine, d, join)); close(); }}>{t('action.apply')}</button></>}>
+      <NumberField label={t('offset.distance')} value={d} unit="px" onChange={setD} width={160} testId="offset-distance" />
       <Select label={t('stroke.join')} value={join} onChange={setJoin} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
     </Modal>
   );

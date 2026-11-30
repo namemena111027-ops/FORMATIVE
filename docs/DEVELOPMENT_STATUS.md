@@ -20,9 +20,9 @@
 | ESLint | 通過（0 error） | |
 | Vitest 單元 + 整合 | 214／214 通過（28 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
 | 變異測試 | 6／6 變異被捕捉 | `npm run test:mutation` |
-| Playwright E2E — Chromium（正式建置） | 94 通過、0 失敗 | 本機與 CI；含 §77 整合文件測試 |
-| Playwright E2E — Firefox（CI） | run #18（commit 0c2b665）全部通過，部分跳過 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
-| Playwright E2E — WebKit（CI） | run #18（commit 0c2b665）全部通過，部分跳過 | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
+| Playwright E2E — Chromium（正式建置） | 99 通過、0 失敗 | 本機與 CI；含 §77 整合文件測試 |
+| Playwright E2E — Firefox（CI） | run #27（commit a35bcf4）全部通過，部分跳過；run #28／#29 物件選取（ML）失敗（headless Firefox 無 WebGL），其餘通過；之後改為明確回報並驗證此錯誤路徑 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
+| Playwright E2E — WebKit（CI） | run #28（commit 6b00037，含物件選取 ML）全部通過，部分跳過 | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
 | 無障礙（axe-core，WCAG 2.1 AA） | 通過 | 首頁、編輯器（深／淺色）、對話框、指令面板、選單 |
 | 部署後 Smoke Test | **未對公開網址執行**（尚未部署） | |
 | 效能基準 | 已量測（含 1×／4×／6× CPU 節流），見 `performance.md` | 非通過／失敗門檻 |
@@ -65,7 +65,7 @@
 5. **字型**：系統字型無法轉外框；PDF 匯出不嵌入字型（文字轉為影像並報告）。
 6. **PSD**：只支援 8-bit RGB；文字與 Smart Object 轉為像素；只以程式產生的 PSD 測試過。
 7. **扭曲、網格彎曲、快速選取、液化**：只作用於像素圖層；網格彎曲為分段線性；快速選取依顏色判斷（非 AI）。
-13. **物件選取（ML）**：第一次使用下載約 21 MB（只來自本網站）；模型以 512×512 運算，大圖邊緣不是像素精確；相鄰物件可能被合併、細部可能漏掉。CI #28：Chromium、WebKit 通過，**Firefox 失敗**（模型已載入但選取為空，調查中）。
+13. **物件選取（ML）**：第一次使用下載約 21 MB（只來自本網站）；模型以 512×512 運算，大圖邊緣不是像素精確；相鄰物件可能被合併、細部可能漏掉。需要 WebGL：CI 的 headless Firefox 沒有 WebGL（CI #29 記錄顯示 WebGL 2／1 皆建立失敗），因此 Firefox 只驗證「需要 WebGL」的明確錯誤，實際選取只在 Chromium、WebKit 驗證。
 10. **PDF／AI 匯入**：漸層網格、圖樣、soft mask、Type 3 字型不匯入（報告）；CMYK 無色彩管理；文字以最接近的字型顯示。
 8. **Blend／Repeat**：有展開式與即時兩種。即時版本的複本不能單獨選取或覆寫；Blend 只支援兩個路徑且無沿路徑分佈；沒有鏡像 Repeat。
 12. **Live Paint**：只有封閉路徑分割區域、無間隙偵測、不能為邊上色、只支援純色。

@@ -361,7 +361,7 @@ function MlStatusText() {
   return (
     <span className={st.state === 'error' ? 'warn' : 'muted'} data-testid="ml-status" data-state={st.state}>
       {t(`objectSelect.status.${st.state}`)}
-      {st.error ? ` (${st.error})` : ''}
+      {st.error ? ` (${st.error.startsWith('error.') ? t(st.error) : st.error})` : ''}
     </span>
   );
 }

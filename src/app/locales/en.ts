@@ -999,5 +999,6 @@ export const en: Record<string, string> = {
  "error.objectSelectFailed": "The model returned no result.",
  "history.objectSelect": "Object Selection",
  "error.mlModelIntegrity": "The model file does not match the reviewed version (SHA-256 differs) and was refused.",
- "error.objectSelectNothing": "The model found no object at this point."
+ "error.objectSelectNothing": "The model found no object at this point.",
+ "error.mlNeedsWebGL": "WebGL is not available in this browser (it may be turned off); Object Selection needs WebGL to run the model."
 };

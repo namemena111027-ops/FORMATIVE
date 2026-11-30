@@ -50,8 +50,8 @@
 | VEC-12 | 筆畫：寬度、端點、轉角、尖角限度、虛線、位移、對齊（內／中／外）、多重筆畫 | AI | renderer | ✓ | ✓ | ✓ | u:svg, u:formats(PDF dash) | – | TESTED |
 | VEC-13 | 可變寬度筆畫（寬度描述檔） | AI | geometry/offset | ✓ | ✓ | ✓（外框化） | u:vector-ops（寬度依描述檔） | 5 種預設描述檔，無手動寬度點；測試找到並修正曲線擬合在長直邊外凸的錯誤 | TESTED (Beta) |
 | VEC-14 | 漸層工具（向量物件上拖曳設定方向） | AI | tools/rasterTools | ✓ | ✓ | ✓ | e2e:70.1 | – | VERIFIED |
-| VEC-15 | 位移路徑、外框筆畫 | AI | geometry/offset | ✓ | ✓ | ✓ | u:geometry.boolean（offset/outline） | 結果為曲線擬合 | TESTED |
-| VEC-16 | 簡化（Schneider 擬合）、反轉方向、連接、套用變形 | AI | geometry/fit, ops/vector | ✓ | ✓ | ✓ | u:vector-ops（簡化容差、反轉、連接、套用變形） | – | TESTED |
+| VEC-15 | 位移路徑、外框筆畫 | AI | geometry/offset | ✓ | ✓ | ✓ | u:geometry.boolean（offset/outline）, e2e:verification（位移 +10 px 的實際邊界；外框筆畫後像素不變且為填色） | 結果為曲線擬合 | VERIFIED |
+| VEC-16 | 簡化（Schneider 擬合）、反轉方向、連接、套用變形 | AI | geometry/fit, ops/vector | ✓ | ✓ | ✓ | u:vector-ops（簡化容差、反轉、連接、套用變形）, e2e:verification（簡化減少錨點而線不動、反轉、連接、套用 90° 旋轉後像素不變） | – | VERIFIED |
 | VEC-17 | 複合路徑（製作／釋放）、evenodd／nonzero | AI | ops/vector | ✓ | ✓ | ✓ | u:vector-ops（製作／釋放、偶奇孔洞）, e2e:verification（Ctrl+8 孔洞像素、釋放） | – | VERIFIED |
 | VEC-18 | 剪裁路徑（向量遮色片，可再編輯） | AI | ops/vector, renderer | ✓ | ✓ | ✓ | u:svg（clipPath）, i:fixtures | – | TESTED |
 | VEC-19 | 對齊（6 向）、均分（中心／等距）、對齊畫板 | AI | ops/vector | ✓ | ✓ | – | u:vector-ops（選取範圍／畫板、中心／間距）, e2e:verification（對齊面板按鈕、像素位置） | – | VERIFIED |
@@ -80,7 +80,7 @@
 | RAS-12 | 選取運算：增加／減去／交集／反轉／羽化／擴張／縮減（精確 EDT）／變形／取消 | PS | selectionMask | ✓ | – | – | u:selection, e2e:verification（反轉、擴張 10 px、羽化 8 px 的遮罩值） | – | VERIFIED |
 | RAS-13 | 選取範圍以 marching ants 顯示 | PS | selectionMask.contours | – | – | – | u:selection | – | TESTED |
 | RAS-14 | 快速選取（筆刷依顏色延伸選取） | PS | engine/raster/select, tools/quickSelectTool | ✓ | – | – | u:selection, e2e:coverage | **依顏色判斷，非 AI** | VERIFIED (Beta) |
-| RAS-20 | 物件選取（機器學習）：點按物件，由 MediaPipe MagicTouch 模型（Google，Apache-2.0）在瀏覽器中以 WebAssembly／CPU 執行並選取；Shift 加入、Alt 減去；可取樣所有圖層 | PS | features/mlSelect, tools/objectSelectTool | ✓ | ✓ | ✓ | u:mlSelect（模型 SHA-256 檢查、遮罩重取樣）, e2e:ml（正式建置＋CSP：合成照片 IoU 0.99、Alt 減去、Undo、所有請求都在本網站、首次使用後已快取可離線） | 第一次使用需下載約 21 MB（只來自本網站）；模型輸入 512×512，大圖先縮小（長邊 1024）再放大遮罩，邊緣不是像素精確；可能把相鄰物件合併、漏掉細部（模型卡所列）；CI：Chromium、WebKit 通過；**Firefox 失敗**（模型已載入，但選取為空；CI #28，原因調查中） | VERIFIED (Beta) |
+| RAS-20 | 物件選取（機器學習）：點按物件，由 MediaPipe MagicTouch 模型（Google，Apache-2.0）在瀏覽器中以 WebAssembly／CPU 執行並選取；Shift 加入、Alt 減去；可取樣所有圖層 | PS | features/mlSelect, tools/objectSelectTool | ✓ | ✓ | ✓ | u:mlSelect（模型 SHA-256 檢查、遮罩重取樣）, e2e:ml（正式建置＋CSP：合成照片 IoU 0.99、Alt 減去、Undo、所有請求都在本網站、首次使用後已快取可離線） | 第一次使用需下載約 21 MB（只來自本網站）；模型輸入 512×512，大圖先縮小（長邊 1024）再放大遮罩，邊緣不是像素精確；可能把相鄰物件合併、漏掉細部（模型卡所列）；需要 WebGL（MediaPipe 以 WebGL 上傳影像，即使以 CPU 推論）；沒有 WebGL 時工具明確告知。CI：Chromium、WebKit 實際選取通過；**Firefox：CI 的 headless Firefox 沒有 WebGL，只驗證了明確的錯誤訊息，選取結果未在 Firefox 驗證** | VERIFIED (Beta) |
 | RAS-21 | 選取主體（不需點按，自動找出主體） | PS | – | – | – | – | – | 未整合：找不到授權已確認的主體分割模型（DeepLab-v3 模型卡無法取得），不以啟發式方法假裝 | SPECIFIED |
 | RAS-15 | 裁切（比例、非破壞／刪除像素） | PS | ops/document, tools/crop | ✓ | ✓ | ✓ | e2e:70.2 | 不支援旋轉裁切 | VERIFIED |
 | RAS-16 | 影像尺寸（最接近、雙線性、Bicubic、Lanczos-3）、版面尺寸（9 錨點） | PS | engine/raster/resample | ✓ | ✓ | ✓ | u:raster.filters, e2e:features | – | VERIFIED |
@@ -119,7 +119,7 @@
 | TXT-01 | 點文字、區域文字（溢位偵測） | u:text, e2e:C, D, 70.2 | – | VERIFIED |
 | TXT-02 | 就地編輯：游標、選取、方向鍵（上下鍵依實際排版）、Home/End、刪除、複製貼上、Undo | e2e:C, IME | – | VERIFIED |
 | TXT-03 | 中文輸入法（compositionstart/update/end；組字時快捷鍵不觸發） | e2e:IME | 以合成事件模擬；未在真實 IME 硬體驗證 | VERIFIED |
-| TXT-04 | 字元樣式（字型、字重、字級、顏色、字元間距、字距微調、基線位移、水平／垂直縮放、斜體、底線、刪除線）、混合樣式 runs | u:text | – | TESTED |
+| TXT-04 | 字元樣式（字型、字重、字級、顏色、字元間距、字距微調、基線位移、水平／垂直縮放、斜體、底線、刪除線）、混合樣式 runs | u:text, e2e:verification（字體排版面板：字級、字元間距、字重改變實際渲染） | – | VERIFIED |
 | TXT-05 | 段落（對齊含左右對齊、縮排、段前後、行距） | u:text | 段落樣式以物件為單位 | TESTED |
 | TXT-06 | 繁中排版：Grapheme Cluster、中英混排、禁則（行首／行尾）、全半形轉換 | u:text | 未做標點擠壓 | TESTED |
 | TXT-07 | 直排文字 | u:text | CJK 直立、拉丁旋轉；無標點直排字形替換 | TESTED (Beta) |
@@ -144,7 +144,7 @@
 | IO-11 | 匯出 PNG（含 pHYs DPI）／JPEG／WebP、縮放、透明背景、品質、選取範圍、批次 zip | e2e:D, 70.2, features | – | VERIFIED |
 | IO-12 | 匯出 SVG（真向量、文字、漸層、遮色片、混合模式；像素圖層 PNG 嵌入；降級報告） | u:svg, e2e:D, 70.1, e2e:external（librsvg 與瀏覽器 <img> 對照） | 調整圖層無法表達 → 省略並報告；文字依閱讀器字型（同樣式的字元合併為一個 <text>，逐字元 x 位置）；librsvg 對照找到並修正剪裁組合透明度錯誤 | VERIFIED |
 | IO-13 | 匯出 PDF（每畫板一頁、實際尺寸、向量路徑、ExtGState 混合／透明；其他以 2× 影像並報告） | u:formats, i:external-readers（Poppler）, e2e:external（5 個範本以 pdftocairo 對照 PNG） | 無字型嵌入、CMYK、ICC、PDF/X | VERIFIED (Beta) |
-| IO-14 | PSD 部分匯入（8-bit RGB：圖層、群組、不透明度、混合、剪裁、遮色片、合併圖） | u:formats, i:psd-independent（ag-psd 產生的 PSD）, i:fuzz（2000 個突變） | 文字／Smart Object 轉像素；調整圖層略過；16-bit／CMYK 拒絕；未以 Photoshop 實際檔案測試 | TESTED (Beta) |
+| IO-14 | PSD 部分匯入（8-bit RGB：圖層、群組、不透明度、混合、剪裁、遮色片、合併圖） | u:formats, i:psd-independent（ag-psd 產生的 PSD）, i:fuzz（2000 個突變）, e2e:verification（以檔案›開啟 ag-psd 產生的 PSD：Unicode 圖層名、群組、50% 色彩增值、圖層遮色片像素） | 文字／Smart Object 轉像素；調整圖層略過；16-bit／CMYK 拒絕；未以 Photoshop 實際檔案測試 | VERIFIED (Beta) |
 | IO-15 | PDF／AI（PDF 相容）匯入：路徑、填色／筆畫／虛線、透明度、16 種混合、剪裁路徑、Form XObject、JPEG／Flate 影像（含 SMask）、文字（ToUnicode）、多頁 → 多畫板 | i:pdf-import（本程式匯出的 PDF 往返、cairo 產生的 PDF、損毀 xref、加密拒絕）, i:fuzz（2000 個突變）, e2e:external（範本 → PDF → 匯入 → PNG 與原圖比對；.ai） | 漸層網格（shading）、圖樣、內嵌影像、soft mask、Type 3 字型不匯入並報告；CMYK 無色彩管理；文字以最接近的字型顯示；Illustrator 專屬資料不可用 | VERIFIED (Beta) |
 | IO-16 | 匯出 `.formative`（下載或 File System Access API） | e2e:coverage（匯出後重新開啟內容相同） | – | VERIFIED |
 
@@ -172,8 +172,8 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 87 |
-| TESTED | 22 |
+| VERIFIED | 91 |
+| TESTED | 18 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |

@@ -49,11 +49,26 @@ export function mlBaseUrl(): string {
   return new URL(`${import.meta.env.BASE_URL}ml/`, location.href).href;
 }
 
+/**
+ * MediaPipe uploads the input image through WebGL even when inference runs on
+ * the CPU, so the feature needs WebGL 2 or 1. Without it (WebGL disabled,
+ * some headless browsers) the tool says so instead of failing vaguely.
+ */
+export function hasWebGL(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
 let loading: Promise<InteractiveSegmenterLegacy> | null = null;
 export function loadObjectSegmenter(): Promise<InteractiveSegmenterLegacy> {
   if (!loading) {
     setStatus({ state: 'loading' });
     const p = (async () => {
+      if (!hasWebGL()) throw new Error('error.mlNeedsWebGL');
       const [vision, model] = await Promise.all([
         import('@mediapipe/tasks-vision'),
         fetch(`${mlBaseUrl()}${OBJECT_MODEL.file}`).then(async (r) => {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { freshApp, newDocument, doc, nodesOfType, tool, clickWorld, dragWorld, command, engineEval } from './helpers';
+import { freshApp, newDocument, doc, nodesOfType, tool, clickWorld, dragWorld, command, engineEval, swControlled } from './helpers';
 
 test.describe('Feature verification', () => {
   test('Create Outlines converts Inter text to editable paths (with confirmation)', async ({ page }) => {
@@ -81,11 +81,8 @@ test.describe('Feature verification', () => {
   async function controlledBySw(page: import('@playwright/test').Page) {
     await page.goto('./');
     await expect(page.getByTestId('home')).toBeVisible();
-    // wait until the service worker controls the page
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
-    });
+    // wait until the service worker controls the page, then load once more under it
+    await swControlled(page);
     await page.reload();
     await expect(page.getByTestId('home')).toBeVisible();
   }

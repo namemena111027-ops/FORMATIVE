@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, clickWorld, doc, nodesOfType, engineEval } from './helpers';
+import { freshApp, newDocument, tool, clickWorld, doc, nodesOfType, engineEval, swControlled } from './helpers';
 
 /**
  * Object Selection (RAS-20) with the real MediaPipe MagicTouch model, in the
@@ -65,10 +65,8 @@ test('Object Selection: the local model selects the clicked object; Alt subtract
   page.on('pageerror', (e) => logs.push(`pageerror: ${e.message.slice(0, 400)}`));
   await freshApp(page);
   // let the service worker take control, so first-use downloads are cached
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
-  });
+  await swControlled(page);
+  await expect(page.getByTestId('home')).toBeVisible();
   await newDocument(page, 512, 384, 'Object selection');
   await page.getByTestId('file-place').setInputFiles({ name: 'scene.png', mimeType: 'image/png', buffer: await scenePng(page) });
   await expect.poll(async () => nodesOfType(await doc(page), 'image').length).toBe(1);
@@ -77,6 +75,18 @@ test('Object Selection: the local model selects the clicked object; Alt subtract
 
   await tool(page, 'objectSelect');
   await expect(page.getByTestId('ml-status')).toHaveAttribute('data-state', 'idle'); // nothing is preloaded
+  const webgl = await page.evaluate(() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); });
+  if (!webgl) {
+    // e.g. headless Firefox on the CI runner: the model cannot run here, and the
+    // tool must say why instead of failing silently (the selection itself is not verified)
+    test.info().annotations.push({ type: 'not verified', description: 'no WebGL in this browser: only the explicit error path was checked' });
+    await clickWorld(page, 300, 200);
+    await expect(page.getByTestId('ml-status')).toHaveAttribute('data-state', 'error');
+    await expect(page.getByTestId('ml-status')).toContainText(/WebGL/);
+    expect(await ballIoU(page)).toBe(0);
+    expect([...origins]).toEqual([new URL(page.url()).origin]);
+    return;
+  }
   await clickWorld(page, 300, 200);
   await expect(page.getByTestId('ml-status')).toHaveAttribute('data-state', 'ready', { timeout: 90_000 });
   try {

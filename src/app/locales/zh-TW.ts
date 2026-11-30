@@ -999,5 +999,6 @@ export const zhTW: Record<string, string> = {
  "error.objectSelectFailed": "模型沒有傳回選取結果。",
  "history.objectSelect": "物件選取",
  "error.mlModelIntegrity": "模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。",
- "error.objectSelectNothing": "模型在這個位置沒有找到物件。"
+ "error.objectSelectNothing": "模型在這個位置沒有找到物件。",
+ "error.mlNeedsWebGL": "此瀏覽器無法使用 WebGL（可能已停用），物件選取需要 WebGL 才能執行模型。"
 };

@@ -357,3 +357,176 @@ test.describe('About (UI-15)', () => {
     await expect(page.getByTestId('about-commit')).toHaveText(/[0-9a-f]{7,40}|unknown/);
   });
 });
+
+/** Bounding box of non-white pixels in a world rectangle, sampled every `step` units (one browser call). */
+const inkBox = (page: Page, x0: number, y0: number, x1: number, y1: number, step = 2) =>
+  page.evaluate(([a, b, c, d, st]) => {
+    const f = (window as unknown as { __formative: { sample(x: number, y: number): number[] } }).__formative;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, ink = 0;
+    for (let y = b; y <= d; y += st)
+      for (let x = a; x <= c; x += st) {
+        const p = f.sample(x, y);
+        if (p[0] + p[1] + p[2] < 600) {
+          ink++;
+          minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+        }
+      }
+    return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY, ink };
+  }, [x0, y0, x1, y1, step] as const);
+
+test.describe('Path operations and character styles (VEC-15, VEC-16, TXT-04)', () => {
+  test('offset path (+10 px) and outline stroke produce the expected filled geometry', async ({ page }) => {
+    test.setTimeout(120_000); // pixel scans are slow in WebKit
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Offset');
+    await tool(page, 'rect');
+    await dragWorld(page, 100, 100, 200, 200);
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await fill(page, id, [0, 90, 200]);
+    await select(page, [id]);
+    await command(page, 'object.offsetPath');
+    await page.getByTestId('offset-distance').fill('10');
+    await page.getByTestId('offset-distance').press('Tab');
+    await page.getByTestId('apply-offset').click();
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
+    const b = await inkBox(page, 60, 60, 240, 240, 1);
+    expect(b.minX).toBeGreaterThanOrEqual(89);
+    expect(b.minX).toBeLessThanOrEqual(91);
+    expect(b.maxX).toBeGreaterThanOrEqual(209);
+    expect(b.maxX).toBeLessThanOrEqual(211);
+    // outline stroke: a 12 px stroke becomes a filled path that looks the same
+    await page.keyboard.press('Control+z');
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('st', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, fills: [], strokes: [{ ...(n.strokes[0] ?? {}), id: 'st1', enabled: true, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } }, width: 12, opacity: 1, align: 'center', cap: 'butt', join: 'miter', miterLimit: 10, dash: [], dashOffset: 0, widthProfile: null }], rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    const before = await inkBox(page, 60, 60, 240, 240, 1);
+    await command(page, 'object.outlineStroke');
+    const n = nodesOfType(await doc(page), 'path')[0] as unknown as { fills: unknown[]; strokes: unknown[] };
+    expect(n.fills.length).toBe(1);
+    expect(n.strokes.filter((x) => (x as { enabled: boolean }).enabled)).toHaveLength(0);
+    const after = await inkBox(page, 60, 60, 240, 240, 1);
+    expect(after).toEqual(before);
+    expect(await rgb(page, 150, 150)).toEqual(WHITE); // still a ring
+  });
+
+  test('join connects two open paths; reverse flips the anchor order', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Join');
+    await tool(page, 'pen');
+    await clickWorld(page, 50, 100);
+    await clickWorld(page, 150, 100);
+    await page.keyboard.press('Escape');
+    await engineEval(page, `(e) => e.select([])`);
+    await tool(page, 'pen');
+    await clickWorld(page, 250, 100);
+    await clickWorld(page, 350, 150);
+    await page.keyboard.press('Escape');
+    const ids = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    expect(ids).toHaveLength(2);
+    await select(page, ids);
+    await command(page, 'object.join');
+    const joined = nodesOfType(await doc(page), 'path');
+    expect(joined).toHaveLength(1);
+    const pts = joined[0].geometry!.subpaths[0].points;
+    expect(pts).toHaveLength(4);
+    await select(page, [joined[0].id]);
+    await command(page, 'object.reverse');
+    const rev = nodesOfType(await doc(page), 'path')[0].geometry!.subpaths[0].points;
+    expect(rev.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual(pts.map((p) => [Math.round(p.x), Math.round(p.y)]).reverse());
+  });
+
+  test('simplify removes redundant anchors without moving the line; apply transform bakes a rotation into the geometry', async ({ page }) => {
+    test.setTimeout(120_000); // pixel scans are slow in WebKit
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Simplify');
+    // a straight polyline with redundant collinear anchors, drawn with the pen
+    await tool(page, 'pen');
+    for (const x of [40, 90, 140, 190, 240, 290, 340]) await clickWorld(page, x, 150);
+    await page.keyboard.press('Escape');
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    expect(await points(page, id)).toHaveLength(7);
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('w', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, strokes: n.strokes.map((st) => ({ ...st, width: 6, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } } })), rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    const before = await inkBox(page, 20, 120, 380, 180, 1);
+    await command(page, 'object.simplify');
+    const pts = await points(page, id);
+    expect(pts.length).toBeLessThan(7);
+    expect(pts.length).toBeGreaterThanOrEqual(2);
+    for (const p of pts) expect(Math.abs(p.y - 150)).toBeLessThan(1.01);
+    expect(await inkBox(page, 20, 120, 380, 180, 1)).toEqual(before);
+    // rotate 90° about (190,150) as an object transform, then bake it
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('r', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, transform: [0, 1, -1, 0, 340, -40], rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    const rotated = await inkBox(page, 20, 0, 380, 300, 1);
+    expect(rotated.h).toBeGreaterThan(250); // now vertical
+    await command(page, 'object.applyTransform');
+    const n = (await doc(page)).nodes[id];
+    expect(n.transform).toEqual([1, 0, 0, 1, 0, 0]);
+    for (const p of n.geometry!.subpaths[0].points) expect(Math.abs(p.x - 190)).toBeLessThan(1.01);
+    expect(await inkBox(page, 20, 0, 380, 300, 1)).toEqual(rotated);
+  });
+
+  test('Typography panel: size, tracking and weight change the rendered text', async ({ page }) => {
+    test.setTimeout(120_000); // pixel scans are slow in WebKit
+    await freshApp(page);
+    await newDocument(page, 600, 300, 'Type');
+    await tool(page, 'type');
+    await clickWorld(page, 40, 100);
+    await page.keyboard.type('Format 字型');
+    await page.keyboard.press('Escape');
+    const id = nodesOfType(await doc(page), 'text')[0].id;
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, runs: n.runs.map((r) => ({ ...r, style: { ...r.style, fontSize: 24, color: { r: 0, g: 0, b: 0, a: 1 } } })), rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, typography: { collapsed: false, visible: true } } }))`);
+    const area = () => inkBox(page, 20, 40, 590, 280, 2);
+    const b0 = await area();
+    expect(b0.ink).toBeGreaterThan(10);
+    await page.getByTestId('font-size').fill('48');
+    await page.getByTestId('font-size').press('Enter');
+    const b1 = await area();
+    expect(b1.w).toBeGreaterThan(b0.w * 1.7);
+    expect(b1.h).toBeGreaterThan(b0.h * 1.5);
+    await page.getByTestId('tracking').fill('400');
+    await page.getByTestId('tracking').press('Enter');
+    const b2 = await area();
+    expect(b2.w).toBeGreaterThan(b1.w * 1.2);
+    await page.getByTestId('font-weight').selectOption('900');
+    const b3 = await area();
+    expect(b3.ink).toBeGreaterThan(b2.ink);
+    const run = nodesOfType(await doc(page), 'text')[0].runs![0] as unknown as { style: { fontSize: number; tracking: number; fontWeight: number } };
+    expect(run.style).toMatchObject({ fontSize: 48, tracking: 400, fontWeight: 900 });
+  });
+});
+
+test.describe('PSD import (IO-14)', () => {
+  test('a PSD written by an independent library opens through File › Open with layers, groups, masks and blending', async ({ page }) => {
+    const { writePsdUint8Array } = await import('ag-psd');
+    const W = 64, H = 48;
+    const solid = (w: number, h: number, c: [number, number, number, number]) => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let i = 0; i < w * h; i++) data.set(c, i * 4);
+      return { width: w, height: h, data } as unknown as ImageData;
+    };
+    const maskData = (w: number, h: number) => {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = x < w / 2 ? 255 : 0; data.set([v, v, v, 255], (y * w + x) * 4); }
+      return { width: w, height: h, data } as unknown as ImageData;
+    };
+    const psd = writePsdUint8Array({
+      width: W, height: H, imageData: solid(W, H, [255, 255, 255, 255]),
+      children: [
+        { name: 'Background 背景', top: 0, left: 0, bottom: H, right: W, imageData: solid(W, H, [255, 255, 255, 255]) },
+        { name: 'Red ★', top: 4, left: 6, bottom: 24, right: 36, opacity: 0.5, blendMode: 'multiply', imageData: solid(30, 20, [255, 0, 0, 255]) },
+        { name: 'Group 群組', opened: true, children: [{ name: 'Masked', top: 26, left: 10, bottom: 46, right: 50, imageData: solid(40, 20, [0, 0, 255, 255]), mask: { top: 26, left: 10, bottom: 46, right: 50, defaultColor: 0, imageData: maskData(40, 20) } }] },
+      ],
+    }, { generateThumbnail: false });
+    await freshApp(page);
+    await page.getByTestId('file-open').setInputFiles({ name: 'layers.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: Buffer.from(psd) });
+    await expect(page.getByTestId('home')).toBeHidden();
+    await expect.poll(async () => nodesOfType(await doc(page), 'raster').length).toBe(3);
+    const d = await doc(page);
+    expect(nodesOfType(d, 'raster').map((n) => n.name).sort()).toEqual(['Background 背景', 'Masked', 'Red ★'].sort());
+    expect(nodesOfType(d, 'group').some((g) => g.name === 'Group 群組')).toBe(true);
+    const red = await rgb(page, 20, 14); // 50 % red, multiply, over white
+    expect(red[0]).toBeGreaterThan(245);
+    expect(red[1]).toBeGreaterThan(115);
+    expect(red[1]).toBeLessThan(140);
+    expect(await rgb(page, 20, 36)).toEqual([0, 0, 255]); // left half of the masked layer
+    expect(await rgb(page, 40, 36)).toEqual(WHITE); // hidden by the layer mask
+  });
+});

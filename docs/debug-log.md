@@ -49,3 +49,6 @@
 | 43 | 只改文件層欄位的操作（重新命名符號、文件名稱等）不會讓文件變成「未保存」 | `commit` 不更新文件 revision，只有改到節點時才更新 | 提交時一律給新的 revision | 程式（同上，測試先失敗後通過） |
 | 44 | （整合檢查）MediaPipe 1.x 的 `InteractiveSegmenter` 需要編碼器／解碼器分離的新模型，MagicTouch 不能用 | API 在 1.x 改版 | 使用同套件的 `InteractiveSegmenterLegacy`（單張影像＋點） | 函式庫差異（原型驗證） |
 | 45 | 正式建置的 CSP 會阻擋 WebAssembly 編譯 | `script-src 'self'` 不含 `'wasm-unsafe-eval'` | 只加入 `'wasm-unsafe-eval'`；JS eval 仍禁止 | 設定（ML 整合時預先處理，E2E 在 CSP 下通過） |
+| 46 | CI 的 Firefox：物件選取模型已載入，但選取為空，訊息不明 | headless Firefox 沒有 WebGL；MediaPipe 即使用 CPU 推論也要以 WebGL 上傳影像 | 先在測試加入瀏覽器記錄找出原因；工具在載入前檢查 WebGL，沒有就明確告知；空結果也明確回報。以停用 3D API 的 Chromium 重現並驗證 | 環境限制（CI 記錄診斷） |
+| 47 | 整套 E2E 時，物件選取測試等待 Service Worker 控制頁面而逾時（單獨執行 39 次皆通過） | 測試等 `controllerchange`：若 Service Worker 在頁面導航進行中完成啟用，頁面不受控制且不會再有事件 | 新增 `swControlled`：等待啟用的 worker，未受控制就重新載入一次；PWA 測試共用 | 測試競態 |
+| 48 | （測試設計）遮色片銳利化在透明背景上的物件沒有變化 | 正確行為：透明度不變、顏色以 alpha 加權模糊，物件邊緣「對著空白」沒有可銳利化的顏色差 | 濾鏡測試改用不透明圖層 | 測試假設 |
