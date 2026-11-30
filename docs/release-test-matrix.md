@@ -8,15 +8,15 @@
 |---|---|---|
 | TypeScript 型別檢查 | Node 22, ubuntu-latest | 通過 |
 | ESLint | 同上 | 通過（0 error） |
-| 單元 + 整合（Vitest） | 同上 | 187 / 187 通過（25 檔） |
+| 單元 + 整合（Vitest） | 同上 | 215 / 215 通過（28 檔） |
 | 模糊測試 | 同上 | `.formative` 2500、SVG 1500、PSD 2000、PDF 2000 個突變輸入，全部「載入為可用文件」或「以自身錯誤拒絕」 |
 | 外部閱讀器 | Poppler（pdftoppm／pdftocairo）、librsvg（rsvg-convert） | 參考文件逐點顏色正確；5 個範本 PDF／SVG 與 PNG 匯出逐像素比對通過 |
 | 獨立 PSD 寫入器 | ag-psd 34.1.0（只作測試用） | 圖層、名稱（Unicode）、群組、混合、不透明度、剪裁、遮色片正確匯入 |
 | 突變測試（6 個刻意植入錯誤） | 同上 | 6 / 6 被測試抓到 |
 | 正式版建置 | 同上 | 通過 |
-| E2E — Chromium（正式版建置 + `vite preview`） | Playwright Chromium | 75 通過 |
-| E2E — Firefox | Playwright Firefox（CI） | run #18（commit 0c2b665）全部通過（部分跳過，見下） |
-| E2E — WebKit | Playwright WebKit（CI） | run #18（commit 0c2b665）全部通過（部分跳過，見下） |
+| E2E — Chromium（正式版建置 + `vite preview`） | Playwright Chromium | 113 通過（本機） |
+| E2E — Firefox | Playwright Firefox（CI） | run #30（commit c51acfb）全部通過（部分跳過，見下） |
+| E2E — WebKit | Playwright WebKit（CI） | run #30（commit c51acfb）全部通過（部分跳過，見下） |
 | 無障礙（axe-core WCAG 2.1 A/AA） | 三種引擎 | 通過 |
 | 部署後煙霧測試 | GitHub Pages 正式網址 | **尚未執行**（尚未部署到 main） |
 
@@ -28,6 +28,7 @@
 | CPU 節流效能 | 跳過 | 跳過 | 同上 |
 | 手機版版面 | 跳過 | 執行 | Firefox 不支援 Playwright 的 `isMobile` 模擬 |
 | PWA 離線啟動 | 執行 | 跳過 | Playwright 的 WebKit 離線模擬會讓所有導航失敗（內部錯誤） |
+| 物件選取（ML）實際選取 | 只驗證「需要 WebGL」錯誤 | 執行 | CI 的 headless Firefox 沒有 WebGL；MediaPipe 需要 WebGL 上傳影像 |
 | Service Worker 離線回應 JS／CSS | 跳過 | 跳過 | Firefox：離線模擬下 `fetch()` 失敗（未深入調查）；WebKit：同上 |
 | PWA 快取內容完整 | 執行 | 執行 | – |
 
