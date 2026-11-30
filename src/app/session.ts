@@ -1,6 +1,6 @@
 import type { FormativeDocument, ID } from '../core/document/types';
 import { History, type Reversible } from '../core/history/history';
-import { validateDocument, referencedRasters } from '../core/document/tree';
+import { validateDocument, referencedRasters, nextRev } from '../core/document/tree';
 import type { SelectionMask } from '../core/selections/selectionMask';
 import { RenderResources } from '../engine/render/resources';
 import { newId } from '../core/document/ids';
@@ -142,7 +142,7 @@ export class DocSession {
     }
     if (tx.before === this.doc && tx.effects.length && !tx.editorOnly) {
       // pixel-only change: bump the document revision so save state / caches notice
-      this.doc = { ...this.doc, rev: this.doc.rev + 1 };
+      this.doc = { ...this.doc, rev: nextRev(this.doc.rev) };
     }
     const issues = validateDocument(this.doc);
     if (issues.length) {
@@ -153,7 +153,10 @@ export class DocSession {
       this.touch();
       throw new TransactionError(`Change rejected: ${issues[0].message}`);
     }
-    if (this.doc !== tx.before) this.doc = { ...this.doc, modified: new Date().toISOString() };
+    // every committed change gets a fresh document revision, also when only
+    // document-level fields changed (name, symbols, swatches …): the save state
+    // and autosave compare revisions
+    if (this.doc !== tx.before) this.doc = { ...this.doc, modified: new Date().toISOString(), rev: nextRev(Math.max(this.doc.rev, tx.before.rev)) };
     const now = Date.now();
     const last = this.history.last();
     if (tx.coalesce && this.lastCoalesce?.key === tx.coalesce && now - this.lastCoalesce.time < 1500 && last) {

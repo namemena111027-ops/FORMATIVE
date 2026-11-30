@@ -18,7 +18,7 @@
 |---|---|---|
 | TypeScript strict（`npm run typecheck`） | 通過 | |
 | ESLint | 通過（0 error） | |
-| Vitest 單元 + 整合 | 204／204 通過（27 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
+| Vitest 單元 + 整合 | 207／207 通過（27 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
 | 變異測試 | 6／6 變異被捕捉 | `npm run test:mutation` |
 | Playwright E2E — Chromium（正式建置） | 78 通過、0 失敗 | 本機與 CI；含 §77 整合文件測試 |
 | Playwright E2E — Firefox（CI） | run #18（commit 0c2b665）全部通過，部分跳過 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
@@ -53,6 +53,8 @@
 | cairo 產生的 PDF | PDF 匯入時文字矩陣與運算元陣列共用而被清空 | 複製矩陣 |
 | §77 整合測試 | SVG 文字每個字元一個 `<text>`，在其他程式中不是完整的字詞 | 同樣式連續字元合併為一個 `<text>`（逐字元 x） |
 | E2E | 在「重新命名」對話框按 Enter 會讓同一次按鍵觸發重新聚焦的按鈕，對話框重新開啟 | Enter 送出時 `preventDefault` |
+| 單元測試（新增） | **保存 → Undo → 另一種編輯後顯示「已保存」，自動保存跳過，作品可能遺失**；只改文件層欄位（例如重新命名符號）不算未保存 | revision 改為單調時鐘，提交時一律取得新 revision |
+| 單元測試（新增） | Undo 後的新編輯可能沿用被復原版本的 revision，效果快取顯示舊影像 | 同上 |
 
 ## 已知重大問題與限制
 

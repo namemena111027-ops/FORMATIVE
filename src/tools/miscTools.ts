@@ -3,7 +3,7 @@ import type { ID, PathNode, Artboard } from '../core/document/types';
 import { type Rect, rectFromPoints, rectContainsPoint } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
 import { shapeBuilderRegions, polygonHit, booleanOp } from '../core/geometry/boolean';
-import { worldMatrix, parentWorldMatrix, insertNode, removeNodes } from '../core/document/tree';
+import { worldMatrix, parentWorldMatrix, insertNode, removeNodes, nextRev } from '../core/document/tree';
 import { invert, IDENTITY } from '../core/geometry/matrix';
 import { transformGeometry } from '../core/geometry/path';
 import { createPath } from '../core/document/factory';
@@ -286,7 +286,7 @@ export const artboardTool: Tool = {
       const sn = snapRect(ctx.engine, s, { x: d.orig.x + dx, y: d.orig.y + dy, width: d.orig.width, height: d.orig.height }, []);
       next = { ...d.orig, x: Math.round(d.orig.x + dx + sn.dx), y: Math.round(d.orig.y + dy + sn.dy) };
     } else next = { ...d.orig, width: Math.max(1, Math.round(d.orig.width + dx)), height: Math.max(1, Math.round(d.orig.height + dy)) };
-    s.update((doc) => ({ ...doc, rev: doc.rev + 1, artboards: doc.artboards.map((a) => (a.id === d.id ? next : a)) }));
+    s.update((doc) => ({ ...doc, rev: nextRev(doc.rev), artboards: doc.artboards.map((a) => (a.id === d.id ? next : a)) }));
   },
   up(ctx) {
     const s = ctx.session;

@@ -1,6 +1,6 @@
 import type { EditorEngine } from '../engine';
 import type { FormativeDocument, GroupNode, ID, LiveGenerator, PathNode, SceneNode } from '../../core/document/types';
-import { cloneSubtrees, groupNodes, sortByRenderOrder, topLevelOnly, updateNode, ungroup } from '../../core/document/tree';
+import { cloneSubtrees, groupNodes, sortByRenderOrder, topLevelOnly, updateNode, ungroup, nextRev } from '../../core/document/tree';
 import { LIVE_SEP } from '../../core/document/live';
 import { matchGeometries } from '../../core/geometry/blend';
 import { transformGeometry } from '../../core/geometry/path';
@@ -71,7 +71,7 @@ export function expandLiveGroup(doc: FormativeDocument, gid: ID, m: Measurer): F
     list[0].parent = gid;
     for (const n of list) nodes[n.id] = n;
   }
-  nodes[gid] = { ...g, live: null, children: v.group.children.map((c) => idMap.get(c) ?? c), rev: g.rev + 1 };
+  nodes[gid] = { ...g, live: null, children: v.group.children.map((c) => idMap.get(c) ?? c), rev: nextRev(g.rev) };
   return { ...doc, nodes };
 }
 

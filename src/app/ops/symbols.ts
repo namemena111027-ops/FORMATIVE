@@ -153,7 +153,7 @@ export function redefineSymbol(engine: EditorEngine, symbolId: ID): ID {
     instId = inst.instId;
     let d: FormativeDocument = { ...inst.doc, symbols: { ...inst.doc.symbols, [symbolId]: def } };
     // existing instances: bump their revision so per-object caches refresh
-    for (const n of Object.values(d.nodes)) if (n.type === 'symbol' && n.symbolId === symbolId && n.id !== instId) d = updateNode<SymbolNode>(d, n.id, (x) => ({ rev: x.rev + 1 }));
+    for (const n of Object.values(d.nodes)) if (n.type === 'symbol' && n.symbolId === symbolId && n.id !== instId) d = updateNode<SymbolNode>(d, n.id, {});
     return d;
   });
   s.setSelection([instId]);

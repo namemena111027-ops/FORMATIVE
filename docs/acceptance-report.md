@@ -33,7 +33,7 @@
 | 套件 | 通過 | 失敗 | 跳過 | 未執行 |
 |---|---|---|---|---|
 | TypeScript strict、ESLint | ✓ | 0 | – | – |
-| Unit + Integration（Vitest，27 檔） | 204 | 0 | 0（外部工具未安裝時才跳過；CI 已安裝） | – |
+| Unit + Integration（Vitest，27 檔） | 207 | 0 | 0（外部工具未安裝時才跳過；CI 已安裝） | – |
 | Geometry Tests（含於上，例：布林、擬合、位移、變形） | ✓ | 0 | – | – |
 | Serialization Tests（fixtures、golden、往返、schema、模糊） | ✓ | 0 | – | – |
 | Rendering Tests（16 種混合模式公式、漸層、透明邊緣；PDF／SVG 外部閱讀器對照） | ✓ | 0 | – | – |

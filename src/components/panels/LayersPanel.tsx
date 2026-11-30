@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useEngine, useSession, useTr } from '../context';
 import { Icon } from '../ui/Icon';
 import { IconButton, Select } from '../ui/controls';
-import type { ID, SceneNode, GroupNode, BlendMode } from '../../core/document/types';
+import type { ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
+import { updateNode } from '../../core/document/tree';
 import { BLEND_MODES } from '../../core/document/types';
 import { setNodeProps, setMaskTarget, deleteSelection, addLayerMask } from '../../app/ops/layers';
 import { reparent } from '../../app/ops/vector';
@@ -129,7 +130,7 @@ export function LayersPanel() {
           <span className="field-unit">%</span>
         </label>
         {primary?.type === 'raster' && (
-          <IconButton icon="lock" small label={t('label.lockAlpha')} active={primary.lockAlpha} onClick={() => engine.guard(() => s.execute('history.lockAlpha', (d) => ({ ...d, nodes: { ...d.nodes, [primary.id]: { ...primary, lockAlpha: !primary.lockAlpha, rev: primary.rev + 1 } } })))} />
+          <IconButton icon="lock" small label={t('label.lockAlpha')} active={primary.lockAlpha} onClick={() => engine.guard(() => s.execute('history.lockAlpha', (d) => updateNode<RasterNode>(d, primary.id, { lockAlpha: !primary.lockAlpha })))} />
         )}
       </div>
       <div className="layer-list" role={rows.length ? 'tree' : undefined} aria-label={t('panel.layers')} onPointerUp={drop}>

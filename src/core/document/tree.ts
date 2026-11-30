@@ -91,19 +91,25 @@ export function isEffectivelyLocked(doc: FormativeDocument, id: ID): boolean {
 }
 
 /**
- * Node revisions only move forward, across undo: after edit → undo → a
- * different edit, the node must not get the revision the undone version had,
- * because render caches (effect layers, symbol / live views, thumbnails)
- * identify content by `id:rev`. A process-wide clock guarantees that.
+ * Revisions only move forward, across undo: after edit → undo → a different
+ * edit, a node (or the document) must not get the revision the undone
+ * version had. Render caches identify content by `id:rev`, and the save
+ * state compares the document revision with the saved one, so a repeated
+ * revision would show stale pixels or mark unsaved work as saved. A
+ * process-wide clock guarantees that.
  */
 let revClock = 0;
+/** A revision newer than `prev` and than every revision handed out before (nodes and documents). */
+export function nextRev(prev: number): number {
+  revClock = Math.max(revClock + 1, prev + 1);
+  return revClock;
+}
 function bump<T extends SceneNode>(n: T): T {
-  revClock = Math.max(revClock + 1, n.rev + 1);
-  return { ...n, rev: revClock };
+  return { ...n, rev: nextRev(n.rev) };
 }
 
 function withNodes(doc: FormativeDocument, nodes: Record<ID, SceneNode>): FormativeDocument {
-  return { ...doc, nodes, rev: doc.rev + 1 };
+  return { ...doc, nodes, rev: nextRev(doc.rev) };
 }
 
 /** Shallow-merge a patch into a node (type cannot change). */

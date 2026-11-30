@@ -101,7 +101,7 @@ export function imageSize(engine: EditorEngine, scale: number, method: ResampleM
   const s = engine.requireActive();
   if (!(scale > 0) || !Number.isFinite(scale)) throw new Error('error.sizeZero');
   s.execute('history.imageSize', (doc) => {
-    if (!resampleOn) return { ...doc, ppi: ppi ?? doc.ppi, rev: doc.rev + 1 };
+    if (!resampleOn) return { ...doc, ppi: ppi ?? doc.ppi };
     const S = scaling(scale);
     let d: FormativeDocument = {
       ...doc,

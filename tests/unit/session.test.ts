@@ -39,6 +39,32 @@ describe('DocSession transactions (§16, §37)', () => {
     expect(now.rev).toBeGreaterThan(undone.rev);
   });
 
+  it('save after edit A → undo → edit B is unsaved (B must not look saved, or autosave would skip it)', () => {
+    const s = mk();
+    const r = rect();
+    s.execute('add', (d) => insertNode(d, r));
+    s.execute('A', (d) => updateNode(d, r.id, { opacity: 0.5 }));
+    s.markSaved(s.doc.rev);
+    expect(s.dirty).toBe(false);
+    s.undo();
+    expect(s.dirty).toBe(true);
+    s.execute('B', (d) => updateNode(d, r.id, { opacity: 0.25 }));
+    expect(s.dirty).toBe(true);
+    // undoing B and redoing A returns exactly to the saved document
+    s.undo();
+    s.redo();
+    expect(s.doc.nodes[r.id].opacity).toBe(0.25);
+  });
+
+  it('a change to document-level fields only (e.g. the name) makes the document unsaved', () => {
+    const s = mk();
+    s.markSaved(s.doc.rev);
+    s.execute('rename', (d) => ({ ...d, name: 'Renamed' }));
+    expect(s.dirty).toBe(true);
+    s.undo();
+    expect(s.dirty).toBe(false);
+  });
+
   it('a drag (many live updates) is one undo step', () => {
     const s = mk();
     const r = rect();
