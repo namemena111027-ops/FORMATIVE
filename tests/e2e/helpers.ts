@@ -125,7 +125,11 @@ export async function engineEval<T>(page: Page, fn: string): Promise<T> {
  * event comes. So wait for an active worker, then reload once if needed.
  */
 export async function swControlled(page: Page): Promise<void> {
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // `ready` occasionally never resolves on a first load in WebKit (seen in CI): wait a bounded time and reload
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const ready = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 15_000))]));
+    if (ready && (await page.evaluate(() => !!navigator.serviceWorker.controller))) return;
+    await page.reload();
+  }
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 20_000 }).toBe(true);
 }

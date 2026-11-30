@@ -272,7 +272,7 @@ test.describe('Filters and adjustment layers (FLT-02, FLT-03, FLT-04, MSK-05)', 
   }
 
   test('every filter changes the pixels it should, as one undo step', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(360_000); // ten filters in plain JS are slow in WebKit
     await bar(page);
     // probes across the bar's edges in several directions and places (top/bottom edges at
     // x = 60, 200, 340; the rounded ends), read in one call
@@ -901,9 +901,13 @@ test.describe('Selection display (RAS-13)', () => {
     await tool(page, 'marqueeRect');
     await dragWorld(page, 100, 80, 300, 220);
     await page.mouse.move(5, 5);
-    const y = Math.round((await toScreen(page, 200, 80)).y);
+    // the selection's real top edge (WebKit sends integer mouse positions, so it may not be exactly y = 80)
+    const top = await engineEval<number>(page, `(e) => { const m = e.active().rasterSelection; for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) if (m.data[y * m.width + x]) return m.y + y; return -1; }`);
+    expect(top).toBeGreaterThanOrEqual(78);
+    expect(top).toBeLessThanOrEqual(82);
+    const y = Math.round((await toScreen(page, 200, top)).y);
     const xs: number[] = [];
-    for (let x = 130; x <= 270; x += 1) xs.push(Math.round((await toScreen(page, x, 80)).x));
+    for (let x = 130; x <= 270; x += 1) xs.push(Math.round((await toScreen(page, x, top)).x));
     const row = async () => {
       const img = parsePng(await page.screenshot());
       // darkest pixel within ±1 px of the edge, per column
@@ -920,7 +924,7 @@ test.describe('Selection display (RAS-13)', () => {
     // they move
     expect(a.some((v, i) => (v < 600) !== (b[i] < 600))).toBe(true);
     // the outline is an overlay: the document itself is untouched at the edge
-    expect(await rgb(page, 200, 80)).toEqual(WHITE);
+    expect(await rgb(page, 200, top)).toEqual(WHITE);
   });
 });
 
