@@ -1,6 +1,6 @@
 # FORMATIVE 功能對照矩陣（Feature Matrix）
 
-> 最後更新：2026-11-29 · 對應 commit：見 `docs/DEVELOPMENT_STATUS.md`
+> 最後更新：2026-11-30 · 對應 commit：見 `docs/DEVELOPMENT_STATUS.md`
 > 參考產品欄僅表示「長期比較基準」（§1.4），不代表已達到同等功能。
 
 ## 狀態定義（§36）
@@ -39,11 +39,11 @@
 | VEC-01 | 選取工具：點選、Shift 加選、框選、移動、縮放、旋轉、Alt 再製、重疊物件循環 | AI | tools/select | ✓ | ✓ | – | e2e:C, E | – | VERIFIED |
 | VEC-02 | 直接選取：錨點／控制把手、多選、Alt 分離把手 | AI | tools/pathTools | ✓ | ✓ | – | e2e:A, 70.1, u:geometry.path | – | VERIFIED |
 | VEC-03 | 鋼筆：直線、曲線、封閉、延續路徑、在路徑上增刪錨點、橡皮筋預覽 | AI | tools/pathTools | ✓ | ✓ | ✓ | e2e:A, 70.1 | – | VERIFIED |
-| VEC-04 | 增加／刪除／轉換錨點工具 | AI | tools/pathTools | ✓ | ✓ | – | u:geometry.path（insert 保形） | 工具本身無 E2E | TESTED |
+| VEC-04 | 增加／刪除／轉換錨點工具 | AI | tools/pathTools | ✓ | ✓ | – | u:geometry.path（insert 保形）, e2e:verification（三種錨點工具實際點按／拖曳、Undo） | 工具本身無 E2E | VERIFIED |
 | VEC-05 | 曲率工具 | AI | tools/pathTools | ✓ | ✓ | – | e2e:coverage（點擊點即錨點、內部錨點平滑） | Catmull-Rom 式自動把手 | VERIFIED (Beta) |
 | VEC-06 | 即時形狀：矩形、圓角矩形、橢圓、線段、多邊形、星形、弧形、螺旋，可改參數 | AI | geometry/shapes | ✓ | ✓ | ✓ | u:geometry.path, e2e:C, D, 70.1 | 直接編輯錨點後轉為一般路徑 | VERIFIED |
 | VEC-07 | Pathfinder：聯集 | AI | geometry/boolean | ✓ | ✓ | ✓ | u:geometry.boolean, e2e:70.1 | 交點位置誤差 ≤ 0.02px | VERIFIED |
-| VEC-08 | Pathfinder：減去、交集、差集、分割 | AI | geometry/boolean | ✓ | ✓ | ✓ | u:geometry.boolean | UI 路徑同 VEC-07 | TESTED |
+| VEC-08 | Pathfinder：減去、交集、差集、分割 | AI | geometry/boolean | ✓ | ✓ | ✓ | u:geometry.boolean, e2e:verification（減去／交集／差集／分割的像素區域） | UI 路徑同 VEC-07 | VERIFIED |
 | VEC-09 | 布林結果保留原始 Bézier 曲線（非折線） | – | geometry/boolean | – | ✓ | ✓ | u:geometry.boolean | 自交且 winding>1 的多環 nonzero 情形為近似 | TESTED |
 | VEC-10 | 形狀建立程式（拖曳合併、Alt 刪除） | AI | tools/miscTools | ✓ | ✓ | – | u:（divide）, e2e:coverage（拖曳合併、Alt 刪除） | – | VERIFIED (Beta) |
 | VEC-11 | 填色：純色、線性、放射、多色標、Alpha、多重填色 | AI | renderer, PaintEditor | ✓ | ✓ | ✓ | r:gradient, e2e:70.1 | 圖樣填色只能由程式／匯入產生 | VERIFIED |
@@ -52,9 +52,9 @@
 | VEC-14 | 漸層工具（向量物件上拖曳設定方向） | AI | tools/rasterTools | ✓ | ✓ | ✓ | e2e:70.1 | – | VERIFIED |
 | VEC-15 | 位移路徑、外框筆畫 | AI | geometry/offset | ✓ | ✓ | ✓ | u:geometry.boolean（offset/outline） | 結果為曲線擬合 | TESTED |
 | VEC-16 | 簡化（Schneider 擬合）、反轉方向、連接、套用變形 | AI | geometry/fit, ops/vector | ✓ | ✓ | ✓ | u:vector-ops（簡化容差、反轉、連接、套用變形） | – | TESTED |
-| VEC-17 | 複合路徑（製作／釋放）、evenodd／nonzero | AI | ops/vector | ✓ | ✓ | ✓ | u:vector-ops（製作／釋放、偶奇孔洞） | – | TESTED |
+| VEC-17 | 複合路徑（製作／釋放）、evenodd／nonzero | AI | ops/vector | ✓ | ✓ | ✓ | u:vector-ops（製作／釋放、偶奇孔洞）, e2e:verification（Ctrl+8 孔洞像素、釋放） | – | VERIFIED |
 | VEC-18 | 剪裁路徑（向量遮色片，可再編輯） | AI | ops/vector, renderer | ✓ | ✓ | ✓ | u:svg（clipPath）, i:fixtures | – | TESTED |
-| VEC-19 | 對齊（6 向）、均分（中心／等距）、對齊畫板 | AI | ops/vector | ✓ | ✓ | – | u:vector-ops（選取範圍／畫板、中心／間距） | – | TESTED |
+| VEC-19 | 對齊（6 向）、均分（中心／等距）、對齊畫板 | AI | ops/vector | ✓ | ✓ | – | u:vector-ops（選取範圍／畫板、中心／間距）, e2e:verification（對齊面板按鈕、像素位置） | – | VERIFIED |
 | VEC-20 | 翻轉、旋轉 90°、數值變形（X/Y/W/H/角度、鎖定比例） | AI | ops/vector | ✓ | ✓ | – | e2e:C（旋轉） | – | VERIFIED |
 | VEC-21 | 智慧參考線吸附（畫板、物件、參考線、格線、錨點） | AI | tools/snap | – | – | – | u:vector-ops（參考線、物件邊、畫板中心） | – | TESTED |
 | VEC-22 | Blend（兩路徑補間）、Repeat（格狀／放射）— 展開式 | AI | ops/generate | ✓ | ✓ | ✓ | u:generate, e2e:coverage | 產生一般物件，修改原物件不會自動更新（即時版本見 VEC-24） | VERIFIED (Beta) |
@@ -69,15 +69,15 @@
 | RAS-01 | 分塊像素圖層（256² 稀疏分塊、髒區追蹤、只上傳變更分塊） | PS | engine/raster/surface | ✓ | ✓ | ✓ | u:surface, e2e:D, 70.3 | 單層上限 16384² | VERIFIED |
 | RAS-02 | 筆刷：尺寸、硬度、不透明度上限、流量、間距、平滑、壓力→尺寸／不透明度 | PS | engine/raster/brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:B, D, 70.3 | 無傾斜角控制、無筆尖材質 | VERIFIED |
 | RAS-03 | 橡皮擦（圖層變透明；遮色片上恢復顯示） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:70.3 | – | VERIFIED |
-| RAS-04 | 仿製印章（對齊取樣、取樣前狀態） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush | 無 E2E | TESTED |
+| RAS-04 | 仿製印章（對齊取樣、取樣前狀態） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:verification（Alt 點按取樣後塗抹） | 無 E2E | VERIFIED |
 | RAS-05 | 基本修復筆刷（仿製 + 周邊色調匹配） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush | 非 Poisson 修復 | TESTED (Beta) |
-| RAS-06 | 加亮／加深（範圍＋曝光）、海綿（增減飽和） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush | – | TESTED |
+| RAS-06 | 加亮／加深（範圍＋曝光）、海綿（增減飽和） | PS | brush | ✓ | ✓ | ✓ | u:raster.brush, e2e:verification（加亮、加深、海綿的像素變化） | – | VERIFIED |
 | RAS-07 | 液化（推移／重建） | PS | engine/raster/warp | ✓ | ✓ | ✓ | u:raster.filters（逐區更新與整張重算逐像素相同）, e2e:coverage（推移、遠處不變、一步 Undo） | 每次筆觸只重算筆刷範圍（4096² 每點約 6 ms） | VERIFIED (Beta) |
 | RAS-08 | 矩形／橢圓選取畫面 | PS | core/selections | ✓* | – | – | u:selection, e2e:70.2, filter | *選取變更可 Undo 但不弄髒文件 | VERIFIED |
-| RAS-09 | 套索、多邊形套索 | PS | core/selections | ✓ | – | – | u:selection（polygon） | 工具無 E2E | TESTED |
-| RAS-10 | 魔術棒（容許度、連續、取樣所有圖層） | PS | engine/raster/select | ✓ | – | – | u:selection | – | TESTED |
+| RAS-09 | 套索、多邊形套索 | PS | core/selections | ✓ | – | – | u:selection（polygon）, e2e:verification（套索拖曳、多邊形套索點按＋Enter） | 工具無 E2E | VERIFIED |
+| RAS-10 | 魔術棒（容許度、連續、取樣所有圖層） | PS | engine/raster/select | ✓ | – | – | u:selection, e2e:verification（點按色帶，只選到相連的同色區域） | – | VERIFIED |
 | RAS-11 | 顏色範圍 | PS | select | ✓ | – | – | u:selection | 以填色為目標色 | TESTED |
-| RAS-12 | 選取運算：增加／減去／交集／反轉／羽化／擴張／縮減（精確 EDT）／變形／取消 | PS | selectionMask | ✓ | – | – | u:selection | – | TESTED |
+| RAS-12 | 選取運算：增加／減去／交集／反轉／羽化／擴張／縮減（精確 EDT）／變形／取消 | PS | selectionMask | ✓ | – | – | u:selection, e2e:verification（反轉、擴張 10 px、羽化 8 px 的遮罩值） | – | VERIFIED |
 | RAS-13 | 選取範圍以 marching ants 顯示 | PS | selectionMask.contours | – | – | – | u:selection | – | TESTED |
 | RAS-14 | 快速選取（筆刷依顏色延伸選取） | PS | engine/raster/select, tools/quickSelectTool | ✓ | – | – | u:selection, e2e:coverage | **依顏色判斷，非 AI** | VERIFIED (Beta) |
 | RAS-20 | 物件選取（機器學習）：點按物件，由 MediaPipe MagicTouch 模型（Google，Apache-2.0）在瀏覽器中以 WebAssembly／CPU 執行並選取；Shift 加入、Alt 減去；可取樣所有圖層 | PS | features/mlSelect, tools/objectSelectTool | ✓ | ✓ | ✓ | u:mlSelect（模型 SHA-256 檢查、遮罩重取樣）, e2e:ml（正式建置＋CSP：合成照片 IoU 0.99、Alt 減去、Undo、所有請求都在本網站、首次使用後已快取可離線） | 第一次使用需下載約 21 MB（只來自本網站）；模型輸入 512×512，大圖先縮小（長邊 1024）再放大遮罩，邊緣不是像素精確；可能把相鄰物件合併、漏掉細部（模型卡所列）；只在 Chromium 本機驗證，Firefox／WebKit 依 CI 結果 | VERIFIED (Beta) |
@@ -132,7 +132,7 @@
 | ID | 功能 | 測試 | 限制 | 狀態 |
 |---|---|---|---|---|
 | IO-01 | `.formative` 原生格式（ZIP、manifest、SHA-256、內容定址資源、稀疏分塊、版本） | u:serialization, i:fixtures, i:fuzz（1000 個損毀容器） | – | VERIFIED |
-| IO-02 | 格式遷移框架、拒絕較新版本、損毀偵測與部分修復 | u:serialization, i:fixtures, i:fuzz（1500 個結構突變）, e2e:corrupted | 目前只有 v1，遷移鏈為空；完整型別檢查（schema.ts）由模糊測試驅動加入 | TESTED |
+| IO-02 | 格式遷移框架、拒絕較新版本、損毀偵測與部分修復 | u:serialization, i:fixtures, i:fuzz（1500 個結構突變）, e2e:corrupted, e2e:verification（以檔案›開啟 v1、v2 fixture：升級提示、內容完整） | 遷移鏈 v1→v2→v3（Symbols、即時群組）；完整型別檢查（schema.ts）由模糊測試驅動加入 | VERIFIED |
 | IO-03 | IndexedDB 專案庫（原子保存＋保留上一版本）、重新整理後恢復 | e2e:A, D, G | – | VERIFIED |
 | IO-04 | 自動保存與當機復原 | e2e:recovery | – | VERIFIED |
 | IO-05 | 多分頁保護（Web Locks → 第二個分頁唯讀） | e2e:two tabs | 不支援 Web Locks 的瀏覽器僅盡力而為 | VERIFIED |
@@ -160,7 +160,7 @@
 | UI-06 | 集中式快捷鍵（Ctrl／⌘、衝突檢查、輸入欄位安全、空白鍵手形） | u:registry, e2e:IME | TESTED |
 | UI-07 | 指令搜尋（中英文） | e2e:features | VERIFIED |
 | UI-08 | e2e:coverage（文字／空白畫布選單不同） | – | VERIFIED |
-| UI-09 | 深色／淺色主題、繁中／英文 | u:registry（語系完整性） | TESTED |
+| UI-09 | 深色／淺色主題、繁中／英文 | u:registry（語系完整性）, e2e:verification（切換主題與語言、重新載入後保留） | VERIFIED |
 | UI-10 | e2e:input（CDP 模擬：捏合、筆壓、手掌誤觸） | – | VERIFIED（模擬；未在真機測試） |
 | UI-11 | e2e:coverage（390×844 手機檢視、無水平溢出、可繪圖） | 人工截圖 | VERIFIED（模擬檢視） |
 | UI-12 | e2e:a11y（axe-core WCAG 2.1 AA，深／淺色主題，所有主要畫面與對話框） | – | VERIFIED（自動檢查；未做螢幕閱讀器實測） |
@@ -172,8 +172,8 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 71 |
-| TESTED | 38 |
+| VERIFIED | 82 |
+| TESTED | 27 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
