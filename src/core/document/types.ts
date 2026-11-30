@@ -144,7 +144,19 @@ export interface NodeBase {
 export type LiveGenerator =
   | { kind: 'repeatGrid'; cols: number; rows: number; gapX: number; gapY: number }
   | { kind: 'repeatRadial'; count: number; radius: number; angle: number }
-  | { kind: 'blend'; steps: number };
+  | { kind: 'blend'; steps: number }
+  | { kind: 'livePaint'; fills: LivePaintFill[] };
+
+/**
+ * Live Paint: a colour for the region of the sources' arrangement that
+ * contains (x, y) in the group's local space. When the sources change, the
+ * colour follows whatever region is at that point.
+ */
+export interface LivePaintFill {
+  x: number;
+  y: number;
+  color: RGBA;
+}
 
 export interface GroupNode extends NodeBase {
   type: 'group';

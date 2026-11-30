@@ -971,3 +971,18 @@ live.status.empty|群組內沒有可重複的可見物件。|The group has no vi
 history.liveParams|變更即時重複／漸變設定|Change Live Repeat / Blend
 history.liveExpand|展開即時重複／漸變|Expand Live Repeat / Blend
 history.liveRelease|釋放即時重複／漸變|Release Live Repeat / Blend
+cmd.object.livePaint.make|建立即時上色群組|Make Live Paint Group
+tool.livePaint|即時上色油漆桶|Live Paint Bucket
+tooldesc.livePaint|點按即時上色群組中的區域，以目前的填色上色；Alt 點按移除顏色。|Click a region of a Live Paint group to fill it with the current fill colour; Alt-click removes the colour.
+toast.livePaintHint|請點按即時上色群組（先選取封閉路徑並執行「物件 › 建立即時上色群組」）。|Click inside a Live Paint group (select closed paths and choose Object › Make Live Paint Group first).
+toast.livePaintOutside|這裡不在任何區域內。|There is no region here.
+reason.needClosedPaths|請只選取封閉路徑|Select closed paths only
+error.livePaintNeedsPaths|即時上色需要一個以上的封閉路徑，且選取中只能有路徑。|Live Paint needs one or more closed paths (and only paths) selected.
+error.livePaintFailed|無法計算這些路徑形成的區域。|The regions formed by these paths could not be computed.
+live.livePaint|即時上色|Live Paint
+live.status.livePaintFailed|無法計算區域；目前只顯示原始路徑。|The regions could not be computed; only the original paths are shown.
+livePaint.count|已上色區域：{0}／{1}|Painted regions: {0} of {1}
+livePaint.hint|路徑本身只提供輪廓（筆畫）；區域的顏色由油漆桶決定，移動或修改路徑後，顏色會跟著該位置的區域。|The paths only contribute outlines (strokes); region colours come from the bucket and follow whatever region is at their spot when the paths change.
+history.livePaintMake|建立即時上色群組|Make Live Paint Group
+history.livePaint|即時上色|Live Paint
+history.livePaintClear|移除即時上色顏色|Remove Live Paint Colour

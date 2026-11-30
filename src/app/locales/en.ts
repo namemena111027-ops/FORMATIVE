@@ -972,5 +972,20 @@ export const en: Record<string, string> = {
  "live.status.empty": "The group has no visible objects to repeat.",
  "history.liveParams": "Change Live Repeat / Blend",
  "history.liveExpand": "Expand Live Repeat / Blend",
- "history.liveRelease": "Release Live Repeat / Blend"
+ "history.liveRelease": "Release Live Repeat / Blend",
+ "cmd.object.livePaint.make": "Make Live Paint Group",
+ "tool.livePaint": "Live Paint Bucket",
+ "tooldesc.livePaint": "Click a region of a Live Paint group to fill it with the current fill colour; Alt-click removes the colour.",
+ "toast.livePaintHint": "Click inside a Live Paint group (select closed paths and choose Object › Make Live Paint Group first).",
+ "toast.livePaintOutside": "There is no region here.",
+ "reason.needClosedPaths": "Select closed paths only",
+ "error.livePaintNeedsPaths": "Live Paint needs one or more closed paths (and only paths) selected.",
+ "error.livePaintFailed": "The regions formed by these paths could not be computed.",
+ "live.livePaint": "Live Paint",
+ "live.status.livePaintFailed": "The regions could not be computed; only the original paths are shown.",
+ "livePaint.count": "Painted regions: {0} of {1}",
+ "livePaint.hint": "The paths only contribute outlines (strokes); region colours come from the bucket and follow whatever region is at their spot when the paths change.",
+ "history.livePaintMake": "Make Live Paint Group",
+ "history.livePaint": "Live Paint",
+ "history.livePaintClear": "Remove Live Paint Colour"
 };

@@ -3,13 +3,17 @@ import type { Rect } from '../geometry/rect';
 import { compose, multiply, rotation, translate, IDENTITY, type Mat } from '../geometry/matrix';
 import { transformGeometry } from '../geometry/path';
 import { matchGeometries, lerpGeometry } from '../geometry/blend';
+import { shapeBuilderRegions, polygonHit, type DividePiece } from '../geometry/boolean';
+import type { Polygon } from '../geometry/polyclip';
 
 /**
  * Live Repeat / Blend (VEC-24). A group with `live` set draws its real
  * children (the sources, which stay editable) plus generated nodes:
  *  - repeatGrid / repeatRadial: copies of every source, placed in the group's
  *    local space from the sources' current bounds;
- *  - blend: `steps` interpolated paths between the group's two source paths.
+ *  - blend: `steps` interpolated paths between the group's two source paths;
+ *  - livePaint: the regions formed by the closed source paths, each painted
+ *    with the colour whose point lies in it; sources only add their strokes.
  * `liveView` returns a document in which the group lists those generated
  * nodes as children (ids `<groupId>~<k>~<nodeId>` / `<groupId>~<k>`), so the
  * renderer, bounds and hit-testing treat them as ordinary nodes. The view is
@@ -19,7 +23,7 @@ export const LIVE_SEP = '~';
 /** generated nodes per live group are capped; the rest is reported, not drawn */
 export const MAX_LIVE_NODES = 100_000;
 
-export type LiveStatus = 'ok' | 'blendNeedsTwoPaths' | 'blendSubpaths' | 'truncated' | 'empty';
+export type LiveStatus = 'ok' | 'blendNeedsTwoPaths' | 'blendSubpaths' | 'truncated' | 'empty' | 'livePaintFailed';
 export interface LiveView {
   doc: FormativeDocument;
   group: GroupNode;
@@ -59,7 +63,62 @@ export function repeatPlacement(gen: Extract<LiveGenerator, { kind: 'repeatGrid'
 }
 
 export function repeatTotal(gen: LiveGenerator): number {
-  return gen.kind === 'repeatGrid' ? gen.cols * gen.rows : gen.kind === 'repeatRadial' ? gen.count : gen.steps + 2;
+  return gen.kind === 'repeatGrid' ? gen.cols * gen.rows : gen.kind === 'repeatRadial' ? gen.count : gen.kind === 'blend' ? gen.steps + 2 : 1;
+}
+
+// ── Live Paint ─────────────────────────────────────────────────────────────
+
+export type LivePaintRegion = DividePiece & { polygon: Polygon };
+
+/** The sources a Live Paint group divides: its visible paths with at least one closed subpath. */
+export function livePaintSources(doc: FormativeDocument, g: GroupNode): PathNode[] {
+  return g.children.map((c) => doc.nodes[c]).filter((n): n is PathNode => !!n && n.type === 'path' && n.visible && n.geometry.subpaths.some((sp) => sp.closed && sp.points.length > 1));
+}
+
+/** Arrangement regions of the sources (group-local space); cached by the identity of the source nodes. */
+const regionCache = new Map<ID, { nodes: PathNode[]; regions: LivePaintRegion[] | null }>();
+export function livePaintRegions(gid: ID, src: PathNode[]): LivePaintRegion[] | null {
+  const hit = regionCache.get(gid);
+  if (hit && hit.nodes.length === src.length && hit.nodes.every((n, i) => n === src[i])) return hit.regions;
+  let regions: LivePaintRegion[] | null;
+  try {
+    regions = src.length ? shapeBuilderRegions(src.map((n) => ({ geometry: n.geometry, matrix: n.transform }))) : [];
+  } catch {
+    regions = null; // degenerate input: drawn as plain sources, reported in the panel
+  }
+  if (regionCache.size > 256) regionCache.clear();
+  regionCache.set(gid, { nodes: src.slice(), regions });
+  return regions;
+}
+
+export function regionIndexAt(regions: LivePaintRegion[], p: { x: number; y: number }): number {
+  // regions do not overlap; pick the smallest that contains the point to be safe at shared edges
+  let best = -1, bestArea = Infinity;
+  regions.forEach((r, i) => {
+    if (!polygonHit(r.polygon, p)) return;
+    const a = Math.abs(ringArea(r.polygon[0]));
+    if (a < bestArea) {
+      bestArea = a;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function ringArea(ring: Polygon[number]): number {
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += (ring[j][0] + ring[i][0]) * (ring[j][1] - ring[i][1]);
+  return a / 2;
+}
+
+/** 32-bit FNV-1a, for revisions of generated regions (render caches compare id:rev). */
+function hashRev(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
 }
 
 function subtree(doc: FormativeDocument, id: ID, out: SceneNode[]): void {
@@ -109,6 +168,34 @@ export function liveView(doc: FormativeDocument, g: GroupNode, tile: () => Rect 
         generated = steps.length;
         list = [A.id, ...steps, B.id];
       }
+    }
+  } else if (gen.kind === 'livePaint') {
+    const src = livePaintSources(doc, g);
+    const regions = livePaintRegions(g.id, src);
+    if (!regions) status = 'livePaintFailed';
+    else {
+      if (!regions.length) status = 'empty';
+      const painted = new Map<number, RGBA>();
+      for (const f of gen.fills) {
+        const i = regionIndexAt(regions, f);
+        if (i >= 0) painted.set(i, f.color); // later fills win
+      }
+      const srcKey = src.map((n) => `${n.id}:${n.rev}`).join(',');
+      const faces: ID[] = [];
+      for (const [i, color] of [...painted].sort((a, b) => a[0] - b[0])) {
+        const id = `${g.id}${LIVE_SEP}p${i}`;
+        const c = `${color.r},${color.g},${color.b},${color.a}`;
+        nodes[id] = {
+          ...src[0], id, parent: g.id, name: `Region ${i + 1}`, transform: IDENTITY, geometry: regions[i].geometry, shape: null,
+          fills: [{ id: `${id}${LIVE_SEP}f`, enabled: true, paint: { type: 'solid', color }, opacity: 1 }], strokes: [],
+          opacity: 1, blendMode: 'normal', visible: true, locked: false, clipped: false, mask: null, vectorMask: null, effects: [], rev: hashRev(`${srcKey}|${i}|${c}`),
+        };
+        faces.push(id);
+      }
+      // the regions carry the colour; the sources only add their outlines
+      for (const n of src) nodes[n.id] = { ...n, fills: [] };
+      generated = faces.length;
+      list = [...faces, ...children];
     }
   } else {
     const r = tile();

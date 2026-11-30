@@ -12,6 +12,7 @@ import { cropTool, shapeBuilderTool, artboardTool } from './miscTools';
 import { distortTool } from './distortTool';
 import { quickSelectTool } from './quickSelectTool';
 import { warpTool } from './warpTool';
+import { livePaintTool } from './livePaintTool';
 
 /** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
 export const TOOLS: Tool[] = [
@@ -19,7 +20,7 @@ export const TOOLS: Tool[] = [
   penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool,
   typeTool, typePathTool,
   rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
-  shapeBuilderTool,
+  shapeBuilderTool, livePaintTool,
   marqueeRectTool, marqueeEllipseTool, lassoTool, polyLassoTool, magicWandTool, cropTool,
   brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, liquifyTool, distortTool, quickSelectTool, warpTool,
   gradientTool, eyedropperTool, handTool, zoomTool,
@@ -41,7 +42,7 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
   { group: 'pen', tools: ['pen', 'curvature', 'addAnchor', 'deleteAnchor', 'convertAnchor'] },
   { group: 'type', tools: ['type', 'typePath'] },
   { group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral'] },
-  { group: 'shapeBuilder', tools: ['shapeBuilder'] },
+  { group: 'shapeBuilder', tools: ['shapeBuilder', 'livePaint'] },
   { group: 'marquee', tools: ['marqueeRect', 'marqueeEllipse'] },
   { group: 'lasso', tools: ['lasso', 'polyLasso'] },
   { group: 'magicWand', tools: ['magicWand', 'quickSelect'] },

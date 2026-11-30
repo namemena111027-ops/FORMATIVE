@@ -972,5 +972,20 @@ export const zhTW: Record<string, string> = {
  "live.status.empty": "群組內沒有可重複的可見物件。",
  "history.liveParams": "變更即時重複／漸變設定",
  "history.liveExpand": "展開即時重複／漸變",
- "history.liveRelease": "釋放即時重複／漸變"
+ "history.liveRelease": "釋放即時重複／漸變",
+ "cmd.object.livePaint.make": "建立即時上色群組",
+ "tool.livePaint": "即時上色油漆桶",
+ "tooldesc.livePaint": "點按即時上色群組中的區域，以目前的填色上色；Alt 點按移除顏色。",
+ "toast.livePaintHint": "請點按即時上色群組（先選取封閉路徑並執行「物件 › 建立即時上色群組」）。",
+ "toast.livePaintOutside": "這裡不在任何區域內。",
+ "reason.needClosedPaths": "請只選取封閉路徑",
+ "error.livePaintNeedsPaths": "即時上色需要一個以上的封閉路徑，且選取中只能有路徑。",
+ "error.livePaintFailed": "無法計算這些路徑形成的區域。",
+ "live.livePaint": "即時上色",
+ "live.status.livePaintFailed": "無法計算區域；目前只顯示原始路徑。",
+ "livePaint.count": "已上色區域：{0}／{1}",
+ "livePaint.hint": "路徑本身只提供輪廓（筆畫）；區域的顏色由油漆桶決定，移動或修改路徑後，顏色會跟著該位置的區域。",
+ "history.livePaintMake": "建立即時上色群組",
+ "history.livePaint": "即時上色",
+ "history.livePaintClear": "移除即時上色顏色"
 };

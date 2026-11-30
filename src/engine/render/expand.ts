@@ -22,6 +22,8 @@ export function expandForExport(docIn: FormativeDocument, m: Measurer): Formativ
       if (!v) continue;
       const pre = g.id + LIVE_SEP;
       for (const [id, n] of Object.entries(v.doc.nodes)) if (id === g.id || (id.startsWith(pre) && !doc.nodes[id])) nodes[id] = n;
+      // sources drawn differently in the view (Live Paint: without fills)
+      for (const c of v.group.children) if (doc.nodes[c] && v.doc.nodes[c] !== doc.nodes[c]) nodes[c] = v.doc.nodes[c];
     }
     doc = { ...doc, nodes };
   }

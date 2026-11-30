@@ -59,6 +59,12 @@ const hasLive = (e: EditorEngine) => {
   if (w !== true) return w;
   return e.editableSelection().some((id) => { const n = e.active()?.doc.nodes[id]; return n?.type === 'group' && !!n.live; }) ? true : 'reason.needLive';
 };
+const hasClosedPaths = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  const ids = e.editableSelection();
+  return ids.length > 0 && ids.every((id) => { const n = e.active()?.doc.nodes[id]; return n?.type === 'path' && n.geometry.subpaths.some((sp) => sp.closed); }) ? true : 'reason.needClosedPaths';
+};
 const hasSel = (e: EditorEngine) => {
   const w = writable(e);
   if (w !== true) return w;
@@ -199,6 +205,7 @@ export const COMMANDS: Command[] = [
   { id: 'object.symbol.break', menu: 'object', sub: 'menu.symbols', keywords: 'symbol break link expand 符號 解除連結', enabled: (e) => { const w = writable(e); if (w !== true) return w; return e.editableSelection().some((id) => e.active()?.doc.nodes[id]?.type === 'symbol') ? true : 'reason.needSymbol'; }, run: (e) => run(e, () => sym.breakSymbolLink(e)) },
   { id: 'object.blend', menu: 'object', keywords: 'blend interpolate steps morph 漸變 混合 補間', enabled: nPaths(2), run: (e) => dialog(e, { kind: 'blend' }) },
   { id: 'object.repeat', menu: 'object', keywords: 'repeat grid radial array copies 重複 陣列 放射', enabled: hasSel, run: (e) => dialog(e, { kind: 'repeat' }) },
+  { id: 'object.livePaint.make', menu: 'object', keywords: 'live paint bucket regions fill 即時上色 上色 區域', enabled: hasClosedPaths, run: (e) => run(e, () => live.makeLivePaint(e)) },
   { id: 'object.live.expand', menu: 'object', keywords: 'expand live repeat blend 展開 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.expandLive(e)) },
   { id: 'object.live.release', menu: 'object', keywords: 'release live repeat blend 釋放 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.releaseLive(e)) },
   { id: 'object.compound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+8', keywords: 'compound path 複合路徑', enabled: nPaths(2), run: (e) => run(e, () => vec.makeCompound(e)) },

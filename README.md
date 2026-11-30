@@ -20,11 +20,12 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 | 匯出 PDF、匯入 PDF／AI（PDF 相容）、匯入 PSD | 部分支援（Beta），PDF 經 Poppler 對照；限制見 `docs/format-compatibility.md` |
 | Symbols（建立、置入、重新定義後所有實體更新、中斷連結；原生格式 v2） | 可用，端對端驗證（Beta） |
 | 即時 Repeat（格狀／放射）與即時 Blend：修改原始物件或參數，複本即時更新（原生格式 v3） | 可用，端對端驗證（Beta） |
-| ML 選取（選取主體、物件選取）、Live Paint | **未實作**（不假裝存在） |
+| Live Paint（封閉路徑交疊形成的區域以油漆桶上色，路徑移動後顏色跟著區域） | 可用，端對端驗證（Beta） |
+| ML 選取（選取主體、物件選取） | **未實作**（需要實際的模型；不假裝存在） |
 | 瀏覽器 | Chromium、Firefox、WebKit 的 E2E 皆在 CI 通過（少數項目依引擎跳過，見 release-test-matrix） |
 | GitHub Pages 正式部署 | **未完成**：部署只在 `main` 執行，需要儲存庫擁有者合併並啟用 Pages |
 
-完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（109 項；VERIFIED 69、TESTED 38、SPECIFIED 2、RELEASED 0）。
+完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（109 項；VERIFIED 70、TESTED 38、SPECIFIED 1、RELEASED 0）。
 
 ## 快速開始
 

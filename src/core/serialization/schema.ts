@@ -212,7 +212,7 @@ function adjustment(c: Checker, v: unknown, p: string) {
 /** Live Repeat / Blend parameters (format v3): bounded so a file cannot ask for millions of copies. */
 function live(c: Checker, v: unknown, p: string): void {
   if (!c.obj(v, p)) return;
-  if (!c.oneOf(v.kind, `${p}.kind`, ['repeatGrid', 'repeatRadial', 'blend'] as const)) return;
+  if (!c.oneOf(v.kind, `${p}.kind`, ['repeatGrid', 'repeatRadial', 'blend', 'livePaint'] as const)) return;
   if (v.kind === 'repeatGrid') {
     const okC = c.int(v.cols, `${p}.cols`, 1, 100);
     const okR = c.int(v.rows, `${p}.rows`, 1, 100);
@@ -223,6 +223,14 @@ function live(c: Checker, v: unknown, p: string): void {
     c.int(v.count, `${p}.count`, 2, 360);
     c.num(v.radius, `${p}.radius`, -1e5, 1e5);
     c.num(v.angle, `${p}.angle`, -360, 360);
+  } else if (v.kind === 'livePaint') {
+    if (c.arr(v.fills, `${p}.fills`, 10_000))
+      v.fills.forEach((f, i) => {
+        if (!c.obj(f, `${p}.fills[${i}]`)) return;
+        c.num(f.x, `${p}.fills[${i}].x`);
+        c.num(f.y, `${p}.fills[${i}].y`);
+        rgba(c, f.color, `${p}.fills[${i}].color`);
+      });
   } else c.int(v.steps, `${p}.steps`, 1, 200);
 }
 

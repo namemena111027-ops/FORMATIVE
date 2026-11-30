@@ -5,7 +5,7 @@ import { RenderResources } from '../../src/engine/render/resources';
 import { monoMeasurer } from '../../src/engine/text/layout';
 import { createDocument, createShape, createPath, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
 import { insertNode, updateNode, validateDocument } from '../../src/core/document/tree';
-import { makeLive, setLive, expandLive, releaseLive } from '../../src/app/ops/live';
+import { makeLive, setLive, expandLive, releaseLive, makeLivePaint, paintLiveRegion } from '../../src/app/ops/live';
 import { ungroupSelection } from '../../src/app/ops/layers';
 import { worldBounds, liveViewOf } from '../../src/engine/render/bounds';
 import { checkDocumentSchema, checkNodeSchema } from '../../src/core/serialization/schema';
@@ -14,6 +14,7 @@ import { migrate } from '../../src/core/serialization/migrations';
 import { exportSvg } from '../../src/engine/render/svgExport';
 import { hitTest } from '../../src/tools/common';
 import { parseSvgPathData } from '../../src/core/geometry/svgPath';
+import { pointInGeometry } from '../../src/core/geometry/path';
 import type { FormativeDocument, GroupNode, PathNode } from '../../src/core/document/types';
 
 const red = makeFill(solid(rgba(255, 0, 0)));
@@ -178,5 +179,91 @@ describe('live groups in the native format (v3)', () => {
     expect(v.generated).toBe(2499);
     expect(box(s.doc, g)).toEqual([0, 0, 50 * 4 + 49, 50 * 4 + 49]);
     expect(ms).toBeLessThan(500);
+  });
+});
+
+describe('Live Paint (VEC-25)', () => {
+  const sq = (x: number, y: number, c: [number, number, number]) => createShape({ kind: 'rect', x, y, width: 40, height: 40, radius: 0 }, { fills: [makeFill(solid(rgba(...c)))], strokes: [] });
+  const faces = (doc: FormativeDocument, g: string) => {
+    const v = liveViewOf(doc, doc.nodes[g] as GroupNode, monoMeasurer)!;
+    return v.group.children.filter((c) => c.includes('~')).map((id) => v.doc.nodes[id] as PathNode);
+  };
+  const colorAt = (doc: FormativeDocument, g: string, x: number, y: number) => {
+    const v = liveViewOf(doc, doc.nodes[g] as GroupNode, monoMeasurer)!;
+    const hit = faces(doc, g).filter((f) => worldBounds(v.doc, f.id, monoMeasurer, false) && pointIn(f, x, y));
+    return hit.length ? (hit[0].fills[0].paint as { color: unknown }).color : null;
+  };
+  const pointIn = (f: PathNode, x: number, y: number) => pointInGeometry(f.geometry, { x, y });
+
+  it('make: the regions keep the look (front-most colour wins in overlaps); the paths keep only outlines', () => {
+    const a = sq(0, 0, [255, 0, 0]);
+    const b = sq(20, 20, [0, 0, 255]);
+    const { e, s } = setup(a, b);
+    e.select([a.id, b.id]);
+    const g = makeLivePaint(e);
+    ok(s.doc);
+    expect(faces(s.doc, g)).toHaveLength(3);
+    expect(colorAt(s.doc, g, 10, 10)).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(colorAt(s.doc, g, 30, 30)).toEqual({ r: 0, g: 0, b: 255, a: 1 }); // overlap: B is in front
+    expect(colorAt(s.doc, g, 50, 50)).toEqual({ r: 0, g: 0, b: 255, a: 1 });
+    const v = liveViewOf(s.doc, s.doc.nodes[g] as GroupNode, monoMeasurer)!;
+    expect((v.doc.nodes[a.id] as PathNode).fills).toEqual([]); // drawn without fill …
+    expect((s.doc.nodes[a.id] as PathNode).fills).toHaveLength(1); // … but the stored path is unchanged
+    expect(box(s.doc, g)).toEqual([0, 0, 60, 60]);
+  });
+
+  it('bucket: paint a region, colours follow the region when a path moves, Alt removes, undo', () => {
+    const a = sq(0, 0, [255, 0, 0]);
+    const b = sq(20, 20, [0, 0, 255]);
+    const { e, s } = setup(a, b);
+    e.select([a.id, b.id]);
+    const g = makeLivePaint(e);
+    expect(paintLiveRegion(e, g, { x: 35, y: 35 }, rgba(0, 200, 0))).toBe(true);
+    expect(colorAt(s.doc, g, 30, 30)).toEqual({ r: 0, g: 200, b: 0, a: 1 });
+    expect(colorAt(s.doc, g, 10, 10)).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    // move B by +10: the overlap shrinks to 30..40 and stays green
+    s.execute('move', (d) => updateNode<PathNode>(d, b.id, { transform: [1, 0, 0, 1, 10, 10] }));
+    expect(colorAt(s.doc, g, 35, 35)).toEqual({ r: 0, g: 200, b: 0, a: 1 });
+    expect(colorAt(s.doc, g, 25, 25)).toEqual({ r: 255, g: 0, b: 0, a: 1 }); // now part of A's region
+    // Alt (no colour) removes the colour of that region only
+    expect(paintLiveRegion(e, g, { x: 35, y: 35 }, null)).toBe(true);
+    expect(colorAt(s.doc, g, 35, 35)).toBeNull();
+    expect(faces(s.doc, g)).toHaveLength(2);
+    s.undo();
+    expect(colorAt(s.doc, g, 35, 35)).toEqual({ r: 0, g: 200, b: 0, a: 1 });
+    // outside every region: nothing happens
+    expect(paintLiveRegion(e, g, { x: 300, y: 300 }, rgba(0, 0, 0))).toBe(false);
+  });
+
+  it('expand → ordinary filled regions and unfilled outlines; save/load; schema limits', async () => {
+    const a = sq(0, 0, [255, 0, 0]);
+    const b = sq(20, 20, [0, 0, 255]);
+    const { e, s } = setup(a, b);
+    e.select([a.id, b.id]);
+    const g = makeLivePaint(e);
+    const bytes = await writePackage({ doc: s.doc, rasters: () => undefined, assets: () => undefined, appVersion: 'test' });
+    expect((await readPackage(bytes)).doc).toEqual(s.doc);
+    const svg = (await exportSvg(s.doc, { measurer: monoMeasurer, rasters: s.res.rasters, assetBytes: () => undefined }, { region: { x: 0, y: 0, width: 600, height: 400 }, backgrounds: false, adjustments: 'omit' })).svg;
+    expect(svg).toContain('rgb(255,0,0)');
+    expect(svg).toContain('rgb(0,0,255)');
+    e.select([g]);
+    expandLive(e);
+    ok(s.doc);
+    const kids = (s.doc.nodes[g] as GroupNode).children.map((c) => s.doc.nodes[c] as PathNode);
+    expect(kids.filter((k) => k.fills.length)).toHaveLength(3);
+    expect((s.doc.nodes[a.id] as PathNode).fills).toEqual([]);
+    const grp = { ...(s.doc.nodes[g] as GroupNode) };
+    const fill = { x: 1, y: 1, color: { r: 0, g: 0, b: 0, a: 1 } };
+    expect(checkNodeSchema({ ...grp, live: { kind: 'livePaint', fills: Array(10_001).fill(fill) } }).length).toBeGreaterThan(0);
+    expect(checkNodeSchema({ ...grp, live: { kind: 'livePaint', fills: [{ ...fill, color: { r: 999, g: 0, b: 0, a: 1 } }] } }).length).toBeGreaterThan(0);
+    expect(checkNodeSchema({ ...grp, live: { kind: 'livePaint', fills: [fill] } })).toEqual([]);
+  });
+
+  it('only closed paths can form a Live Paint group', () => {
+    const a = sq(0, 0, [255, 0, 0]);
+    const line = createPath(parseSvgPathData('M0 0L50 50'), { fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 2)] });
+    const { e } = setup(a, line);
+    e.select([a.id, line.id]);
+    expect(() => makeLivePaint(e)).toThrow('error.livePaintNeedsPaths');
   });
 });

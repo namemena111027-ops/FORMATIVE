@@ -23,6 +23,7 @@ import { symbolUsage } from '../../core/document/symbols';
 import { localBounds } from '../../engine/render/bounds';
 import { setLive } from '../../app/ops/live';
 import { liveViewOf } from '../../engine/render/bounds';
+import { livePaintRegions, livePaintSources } from '../../core/document/live';
 
 // ── Properties & Transform ─────────────────────────────────────────────────
 
@@ -209,8 +210,14 @@ function LiveSection({ id, gen }: { id: ID; gen: LiveGenerator }) {
         </Row>
       )}
       {gen.kind === 'blend' && <NumberField label={t('blend.steps')} value={gen.steps} min={1} max={200} precision={0} onChange={(v) => set({ steps: Math.round(v) })} width={140} testId="live-steps" />}
+      {gen.kind === 'livePaint' && (
+        <>
+          <div className="muted" data-testid="live-paint-count">{t('livePaint.count', view?.generated ?? 0, g?.type === 'group' ? livePaintRegions(id, livePaintSources(s.doc, g))?.length ?? 0 : 0)}</div>
+          <button type="button" className="btn small" onClick={() => engine.setTool('livePaint')}>{t('tool.livePaint')}</button>
+        </>
+      )}
       {view && view.status !== 'ok' && <div className="warn" data-testid="live-status">{t(`live.status.${view.status}`)}</div>}
-      <div className="muted">{t('live.editHint')}</div>
+      <div className="muted">{t(gen.kind === 'livePaint' ? 'livePaint.hint' : 'live.editHint')}</div>
       <Row>
         <button type="button" className="btn small" data-testid="live-expand" onClick={() => runCommand(engine, 'object.live.expand')}>{t('cmd.object.live.expand')}</button>
         <button type="button" className="btn small" data-testid="live-release" onClick={() => runCommand(engine, 'object.live.release')}>{t('cmd.object.live.release')}</button>

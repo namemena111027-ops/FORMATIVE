@@ -50,7 +50,7 @@ ZIP（deflate），檔案順序與內容如下：
 - **LayerMask**：`{ rasterId, x, y, width, height, enabled, inverted, outside 0|255 }`，位於節點本地座標。
 - **VectorMask**：`{ geometry, enabled, inverted }`。
 - **Effect**：`{ id, enabled, type, …參數 }`，依序套用於節點的原始渲染結果（非破壞）。
-- **live**（v3 起，group 上）：`{ kind: "repeatGrid", cols 1..100, rows 1..100（cols×rows ≤ 2500）, gapX, gapY }`、`{ kind: "repeatRadial", count 2..360, radius, angle -360..360 }` 或 `{ kind: "blend", steps 1..200 }`。群組的 `children` 是**原始物件**（唯一保存的節點）；複本與中間步驟在繪製時依原始物件目前的幾何與參數計算，不寫入檔案。格狀間距以原始物件的幾何邊界（不含筆畫）為單位；放射的中心位於原始物件邊界中心下方 `radius`；Blend 需要剛好兩個子路徑數相同的路徑，否則只顯示原始物件。
+- **live**（v3 起，group 上）：`{ kind: "repeatGrid", cols 1..100, rows 1..100（cols×rows ≤ 2500）, gapX, gapY }`、`{ kind: "repeatRadial", count 2..360, radius, angle -360..360 }` 、`{ kind: "blend", steps 1..200 }` 或 `{ kind: "livePaint", fills: [{ x, y, color }]（≤ 10000） }`。群組的 `children` 是**原始物件**（唯一保存的節點）；複本與中間步驟在繪製時依原始物件目前的幾何與參數計算，不寫入檔案。格狀間距以原始物件的幾何邊界（不含筆畫）為單位；放射的中心位於原始物件邊界中心下方 `radius`；Blend 需要剛好兩個子路徑數相同的路徑，否則只顯示原始物件。Live Paint：群組內可見的封閉路徑形成平面區域；每個 `fills` 項目把包含點 `(x, y)`（群組本地座標）的區域塗成 `color`（後面的項目優先）；原始路徑在群組內只繪製筆畫。
 - **symbols**（v2 起）：`id → { id, name, rootId, nodes{} }`。`nodes` 是一個獨立的小場景（結構與頂層 `nodes` 相同），`rootId` 指向其中的 group；定義的本地原點為實體的原點。限制：定義內**不得**再含 `symbol` 節點（不巢狀，讀取時 schema 拒絕）；實體的 `symbolId` 必須存在（`validateDocument` 的 `missing-symbol`）。定義內的 raster／asset 與頂層共用 `rasters{}`／`assets{}`，保存時一併寫入。
 
 不屬於文件的編輯器狀態（工具、選取、縮放、面板）**不寫入**。

@@ -195,6 +195,53 @@ test.describe('Live Repeat and Blend (VEC-24)', () => {
   });
 });
 
+test.describe('Live Paint (VEC-25)', () => {
+  test('make a Live Paint group, paint regions with the bucket (K), Alt-click clears, the colour follows a moved path, reload', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 600, 400, 'Live paint');
+    await tool(page, 'rect');
+    await dragWorld(page, 40, 40, 160, 160);
+    await dragWorld(page, 100, 100, 220, 220);
+    const [a, b] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    const recolor = (id: string, c: [number, number, number]) => engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, fills: [{ ...n.fills[0], paint: { type: 'solid', color: { r: ${c[0]}, g: ${c[1]}, b: ${c[2]}, a: 1 } } }], strokes: [], rev: n.rev + 1 } } })); }`);
+    await recolor(a, [200, 0, 0]);
+    await recolor(b, [0, 0, 200]);
+    await engineEval(page, `(e) => e.select(['${a}', '${b}'])`);
+    await command(page, 'object.livePaint.make');
+    const g = nodesOfType(await doc(page), 'group').find((n) => n.name === 'Live Paint')!.id;
+    const rgb = async (x: number, y: number) => (await sample(page, x, y)).slice(0, 3);
+    expect(await rgb(70, 70)).toEqual([200, 0, 0]);
+    expect(await rgb(130, 130)).toEqual([0, 0, 200]); // overlap: front-most colour
+    // bucket: current fill green, click the overlap
+    await engineEval(page, `(e) => e.setColors({ fill: { r: 0, g: 160, b: 0, a: 1 } })`);
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('k');
+    expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('livePaint');
+    await clickWorld(page, 130, 130);
+    expect(await rgb(130, 130)).toEqual([0, 160, 0]);
+    expect(await rgb(70, 70)).toEqual([200, 0, 0]);
+    expect(await rgb(190, 190)).toEqual([0, 0, 200]);
+    // Alt-click clears A's own region (shows the artboard)
+    await clickWorld(page, 70, 70, { modifiers: ['Alt'] });
+    expect(await rgb(70, 70)).toEqual([255, 255, 255]);
+    // move B right by 20: the green follows the (smaller) overlap
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${b}']; s.execute('m', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, transform: [1, 0, 0, 1, 20, 0], rev: n.rev + 1 } } })); }`);
+    expect(await rgb(140, 130)).toEqual([0, 160, 0]);
+    // the panel reports painted regions
+    await engineEval(page, `(e) => e.select(['${g}'])`);
+    await expect(page.getByTestId('live-paint-count')).toContainText(/2/);
+    // save → reload → same colours, still live
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    expect(((await doc(page)).nodes[g] as unknown as { live: { kind: string } }).live.kind).toBe('livePaint');
+    expect(await rgb(140, 130)).toEqual([0, 160, 0]);
+    expect(await rgb(70, 70)).toEqual([255, 255, 255]);
+  });
+});
+
 test.describe('Raster and type', () => {
   test('rasterize turns a text object into a pixel layer that looks the same', async ({ page }) => {
     await freshApp(page);
