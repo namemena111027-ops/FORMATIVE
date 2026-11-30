@@ -87,6 +87,13 @@ export function perspectiveWarp(src: PixelBuffer, corners: Vec2[], outW: number,
 /**
  * Liquify displacement field: dx/dy per pixel (backward mapping: output(x,y) = src(x+dx, y+dy)).
  */
+export interface FieldRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export class DisplacementField {
   readonly dx: Float32Array;
   readonly dy: Float32Array;
@@ -95,7 +102,7 @@ export class DisplacementField {
     this.dy = new Float32Array(width * height);
   }
   /** Forward-warp "push" brush: moves content along (vx, vy) inside a soft circular brush. */
-  push(cx: number, cy: number, radius: number, vx: number, vy: number, pressure = 1): void {
+  push(cx: number, cy: number, radius: number, vx: number, vy: number, pressure = 1): FieldRect | null {
     const r2 = radius * radius;
     const x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(this.width - 1, Math.ceil(cx + radius));
     const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(this.height - 1, Math.ceil(cy + radius));
@@ -108,12 +115,15 @@ export class DisplacementField {
         this.dx[i] -= vx * f;
         this.dy[i] -= vy * f;
       }
+    return x0 <= x1 && y0 <= y1 ? { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } : null;
   }
   /** Reconstruct (restore) brush: decays displacement toward zero. */
-  restore(cx: number, cy: number, radius: number, amount = 0.5): void {
+  restore(cx: number, cy: number, radius: number, amount = 0.5): FieldRect | null {
     const r2 = radius * radius;
-    for (let y = Math.max(0, Math.floor(cy - radius)); y <= Math.min(this.height - 1, Math.ceil(cy + radius)); y++)
-      for (let x = Math.max(0, Math.floor(cx - radius)); x <= Math.min(this.width - 1, Math.ceil(cx + radius)); x++) {
+    const x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(this.width - 1, Math.ceil(cx + radius));
+    const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(this.height - 1, Math.ceil(cy + radius));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
         const d2 = (x - cx) ** 2 + (y - cy) ** 2;
         if (d2 >= r2) continue;
         const f = 1 - (1 - d2 / r2) * amount;
@@ -121,6 +131,24 @@ export class DisplacementField {
         this.dx[i] *= f;
         this.dy[i] *= f;
       }
+    return x0 <= x1 && y0 <= y1 ? { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } : null;
+  }
+  /**
+   * Resample only `r` (the region a brush dab changed). Output pixels outside
+   * it are unchanged because their displacement did not change, so a stroke
+   * costs O(brush area) per dab instead of O(layer area).
+   */
+  applyRect(src: PixelBuffer, r: FieldRect): Uint8ClampedArray {
+    const out = new Uint8ClampedArray(r.width * r.height * 4);
+    const px = [0, 0, 0, 0];
+    for (let y = 0; y < r.height; y++)
+      for (let x = 0; x < r.width; x++) {
+        const i = (y + r.y) * this.width + x + r.x;
+        bilinearRGBA(src, x + r.x + this.dx[i], y + r.y + this.dy[i], px);
+        const o = (y * r.width + x) * 4;
+        out[o] = px[0]; out[o + 1] = px[1]; out[o + 2] = px[2]; out[o + 3] = px[3];
+      }
+    return out;
   }
   apply(src: PixelBuffer): PixelBuffer {
     const out = new Uint8ClampedArray(src.data.length);

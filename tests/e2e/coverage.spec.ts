@@ -261,6 +261,66 @@ test.describe('Quick Selection (RAS-14, colour-based)', () => {
   });
 });
 
+test.describe('Panels (UI-04) and Liquify (RAS-07)', () => {
+  test('panels collapse and expand, the dock resizes, both survive a reload, and Reset Panels restores them', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Panels');
+    const dock = page.getByTestId('dock');
+    const panel = page.getByTestId('panel-effects');
+    const toggle = panel.locator('.panel-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // keyboard works too
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await toggle.click();
+    const w0 = (await dock.boundingBox())!.width;
+    const handle = page.locator('.dock-resize');
+    const hb = (await handle.boundingBox())!;
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + hb.width / 2 - 80, hb.y + hb.height / 2, { steps: 5 });
+    await page.mouse.up();
+    const w1 = (await dock.boundingBox())!.width;
+    expect(w1).toBeGreaterThan(w0 + 60);
+    await page.waitForTimeout(400); // preferences are written after a short debounce
+    await page.reload();
+    await page.getByTestId('home-new').click();
+    await page.getByTestId('create-document').click();
+    await expect(page.getByTestId('panel-effects').locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(Math.round((await page.getByTestId('dock').boundingBox())!.width)).toBe(Math.round(w1));
+    await command(page, 'window.resetPanels');
+    await expect(page.getByTestId('panel-effects').locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'true');
+    expect(Math.round((await page.getByTestId('dock').boundingBox())!.width)).toBe(300);
+  });
+
+  test('liquify pushes pixels along the stroke; the stroke is one undo step', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 300, 'Liquify');
+    await command(page, 'layer.newPixel');
+    await engineEval(page, `(e) => e.setTool('marqueeRect')`);
+    await dragWorld(page, 140, 0, 160, 300);
+    await page.evaluate(() => (window as unknown as { __formative: { engine: { setColors(c: unknown): void } } }).__formative.engine.setColors({ fill: { r: 0, g: 0, b: 0, a: 1 } }));
+    await command(page, 'edit.fillPixels');
+    await command(page, 'select.deselect');
+    await engineEval(page, `(e) => { e.setTool('liquify'); e.setOptions((o) => ({ liquify: { ...o.liquify, size: 80, pressure: 1, mode: 'push' } })); }`);
+    const past = await engineEval<number>(page, `(e) => e.active().history.entries().past.length`);
+    await dragWorld(page, 150, 150, 200, 150, 10);
+    expect(await engineEval<number>(page, `(e) => e.active().history.entries().past.length`)).toBe(past + 1);
+    // the bar was pushed right at the stroke, and is untouched far from it
+    // (measured: the bar now sits at about x 180–190 on the stroke's row)
+    expect((await sample(page, 184, 150)).slice(0, 3)).toEqual([0, 0, 0]);
+    expect((await sample(page, 150, 150)).slice(0, 3)).toEqual([255, 255, 255]);
+    expect((await sample(page, 150, 10)).slice(0, 3)).toEqual([0, 0, 0]);
+    expect((await sample(page, 175, 10)).slice(0, 3)).toEqual([255, 255, 255]);
+    await page.keyboard.press('Control+z');
+    expect((await sample(page, 184, 150)).slice(0, 3)).toEqual([255, 255, 255]);
+    expect((await sample(page, 150, 150)).slice(0, 3)).toEqual([0, 0, 0]);
+  });
+});
+
 test.describe('Storage and projects', () => {
   test('a full disk (QuotaExceededError) is reported, offers a download and keeps the previous version', async ({ page }) => {
     await page.addInitScript(() => {

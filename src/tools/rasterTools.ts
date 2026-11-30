@@ -170,12 +170,12 @@ export const dodgeTool = paintTool('dodge', 'dodge', 'O', 'tone');
 export const burnTool = paintTool('burn', 'burn', undefined, 'tone');
 export const spongeTool = paintTool('sponge', 'sponge', undefined, 'tone');
 
-// ── liquify (experimental) ─────────────────────────────────────────────────
+// ── liquify ────────────────────────────────────────────────────────────────
 
 let liq: { field: DisplacementField; src: ReturnType<ReturnType<typeof paintTarget>['surface']['toBuffer']>; target: ReturnType<typeof paintTarget>; last: Vec2; rec: TileRecorder } | null = null;
 
 export const liquifyTool: Tool = {
-  meta: { id: 'liquify', icon: 'liquify', workspaces: ['raster', 'photo', 'hybrid'], maturity: 'experimental', requires: 'pixels' },
+  meta: { id: 'liquify', icon: 'liquify', workspaces: ['raster', 'photo', 'hybrid'], maturity: 'beta', requires: 'pixels' },
   cursor: () => 'none',
   down(ctx, e) {
     const s = ctx.session;
@@ -197,11 +197,10 @@ export const liquifyTool: Tool = {
       const o = ctx.engine.state.options.liquify;
       const p = apply(liq.target.worldToSurface, e.world);
       const r = (o.size / 2) * meanScale(liq.target.worldToSurface);
-      if (o.mode === 'push') liq.field.push(p.x, p.y, r, p.x - liq.last.x, p.y - liq.last.y, o.pressure);
-      else liq.field.restore(p.x, p.y, r, o.pressure);
+      const rect = o.mode === 'push' ? liq.field.push(p.x, p.y, r, p.x - liq.last.x, p.y - liq.last.y, o.pressure) : liq.field.restore(p.x, p.y, r, o.pressure);
       liq.last = p;
-      const out = liq.field.apply(liq.src);
-      liq.target.surface.fromBuffer(out);
+      // only the brush rectangle changes: resample and write just that region
+      if (rect) liq.target.surface.writeRect(rect.x, rect.y, rect.width, rect.height, liq.field.applyRect(liq.src, rect));
     }
     ctx.engine.ui.requestRender();
   },

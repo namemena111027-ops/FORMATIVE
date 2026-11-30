@@ -194,3 +194,43 @@ describe('resampling & warps', () => {
     expect(f.apply(src).data).toEqual(src.data);
   });
 });
+
+import { DisplacementField as DF } from '../../src/engine/raster/warp';
+import { Surface as Surf } from '../../src/engine/raster/surface';
+
+describe('liquify: incremental updates (RAS-07)', () => {
+  it('updating only the dabbed rectangles gives exactly the full recomputation', () => {
+    const w = 300, h = 200;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([x % 256, y % 256, (x * y) % 256, 255], (y * w + x) * 4);
+    const src = { width: w, height: h, channels: 4 as const, data };
+    const field = new DF(w, h);
+    const surf = new Surf(w, h);
+    surf.fromBuffer(src);
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let last = { x: 150, y: 100 };
+    for (let k = 0; k < 60; k++) {
+      const p = { x: last.x + (rnd() - 0.5) * 30, y: last.y + (rnd() - 0.5) * 30 };
+      const r = k % 7 === 6 ? field.restore(p.x, p.y, 25, 0.5) : field.push(p.x, p.y, 30, p.x - last.x, p.y - last.y, 0.8);
+      if (r) surf.writeRect(r.x, r.y, r.width, r.height, field.applyRect(src, r));
+      last = p;
+    }
+    expect(Array.from(surf.toBuffer().data)).toEqual(Array.from(field.apply(src).data));
+  });
+
+  it('a dab on a 4096² layer costs a small fraction of a full recomputation', () => {
+    const w = 4096, h = 4096;
+    const src = { width: w, height: h, channels: 4 as const, data: new Uint8ClampedArray(w * h * 4) };
+    const field = new DF(w, h);
+    const r = field.push(2000, 2000, 60, 5, 0, 1)!;
+    let t = performance.now();
+    field.applyRect(src, r);
+    const dab = performance.now() - t;
+    t = performance.now();
+    field.apply(src);
+    const full = performance.now() - t;
+    console.log(`liquify 4096²: dab ${dab.toFixed(2)} ms vs full ${full.toFixed(0)} ms`);
+    expect(dab * 50).toBeLessThan(full);
+  });
+});
