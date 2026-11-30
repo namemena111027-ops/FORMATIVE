@@ -80,7 +80,7 @@
 | RAS-12 | 選取運算：增加／減去／交集／反轉／羽化／擴張／縮減（精確 EDT）／變形／取消 | PS | selectionMask | ✓ | – | – | u:selection, e2e:verification（反轉、擴張 10 px、羽化 8 px 的遮罩值） | – | VERIFIED |
 | RAS-13 | 選取範圍以 marching ants 顯示 | PS | selectionMask.contours | – | – | – | u:selection | – | TESTED |
 | RAS-14 | 快速選取（筆刷依顏色延伸選取） | PS | engine/raster/select, tools/quickSelectTool | ✓ | – | – | u:selection, e2e:coverage | **依顏色判斷，非 AI** | VERIFIED (Beta) |
-| RAS-20 | 物件選取（機器學習）：點按物件，由 MediaPipe MagicTouch 模型（Google，Apache-2.0）在瀏覽器中以 WebAssembly／CPU 執行並選取；Shift 加入、Alt 減去；可取樣所有圖層 | PS | features/mlSelect, tools/objectSelectTool | ✓ | ✓ | ✓ | u:mlSelect（模型 SHA-256 檢查、遮罩重取樣）, e2e:ml（正式建置＋CSP：合成照片 IoU 0.99、Alt 減去、Undo、所有請求都在本網站、首次使用後已快取可離線） | 第一次使用需下載約 21 MB（只來自本網站）；模型輸入 512×512，大圖先縮小（長邊 1024）再放大遮罩，邊緣不是像素精確；可能把相鄰物件合併、漏掉細部（模型卡所列）；只在 Chromium 本機驗證，Firefox／WebKit 依 CI 結果 | VERIFIED (Beta) |
+| RAS-20 | 物件選取（機器學習）：點按物件，由 MediaPipe MagicTouch 模型（Google，Apache-2.0）在瀏覽器中以 WebAssembly／CPU 執行並選取；Shift 加入、Alt 減去；可取樣所有圖層 | PS | features/mlSelect, tools/objectSelectTool | ✓ | ✓ | ✓ | u:mlSelect（模型 SHA-256 檢查、遮罩重取樣）, e2e:ml（正式建置＋CSP：合成照片 IoU 0.99、Alt 減去、Undo、所有請求都在本網站、首次使用後已快取可離線） | 第一次使用需下載約 21 MB（只來自本網站）；模型輸入 512×512，大圖先縮小（長邊 1024）再放大遮罩，邊緣不是像素精確；可能把相鄰物件合併、漏掉細部（模型卡所列）；CI：Chromium、WebKit 通過；**Firefox 失敗**（模型已載入，但選取為空；CI #28，原因調查中） | VERIFIED (Beta) |
 | RAS-21 | 選取主體（不需點按，自動找出主體） | PS | – | – | – | – | – | 未整合：找不到授權已確認的主體分割模型（DeepLab-v3 模型卡無法取得），不以啟發式方法假裝 | SPECIFIED |
 | RAS-15 | 裁切（比例、非破壞／刪除像素） | PS | ops/document, tools/crop | ✓ | ✓ | ✓ | e2e:70.2 | 不支援旋轉裁切 | VERIFIED |
 | RAS-16 | 影像尺寸（最接近、雙線性、Bicubic、Lanczos-3）、版面尺寸（9 錨點） | PS | engine/raster/resample | ✓ | ✓ | ✓ | u:raster.filters, e2e:features | – | VERIFIED |
@@ -96,7 +96,7 @@
 | MSK-02 | 遮色片保留原始內容（停用即恢復） | PS | renderer | ✓ | ✓ | – | e2e:B | – | VERIFIED |
 | MSK-03 | 向量遮色片 | PS/AI | renderer | ✓ | ✓ | ✓ | u:svg, i:fixtures | – | TESTED |
 | MSK-04 | 剪裁遮色片（上層依下層 Alpha 顯示，含混合模式） | PS | renderer.renderClipGroup | ✓ | ✓ | ✓（SVG alpha mask） | e2e:F, u:svg | – | VERIFIED |
-| MSK-05 | 調整圖層：亮度/對比、曝光度、色階、曲線、色相/飽和度、自然飽和度、色彩平衡、黑白、負片、臨界值、色調分離 | PS | filters/adjustments | ✓ | ✓ | PNG ✓／SVG 省略並報告 | u:raster.filters, i:fixtures | 影響同群組內下方內容；不支援混合模式下的 pass-through 群組 | TESTED |
+| MSK-05 | 調整圖層：亮度/對比、曝光度、色階、曲線、色相/飽和度、自然飽和度、色彩平衡、黑白、負片、臨界值、色調分離 | PS | filters/adjustments | ✓ | ✓ | PNG ✓／SVG 省略並報告 | u:raster.filters, i:fixtures, e2e:verification（11 種調整圖層經屬性面板／曲線編輯器設定後改變下方像素，刪除後還原） | 影響同群組內下方內容；不支援混合模式下的 pass-through 群組 | VERIFIED |
 | MSK-06 | 非破壞性效果鏈（投影、外光暈、高斯／動態模糊、雜訊、銳利化、色彩調整）＋快取失效 | PS/AI | render/effects | ✓ | ✓ | PNG ✓／SVG 部分 | e2e:70.2, i:fixtures | 效果在主執行緒計算（有快取） | VERIFIED |
 | MSK-07 | 嵌入影像（類 Smart Object：原始位元組保留、可再點陣化） | PS | ImageNode | ✓ | ✓ | ✓ | e2e:B, 70.2, i:fixtures | 不提供內容替換／Smart Filter 堆疊 | VERIFIED |
 | MSK-08 | 混合模式 16 種（含非分離式 Hue/Saturation/Color/Luminosity） | PS | Canvas + compositing/blend | ✓ | ✓ | ✓ | u:raster.blend, r:16 模式對照 W3C 公式 | – | VERIFIED |
@@ -106,9 +106,9 @@
 | ID | 功能 | 測試 | 限制 | 狀態 |
 |---|---|---|---|---|
 | FLT-01 | 高斯模糊（σ≤8 直接卷積；更大用 Young–van Vliet 遞迴近似）、預覽／取消／套用 | u:raster.filters, e2e:filter | 2048² 約 1 秒（在 Worker 中執行） | VERIFIED |
-| FLT-02 | 方框、動態、放射狀（旋轉／縮放）模糊 | u:raster.filters | – | TESTED |
-| FLT-03 | 銳利化、遮色片銳利化、顏色快調（High Pass） | u:raster.filters | – | TESTED |
-| FLT-04 | 增加雜訊（可重現種子）、中間值、基本降噪（雙邊濾波） | u:raster.filters | – | TESTED |
+| FLT-02 | 方框、動態、放射狀（旋轉／縮放）模糊 | u:raster.filters, e2e:verification（方框、動態、放射狀、高斯模糊改變邊緣，Undo 完全還原） | – | VERIFIED |
+| FLT-03 | 銳利化、遮色片銳利化、顏色快調（High Pass） | u:raster.filters, e2e:verification（銳利化、遮色片銳利化改變邊緣；顏色快調使平坦區變中灰） | – | VERIFIED |
+| FLT-04 | 增加雜訊（可重現種子）、中間值、基本降噪（雙邊濾波） | u:raster.filters, e2e:verification（雜訊使平坦區不再平坦、中間值去除大部分雜訊、降噪保持平坦） | – | VERIFIED |
 | FLT-05 | Alpha 預乘卷積（無黑邊） | u:raster.filters, r:edges | – | VERIFIED |
 | FLT-06 | Warp 網格變形 | u:distort（網格不動＝像素不變、分段仿射對應、遮色片）, e2e:coverage | 分段線性（三角形）而非 Bézier 曲面；只作用於像素圖層 | VERIFIED (Beta) |
 
@@ -166,14 +166,14 @@
 | UI-12 | e2e:a11y（axe-core WCAG 2.1 AA，深／淺色主題，所有主要畫面與對話框） | – | VERIFIED（自動檢查；未做螢幕閱讀器實測） |
 | UI-13 | e2e:PWA（離線啟動、所有已載入資源皆在快取；修正 Vary: Origin 造成快取失誤） | e2e:PWA | VERIFIED |
 | UI-14 | e2e:features（每個範本保存→重開內容相同）, e2e:external | e2e:F（hybrid） | VERIFIED |
-| UI-15 | 版本資訊（版本、Commit、建置日期、格式版本） | smoke | TESTED |
+| UI-15 | 版本資訊（版本、Commit、建置日期、格式版本） | smoke, e2e:verification（關於對話框：版本、Commit、格式版本 3） | VERIFIED |
 
 ## 統計
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 82 |
-| TESTED | 27 |
+| VERIFIED | 87 |
+| TESTED | 22 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |

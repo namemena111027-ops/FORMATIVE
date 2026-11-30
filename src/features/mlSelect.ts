@@ -137,5 +137,7 @@ export async function segmentObject(buf: PixelBuffer, x: number, y: number): Pro
     out = resampleMask(m.getAsFloat32Array(), m.width, m.height, buf.width, buf.height);
   });
   if (!out) throw new Error('error.objectSelectFailed');
+  // an empty mask is reported instead of silently clearing the selection
+  if (!(out as Uint8Array).some((v) => v)) throw new Error('error.objectSelectNothing');
   return out;
 }

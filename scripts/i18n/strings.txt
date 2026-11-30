@@ -997,3 +997,4 @@ error.objectSelectOutside|點按的位置不在影像範圍內。|The click is o
 error.objectSelectFailed|模型沒有傳回選取結果。|The model returned no result.
 history.objectSelect|物件選取|Object Selection
 error.mlModelIntegrity|模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。|The model file does not match the reviewed version (SHA-256 differs) and was refused.
+error.objectSelectNothing|模型在這個位置沒有找到物件。|The model found no object at this point.

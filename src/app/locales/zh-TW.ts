@@ -998,5 +998,6 @@ export const zhTW: Record<string, string> = {
  "error.objectSelectOutside": "點按的位置不在影像範圍內。",
  "error.objectSelectFailed": "模型沒有傳回選取結果。",
  "history.objectSelect": "物件選取",
- "error.mlModelIntegrity": "模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。"
+ "error.mlModelIntegrity": "模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。",
+ "error.objectSelectNothing": "模型在這個位置沒有找到物件。"
 };

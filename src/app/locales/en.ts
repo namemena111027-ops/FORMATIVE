@@ -998,5 +998,6 @@ export const en: Record<string, string> = {
  "error.objectSelectOutside": "The click is outside the image.",
  "error.objectSelectFailed": "The model returned no result.",
  "history.objectSelect": "Object Selection",
- "error.mlModelIntegrity": "The model file does not match the reviewed version (SHA-256 differs) and was refused."
+ "error.mlModelIntegrity": "The model file does not match the reviewed version (SHA-256 differs) and was refused.",
+ "error.objectSelectNothing": "The model found no object at this point."
 };

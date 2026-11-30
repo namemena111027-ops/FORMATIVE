@@ -249,3 +249,111 @@ test.describe('Files and preferences (IO-02, UI-09)', () => {
     await expect(home).toHaveText(label1!);
   });
 });
+
+test.describe('Filters and adjustment layers (FLT-02, FLT-03, FLT-04, MSK-05)', () => {
+  /** An opaque pixel layer: white, with a hard-edged orange bar (y 60..100). */
+  async function bar(page: Page) {
+    await freshApp(page);
+    await newDocument(page, 400, 200, 'Filters');
+    await command(page, 'layer.newPixel');
+    await tool(page, 'brush');
+    await engineEval(page, `(e) => { e.setColors({ fill: { r: 255, g: 255, b: 255, a: 1 } }); e.setOptions({ brush: { ...e.state.options.brush, size: 260, hardness: 1 } }); }`);
+    await dragWorld(page, 4, 100, 396, 100, 24); // stays on the canvas; the 260 px brush covers the whole layer
+    await engineEval(page, `(e) => { e.setColors({ fill: { r: 200, g: 100, b: 40, a: 1 } }); e.setOptions({ brush: { ...e.state.options.brush, size: 40, hardness: 1 } }); }`);
+    await dragWorld(page, 20, 80, 380, 80, 20);
+  }
+  const line = async (page: Page, xs: number[], y: number) => Promise.all(xs.map((x) => rgb(page, x, y)));
+  const diff = (a: number[][], b: number[][]) => a.reduce((s, c, i) => s + Math.abs(c[0] - b[i][0]) + Math.abs(c[1] - b[i][1]) + Math.abs(c[2] - b[i][2]), 0);
+  async function applyFilter(page: Page, id: string) {
+    await command(page, `filter.${id}`);
+    await expect(page.getByTestId('dialog-pixel-op')).toBeVisible();
+    await page.getByTestId('apply-pixel-op').click();
+    await expect(page.getByTestId('dialog-pixel-op')).toBeHidden();
+  }
+
+  test('every filter changes the pixels it should, as one undo step', async ({ page }) => {
+    test.setTimeout(120_000);
+    await bar(page);
+    // probes across the bar's edges in several directions and places (top/bottom edges at
+    // x = 60, 200, 340; the rounded ends), read in one call
+    const pts: Array<[number, number]> = [];
+    for (const x of [60, 200, 340]) for (const y of [56, 60, 64, 96, 100, 104]) pts.push([x, y]);
+    for (const x of [0, 4, 8, 12, 388, 392, 396, 400]) pts.push([x, 80]);
+    const probe = () => page.evaluate((ps) => ps.map(([x, y]) => (window as unknown as { __formative: { sample(x: number, y: number): number[] } }).__formative.sample(x, y).slice(0, 3)), pts);
+    const flat = () => line(page, [150, 160, 170, 180, 190, 200, 210, 220], 80);
+    const before = await probe();
+    const flat0 = await flat();
+    for (const id of ['boxBlur', 'motionBlur', 'radialBlur', 'gaussianBlur', 'sharpen', 'unsharpMask', 'highPass', 'addNoise', 'median', 'denoise']) {
+      await applyFilter(page, id);
+      const after = await probe();
+      const flatA = await flat();
+      if (id === 'addNoise') expect(diff(flatA, flat0), id).toBeGreaterThan(20); // a flat area is no longer flat
+      else if (id === 'highPass') expect(Math.abs(flatA[3][0] - 128), id).toBeLessThan(30); // flat → mid grey
+      else if (id === 'median' || id === 'denoise') expect(diff(flatA, flat0), id).toBeLessThan(10); // smoothing keeps a flat area flat
+      else expect(diff(after, before), id).toBeGreaterThan(30); // blurs and sharpening change the edges
+      if (id !== 'addNoise' && id !== 'highPass') test.info().annotations.push({ type: id, description: `edge change ${diff(after, before)}` });
+      await page.keyboard.press('Control+z');
+      expect(diff(await probe(), before), `${id} undo`).toBe(0);
+    }
+    // noise then median: the median removes most of the noise again
+    await applyFilter(page, 'addNoise');
+    const noisy = diff(await flat(), flat0);
+    await applyFilter(page, 'median');
+    expect(diff(await flat(), flat0)).toBeLessThan(noisy / 2);
+  });
+
+  test('each of the 11 adjustment layers changes the pixels below it; deleting it restores them', async ({ page }) => {
+    test.setTimeout(120_000);
+    await bar(page);
+    const base = await rgb(page, 200, 80);
+    const sat = (c: number[]) => Math.max(...c) - Math.min(...c);
+    const sum = (c: number[]) => c[0] + c[1] + c[2];
+    const cases: Array<[string, () => Promise<void>, (c: number[]) => boolean]> = [
+      ['brightnessContrast', () => setField(page, 'adj-brightness', '60'), (c) => sum(c) > sum(base) + 30],
+      ['levels', () => setField(page, 'adj-inBlack', '80'), (c) => sum(c) < sum(base) - 30],
+      ['curves', () => dragCurve(page), (c) => sum(c) > sum(base) + 30],
+      ['exposure', () => setField(page, 'adj-exposure', '1'), (c) => sum(c) > sum(base) + 30],
+      ['hueSaturation', () => setField(page, 'adj-saturation', '-100'), (c) => sat(c) < 6],
+      ['vibrance', () => setField(page, 'adj-saturation', '-100'), (c) => sat(c) < sat(base) - 40],
+      ['colorBalance', () => page.locator('.sub-group').nth(1).locator('input[type=range]').first().fill('100'), (c) => c[0] > base[0] + 10 || c[1] < base[1] - 10],
+      ['blackWhite', async () => {}, (c) => sat(c) < 3],
+      ['invert', async () => {}, (c) => Math.abs(c[0] - (255 - base[0])) <= 2 && Math.abs(c[2] - (255 - base[2])) <= 2],
+      ['threshold', async () => {}, (c) => c.every((v) => v === 0 || v === 255)],
+      ['posterize', async () => {}, (c) => c.every((v) => v % 85 <= 1 || v % 85 >= 84)],
+    ];
+    for (const [kind, set, ok] of cases) {
+      await command(page, `layer.adjustment.${kind}`);
+      await set();
+      await expect.poll(async () => ok(await rgb(page, 200, 80)), { message: kind }).toBe(true);
+      const adj = nodesOfType(await doc(page), 'adjustment')[0].id;
+      await select(page, [adj]);
+      await command(page, 'layer.delete');
+      expect(nodesOfType(await doc(page), 'adjustment'), kind).toHaveLength(0);
+      expect(await rgb(page, 200, 80), kind).toEqual(base);
+    }
+  });
+
+  async function setField(page: Page, testId: string, v: string) {
+    const f = page.getByTestId(testId);
+    await f.fill(v);
+    await f.press('Enter');
+  }
+  async function dragCurve(page: Page) {
+    const box = (await page.locator('svg.curve-editor').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.2, { steps: 6 });
+    await page.mouse.up();
+  }
+});
+
+test.describe('About (UI-15)', () => {
+  test('Help › About shows version, commit, build date and native format version 3', async ({ page }) => {
+    await freshApp(page);
+    await command(page, 'help.about');
+    await expect(page.getByTestId('dialog-about')).toBeVisible();
+    await expect(page.getByTestId('about-version')).toContainText('0.1.0');
+    await expect(page.getByTestId('about-format')).toContainText('3');
+    await expect(page.getByTestId('about-commit')).toHaveText(/[0-9a-f]{7,40}|unknown/);
+  });
+});

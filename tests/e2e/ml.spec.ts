@@ -59,6 +59,10 @@ test('Object Selection: the local model selects the clicked object; Alt subtract
   test.setTimeout(150_000);
   const origins = new Set<string>();
   page.on('request', (r) => origins.add(new URL(r.url()).origin));
+  // diagnostics, printed if the model gives no selection (e.g. a browser-specific failure)
+  const logs: string[] = [];
+  page.on('console', (m) => logs.push(`${m.type()}: ${m.text().slice(0, 400)}`));
+  page.on('pageerror', (e) => logs.push(`pageerror: ${e.message.slice(0, 400)}`));
   await freshApp(page);
   // let the service worker take control, so first-use downloads are cached
   await page.evaluate(async () => {
@@ -75,7 +79,12 @@ test('Object Selection: the local model selects the clicked object; Alt subtract
   await expect(page.getByTestId('ml-status')).toHaveAttribute('data-state', 'idle'); // nothing is preloaded
   await clickWorld(page, 300, 200);
   await expect(page.getByTestId('ml-status')).toHaveAttribute('data-state', 'ready', { timeout: 90_000 });
-  await expect.poll(() => ballIoU(page), { timeout: 30_000 }).toBeGreaterThan(0.9);
+  try {
+    await expect.poll(() => ballIoU(page), { timeout: 30_000 }).toBeGreaterThan(0.9);
+  } catch (err) {
+    console.log(`object selection failed; toasts: ${await page.locator('.toasts').innerText().catch(() => '')}\n${logs.join('\n')}`);
+    throw err;
+  }
   const iou = await ballIoU(page);
   test.info().annotations.push({ type: 'IoU', description: iou.toFixed(3) });
   console.log(`object selection IoU ${iou.toFixed(3)}`);
