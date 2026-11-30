@@ -63,6 +63,21 @@ describe('variable-width stroke (VEC-13)', () => {
     expect(b.x).toBeLessThanOrEqual(0.5);
     expect(b.x + b.width).toBeGreaterThanOrEqual(199.5);
   });
+
+  it('honours a non-linear profile on a straight segment (the peak between the two anchors is drawn)', () => {
+    // a two-anchor line flattens to its endpoints only; a taper (thin–thick–thin) must still swell in the middle
+    const line: PathGeometry = { fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(0, 0), corner(200, 0)] }] };
+    const taper = (t: number) => 30 * (t < 0.5 ? 0.05 + 1.9 * t : 0.05 + 1.9 * (1 - t));
+    const out = variableWidthOutline(line, taper);
+    const halfWidthAt = (x: number) => {
+      let hi = 0;
+      for (let y = 0; y <= 30; y += 0.25) if (pointInGeometry(out, { x, y })) hi = y;
+      return hi;
+    };
+    expect(halfWidthAt(100)).toBeCloseTo(taper(0.5) / 2, 0);
+    expect(halfWidthAt(50)).toBeCloseTo(taper(0.25) / 2, 0);
+    expect(halfWidthAt(195)).toBeLessThan(2.5);
+  });
 });
 
 describe('path operations (VEC-16, VEC-17)', () => {

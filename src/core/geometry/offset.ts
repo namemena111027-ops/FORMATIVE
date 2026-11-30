@@ -139,15 +139,27 @@ export function variableWidthOutline(g: PathGeometry, profile: (t: number) => nu
     const lens = [0];
     for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
     const total = lens[lens.length - 1] || 1;
+    // The profile is sampled along the length, not only at the polyline's
+    // vertices: a straight segment flattens to its two endpoints, and a
+    // taper or bulge peaks between them. Long segments are split so that no
+    // piece is longer than 1/128 of the path (and never shorter than 0.5).
+    const maxStep = Math.max(total / 128, 0.5);
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
       const dx = b.x - a.x, dy = b.y - a.y;
       const l = Math.hypot(dx, dy);
       if (l < 1e-12) continue;
-      const ha = profile(lens[i] / total) / 2;
-      const hb = profile(lens[i + 1] / total) / 2;
       const nx = -dy / l, ny = dx / l;
-      pieces.push([[[a.x + nx * ha, a.y + ny * ha], [b.x + nx * hb, b.y + ny * hb], [b.x - nx * hb, b.y - ny * hb], [a.x - nx * ha, a.y - ny * ha]]]);
+      const steps = Math.max(1, Math.ceil(l / maxStep));
+      for (let k = 0; k < steps; k++) {
+        const u0 = k / steps, u1 = (k + 1) / steps;
+        const p0 = { x: a.x + dx * u0, y: a.y + dy * u0 }, p1 = { x: a.x + dx * u1, y: a.y + dy * u1 };
+        const h0 = profile((lens[i] + l * u0) / total) / 2;
+        const h1 = profile((lens[i] + l * u1) / total) / 2;
+        pieces.push([[[p0.x + nx * h0, p0.y + ny * h0], [p1.x + nx * h1, p1.y + ny * h1], [p1.x - nx * h1, p1.y - ny * h1], [p0.x - nx * h0, p0.y - ny * h0]]]);
+      }
+      // round joins only where the direction can change (the polyline's own vertices)
+      const ha = profile(lens[i] / total) / 2;
       if (ha > 0.01) pieces.push([circlePoly(a, ha, 0.1)]);
     }
     const last = pts[pts.length - 1];

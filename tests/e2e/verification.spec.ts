@@ -820,3 +820,75 @@ test.describe('Document units, strokes, boolean curves, snapping, vector masks (
     expect(await rgb(page, 150, 150)).toEqual([40, 120, 220]);
   });
 });
+
+test.describe('Variable-width strokes and paragraphs (VEC-13, TXT-05)', () => {
+  test('width profiles taper or bulge a stroke along its length', async ({ page }) => {
+    test.setTimeout(180_000);
+    await freshApp(page);
+    await newDocument(page, 400, 200, 'Profiles');
+    await tool(page, 'pen');
+    await clickWorld(page, 50, 100);
+    await clickWorld(page, 350, 100);
+    await page.keyboard.press('Escape');
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('k', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, fills: [], strokes: n.strokes.map((st) => ({ ...st, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } } })), rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    await page.getByTestId('stroke-width-0').fill('30');
+    await page.getByTestId('stroke-width-0').press('Enter');
+    await page.locator('.swatch-btn.stroke').first().click();
+    const profile = page.locator('.stroke-editor').getByLabel(/寬度描述檔|Width profile/);
+    const thickness = (x: number) => inkBox(page, x, 40, x, 160, 1).then((b) => (b.ink ? b.h + 1 : 0));
+    const uniform = [await thickness(70), await thickness(200), await thickness(330)];
+    expect(Math.max(...uniform) - Math.min(...uniform)).toBeLessThanOrEqual(2);
+    await profile.selectOption('taper');
+    const taper = [await thickness(70), await thickness(200), await thickness(330)];
+    expect(taper[1]).toBeGreaterThan(25);
+    expect(taper[0]).toBeLessThan(taper[1] * 0.5);
+    expect(taper[2]).toBeLessThan(taper[1] * 0.5);
+    await profile.selectOption('end');
+    const end = [await thickness(70), await thickness(330)];
+    expect(end[0]).toBeGreaterThan(end[1] * 2);
+    await profile.selectOption('bulge');
+    expect(await thickness(200)).toBeGreaterThan(uniform[1] * 1.3);
+  });
+
+  test('paragraph alignment, left indent, space before and leading move the lines of an area text', async ({ page }) => {
+    test.setTimeout(180_000);
+    await freshApp(page);
+    await newDocument(page, 500, 400, 'Paragraph');
+    await tool(page, 'type');
+    await clickWorld(page, 50, 50);
+    await page.keyboard.type('One');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Two');
+    await page.keyboard.press('Escape');
+    const id = nodesOfType(await doc(page), 'text')[0].id;
+    // an area text 400 wide so alignment has room to act
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, mode: 'area', boxWidth: 400, boxHeight: 300, runs: n.runs.map((r) => ({ ...r, style: { ...r.style, fontSize: 32, color: { r: 0, g: 0, b: 0, a: 1 } } })), rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, typography: { collapsed: false, visible: true } } }))`);
+    const panel = page.getByTestId('typography-panel');
+    const box = () => inkBox(page, 4, 4, 496, 396, 4); // coarse scan: WebKit is slow
+    const left = await box();
+    await panel.getByTitle(/^(靠右|Align right)$/).click();
+    const right = await box();
+    expect(right.minX).toBeGreaterThan(left.minX + 250);
+    expect(right.maxX).toBeGreaterThan(440);
+    await panel.getByTitle(/^(置中|Center)$/).click();
+    const centre = await box();
+    expect(Math.abs((centre.minX + centre.maxX) / 2 - 250)).toBeLessThan(12);
+    await panel.getByTitle(/^(靠左|Align left)$/).click();
+    await panel.getByLabel(/左側縮排|Left indent/).fill('60');
+    await panel.getByLabel(/左側縮排|Left indent/).press('Enter');
+    expect((await box()).minX).toBeGreaterThan(left.minX + 55);
+    await panel.getByLabel(/段前間距|Space before/).fill('40');
+    await panel.getByLabel(/段前間距|Space before/).press('Enter');
+    const spaced = await box();
+    // space before separates the paragraphs (it is not added above the first line of the frame)
+    expect(spaced.maxY).toBeGreaterThan(left.maxY + 35);
+    expect(spaced.minY).toBe(left.minY);
+    await panel.getByLabel(/^(行距|Leading)/).fill('90');
+    await panel.getByLabel(/^(行距|Leading)/).press('Enter');
+    const led = await box();
+    expect(led.h).toBeGreaterThan(spaced.h + 30);
+    expect(((await doc(page)).nodes[id] as unknown as { paragraph: Record<string, unknown> }).paragraph).toMatchObject({ align: 'left', indentLeft: 60, spaceBefore: 40, leading: 90 });
+  });
+});

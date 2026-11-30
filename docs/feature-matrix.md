@@ -48,7 +48,7 @@
 | VEC-10 | 形狀建立程式（拖曳合併、Alt 刪除） | AI | tools/miscTools | ✓ | ✓ | – | u:（divide）, e2e:coverage（拖曳合併、Alt 刪除） | – | VERIFIED (Beta) |
 | VEC-11 | 填色：純色、線性、放射、多色標、Alpha、多重填色 | AI | renderer, PaintEditor | ✓ | ✓ | ✓ | r:gradient, e2e:70.1 | 圖樣填色只能由程式／匯入產生 | VERIFIED |
 | VEC-12 | 筆畫：寬度、端點、轉角、尖角限度、虛線、位移、對齊（內／中／外）、多重筆畫 | AI | renderer | ✓ | ✓ | ✓ | u:svg, u:formats(PDF dash), e2e:verification（外觀面板：寬度、端點、轉角、虛線、內／中／外對齊、第二筆畫的實際渲染；尖角限度與虛線位移只有單元測試） | – | VERIFIED |
-| VEC-13 | 可變寬度筆畫（寬度描述檔） | AI | geometry/offset | ✓ | ✓ | ✓（外框化） | u:vector-ops（寬度依描述檔） | 5 種預設描述檔，無手動寬度點；測試找到並修正曲線擬合在長直邊外凸的錯誤 | TESTED (Beta) |
+| VEC-13 | 可變寬度筆畫（寬度描述檔） | AI | geometry/offset | ✓ | ✓ | ✓（外框化） | u:vector-ops（寬度依描述檔）, e2e:verification（外觀面板選擇兩端漸細／終點漸細／中段加粗，沿線量測實際粗細）；u:vector-ops 新增非線性描述檔測試 | 5 種預設描述檔，無手動寬度點；測試找到並修正曲線擬合在長直邊外凸的錯誤 | VERIFIED (Beta) |
 | VEC-14 | 漸層工具（向量物件上拖曳設定方向） | AI | tools/rasterTools | ✓ | ✓ | ✓ | e2e:70.1 | – | VERIFIED |
 | VEC-15 | 位移路徑、外框筆畫 | AI | geometry/offset | ✓ | ✓ | ✓ | u:geometry.boolean（offset/outline）, e2e:verification（位移 +10 px 的實際邊界；外框筆畫後像素不變且為填色） | 結果為曲線擬合 | VERIFIED |
 | VEC-16 | 簡化（Schneider 擬合）、反轉方向、連接、套用變形 | AI | geometry/fit, ops/vector | ✓ | ✓ | ✓ | u:vector-ops（簡化容差、反轉、連接、套用變形）, e2e:verification（簡化減少錨點而線不動、反轉、連接、套用 90° 旋轉後像素不變） | – | VERIFIED |
@@ -120,7 +120,7 @@
 | TXT-02 | 就地編輯：游標、選取、方向鍵（上下鍵依實際排版）、Home/End、刪除、複製貼上、Undo | e2e:C, IME | – | VERIFIED |
 | TXT-03 | 中文輸入法（compositionstart/update/end；組字時快捷鍵不觸發） | e2e:IME | 以合成事件模擬；未在真實 IME 硬體驗證 | VERIFIED |
 | TXT-04 | 字元樣式（字型、字重、字級、顏色、字元間距、字距微調、基線位移、水平／垂直縮放、斜體、底線、刪除線）、混合樣式 runs | u:text, e2e:verification（字體排版面板：字級、字元間距、字重改變實際渲染） | – | VERIFIED |
-| TXT-05 | 段落（對齊含左右對齊、縮排、段前後、行距） | u:text | 段落樣式以物件為單位 | TESTED |
+| TXT-05 | 段落（對齊含左右對齊、縮排、段前後、行距） | u:text, e2e:verification（區域文字：靠右／置中／靠左、左側縮排、段前間距、行距的實際位置） | 段落樣式以物件為單位 | VERIFIED |
 | TXT-06 | 繁中排版：Grapheme Cluster、中英混排、禁則（行首／行尾）、全半形轉換 | u:text | 未做標點擠壓 | TESTED |
 | TXT-07 | 直排文字 | u:text, e2e:verification（文字›直排後墨跡由橫向變縱向） | CJK 直立、拉丁旋轉；無標點直排字形替換 | VERIFIED (Beta) |
 | TXT-08 | 路徑文字（路徑修改後重排） | u:text, e2e:verification（路徑文字工具建立、以直接選取修改路徑後重新排列） | – | VERIFIED (Beta) |
@@ -172,14 +172,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 103 |
-| TESTED | 6 |
+| VERIFIED | 105 |
+| TESTED | 4 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
 | **合計** | **110** |
 
-完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 103／110 ≈ 94%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 105／110 ≈ 95%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。
