@@ -1,4 +1,5 @@
 import { blendPaths, repeatGrid, repeatRadial } from '../../app/ops/generate';
+import { makeLive } from '../../app/ops/live';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useEditor, useEngine, useSession, useTr } from '../context';
 import { Check, NumberField, Row, Select, Slider } from '../ui/controls';
@@ -197,10 +198,16 @@ function BlendDialog({ close }: { close: () => void }) {
   const engine = useEngine();
   const t = useTr();
   const [steps, setSteps] = useState(5);
+  const [isLive, setLive] = useState(true);
+  const apply = () => {
+    engine.guard(() => (isLive ? makeLive(engine, { kind: 'blend', steps: Math.round(steps) }) : blendPaths(engine, Math.round(steps))));
+    close();
+  };
   return (
-    <Modal title={t('cmd.object.blend')} onClose={close} testId="dialog-blend" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-blend" onClick={() => { engine.guard(() => blendPaths(engine, Math.round(steps))); close(); }}>{t('action.apply')}</button></>}>
+    <Modal title={t('cmd.object.blend')} onClose={close} testId="dialog-blend" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-blend" onClick={apply}>{t('action.apply')}</button></>}>
       <NumberField label={t('blend.steps')} value={steps} min={1} max={200} precision={0} onChange={setSteps} width={150} testId="blend-steps" />
-      <div className="muted">{t('generate.expandedNote')}</div>
+      <Check label={t('generate.live')} checked={isLive} onChange={setLive} testId="blend-live" />
+      <div className="muted">{t(isLive ? 'generate.liveNote' : 'generate.expandedNote')}</div>
     </Modal>
   );
 }
@@ -216,8 +223,13 @@ function RepeatDialog({ close }: { close: () => void }) {
   const [count, setCount] = useState(8);
   const [radius, setRadius] = useState(100);
   const [angle, setAngle] = useState(360);
+  const [isLive, setLive] = useState(true);
   const apply = () => {
-    engine.guard(() => (mode === 'grid' ? repeatGrid(engine, Math.round(cols), Math.round(rows), gapX, gapY) : repeatRadial(engine, Math.round(count), radius, angle)));
+    engine.guard(() => {
+      if (isLive) makeLive(engine, mode === 'grid' ? { kind: 'repeatGrid', cols: Math.round(cols), rows: Math.round(rows), gapX, gapY } : { kind: 'repeatRadial', count: Math.round(count), radius, angle });
+      else if (mode === 'grid') repeatGrid(engine, Math.round(cols), Math.round(rows), gapX, gapY);
+      else repeatRadial(engine, Math.round(count), radius, angle);
+    });
     close();
   };
   return (
@@ -241,7 +253,8 @@ function RepeatDialog({ close }: { close: () => void }) {
           <NumberField label={t('repeat.angle')} value={angle} min={1} max={360} unit="°" onChange={setAngle} width={110} testId="repeat-angle" />
         </Row>
       )}
-      <div className="muted">{t('generate.expandedNote')}</div>
+      <Check label={t('generate.live')} checked={isLive} onChange={setLive} testId="repeat-live" />
+      <div className="muted">{t(isLive ? 'generate.liveNote' : 'generate.expandedNote')}</div>
     </Modal>
   );
 }

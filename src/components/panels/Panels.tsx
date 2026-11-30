@@ -5,7 +5,7 @@ import { Icon } from '../ui/Icon';
 import { PaintEditor } from './PaintEditor';
 import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
-import type { AdjustmentNode, Effect, ImageNode, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
+import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
 import { selectionBounds } from '../../tools/common';
 import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, dividePathsOp, rotateBy } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
@@ -21,6 +21,8 @@ import { newId } from '../../core/document/ids';
 import { placeSymbol, redefineSymbol, deleteSymbol, renameSymbol } from '../../app/ops/symbols';
 import { symbolUsage } from '../../core/document/symbols';
 import { localBounds } from '../../engine/render/bounds';
+import { setLive } from '../../app/ops/live';
+import { liveViewOf } from '../../engine/render/bounds';
 
 // ── Properties & Transform ─────────────────────────────────────────────────
 
@@ -123,6 +125,7 @@ function NodeSpecific() {
       </>
     );
   }
+  if (n.type === 'group' && n.live) return <LiveSection id={n.id} gen={n.live} />;
   if (n.type === 'image') {
     const im = n as ImageNode;
     const meta = s.doc.assets[im.assetId];
@@ -173,6 +176,47 @@ function NodeSpecific() {
     );
   }
   return null;
+}
+
+/** Parameters of a live Repeat / Blend group (VEC-24); every change updates the copies at once. */
+function LiveSection({ id, gen }: { id: ID; gen: LiveGenerator }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const set = (patch: Partial<LiveGenerator>) => engine.guard(() => setLive(engine, id, { ...gen, ...patch } as LiveGenerator));
+  const g = s.doc.nodes[id];
+  const view = g?.type === 'group' ? liveViewOf(s.doc, g, s.res.measurer) : null;
+  return (
+    <div data-testid="live-props">
+      <div className="sub-title">{t(`live.${gen.kind}`)}</div>
+      {gen.kind === 'repeatGrid' && (
+        <>
+          <Row>
+            <NumberField label={t('repeat.columns')} value={gen.cols} min={1} max={100} precision={0} onChange={(v) => set({ cols: Math.round(v) })} width={110} testId="live-cols" />
+            <NumberField label={t('repeat.rows')} value={gen.rows} min={1} max={100} precision={0} onChange={(v) => set({ rows: Math.round(v) })} width={110} testId="live-rows" />
+          </Row>
+          <Row>
+            <NumberField label={t('repeat.gapX')} value={gen.gapX} unit="px" onChange={(v) => set({ gapX: v })} width={110} testId="live-gapx" />
+            <NumberField label={t('repeat.gapY')} value={gen.gapY} unit="px" onChange={(v) => set({ gapY: v })} width={110} testId="live-gapy" />
+          </Row>
+        </>
+      )}
+      {gen.kind === 'repeatRadial' && (
+        <Row>
+          <NumberField label={t('repeat.count')} value={gen.count} min={2} max={360} precision={0} onChange={(v) => set({ count: Math.round(v) })} width={90} testId="live-count" />
+          <NumberField label={t('repeat.radius')} value={gen.radius} unit="px" onChange={(v) => set({ radius: v })} width={100} testId="live-radius" />
+          <NumberField label={t('repeat.angle')} value={gen.angle} min={-360} max={360} unit="°" onChange={(v) => set({ angle: v })} width={90} testId="live-angle" />
+        </Row>
+      )}
+      {gen.kind === 'blend' && <NumberField label={t('blend.steps')} value={gen.steps} min={1} max={200} precision={0} onChange={(v) => set({ steps: Math.round(v) })} width={140} testId="live-steps" />}
+      {view && view.status !== 'ok' && <div className="warn" data-testid="live-status">{t(`live.status.${view.status}`)}</div>}
+      <div className="muted">{t('live.editHint')}</div>
+      <Row>
+        <button type="button" className="btn small" data-testid="live-expand" onClick={() => runCommand(engine, 'object.live.expand')}>{t('cmd.object.live.expand')}</button>
+        <button type="button" className="btn small" data-testid="live-release" onClick={() => runCommand(engine, 'object.live.release')}>{t('cmd.object.live.release')}</button>
+      </Row>
+    </div>
+  );
 }
 
 function MaskSection() {

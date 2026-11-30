@@ -11,6 +11,7 @@ import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
 import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
 import * as sym from './ops/symbols';
+import * as live from './ops/live';
 import { endTextEdit } from './ops/text';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
@@ -52,6 +53,11 @@ const writable = (e: EditorEngine) => {
   const s = e.active();
   if (!s) return 'reason.noDocument';
   return s.readOnly ? 'reason.readOnly' : true;
+};
+const hasLive = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  return e.editableSelection().some((id) => { const n = e.active()?.doc.nodes[id]; return n?.type === 'group' && !!n.live; }) ? true : 'reason.needLive';
 };
 const hasSel = (e: EditorEngine) => {
   const w = writable(e);
@@ -193,6 +199,8 @@ export const COMMANDS: Command[] = [
   { id: 'object.symbol.break', menu: 'object', sub: 'menu.symbols', keywords: 'symbol break link expand 符號 解除連結', enabled: (e) => { const w = writable(e); if (w !== true) return w; return e.editableSelection().some((id) => e.active()?.doc.nodes[id]?.type === 'symbol') ? true : 'reason.needSymbol'; }, run: (e) => run(e, () => sym.breakSymbolLink(e)) },
   { id: 'object.blend', menu: 'object', keywords: 'blend interpolate steps morph 漸變 混合 補間', enabled: nPaths(2), run: (e) => dialog(e, { kind: 'blend' }) },
   { id: 'object.repeat', menu: 'object', keywords: 'repeat grid radial array copies 重複 陣列 放射', enabled: hasSel, run: (e) => dialog(e, { kind: 'repeat' }) },
+  { id: 'object.live.expand', menu: 'object', keywords: 'expand live repeat blend 展開 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.expandLive(e)) },
+  { id: 'object.live.release', menu: 'object', keywords: 'release live repeat blend 釋放 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.releaseLive(e)) },
   { id: 'object.compound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+8', keywords: 'compound path 複合路徑', enabled: nPaths(2), run: (e) => run(e, () => vec.makeCompound(e)) },
   { id: 'object.releaseCompound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+Alt+Shift+8', keywords: 'release compound 釋放複合路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.releaseCompound(e)) },
   { id: 'object.clipPath', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+7', keywords: 'clipping path mask 剪裁路徑 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => vec.makeClippingPath(e)) },

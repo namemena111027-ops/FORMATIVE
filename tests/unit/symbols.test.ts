@@ -112,12 +112,12 @@ describe('symbols (VEC-23)', () => {
     expect(pkg.rasters.get('rx')!.getPixel(3, 3)).toEqual([200, 200, 200, 200]);
   });
 
-  it('format v1 documents migrate to v2 with no symbols', () => {
+  it('format v1 documents migrate (v1 → v2 → current) with no symbols', () => {
     const v1 = { ...createDocument({ width: 10, height: 10 }), formatVersion: 1 } as Record<string, unknown>;
     delete v1.symbols;
     const m = migrate(v1, 1);
-    expect(m.applied).toEqual([1]);
-    expect(m.doc.formatVersion).toBe(2);
+    expect(m.applied).toEqual([1, 2]);
+    expect(m.doc.formatVersion).toBe(3);
     expect(m.doc.symbols).toEqual({});
     expect(checkDocumentSchema(m.doc)).toEqual([]);
   });

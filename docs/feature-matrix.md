@@ -57,9 +57,10 @@
 | VEC-19 | 對齊（6 向）、均分（中心／等距）、對齊畫板 | AI | ops/vector | ✓ | ✓ | – | u:vector-ops（選取範圍／畫板、中心／間距） | – | TESTED |
 | VEC-20 | 翻轉、旋轉 90°、數值變形（X/Y/W/H/角度、鎖定比例） | AI | ops/vector | ✓ | ✓ | – | e2e:C（旋轉） | – | VERIFIED |
 | VEC-21 | 智慧參考線吸附（畫板、物件、參考線、格線、錨點） | AI | tools/snap | – | – | – | u:vector-ops（參考線、物件邊、畫板中心） | – | TESTED |
-| VEC-22 | Blend（兩路徑補間）、Repeat（格狀／放射） | AI | ops/generate | ✓ | ✓ | ✓ | u:generate, e2e:coverage | **展開式**：產生一般物件，修改原物件不會自動更新（非即時連動） | VERIFIED (Beta) |
+| VEC-22 | Blend（兩路徑補間）、Repeat（格狀／放射）— 展開式 | AI | ops/generate | ✓ | ✓ | ✓ | u:generate, e2e:coverage | 產生一般物件，修改原物件不會自動更新（即時版本見 VEC-24） | VERIFIED (Beta) |
 | VEC-23 | Symbols（符號：建立 F8、置入實體、重新定義後所有實體更新、中斷連結、刪除時實體轉為群組、重新命名；可含像素） | AI | core/document/symbols, ops/symbols | ✓ | ✓ | ✓ | u:symbols, e2e:coverage（F8→置入→重新定義兩實體皆變色→中斷連結→保存→重開） | 定義不可巢狀（建立時內含的實體先展開）；實體無法覆寫定義內個別物件的屬性；無 9-slice；匯出 SVG／PDF 時展開成一般物件 | VERIFIED (Beta) |
-| VEC-24 | Live Paint、即時（Live）Blend／Repeat | AI | – | – | – | – | – | 未實作（Blend／Repeat 目前為展開式，見 VEC-22） | SPECIFIED |
+| VEC-24 | 即時（Live）Repeat（格狀／放射）與即時 Blend：原始物件留在群組內可編輯，複本／中間步驟隨原始物件與參數即時更新；屬性面板調整參數；展開、釋放；解散群組時先展開 | AI | core/document/live, ops/live | ✓ | ✓ | ✓ | u:live（含 2500 個複本、格式 v3、schema 範圍）, e2e:coverage（改原始物件與參數後逐像素確認、保存→重開、展開；Blend 改色與移動） | 複本不能單獨選取或覆寫屬性；無「鏡像」Repeat；Blend 只支援兩個路徑、無沿路徑（spine）分佈；匯出 SVG／PDF 時展開為一般物件 | VERIFIED (Beta) |
+| VEC-25 | Live Paint（即時上色：以路徑交疊形成的區域上色） | AI | – | – | – | – | – | 未實作 | SPECIFIED |
 
 ## 3. 點陣引擎
 
@@ -170,14 +171,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 68 |
+| VERIFIED | 69 |
 | TESTED | 38 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
-| SPECIFIED | 2（VEC-24 Live Paint／即時 Blend／Repeat、RAS-20 ML 選取） |
+| SPECIFIED | 2（VEC-25 Live Paint、RAS-20 ML 選取） |
 | RELEASED | 0 |
-| **合計** | **108** |
+| **合計** | **109** |
 
-完成率解讀：「VERIFIED + TESTED」= 106／108 ≈ 98%（以本矩陣列出的 108 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 107／109 ≈ 98%（以本矩陣列出的 109 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。

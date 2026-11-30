@@ -6,7 +6,7 @@ import { variableWidthOutline } from '../../core/geometry/offset';
 import { layoutText, type Measurer } from '../text/layout';
 import type { RasterStore } from '../raster/surface';
 import { dataUrl, encodePng } from '../raster/png';
-import { expandSymbols } from '../../core/document/symbols';
+import { expandForExport } from './expand';
 import { cssFamily } from './resources';
 
 export interface SvgExportOptions {
@@ -42,8 +42,8 @@ const rgb = (c: RGBA) => `rgb(${Math.round(c.r)},${Math.round(c.g)},${Math.round
 const matAttr = (m: Mat) => (isIdentity(m) ? '' : ` transform="matrix(${m.map((v) => num(v, 6)).join(' ')})"`);
 
 export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts: SvgExportOptions): Promise<SvgExportResult> {
-  // symbol instances are written as ordinary groups (a copy of the definition each)
-  const doc = expandSymbols(docIn);
+  // symbol instances and live Repeat / Blend groups are written as ordinary objects
+  const doc = expandForExport(docIn, src.measurer);
   const p = opts.precision ?? 3;
   const defs: string[] = [];
   const report = new Set<string>();

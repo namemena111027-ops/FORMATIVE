@@ -209,6 +209,23 @@ function adjustment(c: Checker, v: unknown, p: string) {
   }
 }
 
+/** Live Repeat / Blend parameters (format v3): bounded so a file cannot ask for millions of copies. */
+function live(c: Checker, v: unknown, p: string): void {
+  if (!c.obj(v, p)) return;
+  if (!c.oneOf(v.kind, `${p}.kind`, ['repeatGrid', 'repeatRadial', 'blend'] as const)) return;
+  if (v.kind === 'repeatGrid') {
+    const okC = c.int(v.cols, `${p}.cols`, 1, 100);
+    const okR = c.int(v.rows, `${p}.rows`, 1, 100);
+    if (okC && okR && (v.cols as number) * (v.rows as number) > 2500) c.fail(p, 'too many copies');
+    c.num(v.gapX, `${p}.gapX`, -1e5, 1e5);
+    c.num(v.gapY, `${p}.gapY`, -1e5, 1e5);
+  } else if (v.kind === 'repeatRadial') {
+    c.int(v.count, `${p}.count`, 2, 360);
+    c.num(v.radius, `${p}.radius`, -1e5, 1e5);
+    c.num(v.angle, `${p}.angle`, -360, 360);
+  } else c.int(v.steps, `${p}.steps`, 1, 200);
+}
+
 function effect(c: Checker, v: unknown, p: string) {
   if (!c.obj(v, p)) return;
   c.str(v.id, `${p}.id`, 200);
@@ -338,6 +355,7 @@ function node(c: Checker, v: unknown, p: string) {
   switch (v.type) {
     case 'group':
       if (c.arr(v.children, `${p}.children`)) v.children.forEach((id, i) => c.str(id, `${p}.children[${i}]`, 200));
+      if (v.live !== undefined && v.live !== null) live(c, v.live, `${p}.live`);
       return;
     case 'path':
       geometry(c, v.geometry, `${p}.geometry`);

@@ -7,7 +7,7 @@ import { type Rect, BoundsBuilder, rectContainsPoint, rectsIntersect, rectContai
 import type { Vec2 } from '../core/geometry/vec';
 import { TOL } from '../core/geometry/tolerance';
 import { symbolView } from '../core/document/symbols';
-import { localBounds, worldBounds } from '../engine/render/bounds';
+import { liveViewOf, localBounds, worldBounds } from '../engine/render/bounds';
 
 /** Hit test a single (leaf) node at a world point. tol is in world units. */
 export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat, doc = s.doc): boolean {
@@ -37,11 +37,15 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((surf.getPixel(Math.floor(lp.x) + dx, Math.floor(lp.y) + dy)[3] ?? 0) > 8) return true;
       return false;
     }
-    case 'group':
+    case 'group': {
+      // a live Repeat / Blend is hit on its generated copies too
+      const lv = liveViewOf(doc, n, s.res.measurer);
+      if (lv) return hitNode(s, lv.group, wp, tol, m, lv.doc);
       return n.children.some((c) => {
         const cn = doc.nodes[c];
         return cn && cn.visible && hitNode(s, cn, wp, tol, multiply(m, cn.transform), doc);
       });
+    }
     case 'symbol': {
       // an instance is hit where its definition's content is hit
       const v = symbolView(doc, n);

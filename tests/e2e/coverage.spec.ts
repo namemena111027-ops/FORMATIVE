@@ -89,6 +89,7 @@ test.describe('Blend and Repeat (VEC-22, expanded)', () => {
     await expect(page.getByTestId('dialog-blend')).toBeVisible();
     await page.getByTestId('blend-steps').fill('4');
     await page.getByTestId('blend-steps').press('Tab');
+    await page.getByTestId('blend-live').uncheck();
     await page.getByTestId('apply-blend').click();
     let d = await doc(page);
     expect(nodesOfType(d, 'path')).toHaveLength(6);
@@ -103,10 +104,94 @@ test.describe('Blend and Repeat (VEC-22, expanded)', () => {
     await page.getByTestId('repeat-mode').selectOption('radial');
     await page.getByTestId('repeat-count').fill('6');
     await page.getByTestId('repeat-count').press('Tab');
+    await page.getByTestId('repeat-live').uncheck();
     await page.getByTestId('apply-repeat').click();
     d = await doc(page);
     expect(nodesOfType(d, 'path')).toHaveLength(7); // the big square + 6 in the ring
     expect(nodesOfType(d, 'group').find((g) => g.name === 'Radial Repeat')!.children).toHaveLength(6);
+  });
+});
+
+test.describe('Live Repeat and Blend (VEC-24)', () => {
+  const recolor = (id: string, rgb: [number, number, number]) =>
+    `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('c', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, fills: [{ ...n.fills[0], paint: { type: 'solid', color: { r: ${rgb[0]}, g: ${rgb[1]}, b: ${rgb[2]}, a: 1 } } }], strokes: [], rev: n.rev + 1 } } })); }`;
+  const rgb = async (page: Parameters<typeof sample>[0], x: number, y: number) => (await sample(page, x, y)).slice(0, 3);
+
+  test('live grid repeat follows edits of the source and of its parameters, survives reload, then expands', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 600, 400, 'Live repeat');
+    await tool(page, 'rect');
+    await dragWorld(page, 20, 20, 60, 60);
+    const src = nodesOfType(await doc(page), 'path')[0].id;
+    await engineEval(page, recolor(src, [220, 30, 30]));
+    await engineEval(page, `(e) => e.select(['${src}'])`);
+    await command(page, 'object.repeat');
+    await page.getByTestId('repeat-cols').fill('4');
+    await page.getByTestId('repeat-rows').fill('1');
+    await page.getByTestId('repeat-gapx').fill('20');
+    await page.getByTestId('repeat-gapx').press('Tab');
+    await expect(page.getByTestId('repeat-live')).toBeChecked();
+    await page.getByTestId('apply-repeat').click();
+    let d = await doc(page);
+    expect(nodesOfType(d, 'path')).toHaveLength(1); // only the source is stored
+    const g = nodesOfType(d, 'group').find((n) => n.name === 'Repeat')!;
+    for (const x of [40, 100, 160, 220]) expect(await rgb(page, x, 40)).toEqual([220, 30, 30]);
+    // edit the source: every copy follows
+    await engineEval(page, recolor(src, [30, 30, 220]));
+    for (const x of [40, 100, 160, 220]) expect(await rgb(page, x, 40)).toEqual([30, 30, 220]);
+    // edit the parameters in the Properties panel
+    await engineEval(page, `(e) => e.select(['${g.id}'])`);
+    await expect(page.getByTestId('live-props')).toBeVisible();
+    // double-clicking the original enters the group and selects it
+    await tool(page, 'select');
+    const o = await toScreen(page, 40, 40);
+    await page.mouse.dblclick(o.x, o.y);
+    expect(await engineEval<string[]>(page, `(e) => e.active().selection`)).toEqual([src]);
+    await engineEval(page, `(e) => e.select(['${g.id}'])`);
+    await page.getByTestId('live-cols').fill('2');
+    await page.getByTestId('live-cols').press('Enter');
+    expect(await rgb(page, 100, 40)).toEqual([30, 30, 220]);
+    expect(await rgb(page, 160, 40)).toEqual([255, 255, 255]);
+    // save → reload → reopen: still live
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    d = await doc(page);
+    expect((d.nodes[g.id] as unknown as { live: unknown }).live).toEqual({ kind: 'repeatGrid', cols: 2, rows: 1, gapX: 20, gapY: 10 });
+    expect(await rgb(page, 100, 40)).toEqual([30, 30, 220]);
+    // expand: ordinary objects, same pixels
+    await engineEval(page, `(e) => e.select(['${g.id}'])`);
+    await page.getByTestId('live-expand').click();
+    d = await doc(page);
+    expect(nodesOfType(d, 'path')).toHaveLength(2);
+    expect((d.nodes[g.id] as unknown as { live: unknown }).live).toBeNull();
+    expect(await rgb(page, 100, 40)).toEqual([30, 30, 220]);
+  });
+
+  test('live blend: moving and recolouring an end path updates the steps', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 600, 400, 'Live blend');
+    await tool(page, 'rect');
+    await dragWorld(page, 20, 20, 60, 60);
+    await dragWorld(page, 220, 20, 260, 60);
+    const [a, b] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await engineEval(page, recolor(a, [200, 0, 0]));
+    await engineEval(page, recolor(b, [0, 0, 200]));
+    await engineEval(page, `(e) => e.select(['${a}', '${b}'])`);
+    await command(page, 'object.blend');
+    await page.getByTestId('blend-steps').fill('1');
+    await page.getByTestId('blend-steps').press('Tab');
+    await page.getByTestId('apply-blend').click();
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
+    expect(await rgb(page, 140, 40)).toEqual([100, 0, 100]); // the single step, halfway in place and colour
+    await engineEval(page, recolor(b, [0, 200, 0]));
+    expect(await rgb(page, 140, 40)).toEqual([100, 100, 0]);
+    // move the end square down 100: the step moves halfway
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${b}']; s.execute('m', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, transform: [1, 0, 0, 1, 0, 100], rev: n.rev + 1 } } })); }`);
+    expect(await rgb(page, 140, 40)).toEqual([255, 255, 255]);
+    expect(await rgb(page, 140, 90)).toEqual([100, 100, 0]);
   });
 });
 

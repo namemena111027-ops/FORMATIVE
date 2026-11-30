@@ -955,5 +955,22 @@ export const zhTW: Record<string, string> = {
  "history.symbolBreak": "解除符號連結",
  "history.symbolRedefine": "重新定義符號",
  "history.symbolDelete": "刪除符號",
- "history.symbolRename": "重新命名符號"
+ "history.symbolRename": "重新命名符號",
+ "generate.live": "即時（之後修改原始物件會自動更新）",
+ "generate.liveNote": "原始物件保留在群組內可直接編輯，複本／中間步驟會跟著更新。之後可用「展開」轉為一般物件。",
+ "cmd.object.live.expand": "展開即時重複／漸變",
+ "cmd.object.live.release": "釋放即時重複／漸變（只保留原始物件）",
+ "reason.needLive": "請選取即時重複或即時漸變群組",
+ "error.notLive": "選取的不是即時重複／漸變群組。",
+ "live.repeatGrid": "即時重複：格狀",
+ "live.repeatRadial": "即時重複：放射",
+ "live.blend": "即時漸變",
+ "live.editHint": "在原始物件上雙擊即可進入群組編輯它；複本／中間步驟會立即更新（複本本身不能單獨選取）。",
+ "live.status.blendNeedsTwoPaths": "即時漸變需要群組內剛好兩個路徑；目前只顯示原始物件。",
+ "live.status.blendSubpaths": "兩個路徑的子路徑數量或開閉狀態不同；目前只顯示原始物件。",
+ "live.status.truncated": "複本太多，超過上限的部分未繪製。",
+ "live.status.empty": "群組內沒有可重複的可見物件。",
+ "history.liveParams": "變更即時重複／漸變設定",
+ "history.liveExpand": "展開即時重複／漸變",
+ "history.liveRelease": "釋放即時重複／漸變"
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createDocument, createPath, createShape, createText, createRaster, createGroup, createAdjustmentLayer, createImage, createSymbolInstance, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
-import { insertNode, updateNode, validateDocument } from '../../src/core/document/tree';
+import { insertNode, updateNode, groupNodes, validateDocument } from '../../src/core/document/tree';
 import { parseSvgPathData } from '../../src/core/geometry/svgPath';
 import { readPackage, writePackage, PackageError } from '../../src/core/serialization/format';
 import { FORMAT_VERSION } from '../../src/core/document/types';
@@ -17,7 +17,8 @@ import { monoMeasurer } from '../../src/engine/text/layout';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by format v2); every future build must keep reading them.
+ * `symbols-v2` by v2, `live-v3` by v3); every future build must keep
+ * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
  * version are never overwritten, because they are the backward-compatibility
@@ -89,6 +90,23 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createText('Hybrid 混合', { transform: [1, 0, 0, 1, 520, 40] }));
       break;
     }
+    case 'live-v3': {
+      // live Repeat (grid and radial) and a live Blend, each holding its editable sources
+      const a = createShape({ kind: 'rect', x: 10, y: 10, width: 30, height: 20, radius: 4 }, { fills: [makeFill(solid(rgba(47, 140, 255)))], strokes: [] });
+      doc = insertNode(doc, a);
+      const g1 = groupNodes(doc, [a.id], 'Repeat');
+      doc = updateNode(g1.doc, g1.groupId, { live: { kind: 'repeatGrid', cols: 4, rows: 3, gapX: 8, gapY: 6 } });
+      const star = createShape({ kind: 'star', cx: 300, cy: 40, outer: 14, inner: 6, points: 5, rotation: 0 }, { fills: [makeFill(solid(rgba(255, 209, 102)))], strokes: [] });
+      doc = insertNode(doc, star);
+      const g2 = groupNodes(doc, [star.id], 'Radial Repeat');
+      doc = updateNode(g2.doc, g2.groupId, { live: { kind: 'repeatRadial', count: 10, radius: 70, angle: 360 } });
+      const p = createShape({ kind: 'rect', x: 20, y: 220, width: 40, height: 40, radius: 0 }, { fills: [makeFill(solid(rgba(255, 79, 154)))], strokes: [] });
+      const q = createShape({ kind: 'ellipse', cx: 340, cy: 240, rx: 25, ry: 25 }, { fills: [makeFill(solid(rgba(58, 12, 163)))], strokes: [] });
+      doc = insertNode(insertNode(doc, p), q);
+      const g3 = groupNodes(doc, [p.id, q.id], 'Blend');
+      doc = updateNode(g3.doc, g3.groupId, { live: { kind: 'blend', steps: 6 } });
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -110,7 +128,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -125,8 +143,9 @@ function summary(doc: FormativeDocument) {
     masks: Object.values(doc.nodes).filter((n) => n.mask || n.vectorMask).length,
     effects: Object.values(doc.nodes).reduce((s, n) => s + n.effects.length, 0),
     blend: Object.values(doc.nodes).map((n) => n.blendMode).filter((b) => b !== 'normal').sort(),
-    // only present when the document has symbols (keeps the v1 golden files unchanged)
+    // only present when the document has them (keeps older golden files unchanged)
     ...(Object.keys(doc.symbols ?? {}).length ? { symbols: Object.values(doc.symbols).map((d) => [d.name, Object.keys(d.nodes).length]) } : {}),
+    ...(Object.values(doc.nodes).some((n) => n.type === 'group' && n.live) ? { live: Object.values(doc.nodes).flatMap((n) => (n.type === 'group' && n.live ? [n.live] : [])) } : {}),
   };
 }
 
@@ -151,8 +170,8 @@ describe('fixtures & golden files (§68, §82.3)', () => {
       if (golden.formatVersion < FORMAT_VERSION) {
         expect(pkg.migratedFrom).toBe(golden.formatVersion);
         expect(pkg.doc.formatVersion).toBe(FORMAT_VERSION);
-        expect(pkg.doc.symbols).toEqual({});
-      }
+        if (golden.formatVersion === 1) expect(pkg.doc.symbols).toEqual({});
+      } else expect(pkg.migratedFrom).toBeNull();
       // … and their content is unchanged
       expect({ ...summary(pkg.doc), formatVersion: golden.formatVersion }).toEqual(golden);
       // save → load → save is stable (§69.3)
@@ -165,7 +184,7 @@ describe('fixtures & golden files (§68, §82.3)', () => {
 
   it('symbols-v2: definition pixels and every instance placement survive loading the committed file', async () => {
     const pkg = await readPackage(new Uint8Array(readFileSync(`${DIR}/symbols-v2.formative`)));
-    expect(pkg.migratedFrom).toBeNull();
+    expect(pkg.migratedFrom).toBe(2); // written by format v2, migrated to the current version on load
     expect(pkg.rasters.get('symPx')!.getPixel(5, 5)).toEqual([30, 160, 160, 255]);
     const insts = Object.values(pkg.doc.nodes).filter((n) => n.type === 'symbol');
     const boxes = insts.map((n) => {
@@ -177,6 +196,23 @@ describe('fixtures & golden files (§68, §82.3)', () => {
       ['Badge 2', 120, 40, 120, 120],
       ['Badge 3', 300, 200, 60, 60],
     ]);
+  });
+
+  it('live-v3: the committed file draws every copy and step (bounds of each live group)', async () => {
+    const pkg = await readPackage(new Uint8Array(readFileSync(`${DIR}/live-v3.formative`)));
+    const groups = Object.values(pkg.doc.nodes).filter((n) => n.type === 'group' && n.live);
+    const boxes = groups.map((n) => {
+      const r = worldBounds(pkg.doc, n.id, monoMeasurer, false)!;
+      return [n.name, ...[r.x, r.y, r.width, r.height].map((v) => Math.round(v))];
+    });
+    expect(boxes).toEqual([
+      ['Repeat', 10, 10, 4 * 30 + 3 * 8, 3 * 20 + 2 * 6],
+      ['Radial Repeat', expect.any(Number), 26, expect.any(Number), expect.any(Number)],
+      ['Blend', 20, 215, 345, 50],
+    ]);
+    // the radial ring is centred 70 px below the star's box centre
+    const ring = worldBounds(pkg.doc, groups[1].id, monoMeasurer, false)!;
+    expect(ring.x + ring.width / 2).toBeCloseTo(300, 0);
   });
 
   it('corrupted-file fixture is rejected with a clear error', async () => {

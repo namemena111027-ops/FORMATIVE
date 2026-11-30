@@ -1,9 +1,10 @@
-import type { FormativeDocument, ID, SceneNode, TextNode } from '../../core/document/types';
+import type { FormativeDocument, GroupNode, ID, SceneNode, TextNode } from '../../core/document/types';
 import { type Mat, multiply, meanScale } from '../../core/geometry/matrix';
 import { geometryBounds } from '../../core/geometry/path';
 import { BoundsBuilder, type Rect, transformRect, inflateRect } from '../../core/geometry/rect';
 import { worldMatrix } from '../../core/document/tree';
 import { symbolView } from '../../core/document/symbols';
+import { liveView, type LiveView } from '../../core/document/live';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
 
 /** Cache text layouts by node identity+revision (layout is the expensive part of text rendering). */
@@ -15,6 +16,23 @@ export function cachedLayout(node: TextNode, m: Measurer): TextLayout {
     layoutCache.set(node, l);
   }
   return l;
+}
+
+/** Geometric bounds of a group's real children in the group's local space (the "tile" of a live Repeat). */
+function sourceBounds(doc: FormativeDocument, g: GroupNode, m: Measurer): Rect | null {
+  const b = new BoundsBuilder();
+  for (const c of g.children) {
+    const cn = doc.nodes[c];
+    if (!cn || !cn.visible) continue;
+    const r = worldBounds(doc, c, m, false, cn.transform);
+    if (r) b.addRect(r);
+  }
+  return b.rect();
+}
+
+/** The live Repeat / Blend view of a group (null for ordinary groups); see core/document/live. */
+export function liveViewOf(doc: FormativeDocument, g: GroupNode, m: Measurer): LiveView | null {
+  return g.live ? liveView(doc, g, () => sourceBounds(doc, g, m)) : null;
 }
 
 /** Local-space content bounds (no stroke/effects). */
@@ -38,6 +56,8 @@ export function localBounds(doc: FormativeDocument, node: SceneNode, m: Measurer
       return v ? localBounds(v.doc, v.group, m) : null;
     }
     case 'group': {
+      const lv = liveViewOf(doc, node, m);
+      if (lv) return localBounds(lv.doc, lv.group, m);
       const b = new BoundsBuilder();
       for (const c of node.children) {
         const cn = doc.nodes[c];
@@ -86,6 +106,8 @@ export function worldBounds(doc: FormativeDocument, id: ID, m: Measurer, include
     return v ? worldBounds(v.doc, id, m, includePaint, wm) : null;
   }
   if (node.type === 'group') {
+    const lv = liveViewOf(doc, node, m);
+    if (lv) return worldBounds(lv.doc, id, m, includePaint, wm);
     const b = new BoundsBuilder();
     for (const c of node.children) {
       const cn = doc.nodes[c];

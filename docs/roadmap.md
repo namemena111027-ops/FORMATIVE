@@ -27,7 +27,9 @@
 ## P3 — 功能
 - [x] Symbols（`symbol` 節點、`symbols` 定義、格式版本 2 + v1→v2 遷移）。
 - [ ] Symbols 進階：實體覆寫、9-slice、巢狀定義、雙擊進入隔離編輯。
-- [ ] Live Paint、即時連動的 Blend／Repeat（可沿用 Symbols 的定義＋實體模式）。
+- [x] 即時連動的 Blend／Repeat（group 上的 `live` 產生器、格式 v3 + v2→v3 遷移）。
+- [ ] 即時 Repeat／Blend 進階：鏡像 Repeat、Blend 沿路徑（spine）分佈、多於兩個路徑的 Blend、單一複本覆寫。
+- [ ] Live Paint（交疊路徑形成的平面區域上色，需保持即時）。
 - [ ] ML 選取（選取主體）：需要實際整合模型並評估授權與檔案大小；不得以假結果替代。
 - [ ] PDF 匯出：字型嵌入、向量漸層（shading）、soft mask。
 - [ ] PDF 匯入：shading、圖樣、soft mask。

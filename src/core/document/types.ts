@@ -6,7 +6,7 @@ import type { LineCap, LineJoin } from '../geometry/offset';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -136,9 +136,21 @@ export interface NodeBase {
   rev: number;
 }
 
+/**
+ * Live generators (VEC-24, format v3). A group with a generator draws its
+ * children (the editable sources) plus copies or intermediate steps computed
+ * from them at render time; editing a source updates the result.
+ */
+export type LiveGenerator =
+  | { kind: 'repeatGrid'; cols: number; rows: number; gapX: number; gapY: number }
+  | { kind: 'repeatRadial'; count: number; radius: number; angle: number }
+  | { kind: 'blend'; steps: number };
+
 export interface GroupNode extends NodeBase {
   type: 'group';
   children: ID[];
+  /** live Repeat / Blend (format v3); absent or null for an ordinary group */
+  live?: LiveGenerator | null;
 }
 
 export interface PathNode extends NodeBase {

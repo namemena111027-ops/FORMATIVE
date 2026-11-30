@@ -954,3 +954,20 @@ history.symbolBreak|解除符號連結|Break Link to Symbol
 history.symbolRedefine|重新定義符號|Redefine Symbol
 history.symbolDelete|刪除符號|Delete Symbol
 history.symbolRename|重新命名符號|Rename Symbol
+generate.live|即時（之後修改原始物件會自動更新）|Live (editing the originals updates the result)
+generate.liveNote|原始物件保留在群組內可直接編輯，複本／中間步驟會跟著更新。之後可用「展開」轉為一般物件。|The originals stay editable inside the group and the copies / steps follow every edit. Use Expand later to turn them into ordinary objects.
+cmd.object.live.expand|展開即時重複／漸變|Expand Live Repeat / Blend
+cmd.object.live.release|釋放即時重複／漸變（只保留原始物件）|Release Live Repeat / Blend (keep only the originals)
+reason.needLive|請選取即時重複或即時漸變群組|Select a live Repeat or Blend group
+error.notLive|選取的不是即時重複／漸變群組。|The selection is not a live Repeat / Blend group.
+live.repeatGrid|即時重複：格狀|Live Repeat: Grid
+live.repeatRadial|即時重複：放射|Live Repeat: Radial
+live.blend|即時漸變|Live Blend
+live.editHint|在原始物件上雙擊即可進入群組編輯它；複本／中間步驟會立即更新（複本本身不能單獨選取）。|Double-click an original to enter the group and edit it; the copies / steps update immediately (copies cannot be selected on their own).
+live.status.blendNeedsTwoPaths|即時漸變需要群組內剛好兩個路徑；目前只顯示原始物件。|A live blend needs exactly two paths in the group; only the originals are shown.
+live.status.blendSubpaths|兩個路徑的子路徑數量或開閉狀態不同；目前只顯示原始物件。|The two paths have different sub-paths (or open/closed state); only the originals are shown.
+live.status.truncated|複本太多，超過上限的部分未繪製。|Too many copies: the ones over the limit are not drawn.
+live.status.empty|群組內沒有可重複的可見物件。|The group has no visible objects to repeat.
+history.liveParams|變更即時重複／漸變設定|Change Live Repeat / Blend
+history.liveExpand|展開即時重複／漸變|Expand Live Repeat / Blend
+history.liveRelease|釋放即時重複／漸變|Release Live Repeat / Blend

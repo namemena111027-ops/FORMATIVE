@@ -18,7 +18,7 @@ ZIP（deflate），檔案順序與內容如下：
 ```json
 {
   "format": "formative",
-  "formatVersion": 2,
+  "formatVersion": 3,
   "appVersion": "0.1.0",
   "documentId": "doc_…",
   "name": "海報",
@@ -39,7 +39,7 @@ ZIP（deflate），檔案順序與內容如下：
 - **nodes**：扁平 map，`id → SceneNode`；樹狀結構由 `parent` 與 group 的 `children`（由下而上的渲染順序）表示。根節點為 `rootId` 指向的 group。
 - **SceneNode 共通欄位**：`id, type, name, parent, transform [a b c d e f], visible, locked, opacity 0..1, blendMode (16 種), clipped, mask, vectorMask, effects[], rev`。
 - **type**：
-  - `group`：`children[]`
+  - `group`：`children[]`；`live`（v3 起，可省略或為 null）：即時產生器，見下方
   - `path`：`geometry { subpaths[{ closed, points[{ x, y, inX, inY, outX, outY, kind }] }], fillRule }`、`shape`（即時形狀參數或 null）、`fills[]`、`strokes[]`
   - `text`：`runs[{ text, style }]`、`paragraph`、`mode (point|area|path)`、`boxWidth/boxHeight`、`path`、`pathStartOffset`、`writingMode`
   - `image`：`assetId, width, height, crop, smoothing`（非破壞：原始位元組保存在 assets）
@@ -50,6 +50,7 @@ ZIP（deflate），檔案順序與內容如下：
 - **LayerMask**：`{ rasterId, x, y, width, height, enabled, inverted, outside 0|255 }`，位於節點本地座標。
 - **VectorMask**：`{ geometry, enabled, inverted }`。
 - **Effect**：`{ id, enabled, type, …參數 }`，依序套用於節點的原始渲染結果（非破壞）。
+- **live**（v3 起，group 上）：`{ kind: "repeatGrid", cols 1..100, rows 1..100（cols×rows ≤ 2500）, gapX, gapY }`、`{ kind: "repeatRadial", count 2..360, radius, angle -360..360 }` 或 `{ kind: "blend", steps 1..200 }`。群組的 `children` 是**原始物件**（唯一保存的節點）；複本與中間步驟在繪製時依原始物件目前的幾何與參數計算，不寫入檔案。格狀間距以原始物件的幾何邊界（不含筆畫）為單位；放射的中心位於原始物件邊界中心下方 `radius`；Blend 需要剛好兩個子路徑數相同的路徑，否則只顯示原始物件。
 - **symbols**（v2 起）：`id → { id, name, rootId, nodes{} }`。`nodes` 是一個獨立的小場景（結構與頂層 `nodes` 相同），`rootId` 指向其中的 group；定義的本地原點為實體的原點。限制：定義內**不得**再含 `symbol` 節點（不巢狀，讀取時 schema 拒絕）；實體的 `symbolId` 必須存在（`validateDocument` 的 `missing-symbol`）。定義內的 raster／asset 與頂層共用 `rasters{}`／`assets{}`，保存時一併寫入。
 
 不屬於文件的編輯器狀態（工具、選取、縮放、面板）**不寫入**。
@@ -84,10 +85,11 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
 
 - `FORMAT_VERSION` 定義於 `src/core/document/types.ts`。
 - 遷移鏈：`src/core/serialization/migrations.ts` 的 `migrations[n]` 把 v`n` 轉成 v`n+1`；讀檔時依序套用，並回報「已從舊版格式升級」。
-- 目前版本：**2**。
+- 目前版本：**3**。
   - v1 → v2：新增頂層 `symbols`（舊檔沒有此欄位，遷移時補上 `{}`；沒有其他變更）。
-- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
-- 舊版程式（只支援 v1）開啟 v2 檔案時會拒絕並且不覆寫（見第 5 節）。
+  - v2 → v3：group 可帶 `live`。舊資料不需要改變（遷移為恆等），升版是為了讓只認得 v2 的程式**拒絕**含即時群組的檔案，而不是默默只顯示原始物件。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+- 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）
 

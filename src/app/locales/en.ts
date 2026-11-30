@@ -955,5 +955,22 @@ export const en: Record<string, string> = {
  "history.symbolBreak": "Break Link to Symbol",
  "history.symbolRedefine": "Redefine Symbol",
  "history.symbolDelete": "Delete Symbol",
- "history.symbolRename": "Rename Symbol"
+ "history.symbolRename": "Rename Symbol",
+ "generate.live": "Live (editing the originals updates the result)",
+ "generate.liveNote": "The originals stay editable inside the group and the copies / steps follow every edit. Use Expand later to turn them into ordinary objects.",
+ "cmd.object.live.expand": "Expand Live Repeat / Blend",
+ "cmd.object.live.release": "Release Live Repeat / Blend (keep only the originals)",
+ "reason.needLive": "Select a live Repeat or Blend group",
+ "error.notLive": "The selection is not a live Repeat / Blend group.",
+ "live.repeatGrid": "Live Repeat: Grid",
+ "live.repeatRadial": "Live Repeat: Radial",
+ "live.blend": "Live Blend",
+ "live.editHint": "Double-click an original to enter the group and edit it; the copies / steps update immediately (copies cannot be selected on their own).",
+ "live.status.blendNeedsTwoPaths": "A live blend needs exactly two paths in the group; only the originals are shown.",
+ "live.status.blendSubpaths": "The two paths have different sub-paths (or open/closed state); only the originals are shown.",
+ "live.status.truncated": "Too many copies: the ones over the limit are not drawn.",
+ "live.status.empty": "The group has no visible objects to repeat.",
+ "history.liveParams": "Change Live Repeat / Blend",
+ "history.liveExpand": "Expand Live Repeat / Blend",
+ "history.liveRelease": "Release Live Repeat / Blend"
 };

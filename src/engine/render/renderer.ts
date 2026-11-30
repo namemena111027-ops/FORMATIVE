@@ -9,6 +9,7 @@ import { type AnyCanvas, type Ctx2D, createCanvas, ctx2d, MAX_LAYER_PIXELS } fro
 import { cachedLayout, effectPadding, worldBounds } from './bounds';
 import { cssFont, type RenderResources } from './resources';
 import { symbolView } from '../../core/document/symbols';
+import { liveViewOf } from './bounds';
 import { applyEffectChain } from './effects';
 
 /**
@@ -107,8 +108,16 @@ function needsLayer(rc: RC, n: SceneNode): boolean {
   return false;
 }
 
-/** A symbol instance renders as a group over its definition's content (see core/document/symbols). */
+/**
+ * A symbol instance renders as a group over its definition's content (see
+ * core/document/symbols); a live Repeat / Blend group renders as a group that
+ * also lists its generated nodes (core/document/live).
+ */
 function resolveSymbol(rc: RC, n: SceneNode): [RC, SceneNode] | null {
+  if (n.type === 'group' && n.live) {
+    const v = liveViewOf(rc.doc, n, rc.res.measurer);
+    return v ? [{ ...rc, doc: v.doc }, v.group] : [rc, n];
+  }
   if (n.type !== 'symbol') return [rc, n];
   const v = symbolView(rc.doc, n);
   return v ? [{ ...rc, doc: v.doc }, v.group] : null;

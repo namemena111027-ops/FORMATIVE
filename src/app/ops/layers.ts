@@ -1,7 +1,7 @@
 import type { EditorEngine } from '../engine';
 import type { Adjustment, AdjustmentNode, Effect, EffectBody, ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
 import { createAdjustmentLayer, createGroup, defaultAdjustment } from '../../core/document/factory';
-import { removeNodes, updateNode, groupNodes, ungroup, reorder, type ReorderOp, cloneSubtrees, insertSubtree, topLevelOnly, sortByRenderOrder, insertNode, isEffectivelyLocked } from '../../core/document/tree';
+import { removeNodes, updateNode, groupNodes, reorder, type ReorderOp, cloneSubtrees, insertSubtree, topLevelOnly, sortByRenderOrder, insertNode, isEffectivelyLocked } from '../../core/document/tree';
 import { newId } from '../../core/document/ids';
 import { translate, multiply, invert, IDENTITY } from '../../core/geometry/matrix';
 import { cloneRasterResources } from './resources';
@@ -12,6 +12,7 @@ import { Surface } from '../../engine/raster/surface';
 import { filterById, runAdjustment } from '../../features/filterRegistry';
 import { worldMatrix, parentWorldMatrix } from '../../core/document/tree';
 import type { RGBA } from '../../core/document/types';
+import { ungroupKeepingLive } from './live';
 
 export function deleteSelection(engine: EditorEngine): void {
   const s = engine.requireActive();
@@ -89,7 +90,8 @@ export function ungroupSelection(engine: EditorEngine): void {
   s.execute('history.ungroup', (doc) => {
     let d = doc;
     for (const g of groups) {
-      const r = ungroup(d, g);
+      // a live Repeat / Blend is expanded first, so ungrouping never hides its copies
+      const r = ungroupKeepingLive(d, g, s.res.measurer);
       d = r.doc;
       kids.push(...r.childIds);
     }

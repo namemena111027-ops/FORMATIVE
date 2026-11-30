@@ -1,7 +1,8 @@
 import type { EditorEngine } from '../engine';
-import type { Fill, ID, Paint, PathNode, RGBA, SceneNode, Stroke } from '../../core/document/types';
-import { type PathGeometry, type SubPath, insertPointAt, segmentCount, getSegment, transformGeometry } from '../../core/geometry/path';
-import { cubicLength } from '../../core/geometry/bezier';
+import type { ID, PathNode, SceneNode } from '../../core/document/types';
+import { transformGeometry } from '../../core/geometry/path';
+import { matchGeometries, lerpGeometry } from '../../core/geometry/blend';
+import { lerpAppearance } from '../../core/document/live';
 import { compose, invert, multiply, rotation, translate, IDENTITY, type Mat } from '../../core/geometry/matrix';
 import { worldMatrix, parentWorldMatrix, insertNode, insertSubtree, groupNodes, cloneSubtrees, sortByRenderOrder, topLevelOnly } from '../../core/document/tree';
 import { createPath } from '../../core/document/factory';
@@ -9,43 +10,13 @@ import { newId } from '../../core/document/ids';
 import { worldBounds } from '../../engine/render/bounds';
 
 /*
- * Blend and Repeat (VEC-22). Both produce ordinary, editable objects
- * ("expanded"): unlike a live blend/repeat, changing the originals afterwards
- * does not update the generated copies.
+ * Blend and Repeat, expanded (VEC-22): both produce ordinary, editable
+ * objects; changing the originals afterwards does not update the copies.
+ * The live versions (VEC-24) are in ./live and share the same geometry
+ * (core/geometry/blend, core/document/live).
  */
 
 // ── Blend ──────────────────────────────────────────────────────────────────
-
-/** Give two subpaths the same anchor count by splitting the longest segments of the shorter one (shape unchanged). */
-function matchAnchors(a: SubPath, b: SubPath): [SubPath, SubPath] {
-  let ga: PathGeometry = { subpaths: [a], fillRule: 'nonzero' };
-  let gb: PathGeometry = { subpaths: [b], fillRule: 'nonzero' };
-  const grow = (g: PathGeometry): PathGeometry => {
-    const sp = g.subpaths[0];
-    let best = 0, bl = -1;
-    for (let i = 0; i < segmentCount(sp); i++) {
-      const l = cubicLength(getSegment(sp, i));
-      if (l > bl) {
-        bl = l;
-        best = i;
-      }
-    }
-    return insertPointAt(g, 0, best, 0.5).geometry;
-  };
-  let guard = 0;
-  while (ga.subpaths[0].points.length !== gb.subpaths[0].points.length && guard++ < 10000) {
-    if (ga.subpaths[0].points.length < gb.subpaths[0].points.length) ga = grow(ga);
-    else gb = grow(gb);
-  }
-  return [ga.subpaths[0], gb.subpaths[0]];
-}
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const lerpColor = (a: RGBA, b: RGBA, t: number): RGBA => ({ r: lerp(a.r, b.r, t), g: lerp(a.g, b.g, t), b: lerp(a.b, b.b, t), a: lerp(a.a, b.a, t) });
-function lerpPaint(a: Paint, b: Paint, t: number): Paint {
-  if (a.type === 'solid' && b.type === 'solid') return { type: 'solid', color: lerpColor(a.color, b.color, t) };
-  return structuredClone(t < 0.5 ? a : b);
-}
 
 /**
  * Blend (expanded): `steps` intermediate paths between the two selected
@@ -61,11 +32,8 @@ export function blendPaths(engine: EditorEngine, steps: number): ID {
   const [A, B] = paths;
   const ga = transformGeometry(A.geometry, worldMatrix(s.doc, A.id));
   const gb = transformGeometry(B.geometry, worldMatrix(s.doc, B.id));
-  if (ga.subpaths.length !== gb.subpaths.length || !ga.subpaths.length) throw new Error('error.blendSubpaths');
-  const pairs = ga.subpaths.map((sp, i) => {
-    if (sp.closed !== gb.subpaths[i].closed) throw new Error('error.blendSubpaths');
-    return matchAnchors(sp, gb.subpaths[i]);
-  });
+  const pairs = matchGeometries(ga, gb);
+  if (!pairs) throw new Error('error.blendSubpaths');
   let groupId = '';
   s.execute('history.blend', (doc) => {
     const parentId = A.parent ?? doc.rootId;
@@ -74,23 +42,10 @@ export function blendPaths(engine: EditorEngine, steps: number): ID {
     const created: ID[] = [];
     for (let k = 1; k <= steps; k++) {
       const t = k / (steps + 1);
-      const world: PathGeometry = {
-        fillRule: A.geometry.fillRule,
-        subpaths: pairs.map(([pa, pb]) => ({
-          closed: pa.closed,
-          points: pa.points.map((p, i) => {
-            const q = pb.points[i];
-            return { x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t), inX: lerp(p.inX, q.inX, t), inY: lerp(p.inY, q.inY, t), outX: lerp(p.outX, q.outX, t), outY: lerp(p.outY, q.outY, t), kind: p.kind === q.kind ? p.kind : 'corner' };
-          }),
-        })),
-      };
-      const fills: Fill[] = A.fills.map((f, i) => ({ ...f, id: newId('f'), paint: B.fills[i] ? lerpPaint(f.paint, B.fills[i].paint, t) : structuredClone(f.paint), opacity: lerp(f.opacity, B.fills[i]?.opacity ?? f.opacity, t) }));
-      const strokes: Stroke[] = A.strokes.map((st, i) => {
-        const o = B.strokes[i];
-        return { ...structuredClone(st), id: newId('s'), paint: o ? lerpPaint(st.paint, o.paint, t) : structuredClone(st.paint), width: lerp(st.width, o?.width ?? st.width, t), opacity: lerp(st.opacity, o?.opacity ?? st.opacity, t) };
-      });
+      const world = lerpGeometry(pairs, t, A.geometry.fillRule);
+      const { fills, strokes, opacity } = lerpAppearance(A, B, t, (kind) => newId(kind));
       const node = createPath(transformGeometry(world, toParent), { name: `${A.name} ↔ ${B.name} ${k}`, fills, strokes });
-      node.opacity = lerp(A.opacity, B.opacity, t);
+      node.opacity = opacity;
       const parent = d.nodes[parentId];
       const idx = parent.type === 'group' ? parent.children.indexOf(A.id) + k : undefined;
       d = insertNode(d, node, parentId, idx);

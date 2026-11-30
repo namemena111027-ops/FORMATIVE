@@ -7,7 +7,7 @@ import { nodePixels } from '../app/ops/raster';
 import { renderRegion, artboardRegion } from '../engine/render/renderer';
 import { worldBounds } from '../engine/render/bounds';
 import { worldMatrix } from '../core/document/tree';
-import { expandSymbols } from '../core/document/symbols';
+import { expandForExport } from '../engine/render/expand';
 import { ctx2d } from '../engine/render/canvas';
 
 /**
@@ -119,7 +119,7 @@ export interface PdfResult {
 
 export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] } = {}): Promise<PdfResult> {
   // symbol instances are written as ordinary groups (a copy of the definition each)
-  const doc = expandSymbols(session.doc);
+  const doc = expandForExport(session.doc, session.res.measurer);
   const s = { doc, res: session.res } as DocSession;
   const w = new PdfWriter();
   const report = new Set<string>();

@@ -191,7 +191,7 @@ export function LayersPanel() {
               </span>
             )}
             {n.vectorMask && <Icon name="path" size={12} title={t('label.vectorMask')} />}
-            <Icon name={ICON[n.type]} size={12} />
+            <Icon name={n.type === 'group' && n.live ? (n.live.kind === 'blend' ? 'blend' : 'repeat') : ICON[n.type]} size={12} />
             {rename === n.id ? (
               <input
                 className="rename"
