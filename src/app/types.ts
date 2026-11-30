@@ -1,0 +1,104 @@
+import type { RGBA, GradientStop, ID } from '../core/document/types';
+import type { BrushSettings } from '../engine/raster/brush';
+import type { SelectionOp } from '../core/selections/selectionMask';
+
+export type ToolId =
+  | 'select' | 'direct' | 'pen' | 'addAnchor' | 'deleteAnchor' | 'convertAnchor' | 'curvature'
+  | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
+  | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
+  | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect';
+
+export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
+
+export interface ToolOptions {
+  brush: BrushSettings;
+  eraser: BrushSettings;
+  clone: BrushSettings & { aligned: boolean };
+  tone: BrushSettings & { range: 'shadows' | 'midtones' | 'highlights'; exposure: number; saturate: boolean };
+  liquify: { size: number; pressure: number; mode: 'push' | 'restore' };
+  distort: { mode: 'distort' | 'perspective' };
+  warp: { grid: 2 | 3 | 4 | 5 };
+  shape: { cornerRadius: number; sides: number; starPoints: number; starInner: number; spiralTurns: number; spiralDecay: number; arcSweep: number; arcClosed: boolean };
+  selection: { mode: SelectionOp; feather: number; antialias: boolean };
+  wand: { tolerance: number; contiguous: boolean; sampleMerged: boolean };
+  quick: { size: number; tolerance: number; sampleMerged: boolean };
+  objectSelect: { sampleMerged: boolean };
+  text: { fontFamily: string; fontSize: number; fontWeight: number };
+  gradient: { kind: 'linear' | 'radial'; stops: GradientStop[] };
+  crop: { ratio: 'free' | '1:1' | '4:3' | '3:2' | '16:9' | 'original'; deletePixels: boolean };
+  eyedropper: { sample: 'merged' | 'layer' };
+  pen: { rubberBand: boolean };
+}
+
+export interface ViewSettings {
+  rulers: boolean;
+  grid: boolean;
+  guides: boolean;
+  pixelGrid: boolean;
+  snap: { enabled: boolean; grid: boolean; guides: boolean; objects: boolean; artboards: boolean; points: boolean };
+}
+
+export type ToastKind = 'info' | 'success' | 'warning' | 'error';
+export interface Toast {
+  id: number;
+  kind: ToastKind;
+  message: string;
+  detail?: string;
+  action?: { label: string; run: () => void };
+  sticky?: boolean;
+}
+
+export type DialogState =
+  | { kind: 'new-document' }
+  | { kind: 'export' }
+  | { kind: 'image-size' }
+  | { kind: 'canvas-size' }
+  | { kind: 'filter'; filter: string }
+  | { kind: 'adjustment'; adjustment: string; destructive: boolean }
+  | { kind: 'about' }
+  | { kind: 'shortcuts' }
+  | { kind: 'report'; title: string; items: string[] }
+  | { kind: 'confirm'; title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void; onAlt?: { label: string; run: () => void } }
+  | { kind: 'projects' }
+  | { kind: 'templates' }
+  | { kind: 'offset-path' }
+  | { kind: 'blend' }
+  | { kind: 'repeat' }
+  | { kind: 'prompt'; title: string; label: string; value: string; onSubmit: (v: string) => void };
+
+export interface PanelState {
+  collapsed: boolean;
+  visible: boolean;
+}
+
+export interface EditorState {
+  sessions: string[];
+  activeId: string | null;
+  tool: ToolId;
+  /** last used tool per tool group (toolbar remembers the visible member) */
+  groupTool: Record<string, ToolId>;
+  options: ToolOptions;
+  fill: RGBA | null;
+  stroke: RGBA | null;
+  strokeWidth: number;
+  workspace: Workspace;
+  theme: 'dark' | 'light' | 'system';
+  lang: 'zh-TW' | 'en';
+  dockWidth: number;
+  panels: Record<string, PanelState>;
+  panelOrder: string[];
+  view: ViewSettings;
+  dialog: DialogState | null;
+  toasts: Toast[];
+  contextMenu: { x: number; y: number } | null;
+  palette: boolean;
+  focusMode: boolean;
+  recentCommands: string[];
+  /** bumped whenever a session changes (selector invalidation) */
+  rev: number;
+  /** show the start screen (project manager) */
+  home: boolean;
+  activeTextNode: ID | null;
+  storageWarning: string | null;
+}

@@ -1,0 +1,524 @@
+import { blendPaths, repeatGrid, repeatRadial } from '../../app/ops/generate';
+import { makeLive } from '../../app/ops/live';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEditor, useEngine, useSession, useTr } from '../context';
+import { Check, NumberField, Row, Select, Slider } from '../ui/controls';
+import { Icon } from '../ui/Icon';
+import { SIZE_PRESETS, toPx, fromPx } from '../../core/document/units';
+import type { Adjustment, Units } from '../../core/document/types';
+import { exportDocument, download, zipFiles, type ExportFormat, type ExportOptions } from '../../app/ops/io';
+import { imageSize, canvasSize } from '../../app/ops/document';
+import { filterById, defaultParams } from '../../features/filterRegistry';
+import { jobs } from '../../app/jobs';
+import { paintTarget, activeArtboard } from '../../app/ops/raster';
+import { commitPixels } from '../../app/ops/layers';
+import { defaultAdjustment } from '../../core/document/factory';
+import { AdjustmentControls } from '../panels/AdjustmentControls';
+import { offsetPathOp } from '../../app/ops/vector';
+import { COMMANDS } from '../../app/commands';
+import { displayShortcut, shortcutConflicts } from '../../app/shortcuts';
+import { TOOLS } from '../../tools/registry';
+import { FORMAT_VERSION } from '../../core/document/types';
+import { createCanvas, ctx2d } from '../../engine/render/canvas';
+import type { ResampleMethod } from '../../engine/raster/resample';
+import { TEMPLATES } from '../../features/templates';
+import { maskBlend } from '../../engine/filters/filters';
+import { previewMap } from '../../app/preview';
+
+function Modal({ title, children, footer, onClose, wide, testId }: { title: string; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean; testId?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // mount-only: focus the first field in the body (never the header close button) and restore focus on unmount
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const first = ref.current?.querySelector<HTMLElement>('.dialog-body input, .dialog-body select, .dialog-body textarea, .dialog-body button, .dialog-foot button.primary');
+    first?.focus();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    window.addEventListener('keydown', k);
+    return () => {
+      window.removeEventListener('keydown', k);
+      prev?.focus?.();
+    };
+  }, []);
+  return (
+    <div className="overlay-backdrop" onPointerDown={onClose}>
+      <div ref={ref} className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onPointerDown={(e) => e.stopPropagation()} data-testid={testId}>
+        <header className="dialog-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" aria-label="close" onClick={onClose}>
+            <Icon name="close" size={14} />
+          </button>
+        </header>
+        {/* focusable so long content (e.g. the shortcut list) can be scrolled from the keyboard */}
+        <div className="dialog-body" tabIndex={0}>{children}</div>
+        {footer && <footer className="dialog-foot">{footer}</footer>}
+      </div>
+    </div>
+  );
+}
+
+function NewDocumentDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [name, setName] = useState('Untitled');
+  const [w, setW] = useState(1920);
+  const [h, setH] = useState(1080);
+  const [units, setUnits] = useState<Units>('px');
+  const [ppi, setPpi] = useState(72);
+  const [bg, setBg] = useState<'white' | 'transparent'>('white');
+  const create = () => {
+    engine.newDocument({ name, width: w, height: h, units, ppi, background: bg === 'white' ? { r: 255, g: 255, b: 255, a: 1 } : null });
+    close();
+  };
+  return (
+    <Modal title={t('cmd.file.new')} onClose={close} testId="dialog-new" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={create} data-testid="create-document">{t('action.create')}</button></>}>
+      <div className="preset-grid">
+        {SIZE_PRESETS.map((p) => (
+          <button key={p.id} type="button" className="preset" onClick={() => { setW(p.width); setH(p.height); setUnits(p.units); setPpi(p.ppi); }}>
+            <span className="preset-shape" style={{ aspectRatio: `${p.width} / ${p.height}` }} />
+            <span>{p.label}</span>
+            <span className="muted">{p.width}×{p.height} {p.units}</span>
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span className="field-label">{t('label.name')}</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} data-testid="new-name" />
+      </label>
+      <Row>
+        <NumberField label={t('label.width')} value={w} min={0.01} onChange={setW} unit={units} width={150} testId="new-width" />
+        <NumberField label={t('label.height')} value={h} min={0.01} onChange={setH} unit={units} width={150} testId="new-height" />
+      </Row>
+      <Row>
+        {/* sizes keep full precision when the unit changes (the field rounds only for display), so mm → in → mm returns 210, not 210.06 */}
+        <Select label={t('props.units')} value={units} onChange={(u) => { setW(fromPx(toPx(w, units, ppi), u, ppi)); setH(fromPx(toPx(h, units, ppi), u, ppi)); setUnits(u); }} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} />
+        <NumberField label="PPI" value={ppi} min={1} max={2400} precision={0} onChange={setPpi} width={110} />
+        <Select label={t('props.background')} value={bg} onChange={setBg} options={[{ value: 'white', label: t('bg.white') }, { value: 'transparent', label: t('bg.transparent') }]} />
+      </Row>
+      <div className="muted">{t('new.pixels', Math.round(toPx(w, units, ppi)), Math.round(toPx(h, units, ppi)))}</div>
+    </Modal>
+  );
+}
+
+function ExportDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [format, setFormat] = useState<ExportFormat>('png');
+  const [target, setTarget] = useState<ExportOptions['target']>('artboard');
+  const [scale, setScale] = useState(1);
+  const [transparent, setTransparent] = useState(false);
+  const [quality, setQuality] = useState(90);
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<string[]>([]);
+  if (!s) return null;
+  const run = async () => {
+    if (busy) return; // Apply never double-submits (§61)
+    setBusy(true);
+    try {
+      const files = await exportDocument(engine, { format, target, scale, transparent, quality: quality / 100 });
+      if (files.length > 1) download(await zipFiles(files), `${s.doc.name}-export.zip`);
+      else if (files[0]) download(files[0].blob, files[0].name);
+      const rep = files.flatMap((f) => f.report);
+      setReport(rep);
+      engine.toast('success', 'toast.exported', files.map((f) => f.name).join(', '));
+      if (!rep.length) close();
+    } catch (e) {
+      engine.toast('error', 'error.exportFailed', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const raster = format === 'png' || format === 'jpeg' || format === 'webp';
+  const ab = activeArtboard(s);
+  return (
+    <Modal title={t('cmd.file.export')} onClose={close} testId="dialog-export" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" disabled={busy} onClick={run} data-testid="do-export">{busy ? t('action.working') : t('action.export')}</button></>}>
+      <Row>
+        <Select label={t('export.format')} value={format} onChange={setFormat} options={(['png', 'jpeg', 'webp', 'svg', 'pdf', 'formative'] as const).map((f) => ({ value: f, label: t(`format.${f}`) }))} testId="export-format" />
+        {format !== 'formative' && format !== 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }, { value: 'selection', label: t('export.selection') }]} testId="export-target" />}
+        {format === 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }]} />}
+      </Row>
+      {raster && (
+        <>
+          <Row>
+            <Select label={t('export.scale')} value={String(scale)} onChange={(v) => setScale(Number(v))} options={[0.25, 0.5, 1, 1.5, 2, 3, 4].map((x) => ({ value: String(x), label: `${x}×` }))} testId="export-scale" />
+            {ab && <span className="muted">{Math.round(ab.width * scale)} × {Math.round(ab.height * scale)} px · {Math.round(s.doc.ppi * scale)} ppi</span>}
+          </Row>
+          {format !== 'jpeg' && <Check label={t('export.transparent')} checked={transparent} onChange={setTransparent} testId="export-transparent" />}
+          {format !== 'png' && <Slider label={t('export.quality')} value={quality} min={1} max={100} onChange={setQuality} unit="%" />}
+        </>
+      )}
+      {format === 'svg' && (
+        <>
+          <Check label={t('export.transparent')} checked={transparent} onChange={setTransparent} />
+          <div className="muted">{t('export.svgNote')}</div>
+        </>
+      )}
+      {format === 'pdf' && <div className="muted">{t('export.pdfNote')}</div>}
+      {format === 'formative' && <div className="muted">{t('export.formativeNote')}</div>}
+      {report.length > 0 && (
+        <div className="report" data-testid="export-report">
+          <div className="sub-title">{t('report.compat')}</div>
+          <ul>{report.map((r, i) => <li key={i}>{t(r)}</li>)}</ul>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function ImageSizeDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const ab = activeArtboard(s)!;
+  const [w, setW] = useState(ab.width);
+  const [ppi, setPpi] = useState(s.doc.ppi);
+  const [method, setMethod] = useState<ResampleMethod>('bicubic');
+  const [resample, setResample] = useState(true);
+  const scale = w / ab.width;
+  return (
+    <Modal title={t('cmd.image.imageSize')} onClose={close} testId="dialog-image-size" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-image-size" onClick={() => { engine.guard(() => imageSize(engine, scale, method, resample, ppi)); close(); }}>{t('action.apply')}</button></>}>
+      <Check label={t('imageSize.resample')} checked={resample} onChange={setResample} />
+      <Row>
+        <NumberField label={t('label.width')} value={resample ? w : ab.width} disabled={!resample} min={1} precision={0} unit="px" onChange={setW} width={150} testId="image-size-w" />
+        <NumberField label={t('label.height')} value={Math.round((resample ? scale : 1) * ab.height)} disabled={!resample} min={1} precision={0} unit="px" onChange={(v) => setW((v / ab.height) * ab.width)} width={150} />
+      </Row>
+      <Row>
+        <NumberField label="PPI" value={ppi} min={1} max={2400} precision={0} onChange={setPpi} width={110} />
+        <Select label={t('imageSize.method')} value={method} onChange={setMethod} options={(['nearest', 'bilinear', 'bicubic', 'lanczos3'] as const).map((m) => ({ value: m, label: t(`resample.${m}`) }))} />
+      </Row>
+      <div className="muted">{t('imageSize.print', (fromPx(ab.width * (resample ? scale : 1), 'in', ppi)).toFixed(2), (fromPx(ab.height * (resample ? scale : 1), 'in', ppi)).toFixed(2))}</div>
+    </Modal>
+  );
+}
+
+function BlendDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [steps, setSteps] = useState(5);
+  const [isLive, setLive] = useState(true);
+  const apply = () => {
+    engine.guard(() => (isLive ? makeLive(engine, { kind: 'blend', steps: Math.round(steps) }) : blendPaths(engine, Math.round(steps))));
+    close();
+  };
+  return (
+    <Modal title={t('cmd.object.blend')} onClose={close} testId="dialog-blend" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-blend" onClick={apply}>{t('action.apply')}</button></>}>
+      <NumberField label={t('blend.steps')} value={steps} min={1} max={200} precision={0} onChange={setSteps} width={150} testId="blend-steps" />
+      <Check label={t('generate.live')} checked={isLive} onChange={setLive} testId="blend-live" />
+      <div className="muted">{t(isLive ? 'generate.liveNote' : 'generate.expandedNote')}</div>
+    </Modal>
+  );
+}
+
+function RepeatDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [mode, setMode] = useState<'grid' | 'radial'>('grid');
+  const [cols, setCols] = useState(3);
+  const [rows, setRows] = useState(2);
+  const [gapX, setGapX] = useState(10);
+  const [gapY, setGapY] = useState(10);
+  const [count, setCount] = useState(8);
+  const [radius, setRadius] = useState(100);
+  const [angle, setAngle] = useState(360);
+  const [isLive, setLive] = useState(true);
+  const apply = () => {
+    engine.guard(() => {
+      if (isLive) makeLive(engine, mode === 'grid' ? { kind: 'repeatGrid', cols: Math.round(cols), rows: Math.round(rows), gapX, gapY } : { kind: 'repeatRadial', count: Math.round(count), radius, angle });
+      else if (mode === 'grid') repeatGrid(engine, Math.round(cols), Math.round(rows), gapX, gapY);
+      else repeatRadial(engine, Math.round(count), radius, angle);
+    });
+    close();
+  };
+  return (
+    <Modal title={t('cmd.object.repeat')} onClose={close} testId="dialog-repeat" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-repeat" onClick={apply}>{t('action.apply')}</button></>}>
+      <Select label={t('repeat.mode')} value={mode} onChange={setMode} options={[{ value: 'grid', label: t('repeat.grid') }, { value: 'radial', label: t('repeat.radial') }]} testId="repeat-mode" />
+      {mode === 'grid' ? (
+        <>
+          <Row>
+            <NumberField label={t('repeat.columns')} value={cols} min={1} max={50} precision={0} onChange={setCols} width={120} testId="repeat-cols" />
+            <NumberField label={t('repeat.rows')} value={rows} min={1} max={50} precision={0} onChange={setRows} width={120} testId="repeat-rows" />
+          </Row>
+          <Row>
+            <NumberField label={t('repeat.gapX')} value={gapX} unit="px" onChange={setGapX} width={120} testId="repeat-gapx" />
+            <NumberField label={t('repeat.gapY')} value={gapY} unit="px" onChange={setGapY} width={120} testId="repeat-gapy" />
+          </Row>
+        </>
+      ) : (
+        <Row>
+          <NumberField label={t('repeat.count')} value={count} min={2} max={360} precision={0} onChange={setCount} width={110} testId="repeat-count" />
+          <NumberField label={t('repeat.radius')} value={radius} unit="px" onChange={setRadius} width={120} testId="repeat-radius" />
+          <NumberField label={t('repeat.angle')} value={angle} min={1} max={360} unit="°" onChange={setAngle} width={110} testId="repeat-angle" />
+        </Row>
+      )}
+      <Check label={t('generate.live')} checked={isLive} onChange={setLive} testId="repeat-live" />
+      <div className="muted">{t(isLive ? 'generate.liveNote' : 'generate.expandedNote')}</div>
+    </Modal>
+  );
+}
+
+function CanvasSizeDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const ab = activeArtboard(s)!;
+  const [w, setW] = useState(ab.width);
+  const [h, setH] = useState(ab.height);
+  const [anchor, setAnchor] = useState<[number, number]>([0.5, 0.5]);
+  return (
+    <Modal title={t('cmd.image.canvasSize')} onClose={close} testId="dialog-canvas-size" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={() => { engine.guard(() => canvasSize(engine, Math.round(w), Math.round(h), anchor)); close(); }}>{t('action.apply')}</button></>}>
+      <Row>
+        <NumberField label={t('label.width')} value={w} min={1} precision={0} unit="px" onChange={setW} width={150} />
+        <NumberField label={t('label.height')} value={h} min={1} precision={0} unit="px" onChange={setH} width={150} />
+      </Row>
+      <div className="anchor-grid" role="radiogroup" aria-label={t('canvasSize.anchor')}>
+        {[0, 0.5, 1].flatMap((y) => [0, 0.5, 1].map((x) => (
+          <button key={`${x}${y}`} type="button" role="radio" aria-checked={anchor[0] === x && anchor[1] === y} className={anchor[0] === x && anchor[1] === y ? 'active' : ''} onClick={() => setAnchor([x, y])} />
+        )))}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Filter / adjustment dialog with live preview (§61): preview runs in a
+ * worker on a copy and is shown via a render override — the document is not
+ * modified until Apply; Cancel restores nothing because nothing changed.
+ */
+function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void; filterId?: string; adjustmentKind?: Adjustment['kind'] }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const f = filterId ? filterById(filterId) : undefined;
+  const [params, setParams] = useState<Record<string, number | boolean | string>>(() => (f ? defaultParams(f) : {}));
+  const [adj, setAdj] = useState<Adjustment>(() => defaultAdjustment(adjustmentKind ?? 'invert'));
+  const [preview, setPreview] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const result = useRef<{ data: Uint8ClampedArray; rasterId: string } | null>(null);
+  const target = useMemo(() => {
+    try {
+      return paintTarget(s);
+    } catch {
+      return null;
+    }
+  }, [s]);
+  const rasterId = target && target.node.type === 'raster' ? target.node.rasterId : '';
+  const clearPreview = () => {
+    engine.ui.requestRender();
+    previewMap.delete(rasterId);
+  };
+  useEffect(() => {
+    if (!target || !rasterId) return;
+    const src = target.surface.toBuffer();
+    setStatus(t('job.running'));
+    const h = jobs.run(`dialog:${rasterId}`, src, f ? { filter: f.id, params } : { adjustment: adj });
+    let alive = true;
+    h.promise
+      .then((out) => {
+        // stale results (older parameters, closed dialog) are ignored (§81.2)
+        if (!alive || !jobs.isLatest(`dialog:${rasterId}`, h.id)) return;
+        result.current = { data: out.data, rasterId };
+        setStatus('');
+        if (preview) {
+          const sel = s.rasterSelection ? (() => {
+            const m = new Uint8Array(src.width * src.height);
+            const sm = target.surfaceToWorld;
+            for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) m[y * src.width + x] = s.rasterSelection!.sample(sm[0] * (x + 0.5) + sm[2] * (y + 0.5) + sm[4], sm[1] * (x + 0.5) + sm[3] * (y + 0.5) + sm[5]);
+            return m;
+          })() : null;
+          const shown = sel ? maskBlend(src, out, sel) : out;
+          const c = createCanvas(src.width, src.height);
+          ctx2d(c).putImageData(new ImageData(new Uint8ClampedArray(shown.data), src.width, src.height), 0, 0);
+          previewMap.set(rasterId, c);
+        } else previewMap.delete(rasterId);
+        engine.ui.requestRender();
+      })
+      .catch((e) => {
+        if (!(e as { cancelled?: boolean }).cancelled && alive) setStatus((e as Error).message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [params, adj, preview]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearPreview(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!target || !rasterId) {
+    return (
+      <Modal title={t(f ? f.label : `adjkind.${adjustmentKind}`)} onClose={close}>
+        <div className="warn">{t('error.noPixelLayer')}</div>
+      </Modal>
+    );
+  }
+  const apply = () => {
+    if (busy || !result.current) return;
+    setBusy(true);
+    engine.guard(() => commitPixels(engine, f ? 'history.filter' : 'history.adjust', result.current!.data, rasterId));
+    clearPreview();
+    close();
+  };
+  return (
+    <Modal title={t(f ? f.label : `adjkind.${adjustmentKind}`)} onClose={() => { clearPreview(); close(); }} testId="dialog-pixel-op" footer={<><Check label={t('action.preview')} checked={preview} onChange={setPreview} /><span className="muted">{status}</span><button type="button" className="btn" onClick={() => { clearPreview(); close(); }}>{t('action.cancel')}</button><button type="button" className="btn primary" disabled={busy || !result.current} onClick={apply} data-testid="apply-pixel-op">{t('action.apply')}</button></>}>
+      {f?.params.map((p) =>
+        p.type === 'number' ? (
+          <Slider key={p.key} label={t(`fparam.${p.key}`)} value={Number(params[p.key])} min={p.min!} max={p.max!} step={p.step} precision={(p.step ?? 1) < 1 ? 1 : 0} unit={p.unit} onChange={(v) => setParams({ ...params, [p.key]: v })} testId={`fparam-${p.key}`} />
+        ) : p.type === 'boolean' ? (
+          <Check key={p.key} label={t(`fparam.${p.key}`)} checked={!!params[p.key]} onChange={(v) => setParams({ ...params, [p.key]: v })} />
+        ) : (
+          <Select key={p.key} label={t(`fparam.${p.key}`)} value={String(params[p.key])} onChange={(v) => setParams({ ...params, [p.key]: v })} options={(p.options ?? []).map((o) => ({ value: o, label: t(`fparam.${o}`) }))} />
+        ),
+      )}
+      {!f && <AdjustmentControls value={adj} onChange={setAdj} />}
+      {s.rasterSelection && <div className="muted">{t('filter.limitedToSelection')}</div>}
+    </Modal>
+  );
+}
+
+
+function OffsetPathDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [d, setD] = useState(10);
+  const [join, setJoin] = useState<'miter' | 'round' | 'bevel'>('miter');
+  return (
+    <Modal title={t('cmd.object.offsetPath')} onClose={close} footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-offset" onClick={() => { engine.guard(() => offsetPathOp(engine, d, join)); close(); }}>{t('action.apply')}</button></>}>
+      <NumberField label={t('offset.distance')} value={d} unit="px" onChange={setD} width={160} testId="offset-distance" />
+      <Select label={t('stroke.join')} value={join} onChange={setJoin} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
+    </Modal>
+  );
+}
+
+function AboutDialog({ close }: { close: () => void }) {
+  const t = useTr();
+  const sha = typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'dev';
+  return (
+    <Modal title={t('cmd.help.about')} onClose={close} testId="dialog-about">
+      <div className="about">
+        <div className="brand big"><Icon name="formative" size={28} /> FORMATIVE</div>
+        <p>{t('about.tagline')}</p>
+        <table className="kv">
+          <tbody>
+            <tr><th>{t('about.version')}</th><td data-testid="about-version">{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'}</td></tr>
+            <tr><th>Commit</th><td data-testid="about-commit"><code>{sha.slice(0, 12)}</code></td></tr>
+            <tr><th>{t('about.buildDate')}</th><td>{typeof __BUILD_DATE__ !== 'undefined' ? __BUILD_DATE__ : '—'}</td></tr>
+            <tr><th>{t('about.formatVersion')}</th><td data-testid="about-format">{FORMAT_VERSION}</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">{t('about.privacy')}</p>
+        <p className="muted">{t('about.credits')}</p>
+      </div>
+    </Modal>
+  );
+}
+
+function ShortcutsDialog({ close }: { close: () => void }) {
+  const t = useTr();
+  const conflicts = shortcutConflicts();
+  return (
+    <Modal title={t('cmd.help.shortcuts')} onClose={close} wide testId="dialog-shortcuts">
+      {conflicts.length > 0 && <div className="warn">{conflicts.join('; ')}</div>}
+      <div className="shortcut-cols">
+        <div>
+          <div className="sub-title">{t('label.tools')}</div>
+          {TOOLS.filter((x) => x.meta.shortcut).map((x) => (
+            <div key={x.meta.id} className="kv-row"><span>{t(`tool.${x.meta.id}`)}</span><kbd>{displayShortcut(x.meta.shortcut!)}</kbd></div>
+          ))}
+          <div className="kv-row"><span>{t('shortcut.spacePan')}</span><kbd>Space</kbd></div>
+          <div className="kv-row"><span>{t('shortcut.brushSize')}</span><kbd>[ ]</kbd></div>
+          <div className="kv-row"><span>{t('label.swap')}</span><kbd>X</kbd></div>
+        </div>
+        <div>
+          <div className="sub-title">{t('label.commands')}</div>
+          {COMMANDS.filter((c) => c.shortcut).map((c) => (
+            <div key={c.id} className="kv-row"><span>{t(`cmd.${c.id}`)}</span><kbd>{displayShortcut(c.shortcut!)}</kbd></div>
+          ))}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function TemplatesDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  return (
+    <Modal title={t('cmd.file.templates')} onClose={close} wide testId="dialog-templates">
+      <div className="preset-grid">
+        {TEMPLATES.map((tp) => (
+          <button key={tp.id} type="button" className="preset template" data-testid={`template-${tp.id}`} onClick={() => { void engine.guardAsync(() => tp.build(engine)); close(); }}>
+            <Icon name={tp.icon} size={28} />
+            <span>{t(`template.${tp.id}`)}</span>
+            <span className="muted">{t(`template.${tp.id}.desc`)}</span>
+          </button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+export function Dialogs() {
+  const engine = useEngine();
+  const t = useTr();
+  const d = useEditor((s) => s.dialog);
+  const close = () => engine.dialog(null);
+  const [val, setVal] = useState('');
+  useEffect(() => {
+    if (d?.kind === 'prompt') setVal(d.value);
+  }, [d]);
+  if (!d) return null;
+  switch (d.kind) {
+    case 'new-document':
+      return <NewDocumentDialog close={close} />;
+    case 'export':
+      return <ExportDialog close={close} />;
+    case 'image-size':
+      return <ImageSizeDialog close={close} />;
+    case 'blend':
+      return <BlendDialog close={close} />;
+    case 'repeat':
+      return <RepeatDialog close={close} />;
+    case 'canvas-size':
+      return <CanvasSizeDialog close={close} />;
+    case 'filter':
+      return <PixelOpDialog close={close} filterId={d.filter} />;
+    case 'adjustment':
+      return <PixelOpDialog close={close} adjustmentKind={d.adjustment as Adjustment['kind']} />;
+    case 'offset-path':
+      return <OffsetPathDialog close={close} />;
+    case 'about':
+      return <AboutDialog close={close} />;
+    case 'shortcuts':
+      return <ShortcutsDialog close={close} />;
+    case 'templates':
+      return <TemplatesDialog close={close} />;
+    case 'report':
+      return (
+        <Modal title={t(d.title)} onClose={close} testId="dialog-report">
+          <ul className="report-list">{d.items.map((x, i) => <li key={i}>{t(x)}</li>)}</ul>
+        </Modal>
+      );
+    case 'confirm':
+      return (
+        <Modal title={t(d.title)} onClose={close} testId="dialog-confirm" footer={<>
+          <button type="button" className="btn" onClick={close}>{t('action.cancel')}</button>
+          {d.onAlt && <button type="button" className="btn danger" onClick={() => { close(); d.onAlt!.run(); }} data-testid="confirm-alt">{t(d.onAlt.label)}</button>}
+          <button type="button" className={`btn ${d.danger ? 'danger' : 'primary'}`} onClick={() => { close(); d.onConfirm(); }} data-testid="confirm-ok">{t(d.confirmLabel)}</button>
+        </>}>
+          <p>{t(d.message)}</p>
+        </Modal>
+      );
+    case 'prompt':
+      return (
+        <Modal title={t(d.title)} onClose={close} footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={() => { close(); d.onSubmit(val); }} data-testid="prompt-ok">{t('action.ok')}</button></>}>
+          <label className="field">
+            <span className="field-label">{t(d.label)}</span>
+            <input value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); close(); d.onSubmit(val); } }} data-testid="prompt-input" />
+          </label>
+        </Modal>
+      );
+    default:
+      return null;
+  }
+}

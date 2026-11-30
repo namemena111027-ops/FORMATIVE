@@ -1,0 +1,43 @@
+name: Roll back GitHub Pages
+
+# Redeploys a previously verified commit (§88.4). Run from the Actions tab:
+# choose the last known-good commit SHA; it is rebuilt, re-tested and deployed.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA or tag to redeploy
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npx vitest run && npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: deployment
+        uses: actions/deploy-pages@v4

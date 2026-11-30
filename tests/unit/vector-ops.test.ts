@@ -1,0 +1,189 @@
+// @vitest-environment happy-dom
+/**
+ * Editor operations that were only exercised through the UI before: units,
+ * size presets, variable-width strokes, simplify / reverse / join / apply
+ * transform, compound paths, align / distribute and snapping.
+ */
+import { describe, expect, it } from 'vitest';
+import { EditorEngine } from '../../src/app/engine';
+import { RenderResources } from '../../src/engine/render/resources';
+import { monoMeasurer } from '../../src/engine/text/layout';
+import { createDocument, createPath, createShape, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
+import { insertNode } from '../../src/core/document/tree';
+import { toPx, fromPx, SIZE_PRESETS } from '../../src/core/document/units';
+import { align, distribute, simplifyOp, reversePathOp, joinOp, makeCompound, releaseCompound, applyTransformOp } from '../../src/app/ops/vector';
+import { variableWidthOutline } from '../../src/core/geometry/offset';
+import { geometryBounds, pointInGeometry } from '../../src/core/geometry/path';
+import { snapPoint, snapRect } from '../../src/tools/snap';
+import { worldBounds } from '../../src/engine/render/bounds';
+import { corner, type PathGeometry } from '../../src/core/geometry/path';
+import type { FormativeDocument, PathNode } from '../../src/core/document/types';
+
+function engineWith(build: (d: FormativeDocument) => FormativeDocument) {
+  const e = new EditorEngine();
+  const s = e.openDocument(build(createDocument({ width: 400, height: 300 })), new RenderResources(monoMeasurer));
+  return { e, s };
+}
+const rect = (x: number, y: number, w: number, h: number, name = 'R') => createShape({ kind: 'rect', x, y, width: w, height: h, radius: 0 }, { name, fills: [makeFill(solid(rgba(0, 0, 0)))], strokes: [] });
+
+describe('units and size presets (DOC-08, DOC-09)', () => {
+  it('converts every unit at any PPI and back', () => {
+    expect(toPx(1, 'in', 300)).toBe(300);
+    expect(toPx(72, 'pt', 150)).toBe(150);
+    expect(toPx(25.4, 'mm', 96)).toBeCloseTo(96);
+    expect(toPx(2.54, 'cm', 72)).toBeCloseTo(72);
+    for (const u of ['px', 'mm', 'cm', 'pt', 'in'] as const) for (const ppi of [72, 96, 150, 300]) expect(fromPx(toPx(123.4, u, ppi), u, ppi)).toBeCloseTo(123.4, 9);
+  });
+  it('presets have the published physical sizes', () => {
+    const p = Object.fromEntries(SIZE_PRESETS.map((x) => [x.id, x]));
+    expect([p.a4.width, p.a4.height, p.a4.units]).toEqual([210, 297, 'mm']);
+    expect([p.a3.width, p.a3.height]).toEqual([297, 420]);
+    expect([p.b4.width, p.b4.height]).toEqual([250, 353]);
+    // A4 at 300 ppi = 2480 × 3508 px (rounded)
+    expect(Math.round(toPx(p.a4.width, 'mm', 300))).toBe(2480);
+    expect(Math.round(toPx(p.a4.height, 'mm', 300))).toBe(3508);
+    for (const x of SIZE_PRESETS) expect(x.width > 0 && x.height > 0 && x.ppi > 0).toBe(true);
+  });
+});
+
+describe('variable-width stroke (VEC-13)', () => {
+  it('follows the width profile along the path', () => {
+    const line: PathGeometry = { fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(0, 0), corner(200, 0)] }] };
+    // width 2 at the start growing linearly to 40 at the end
+    const out = variableWidthOutline(line, (t) => 2 + 38 * t);
+    const halfWidthAt = (x: number) => {
+      let hi = 0;
+      for (let y = 0; y <= 30; y += 0.25) if (pointInGeometry(out, { x, y })) hi = y;
+      return hi;
+    };
+    expect(halfWidthAt(10)).toBeCloseTo((2 + 38 * 0.05) / 2, 0);
+    expect(halfWidthAt(100)).toBeCloseTo((2 + 38 * 0.5) / 2, 0);
+    expect(halfWidthAt(190)).toBeCloseTo((2 + 38 * 0.95) / 2, 0);
+    const b = geometryBounds(out)!;
+    expect(b.x).toBeLessThanOrEqual(0.5);
+    expect(b.x + b.width).toBeGreaterThanOrEqual(199.5);
+  });
+
+  it('honours a non-linear profile on a straight segment (the peak between the two anchors is drawn)', () => {
+    // a two-anchor line flattens to its endpoints only; a taper (thin–thick–thin) must still swell in the middle
+    const line: PathGeometry = { fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(0, 0), corner(200, 0)] }] };
+    const taper = (t: number) => 30 * (t < 0.5 ? 0.05 + 1.9 * t : 0.05 + 1.9 * (1 - t));
+    const out = variableWidthOutline(line, taper);
+    const halfWidthAt = (x: number) => {
+      let hi = 0;
+      for (let y = 0; y <= 30; y += 0.25) if (pointInGeometry(out, { x, y })) hi = y;
+      return hi;
+    };
+    expect(halfWidthAt(100)).toBeCloseTo(taper(0.5) / 2, 0);
+    expect(halfWidthAt(50)).toBeCloseTo(taper(0.25) / 2, 0);
+    expect(halfWidthAt(195)).toBeLessThan(2.5);
+  });
+});
+
+describe('path operations (VEC-16, VEC-17)', () => {
+  it('simplify keeps the shape within tolerance with far fewer anchors', () => {
+    const pts = Array.from({ length: 200 }, (_, i) => {
+      const a = (i / 200) * Math.PI * 2;
+      return corner(200 + 80 * Math.cos(a), 150 + 80 * Math.sin(a));
+    });
+    const p = createPath({ fillRule: 'nonzero', subpaths: [{ closed: true, points: pts }] }, { fills: [makeFill(solid(rgba(0, 0, 0)))], strokes: [] });
+    const { e, s } = engineWith((d) => insertNode(d, p));
+    e.select([p.id]);
+    simplifyOp(e, 1);
+    const g = (s.doc.nodes[p.id] as PathNode).geometry;
+    expect(g.subpaths[0].points.length).toBeLessThan(20);
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      expect(pointInGeometry(g, { x: 200 + 78 * Math.cos(a), y: 150 + 78 * Math.sin(a) })).toBe(true);
+      expect(pointInGeometry(g, { x: 200 + 82 * Math.cos(a), y: 150 + 82 * Math.sin(a) })).toBe(false);
+    }
+    expect(s.history.entries().past.at(-1)!.label).toBeTruthy();
+  });
+
+  it('reverse flips anchor order, join merges two open paths, apply-transform bakes the matrix', () => {
+    const a = createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(0, 0), corner(50, 0)] }] }, { fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 2)] });
+    const b = createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(50, 0), corner(50, 50)] }] }, { fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 2)] });
+    const { e, s } = engineWith((d) => insertNode(insertNode(d, a), b));
+    e.select([a.id]);
+    reversePathOp(e);
+    expect((s.doc.nodes[a.id] as PathNode).geometry.subpaths[0].points.map((p) => p.x)).toEqual([50, 0]);
+    reversePathOp(e);
+    e.select([a.id, b.id]);
+    joinOp(e);
+    const paths = Object.values(s.doc.nodes).filter((n) => n.type === 'path') as PathNode[];
+    expect(paths).toHaveLength(1);
+    expect(paths[0].geometry.subpaths).toHaveLength(1);
+    expect(paths[0].geometry.subpaths[0].points.map((p) => [p.x, p.y])).toEqual([[0, 0], [50, 0], [50, 50]]);
+    // apply transform
+    const id = paths[0].id;
+    s.execute('t', (d) => ({ ...d, nodes: { ...d.nodes, [id]: { ...d.nodes[id], transform: [2, 0, 0, 2, 10, 20] } } }));
+    e.select([id]);
+    applyTransformOp(e);
+    const n = s.doc.nodes[id] as PathNode;
+    expect(n.transform).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(n.geometry.subpaths[0].points.map((p) => [p.x, p.y])).toEqual([[10, 20], [110, 20], [110, 120]]);
+  });
+
+  it('make compound path makes holes with even-odd; release restores separate paths', () => {
+    const outer = rect(50, 50, 200, 200, 'Outer');
+    const inner = rect(100, 100, 100, 100, 'Inner');
+    const { e, s } = engineWith((d) => insertNode(insertNode(d, outer), inner));
+    e.select([outer.id, inner.id]);
+    makeCompound(e);
+    const paths = () => Object.values(s.doc.nodes).filter((n) => n.type === 'path') as PathNode[];
+    expect(paths()).toHaveLength(1);
+    const c = paths()[0];
+    expect(c.geometry.subpaths).toHaveLength(2);
+    expect(pointInGeometry(c.geometry, { x: 70, y: 70 })).toBe(true);
+    expect(pointInGeometry(c.geometry, { x: 150, y: 150 })).toBe(false); // hole
+    e.select([c.id]);
+    releaseCompound(e);
+    expect(paths()).toHaveLength(2);
+  });
+});
+
+describe('align and distribute (VEC-19)', () => {
+  it('aligns edges/centres to the selection or the artboard and distributes centres and spacing', () => {
+    const a = rect(10, 10, 20, 20, 'A'), b = rect(100, 50, 40, 40, 'B'), c = rect(300, 30, 10, 10, 'C');
+    const { e, s } = engineWith((d) => insertNode(insertNode(insertNode(d, a), b), c));
+    const box = (id: string) => worldBounds(s.doc, id, monoMeasurer, false)!;
+    e.select([a.id, b.id, c.id]);
+    align(e, 'left');
+    expect([box(a.id).x, box(b.id).x, box(c.id).x]).toEqual([10, 10, 10]);
+    align(e, 'bottom');
+    for (const id of [a.id, b.id, c.id]) expect(box(id).y + box(id).height).toBeCloseTo(90);
+    align(e, 'hcenter', 'artboard');
+    for (const id of [a.id, b.id, c.id]) expect(box(id).x + box(id).width / 2).toBeCloseTo(200);
+    // distribute horizontally: put them apart first
+    s.execute('spread', (d) => {
+      const m = (id: string, x: number) => ({ ...d.nodes[id], transform: [1, 0, 0, 1, x - 10, 0] as [number, number, number, number, number, number] });
+      return { ...d, nodes: { ...d.nodes, [a.id]: { ...m(a.id, 10) }, [b.id]: m(b.id, 60), [c.id]: m(c.id, 300) } };
+    });
+    distribute(e, 'x', 'center');
+    const cx = [a.id, b.id, c.id].map((id) => box(id).x + box(id).width / 2).sort((p, q) => p - q);
+    expect(cx[1] - cx[0]).toBeCloseTo(cx[2] - cx[1]);
+    distribute(e, 'x', 'spacing');
+    const bs = [a.id, b.id, c.id].map(box).sort((p, q) => p.x - q.x);
+    expect(bs[1].x - (bs[0].x + bs[0].width)).toBeCloseTo(bs[2].x - (bs[1].x + bs[1].width));
+  });
+});
+
+describe('snapping (VEC-21)', () => {
+  it('snaps points and moving rectangles to artboard edges/centres, objects, guides and grid', () => {
+    const a = rect(100, 100, 50, 50, 'A');
+    const { e, s } = engineWith((d) => ({ ...insertNode(d, a), guides: [{ id: 'g1', axis: 'x', position: 333 }] }));
+    expect(e.state.view.snap.enabled).toBe(true);
+    // a point 2 px from the guide snaps onto it; one 2 px from A's right edge snaps there
+    expect(snapPoint(e, s, { x: 331, y: 10 }).x).toBeCloseTo(333);
+    expect(snapPoint(e, s, { x: 152, y: 10 }).x).toBeCloseTo(150);
+    // artboard centre (200, 150)
+    const p = snapPoint(e, s, { x: 198.5, y: 151.5 });
+    expect([p.x, p.y]).toEqual([200, 150]);
+    // far from everything: unchanged
+    const q = snapPoint(e, s, { x: 260.3, y: 222.7 });
+    expect([q.x, q.y]).toEqual([260.3, 222.7]);
+    // moving a rect so its left edge lands near A's right edge
+    const d = snapRect(e, s, { x: 152, y: 300, width: 30, height: 30 }, []);
+    expect(152 + d.dx).toBeCloseTo(150);
+  });
+});

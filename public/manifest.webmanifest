@@ -1,0 +1,11 @@
+{
+  "name": "FORMATIVE",
+  "short_name": "FORMATIVE",
+  "description": "Professional vector & raster creative workspace",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1d1e22",
+  "theme_color": "#1d1e22",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

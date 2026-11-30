@@ -1,0 +1,341 @@
+import type { Mat } from '../geometry/matrix';
+import type { PathGeometry } from '../geometry/path';
+import type { ShapeParams } from '../geometry/shapes';
+import type { LineCap, LineJoin } from '../geometry/offset';
+
+export type ID = string;
+
+/** Native format version written by this build. Bump + add a migration when the schema changes. */
+export const FORMAT_VERSION = 3;
+
+export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
+
+export const BLEND_MODES = [
+  'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn',
+  'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
+] as const;
+export type BlendMode = (typeof BLEND_MODES)[number];
+
+/** sRGB colour: r,g,b in 0..255, a in 0..1 (straight alpha). */
+export interface RGBA {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+export interface GradientStop {
+  offset: number;
+  color: RGBA;
+}
+
+/** Gradient coordinates are in the object's local user space. */
+export type Paint =
+  | { type: 'none' }
+  | { type: 'solid'; color: RGBA }
+  | { type: 'linear'; stops: GradientStop[]; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'radial'; stops: GradientStop[]; cx: number; cy: number; r: number; fx: number; fy: number }
+  | { type: 'pattern'; assetId: ID; scale: number; rotation: number; offsetX: number; offsetY: number };
+
+export interface Fill {
+  id: ID;
+  paint: Paint;
+  opacity: number;
+  enabled: boolean;
+}
+
+export type StrokeAlign = 'center' | 'inside' | 'outside';
+
+export interface Stroke {
+  id: ID;
+  paint: Paint;
+  width: number;
+  cap: LineCap;
+  join: LineJoin;
+  miterLimit: number;
+  dash: number[];
+  dashOffset: number;
+  align: StrokeAlign;
+  opacity: number;
+  enabled: boolean;
+  /** Variable width: multipliers of `width` at normalized path length t (sorted by t). */
+  widthProfile: Array<{ t: number; w: number }> | null;
+}
+
+export type Adjustment =
+  | { kind: 'brightnessContrast'; brightness: number; contrast: number }
+  | { kind: 'exposure'; exposure: number; offset: number; gamma: number }
+  | { kind: 'levels'; inBlack: number; inWhite: number; gamma: number; outBlack: number; outWhite: number }
+  | { kind: 'curves'; points: Array<[number, number]>; r?: Array<[number, number]>; g?: Array<[number, number]>; b?: Array<[number, number]> }
+  | { kind: 'hueSaturation'; hue: number; saturation: number; lightness: number; colorize: boolean }
+  | { kind: 'vibrance'; vibrance: number; saturation: number }
+  | {
+      kind: 'colorBalance';
+      shadows: [number, number, number];
+      midtones: [number, number, number];
+      highlights: [number, number, number];
+      preserveLuminosity: boolean;
+    }
+  | { kind: 'blackWhite'; reds: number; yellows: number; greens: number; cyans: number; blues: number; magentas: number }
+  | { kind: 'invert' }
+  | { kind: 'threshold'; level: number }
+  | { kind: 'posterize'; levels: number };
+
+export type AdjustmentKind = Adjustment['kind'];
+
+export type EffectBody =
+  | { type: 'gaussianBlur'; radius: number }
+  | { type: 'motionBlur'; angle: number; distance: number }
+  | { type: 'dropShadow'; dx: number; dy: number; blur: number; color: RGBA; opacity: number }
+  | { type: 'outerGlow'; blur: number; color: RGBA; opacity: number }
+  | { type: 'noise'; amount: number; monochrome: boolean; seed: number }
+  | { type: 'unsharpMask'; amount: number; radius: number; threshold: number }
+  | { type: 'adjustment'; adjustment: Adjustment };
+
+export type Effect = { id: ID; enabled: boolean } & EffectBody;
+export type EffectType = EffectBody['type'];
+
+/** Raster layer mask in node-local coordinates (1 mask px = 1 local unit). */
+export interface LayerMask {
+  rasterId: ID;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  enabled: boolean;
+  inverted: boolean;
+  /** value outside the mask bitmap: 255 reveals, 0 hides */
+  outside: 0 | 255;
+}
+
+export interface VectorMask {
+  geometry: PathGeometry;
+  enabled: boolean;
+  inverted: boolean;
+}
+
+export type NodeType = 'group' | 'path' | 'text' | 'image' | 'raster' | 'adjustment' | 'symbol';
+
+export interface NodeBase {
+  id: ID;
+  type: NodeType;
+  name: string;
+  parent: ID | null;
+  /** local → parent */
+  transform: Mat;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  blendMode: BlendMode;
+  /** Clipping mask: content clipped to the nearest unclipped sibling below. */
+  clipped: boolean;
+  mask: LayerMask | null;
+  vectorMask: VectorMask | null;
+  effects: Effect[];
+  /** object revision; bumped on every committed change (cache keys, §80.2) */
+  rev: number;
+}
+
+/**
+ * Live generators (VEC-24, format v3). A group with a generator draws its
+ * children (the editable sources) plus copies or intermediate steps computed
+ * from them at render time; editing a source updates the result.
+ */
+export type LiveGenerator =
+  | { kind: 'repeatGrid'; cols: number; rows: number; gapX: number; gapY: number }
+  | { kind: 'repeatRadial'; count: number; radius: number; angle: number }
+  | { kind: 'blend'; steps: number }
+  | { kind: 'livePaint'; fills: LivePaintFill[] };
+
+/**
+ * Live Paint: a colour for the region of the sources' arrangement that
+ * contains (x, y) in the group's local space. When the sources change, the
+ * colour follows whatever region is at that point.
+ */
+export interface LivePaintFill {
+  x: number;
+  y: number;
+  color: RGBA;
+}
+
+export interface GroupNode extends NodeBase {
+  type: 'group';
+  children: ID[];
+  /** live Repeat / Blend (format v3); absent or null for an ordinary group */
+  live?: LiveGenerator | null;
+}
+
+export interface PathNode extends NodeBase {
+  type: 'path';
+  geometry: PathGeometry;
+  /** live shape parameters; null once anchors are edited directly */
+  shape: ShapeParams | null;
+  fills: Fill[];
+  strokes: Stroke[];
+}
+
+export interface TextStyle {
+  fontFamily: string;
+  fontWeight: number;
+  fontStyle: 'normal' | 'italic';
+  fontSize: number;
+  color: RGBA;
+  /** 1/1000 em added after every character */
+  tracking: number;
+  /** 1/1000 em manual kerning added after each character of the run (used on single-char runs) */
+  kerning: number;
+  baselineShift: number;
+  horizontalScale: number;
+  verticalScale: number;
+  underline: boolean;
+  strikethrough: boolean;
+}
+
+export interface TextRun {
+  text: string;
+  style: TextStyle;
+}
+
+export interface ParagraphStyle {
+  align: 'left' | 'center' | 'right' | 'justify';
+  /** px; 0 = auto (1.2 × largest font size on the line) */
+  leading: number;
+  indentFirst: number;
+  indentLeft: number;
+  indentRight: number;
+  spaceBefore: number;
+  spaceAfter: number;
+  /** auto font kerning (font's kern table) */
+  autoKerning: boolean;
+  /** CJK line-breaking rules (kinsoku) */
+  cjkLineBreak: boolean;
+}
+
+export type TextMode = 'point' | 'area' | 'path';
+
+export interface TextNode extends NodeBase {
+  type: 'text';
+  runs: TextRun[];
+  paragraph: ParagraphStyle;
+  mode: TextMode;
+  /** area text box size (local units); ignored for point text */
+  boxWidth: number;
+  boxHeight: number;
+  /** baseline path for path text (local coordinates) */
+  path: PathGeometry | null;
+  pathStartOffset: number;
+  writingMode: 'horizontal' | 'vertical';
+}
+
+export interface ImageNode extends NodeBase {
+  type: 'image';
+  assetId: ID;
+  /** natural pixel size of the asset */
+  width: number;
+  height: number;
+  /** non-destructive crop in image pixels */
+  crop: { x: number; y: number; width: number; height: number } | null;
+  smoothing: boolean;
+}
+
+export interface RasterNode extends NodeBase {
+  type: 'raster';
+  rasterId: ID;
+  width: number;
+  height: number;
+  /** lock transparent pixels (painting preserves alpha) */
+  lockAlpha: boolean;
+}
+
+export interface AdjustmentNode extends NodeBase {
+  type: 'adjustment';
+  adjustment: Adjustment;
+}
+
+/** An instance of a symbol: renders the definition's content through its own transform/opacity/effects. */
+export interface SymbolNode extends NodeBase {
+  type: 'symbol';
+  symbolId: ID;
+}
+
+export type SceneNode = GroupNode | PathNode | TextNode | ImageNode | RasterNode | AdjustmentNode | SymbolNode;
+
+/**
+ * A symbol definition (format v2): a self-contained scene (its own node map
+ * with a root group) in the definition's local coordinates. Instances never
+ * nest inside definitions; editing the definition updates every instance.
+ */
+export interface SymbolDef {
+  id: ID;
+  name: string;
+  rootId: ID;
+  nodes: Record<ID, SceneNode>;
+}
+
+export interface Artboard {
+  id: ID;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** null = transparent */
+  background: RGBA | null;
+}
+
+export interface AssetMeta {
+  id: ID;
+  kind: 'image' | 'font';
+  mime: string;
+  sha256: string;
+  byteLength: number;
+  name: string;
+  width?: number;
+  height?: number;
+  fontFamily?: string;
+  fontWeight?: number;
+  fontStyle?: 'normal' | 'italic';
+}
+
+export interface RasterMeta {
+  id: ID;
+  width: number;
+  height: number;
+  channels: 1 | 4;
+}
+
+export interface Guide {
+  id: ID;
+  axis: 'x' | 'y';
+  position: number;
+}
+
+export interface Swatch {
+  id: ID;
+  name: string;
+  color: RGBA;
+}
+
+export interface FormativeDocument {
+  id: ID;
+  name: string;
+  formatVersion: number;
+  created: string;
+  modified: string;
+  units: Units;
+  /** pixels per inch used for unit conversion & print output */
+  ppi: number;
+  colorSpace: 'srgb';
+  artboards: Artboard[];
+  rootId: ID;
+  nodes: Record<ID, SceneNode>;
+  assets: Record<ID, AssetMeta>;
+  rasters: Record<ID, RasterMeta>;
+  /** symbol definitions (format v2+) */
+  symbols: Record<ID, SymbolDef>;
+  guides: Guide[];
+  swatches: Swatch[];
+  grid: { size: number; subdivisions: number };
+  /** document revision; bumped on every committed change */
+  rev: number;
+}

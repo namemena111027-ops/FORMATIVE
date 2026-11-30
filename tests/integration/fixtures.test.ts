@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createDocument, createPath, createShape, createText, createRaster, createGroup, createAdjustmentLayer, createImage, createSymbolInstance, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
+import { insertNode, updateNode, groupNodes, validateDocument } from '../../src/core/document/tree';
+import { parseSvgPathData } from '../../src/core/geometry/svgPath';
+import { readPackage, writePackage, PackageError } from '../../src/core/serialization/format';
+import { FORMAT_VERSION } from '../../src/core/document/types';
+import { Surface } from '../../src/engine/raster/surface';
+import { sha256Hex } from '../../src/core/serialization/hash';
+import { encodePng } from '../../src/engine/raster/png';
+import { booleanOp } from '../../src/core/geometry/boolean';
+import { shapeToGeometry } from '../../src/core/geometry/shapes';
+import type { FormativeDocument } from '../../src/core/document/types';
+import { worldBounds } from '../../src/engine/render/bounds';
+import { monoMeasurer } from '../../src/engine/text/layout';
+
+/**
+ * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
+ * committed .formative files (the first five were written by format v1,
+ * `symbols-v2` by v2, `live-v3` by v3); every future build must keep
+ * reading them.
+ * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
+ * fixtures already at the current format version: files written by an older
+ * version are never overwritten, because they are the backward-compatibility
+ * test (never use it to paper over a reading regression).
+ */
+const DIR = 'tests/fixtures';
+const update = !!process.env.UPDATE_FIXTURES;
+
+interface Built {
+  doc: FormativeDocument;
+  rasters: Map<string, Surface>;
+  assets: Map<string, Uint8Array>;
+}
+
+async function build(name: string): Promise<Built> {
+  const rasters = new Map<string, Surface>();
+  const assets = new Map<string, Uint8Array>();
+  let doc = createDocument({ width: 400, height: 300, name });
+  const addRaster = (id: string, s: Surface) => {
+    rasters.set(id, s);
+    doc = { ...doc, rasters: { ...doc.rasters, [id]: { id, width: s.width, height: s.height, channels: s.channels } } };
+  };
+  switch (name) {
+    case 'vector-basic':
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 20, width: 120, height: 80, radius: 12 }));
+      doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 260, cy: 150, rx: 80, ry: 60 }, { fills: [makeFill(solid(rgba(47, 140, 255)))] }));
+      doc = insertNode(doc, createPath(parseSvgPathData('M40 250C80 180 160 300 200 230'), { fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 4, { cap: 'round', dash: [8, 4] })] }));
+      break;
+    case 'vector-complex': {
+      const star = shapeToGeometry({ kind: 'star', cx: 150, cy: 150, outer: 120, inner: 50, points: 9, rotation: 0 });
+      const circle = shapeToGeometry({ kind: 'ellipse', cx: 220, cy: 150, rx: 90, ry: 90 });
+      doc = insertNode(doc, createPath(booleanOp('exclude', [{ geometry: star }, { geometry: circle }]), { name: 'Exclusion', fills: [makeFill({ type: 'radial', cx: 180, cy: 150, r: 150, fx: 180, fy: 150, stops: [{ offset: 0, color: rgba(255, 79, 154) }, { offset: 1, color: rgba(58, 12, 163) }] })] }));
+      doc = insertNode(doc, createPath({ ...parseSvgPathData('M10 10H390V290H10Z M60 60V240H340V60Z'), fillRule: 'evenodd' }, { name: 'Frame' }));
+      break;
+    }
+    case 'raster-masks': {
+      const s = new Surface(400, 300);
+      s.writeRect(0, 0, 400, 300, new Uint8ClampedArray(400 * 300 * 4).map((_, i) => (i % 4 === 3 ? 255 : (i * 7) % 256)));
+      addRaster('px', s);
+      const m = new Surface(400, 300, 1, 255);
+      m.writeRect(100, 50, 200, 200, new Uint8ClampedArray(200 * 200));
+      addRaster('mk', m);
+      const r = createRaster('px', 400, 300, { name: 'Pixels' });
+      doc = insertNode(doc, r);
+      doc = updateNode(doc, r.id, { mask: { rasterId: 'mk', x: 0, y: 0, width: 400, height: 300, enabled: true, inverted: false, outside: 255 }, blendMode: 'multiply', opacity: 0.8 });
+      doc = insertNode(doc, createAdjustmentLayer({ kind: 'curves', points: [[0, 0], [100, 140], [255, 255]] }));
+      break;
+    }
+    case 'typography-cjk':
+      doc = insertNode(doc, createText('繁體中文排版：「標點」不在行首。Mixed 中英混排 text.', { mode: 'area', boxWidth: 300, boxHeight: 200, style: { fontSize: 24, tracking: 40 }, paragraph: { align: 'justify', leading: 34 } }));
+      doc = insertNode(doc, { ...createText('直排文字'), writingMode: 'vertical' });
+      doc = insertNode(doc, { ...createText('沿著路徑排列的文字'), mode: 'path', path: parseSvgPathData('M20 280C120 200 280 200 380 280') });
+      break;
+    case 'hybrid-document': {
+      const png = encodePng(2, 2, new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128]));
+      const sha = await sha256Hex(png);
+      assets.set('img', png);
+      doc = { ...doc, artboards: [...doc.artboards, { id: 'ab2', name: 'Artboard 2', x: 480, y: 0, width: 300, height: 300, background: null }], assets: { img: { id: 'img', kind: 'image', mime: 'image/png', sha256: sha, byteLength: png.length, name: 'tiny.png', width: 2, height: 2 } } };
+      const g = createGroup('Nested');
+      doc = insertNode(doc, g);
+      const inner = createGroup('Inner');
+      doc = insertNode(doc, inner, g.id);
+      const im = createImage('img', 2, 2, { transform: [50, 0, 0, 50, 10, 10] });
+      doc = insertNode(doc, im, inner.id);
+      const clip = createShape({ kind: 'rect', x: 0, y: 0, width: 60, height: 60, radius: 0 }, { fills: [makeFill(solid(rgba(255, 209, 102)))] });
+      doc = insertNode(doc, clip, inner.id);
+      doc = updateNode(doc, clip.id, { clipped: true, blendMode: 'overlay', effects: [{ id: 'fx1', enabled: true, type: 'dropShadow', dx: 4, dy: 4, blur: 6, color: rgba(0, 0, 0), opacity: 0.5 }] });
+      doc = updateNode(doc, inner.id, { vectorMask: { geometry: parseSvgPathData('M0 0H200V200H0Z'), enabled: true, inverted: false } });
+      doc = insertNode(doc, createText('Hybrid 混合', { transform: [1, 0, 0, 1, 520, 40] }));
+      break;
+    }
+    case 'live-v3': {
+      // live Repeat (grid and radial) and a live Blend, each holding its editable sources
+      const a = createShape({ kind: 'rect', x: 10, y: 10, width: 30, height: 20, radius: 4 }, { fills: [makeFill(solid(rgba(47, 140, 255)))], strokes: [] });
+      doc = insertNode(doc, a);
+      const g1 = groupNodes(doc, [a.id], 'Repeat');
+      doc = updateNode(g1.doc, g1.groupId, { live: { kind: 'repeatGrid', cols: 4, rows: 3, gapX: 8, gapY: 6 } });
+      const star = createShape({ kind: 'star', cx: 300, cy: 40, outer: 14, inner: 6, points: 5, rotation: 0 }, { fills: [makeFill(solid(rgba(255, 209, 102)))], strokes: [] });
+      doc = insertNode(doc, star);
+      const g2 = groupNodes(doc, [star.id], 'Radial Repeat');
+      doc = updateNode(g2.doc, g2.groupId, { live: { kind: 'repeatRadial', count: 10, radius: 70, angle: 360 } });
+      const p = createShape({ kind: 'rect', x: 20, y: 220, width: 40, height: 40, radius: 0 }, { fills: [makeFill(solid(rgba(255, 79, 154)))], strokes: [] });
+      const q = createShape({ kind: 'ellipse', cx: 340, cy: 240, rx: 25, ry: 25 }, { fills: [makeFill(solid(rgba(58, 12, 163)))], strokes: [] });
+      doc = insertNode(insertNode(doc, p), q);
+      const g3 = groupNodes(doc, [p.id, q.id], 'Blend');
+      doc = updateNode(g3.doc, g3.groupId, { live: { kind: 'blend', steps: 6 } });
+      break;
+    }
+    case 'symbols-v2': {
+      // a definition holding a vector shape and a pixel layer, placed three times
+      const s = new Surface(20, 20);
+      s.writeRect(0, 0, 20, 20, new Uint8ClampedArray(20 * 20 * 4).map((_, i) => (i % 4 === 3 ? 255 : i % 4 === 0 ? 30 : 160)));
+      addRaster('symPx', s);
+      const root = createGroup('Symbol Root');
+      const badge = { ...createShape({ kind: 'ellipse', cx: 30, cy: 30, rx: 30, ry: 30 }, { fills: [makeFill(solid(rgba(255, 79, 154)))], strokes: [] }), parent: root.id };
+      const px = { ...createRaster('symPx', 20, 20, { transform: [1, 0, 0, 1, 20, 20] }), parent: root.id };
+      root.children = [badge.id, px.id];
+      doc = { ...doc, symbols: { symBadge: { id: 'symBadge', name: 'Badge 徽章', rootId: root.id, nodes: { [root.id]: root, [badge.id]: badge, [px.id]: px } } } };
+      doc = insertNode(doc, createSymbolInstance('symBadge', { name: 'Badge 1', transform: [1, 0, 0, 1, 20, 20] }));
+      doc = insertNode(doc, createSymbolInstance('symBadge', { name: 'Badge 2', transform: [2, 0, 0, 2, 120, 40] }));
+      const third = createSymbolInstance('symBadge', { name: 'Badge 3', transform: [1, 0, 0, 1, 300, 200] });
+      doc = insertNode(doc, third);
+      doc = updateNode(doc, third.id, { opacity: 0.5, blendMode: 'multiply', effects: [{ id: 'fx1', enabled: true, type: 'dropShadow', dx: 3, dy: 3, blur: 4, color: rgba(0, 0, 0), opacity: 0.6 }] });
+      break;
+    }
+  }
+  return { doc, rasters, assets };
+}
+
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3'];
+
+/** Stable semantic summary used as the golden expectation. */
+function summary(doc: FormativeDocument) {
+  const types: Record<string, number> = {};
+  for (const n of Object.values(doc.nodes)) types[n.type] = (types[n.type] ?? 0) + 1;
+  return {
+    formatVersion: doc.formatVersion,
+    artboards: doc.artboards.map((a) => [a.width, a.height]),
+    types,
+    anchors: Object.values(doc.nodes).reduce((s, n) => s + (n.type === 'path' ? n.geometry.subpaths.reduce((a, sp) => a + sp.points.length, 0) : 0), 0),
+    text: Object.values(doc.nodes).filter((n) => n.type === 'text').map((n) => (n.type === 'text' ? n.runs.map((r) => r.text).join('') : '')).sort(),
+    masks: Object.values(doc.nodes).filter((n) => n.mask || n.vectorMask).length,
+    effects: Object.values(doc.nodes).reduce((s, n) => s + n.effects.length, 0),
+    blend: Object.values(doc.nodes).map((n) => n.blendMode).filter((b) => b !== 'normal').sort(),
+    // only present when the document has them (keeps older golden files unchanged)
+    ...(Object.keys(doc.symbols ?? {}).length ? { symbols: Object.values(doc.symbols).map((d) => [d.name, Object.keys(d.nodes).length]) } : {}),
+    ...(Object.values(doc.nodes).some((n) => n.type === 'group' && n.live) ? { live: Object.values(doc.nodes).flatMap((n) => (n.type === 'group' && n.live ? [n.live] : [])) } : {}),
+  };
+}
+
+describe('fixtures & golden files (§68, §82.3)', () => {
+  for (const name of NAMES) {
+    it(`${name}: committed fixture still loads and matches its golden summary`, async () => {
+      const file = `${DIR}/${name}.formative`;
+      const gold = `${DIR}/${name}.golden.json`;
+      const writtenBy = existsSync(gold) ? (JSON.parse(readFileSync(gold, 'utf8')).formatVersion as number) : FORMAT_VERSION;
+      if (!existsSync(file) || (update && writtenBy === FORMAT_VERSION)) {
+        const b = await build(name);
+        expect(validateDocument(b.doc)).toEqual([]);
+        const bytes = await writePackage({ doc: b.doc, rasters: (id) => b.rasters.get(id), assets: (id) => b.assets.get(id), appVersion: 'fixture', level: 9 });
+        writeFileSync(file, bytes);
+        writeFileSync(gold, JSON.stringify(summary(b.doc), null, 2) + '\n');
+      }
+      const pkg = await readPackage(new Uint8Array(readFileSync(file)));
+      expect(pkg.warnings).toEqual([]);
+      expect(validateDocument(pkg.doc)).toEqual([]);
+      // fixtures written by an older format version are migrated on load (§53.2) …
+      const golden = JSON.parse(readFileSync(gold, 'utf8'));
+      if (golden.formatVersion < FORMAT_VERSION) {
+        expect(pkg.migratedFrom).toBe(golden.formatVersion);
+        expect(pkg.doc.formatVersion).toBe(FORMAT_VERSION);
+        if (golden.formatVersion === 1) expect(pkg.doc.symbols).toEqual({});
+      } else expect(pkg.migratedFrom).toBeNull();
+      // … and their content is unchanged
+      expect({ ...summary(pkg.doc), formatVersion: golden.formatVersion }).toEqual(golden);
+      // save → load → save is stable (§69.3)
+      const again = await writePackage({ doc: pkg.doc, rasters: (id) => pkg.rasters.get(id), assets: (id) => pkg.assets.get(id), appVersion: 'test' });
+      const re = await readPackage(again);
+      expect(re.doc).toEqual(pkg.doc);
+      for (const [id, s] of pkg.rasters) expect(re.rasters.get(id)!.toBuffer().data).toEqual(s.toBuffer().data);
+    });
+  }
+
+  it('symbols-v2: definition pixels and every instance placement survive loading the committed file', async () => {
+    const pkg = await readPackage(new Uint8Array(readFileSync(`${DIR}/symbols-v2.formative`)));
+    expect(pkg.migratedFrom).toBe(2); // written by format v2, migrated to the current version on load
+    expect(pkg.rasters.get('symPx')!.getPixel(5, 5)).toEqual([30, 160, 160, 255]);
+    const insts = Object.values(pkg.doc.nodes).filter((n) => n.type === 'symbol');
+    const boxes = insts.map((n) => {
+      const r = worldBounds(pkg.doc, n.id, monoMeasurer, false)!;
+      return [n.name, r.x, r.y, r.width, r.height].map((v) => (typeof v === 'number' ? Math.round(v) : v));
+    });
+    expect(boxes).toEqual([
+      ['Badge 1', 20, 20, 60, 60],
+      ['Badge 2', 120, 40, 120, 120],
+      ['Badge 3', 300, 200, 60, 60],
+    ]);
+  });
+
+  it('live-v3: the committed file draws every copy and step (bounds of each live group)', async () => {
+    const pkg = await readPackage(new Uint8Array(readFileSync(`${DIR}/live-v3.formative`)));
+    const groups = Object.values(pkg.doc.nodes).filter((n) => n.type === 'group' && n.live);
+    const boxes = groups.map((n) => {
+      const r = worldBounds(pkg.doc, n.id, monoMeasurer, false)!;
+      return [n.name, ...[r.x, r.y, r.width, r.height].map((v) => Math.round(v))];
+    });
+    expect(boxes).toEqual([
+      ['Repeat', 10, 10, 4 * 30 + 3 * 8, 3 * 20 + 2 * 6],
+      ['Radial Repeat', expect.any(Number), 26, expect.any(Number), expect.any(Number)],
+      ['Blend', 20, 215, 345, 50],
+    ]);
+    // the radial ring is centred 70 px below the star's box centre
+    const ring = worldBounds(pkg.doc, groups[1].id, monoMeasurer, false)!;
+    expect(ring.x + ring.width / 2).toBeCloseTo(300, 0);
+  });
+
+  it('corrupted-file fixture is rejected with a clear error', async () => {
+    const file = `${DIR}/corrupted-file.formative`;
+    if (update || !existsSync(file)) {
+      const good = readFileSync(`${DIR}/vector-basic.formative`);
+      const bad = Buffer.from(good);
+      // flip bytes in the middle of the archive (inside compressed document data)
+      for (let i = Math.floor(bad.length / 2); i < Math.floor(bad.length / 2) + 64; i++) bad[i] ^= 0x5a;
+      writeFileSync(file, bad);
+    }
+    await expect(readPackage(new Uint8Array(readFileSync(file)))).rejects.toBeInstanceOf(PackageError);
+  });
+});

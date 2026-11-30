@@ -1,0 +1,26 @@
+{
+  "formatVersion": 2,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "symbol": 3
+  },
+  "anchors": 0,
+  "text": [],
+  "masks": 0,
+  "effects": 1,
+  "blend": [
+    "multiply"
+  ],
+  "symbols": [
+    [
+      "Badge 徽章",
+      3
+    ]
+  ]
+}

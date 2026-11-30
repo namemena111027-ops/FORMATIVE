@@ -1,0 +1,215 @@
+import type { EditorEngine } from '../engine';
+import type { AssetMeta, ID, SceneNode, FormativeDocument, RasterMeta, SymbolDef } from '../../core/document/types';
+import { cloneSubtrees, insertSubtree, worldMatrix, topLevelOnly, sortByRenderOrder } from '../../core/document/tree';
+import { invert, multiply, translate, IDENTITY } from '../../core/geometry/matrix';
+import { Surface } from '../../engine/raster/surface';
+import { newId } from '../../core/document/ids';
+import { selectionBounds } from '../../tools/common';
+import { exportSvg } from '../../engine/render/svgExport';
+import { placeImage, placeSvg, sniff } from './io';
+import { paintTarget, selectionSampler } from './raster';
+import { encodePng } from '../../engine/raster/png';
+import { createText } from '../../core/document/factory';
+
+/**
+ * Clipboard (§50). Internal copies keep full editability (nodes, pixels,
+ * assets) and always receive fresh ids on paste; the system clipboard gets an
+ * SVG (vectors) or PNG (pixels) for other apps. External content is treated
+ * as untrusted (SVG goes through the sanitizing importer).
+ */
+interface ClipData {
+  roots: SceneNode[][];
+  worlds: ReturnType<typeof worldMatrix>[];
+  rasters: Map<string, { meta: RasterMeta; surface: Surface }>;
+  assets: Map<string, { meta: AssetMeta; bytes: Uint8Array }>;
+  /** definitions of copied symbol instances, so pasting into another document works */
+  symbols: Map<string, SymbolDef>;
+  bounds: { x: number; y: number; width: number; height: number } | null;
+  time: number;
+  /** text written to the system clipboard; used to detect whether it changed since */
+  systemText: string;
+}
+
+let clip: ClipData | null = null;
+
+export function hasInternalClip(): boolean {
+  return !!clip;
+}
+
+export async function copySelection(engine: EditorEngine, cut = false): Promise<{ text?: string; png?: Uint8Array } | null> {
+  const s = engine.requireActive();
+  // pixel copy when a pixel selection is active on a pixel target
+  if (s.rasterSelection) {
+    try {
+      const t = paintTarget(s);
+      if (!t.isMask) {
+        const sel = selectionSampler(s, t.surfaceToWorld)!;
+        const b = s.rasterSelection.bounds();
+        if (b) {
+          const buf = t.surface.toBuffer();
+          for (let y = 0; y < t.surface.height; y++) for (let x = 0; x < t.surface.width; x++) buf.data[(y * t.surface.width + x) * 4 + 3] *= sel(x, y);
+          const surf = new Surface(t.surface.width, t.surface.height);
+          surf.fromBuffer(buf);
+          const cb = surf.contentBounds();
+          if (cb) {
+            const crop = surf.readRect(cb.x, cb.y, cb.width, cb.height);
+            const png = encodePng(cb.width, cb.height, crop);
+            clip = null;
+            if (cut) (await import('./layers')).deleteSelection(engine);
+            return { png };
+          }
+        }
+      }
+    } catch {
+      /* fall through to object copy */
+    }
+  }
+  const ids = sortByRenderOrder(s.doc, topLevelOnly(s.doc, s.selection));
+  if (!ids.length) return null;
+  const { roots } = cloneSubtrees(s.doc, ids);
+  const rasters = new Map<string, { meta: RasterMeta; surface: Surface }>();
+  const assets = new Map<string, { meta: AssetMeta; bytes: Uint8Array }>();
+  const symbols = new Map<string, SymbolDef>();
+  for (const list of roots) for (const n of list) if (n.type === 'symbol' && s.doc.symbols[n.symbolId]) symbols.set(n.symbolId, structuredClone(s.doc.symbols[n.symbolId]));
+  const scan: SceneNode[][] = [...roots, ...[...symbols.values()].map((d) => Object.values(d.nodes))];
+  for (const list of scan)
+    for (const n of list) {
+      if (n.type === 'raster') {
+        const surf = s.res.rasters.get(n.rasterId);
+        if (surf) rasters.set(n.rasterId, { meta: s.doc.rasters[n.rasterId], surface: surf.clone() });
+      }
+      if (n.mask) {
+        const surf = s.res.rasters.get(n.mask.rasterId);
+        if (surf) rasters.set(n.mask.rasterId, { meta: s.doc.rasters[n.mask.rasterId], surface: surf.clone() });
+      }
+      if (n.type === 'image') {
+        const bytes = s.res.imageBytes(n.assetId);
+        if (bytes) assets.set(n.assetId, { meta: s.doc.assets[n.assetId], bytes });
+      }
+    }
+  const bounds = selectionBounds(s, ids);
+  let svgText = '';
+  const root = s.doc.nodes[s.doc.rootId];
+  if (bounds && root.type === 'group') {
+    try {
+      // an SVG of just the copied top-level objects, for pasting into other apps
+      const only: FormativeDocument = { ...s.doc, nodes: { ...s.doc.nodes, [root.id]: { ...root, children: ids.filter((id) => s.doc.nodes[id].parent === root.id) } } };
+      svgText = (await exportSvg(only, { measurer: s.res.measurer, rasters: s.res.rasters, assetBytes: (id) => s.res.imageBytes(id) }, { region: bounds, backgrounds: false, adjustments: 'omit' })).svg;
+    } catch {
+      svgText = '';
+    }
+  }
+  clip = { roots, worlds: ids.map((id) => worldMatrix(s.doc, id)), rasters, assets, symbols, bounds, time: Date.now(), systemText: svgText };
+  if (cut) (await import('./layers')).deleteSelection(engine);
+  return { text: svgText };
+}
+
+/** Paste internal content. inPlace keeps positions; otherwise centre on the viewport. */
+export function pasteInternal(engine: EditorEngine, inPlace = false): ID[] {
+  const s = engine.requireActive();
+  if (!clip) return [];
+  const c = clip;
+  const ip = engine.insertionPoint(s);
+  const pinv = invert(ip.parent === s.doc.rootId ? s.doc.nodes[s.doc.rootId].transform : worldMatrix(s.doc, ip.parent)) ?? IDENTITY;
+  let offset = { x: 0, y: 0 };
+  if (!inPlace && c.bounds) {
+    const vs = engine.ui.viewportSize;
+    const center = s.screenToWorld({ x: vs.width / 2, y: vs.height / 2 });
+    offset = { x: center.x - (c.bounds.x + c.bounds.width / 2), y: center.y - (c.bounds.y + c.bounds.height / 2) };
+  }
+  // fresh ids every paste (copying twice must not create shared state)
+  const fresh = c.roots.map((list) => {
+    const idMap = new Map<string, string>();
+    const copies = list.map((n) => {
+      const x = structuredClone(n);
+      idMap.set(n.id, newId('n'));
+      return x;
+    });
+    for (const x of copies) {
+      x.id = idMap.get(x.id)!;
+      if (x.parent && idMap.has(x.parent)) x.parent = idMap.get(x.parent)!;
+      if (x.type === 'group') x.children = x.children.map((k) => idMap.get(k) ?? k);
+    }
+    return copies;
+  });
+  const out: ID[] = [];
+  s.execute('history.paste', (doc0) => {
+    let d = doc0;
+    const rasterMap = new Map<string, string>();
+    for (const [oldId, r] of c.rasters) {
+      const id = newId('r');
+      s.res.rasters.set(id, r.surface.clone());
+      rasterMap.set(oldId, id);
+      d = { ...d, rasters: { ...d.rasters, [id]: { ...r.meta, id } } };
+    }
+    for (const [aid, a] of c.assets) {
+      if (!d.assets[aid]) {
+        d = { ...d, assets: { ...d.assets, [aid]: a.meta } };
+        if (!s.res.images.has(aid)) void s.res.addImage(aid, a.bytes, a.meta.mime);
+      }
+    }
+    // symbol definitions the target document does not have yet (pixels remapped like above)
+    for (const [sid, def] of c.symbols) {
+      if (d.symbols[sid]) continue;
+      const copy = structuredClone(def);
+      for (const n of Object.values(copy.nodes)) {
+        if (n.type === 'raster') n.rasterId = rasterMap.get(n.rasterId) ?? n.rasterId;
+        if (n.mask) n.mask = { ...n.mask, rasterId: rasterMap.get(n.mask.rasterId) ?? n.mask.rasterId };
+      }
+      d = { ...d, symbols: { ...d.symbols, [sid]: copy } };
+    }
+    let idx = ip.index;
+    fresh.forEach((list, i) => {
+      for (const n of list) {
+        if (n.type === 'raster') n.rasterId = rasterMap.get(n.rasterId) ?? n.rasterId;
+        if (n.mask) n.mask = { ...n.mask, rasterId: rasterMap.get(n.mask.rasterId) ?? n.mask.rasterId };
+      }
+      list[0].transform = multiply(pinv, multiply(translate(offset.x, offset.y), c.worlds[i]));
+      d = insertSubtree(d, list, ip.parent, idx);
+      if (idx !== undefined) idx++;
+      out.push(list[0].id);
+    });
+    return d;
+  });
+  s.setSelection(out);
+  return out;
+}
+
+/** Handle a system paste event (images, SVG text, plain text). */
+export async function pasteFromSystem(engine: EditorEngine, data: DataTransfer | null, inPlace = false): Promise<void> {
+  const files = data ? Array.from(data.files) : [];
+  const text = data?.getData('text/plain') ?? '';
+  // internal content wins if the system clipboard still holds what we put there
+  if (clip && (!text || text === clip.systemText) && !files.length) {
+    pasteInternal(engine, inPlace);
+    return;
+  }
+  if (!engine.active()) engine.newDocument({ width: 1200, height: 800, name: 'Pasted' });
+  for (const f of files) {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const kind = sniff(bytes);
+    if (kind === 'png' || kind === 'jpeg' || kind === 'webp' || kind === 'gif') {
+      const asPixels = engine.state.workspace === 'raster' || engine.state.workspace === 'photo';
+      await placeImage(engine, bytes, `image/${kind}`, f.name || 'Pasted image', { asPixels });
+      return;
+    }
+    if (kind === 'svg') {
+      await placeSvg(engine, new TextDecoder().decode(bytes), 'Pasted SVG');
+      return;
+    }
+  }
+  if (text) {
+    if (/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text)) {
+      const report = await placeSvg(engine, text, 'Pasted SVG');
+      if (report.length) engine.dialog({ kind: 'report', title: 'report.svg', items: report });
+      return;
+    }
+    const s = engine.requireActive();
+    const vs = engine.ui.viewportSize;
+    const c = s.screenToWorld({ x: vs.width / 2, y: vs.height / 2 });
+    const o = engine.state.options.text;
+    engine.addNodes('history.paste', [createText(text.slice(0, 20000), { style: { fontFamily: o.fontFamily, fontSize: o.fontSize, fontWeight: o.fontWeight }, transform: translate(c.x, c.y) })]);
+    return;
+  }
+  if (clip) pasteInternal(engine, inPlace);
+}

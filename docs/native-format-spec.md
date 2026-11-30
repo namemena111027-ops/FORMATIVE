@@ -1,0 +1,100 @@
+# `.formative` 原生格式規格（Format Version 1）
+
+## 1. 封裝
+
+ZIP（deflate），檔案順序與內容如下：
+
+| 路徑 | 必要 | 壓縮 | 內容 |
+|---|---|---|---|
+| `mimetype` | ✓ | store | 純文字 `application/vnd.formative+zip`（第一個項目） |
+| `manifest.json` | ✓ | deflate | 見 §2 |
+| `document.json` | ✓ | deflate | 文件模型 JSON（見 §3） |
+| `rasters/<rasterId>.bin` | 依文件 | deflate | 像素資料（見 §4） |
+| `assets/<sha256>` | 依文件 | store | 原始影像或字型位元組（內容定址，多個物件引用同一資源只存一份） |
+| `preview.png` | – | store | ≤256 px 預覽縮圖 |
+
+## 2. Manifest
+
+```json
+{
+  "format": "formative",
+  "formatVersion": 3,
+  "appVersion": "0.1.0",
+  "documentId": "doc_…",
+  "name": "海報",
+  "created": "ISO-8601",
+  "modified": "ISO-8601",
+  "entries": { "document.json": { "sha256": "…", "size": 1234 }, "rasters/r_x.bin": { … }, "assets/<sha>": { … } },
+  "preview": "preview.png"
+}
+```
+
+讀取時：每個項目的大小與 SHA-256 都必須與 manifest 一致。
+
+## 3. 文件模型（`document.json`）
+
+頂層欄位：`id, name, formatVersion, created, modified, units (px|mm|cm|pt|in), ppi, colorSpace ("srgb"), artboards[], rootId, nodes{}, symbols{}, assets{}, rasters{}, guides[], swatches[], grid, rev`。
+
+- **artboards**：`{ id, name, x, y, width, height, background: RGBA|null }`（world 座標，px）。
+- **nodes**：扁平 map，`id → SceneNode`；樹狀結構由 `parent` 與 group 的 `children`（由下而上的渲染順序）表示。根節點為 `rootId` 指向的 group。
+- **SceneNode 共通欄位**：`id, type, name, parent, transform [a b c d e f], visible, locked, opacity 0..1, blendMode (16 種), clipped, mask, vectorMask, effects[], rev`。
+- **type**：
+  - `group`：`children[]`；`live`（v3 起，可省略或為 null）：即時產生器，見下方
+  - `path`：`geometry { subpaths[{ closed, points[{ x, y, inX, inY, outX, outY, kind }] }], fillRule }`、`shape`（即時形狀參數或 null）、`fills[]`、`strokes[]`
+  - `text`：`runs[{ text, style }]`、`paragraph`、`mode (point|area|path)`、`boxWidth/boxHeight`、`path`、`pathStartOffset`、`writingMode`
+  - `image`：`assetId, width, height, crop, smoothing`（非破壞：原始位元組保存在 assets）
+  - `raster`：`rasterId, width, height, lockAlpha`
+  - `adjustment`：`adjustment`（11 種之一及其參數）
+  - `symbol`（v2 起）：`symbolId`——符號實體；以自己的 transform／opacity／blendMode／effects 繪製 `symbols[symbolId]` 的內容
+- **Paint**：`none | solid{color} | linear{stops,x1,y1,x2,y2} | radial{stops,cx,cy,r,fx,fy} | pattern{assetId,…}`；漸層座標在物件本地空間。顏色：`{ r,g,b 0..255, a 0..1 }`（sRGB、straight alpha）。
+- **LayerMask**：`{ rasterId, x, y, width, height, enabled, inverted, outside 0|255 }`，位於節點本地座標。
+- **VectorMask**：`{ geometry, enabled, inverted }`。
+- **Effect**：`{ id, enabled, type, …參數 }`，依序套用於節點的原始渲染結果（非破壞）。
+- **live**（v3 起，group 上）：`{ kind: "repeatGrid", cols 1..100, rows 1..100（cols×rows ≤ 2500）, gapX, gapY }`、`{ kind: "repeatRadial", count 2..360, radius, angle -360..360 }` 、`{ kind: "blend", steps 1..200 }` 或 `{ kind: "livePaint", fills: [{ x, y, color }]（≤ 10000） }`。群組的 `children` 是**原始物件**（唯一保存的節點）；複本與中間步驟在繪製時依原始物件目前的幾何與參數計算，不寫入檔案。格狀間距以原始物件的幾何邊界（不含筆畫）為單位；放射的中心位於原始物件邊界中心下方 `radius`；Blend 需要剛好兩個子路徑數相同的路徑，否則只顯示原始物件。Live Paint：群組內可見的封閉路徑形成平面區域；每個 `fills` 項目把包含點 `(x, y)`（群組本地座標）的區域塗成 `color`（後面的項目優先）；原始路徑在群組內只繪製筆畫。
+- **symbols**（v2 起）：`id → { id, name, rootId, nodes{} }`。`nodes` 是一個獨立的小場景（結構與頂層 `nodes` 相同），`rootId` 指向其中的 group；定義的本地原點為實體的原點。限制：定義內**不得**再含 `symbol` 節點（不巢狀，讀取時 schema 拒絕）；實體的 `symbolId` 必須存在（`validateDocument` 的 `missing-symbol`）。定義內的 raster／asset 與頂層共用 `rasters{}`／`assets{}`，保存時一併寫入。
+
+不屬於文件的編輯器狀態（工具、選取、縮放、面板）**不寫入**。
+
+## 4. 像素資料（`rasters/*.bin`，raster codec v1）
+
+小端序：
+
+```
+"FRST"(4) version u8 channels u8(1|4) fill u8 reserved u8
+width u32 height u32 tileSize u16(=256) pad u16 tileCount u32
+tileCount × [ tileIndex u32 | 256*256*channels bytes ]
+```
+
+未出現的分塊代表全部為 `fill`。RGBA 為 straight alpha。`width/height/channels` 必須與 `document.json` 的 `rasters[id]` 一致。
+
+## 5. 完整性與錯誤處理
+
+| 情況 | 行為 |
+|---|---|
+| 非 ZIP、mimetype 錯誤 | 拒絕：「不是 FORMATIVE 檔案」 |
+| 項目數 > 20000、單項 > 1 GB、總解壓 > 3 GB | 拒絕（壓縮炸彈防護） |
+| 路徑含 `..` 或以 `/` 開頭 | 拒絕 |
+| manifest 損毀、`document.json` 雜湊不符或結構無效 | 拒絕，不修改目前開啟的作品 |
+| 某個 raster 損毀 | 以透明層取代並**列出警告**（開啟但標示已修復） |
+| 某個 asset 缺失 | 警告；影像顯示為佔位框 |
+| `formatVersion` 大於本程式支援 | 拒絕開啟，**絕不覆寫**（§53.3、§82.4） |
+
+保存前一律執行 `validateDocument`；無效文件拒絕保存。
+
+## 6. 版本與遷移（§53.2、§82.3）
+
+- `FORMAT_VERSION` 定義於 `src/core/document/types.ts`。
+- 遷移鏈：`src/core/serialization/migrations.ts` 的 `migrations[n]` 把 v`n` 轉成 v`n+1`；讀檔時依序套用，並回報「已從舊版格式升級」。
+- 目前版本：**3**。
+  - v1 → v2：新增頂層 `symbols`（舊檔沒有此欄位，遷移時補上 `{}`；沒有其他變更）。
+  - v2 → v3：group 可帶 `live`。舊資料不需要改變（遷移為恆等），升版是為了讓只認得 v2 的程式**拒絕**含即時群組的檔案，而不是默默只顯示原始物件。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+- 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
+
+## 7. Round-trip 語意（§82.2）
+
+`Document A → save → load → Document B`：B 與 A 的 `document.json` 深度相等，所有像素分塊位元組相等，資源位元組相等。`save → load → save → load` 亦相等（`tests/integration/fixtures.test.ts`）。
+
+## 8. 原生格式與匯出格式的區別（§82.5）
+
+只有 `.formative` 保留全部可編輯資訊。PNG／JPEG／WebP 為攤平影像；SVG 保留向量與文字但無法表達調整圖層與部分效果；PDF 為列印輸出，不保留編輯資訊。

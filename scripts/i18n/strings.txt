@@ -1,0 +1,1001 @@
+app.title|FORMATIVE — 專業創作工作區|FORMATIVE — Creative Workspace
+about.tagline|向量、點陣與文字在同一份文件中共同運作的瀏覽器創作軟體。|A browser creative suite where vector, pixel and type work together in one document.
+about.version|版本|Version
+about.buildDate|建置日期|Build date
+about.formatVersion|原生格式版本|Native format version
+about.privacy|Local-first：作品只保存在你的裝置（IndexedDB），不會自動上傳。|Local-first: your work stays on this device (IndexedDB) and is never uploaded automatically.
+about.credits|內建字型 Inter（SIL OFL 1.1）。開源元件：React、polygon-clipping、fflate、opentype.js（MIT）。|Bundled font Inter (SIL OFL 1.1). Open-source components: React, polygon-clipping, fflate, opentype.js (MIT).
+action.apply|套用|Apply
+action.cancel|取消|Cancel
+action.close|關閉|Close
+action.create|建立|Create
+action.createOutlines|建立外框|Create Outlines
+action.delete|刪除|Delete
+action.discard|捨棄|Discard
+action.dismiss|關閉通知|Dismiss
+action.download|下載|Download
+action.downloadBackup|下載備份|Download backup
+action.duplicate|複製|Duplicate
+action.export|匯出|Export
+action.hide|隱藏|Hide
+action.show|顯示|Show
+action.lock|鎖定|Lock
+action.unlock|解鎖|Unlock
+action.moveDown|下移|Move down
+action.newPixelLayer|新增像素圖層|New pixel layer
+action.ok|確定|OK
+action.open|開啟|Open
+action.preview|預覽|Preview
+action.rasterize|點陣化|Rasterize
+action.recover|復原此版本|Recover
+action.rename|重新命名|Rename
+action.reset|重設|Reset
+action.saveAndClose|保存並關閉|Save and close
+action.working|處理中…|Working…
+adj.brightness|亮度|Brightness
+adj.contrast|對比|Contrast
+adj.exposure|曝光度|Exposure
+adj.offset|位移|Offset
+adj.gamma|Gamma|Gamma
+adj.inBlack|輸入黑點|Input black
+adj.inWhite|輸入白點|Input white
+adj.outBlack|輸出黑點|Output black
+adj.outWhite|輸出白點|Output white
+adj.curves|曲線|Curves
+adj.hue|色相|Hue
+adj.saturation|飽和度|Saturation
+adj.lightness|明度|Lightness
+adj.colorize|上色|Colorize
+adj.vibrance|自然飽和度|Vibrance
+adj.shadows|陰影|Shadows
+adj.midtones|中間調|Midtones
+adj.highlights|亮部|Highlights
+adj.cyanRed|青 ↔ 紅|Cyan ↔ Red
+adj.magentaGreen|洋紅 ↔ 綠|Magenta ↔ Green
+adj.yellowBlue|黃 ↔ 藍|Yellow ↔ Blue
+adj.preserveLuminosity|保留明度|Preserve luminosity
+adj.reds|紅色|Reds
+adj.yellows|黃色|Yellows
+adj.greens|綠色|Greens
+adj.cyans|青色|Cyans
+adj.blues|藍色|Blues
+adj.magentas|洋紅|Magentas
+adj.level|臨界值|Level
+adj.levels|色階數|Levels
+adj.noParams|此調整沒有參數。|This adjustment has no parameters.
+adjkind.brightnessContrast|亮度／對比|Brightness/Contrast
+adjkind.exposure|曝光度|Exposure
+adjkind.levels|色階|Levels
+adjkind.curves|曲線|Curves
+adjkind.hueSaturation|色相／飽和度|Hue/Saturation
+adjkind.vibrance|自然飽和度|Vibrance
+adjkind.colorBalance|色彩平衡|Color Balance
+adjkind.blackWhite|黑白|Black & White
+adjkind.invert|負片效果|Invert
+adjkind.threshold|臨界值|Threshold
+adjkind.posterize|色調分離|Posterize
+align.left|靠左對齊|Align left
+align.hcenter|水平置中|Align horizontal centers
+align.right|靠右對齊|Align right
+align.top|靠上對齊|Align top
+align.vcenter|垂直置中|Align vertical centers
+align.bottom|靠下對齊|Align bottom
+align.distH|水平均分中心|Distribute horizontal centers
+align.distV|垂直均分中心|Distribute vertical centers
+align.spaceH|水平等距|Equal horizontal spacing
+align.spaceV|垂直等距|Equal vertical spacing
+align.toSelection|對齊選取範圍|Align to selection
+align.toArtboard|對齊畫板|Align to artboard
+appearance.addFill|新增填色|Add fill
+appearance.addStroke|新增筆畫|Add stroke
+appearance.selectPath|選取向量物件以編輯填色與筆畫。|Select a vector object to edit fills and strokes.
+bg.white|白色|White
+bg.transparent|透明|Transparent
+blend.normal|正常|Normal
+blend.multiply|色彩增值|Multiply
+blend.screen|濾色|Screen
+blend.overlay|覆蓋|Overlay
+blend.darken|變暗|Darken
+blend.lighten|變亮|Lighten
+blend.color-dodge|加亮顏色|Color Dodge
+blend.color-burn|加深顏色|Color Burn
+blend.hard-light|實光|Hard Light
+blend.soft-light|柔光|Soft Light
+blend.difference|差異化|Difference
+blend.exclusion|排除|Exclusion
+blend.hue|色相|Hue
+blend.saturation|飽和度|Saturation
+blend.color|顏色|Color
+blend.luminosity|明度|Luminosity
+brush.hardRound|硬邊圓形|Hard round
+brush.softRound|柔邊圓形|Soft round
+brush.airbrush|噴槍|Airbrush
+brush.pencil|鉛筆|Pencil
+brush.marker|麥克筆|Marker
+canvasSize.anchor|錨點|Anchor
+color.alpha|不透明度|Alpha
+color.eyedropper|從螢幕取色|Pick from screen
+color.hue|色相|Hue
+color.saturationValue|飽和度與明度|Saturation and value
+confirm.deleteProjectTitle|刪除專案？|Delete project?
+confirm.deleteProjectBody|此專案及其本機備份將永久刪除，無法復原。|This project and its local backups will be permanently deleted.
+confirm.outlinesTitle|將文字轉為外框？|Convert text to outlines?
+confirm.outlinesBody|文字會變成向量路徑，之後無法再以文字方式編輯（可用 Undo 還原）。|The text becomes vector paths and can no longer be edited as text (Undo can revert).
+confirm.unsavedTitle|有未保存的變更|Unsaved changes
+confirm.unsavedBody|關閉前要保存這份文件嗎？未保存的修改將會遺失。|Save this document before closing? Unsaved changes will be lost.
+effect.gaussianBlur|高斯模糊|Gaussian Blur
+effect.motionBlur|動態模糊|Motion Blur
+effect.dropShadow|投影|Drop Shadow
+effect.outerGlow|外光暈|Outer Glow
+effect.noise|雜訊|Noise
+effect.unsharpMask|遮色片銳利化|Unsharp Mask
+effect.adjustment|調整（非破壞）|Adjustment (live)
+effects.add|＋ 新增效果…|+ Add effect…
+effects.none|尚未套用效果。效果不會破壞原始內容。|No effects. Effects never modify the source content.
+effects.select|選取物件以加入非破壞性效果。|Select an object to add non-destructive effects.
+error.operation|操作失敗|Operation failed
+error.applyMaskRaster|只有像素圖層可以套用遮色片（其他類型請先點陣化）。|Only pixel layers can apply a mask (rasterize other types first).
+error.booleanEmpty|運算結果為空，原物件已保留。|The result is empty; the originals were kept.
+error.clipNeedsTwo|剪裁路徑需要至少兩個物件。|A clipping path needs at least two objects.
+error.clipTopMustBePath|最上層的物件必須是路徑。|The top-most object must be a path.
+error.distributeNeedsThree|均分需要至少三個物件。|Distribute needs at least three objects.
+error.exportFailed|匯出失敗|Export failed
+error.fileTooLarge|檔案過大，已拒絕匯入|File too large; import refused
+error.filterOnMask|濾鏡不能套用於遮色片，請切換回圖層內容。|Filters cannot run on a mask; switch back to the layer content.
+error.fontInvalid|無法讀取這個字型檔。|This font file could not be read.
+error.fontTooLarge|字型檔過大。|Font file too large.
+error.hasMask|此圖層已有遮色片。|This layer already has a mask.
+error.imageTooLarge|影像尺寸過大（上限 16384×16384）。|Image dimensions too large (max 16384×16384).
+error.importFailed|匯入失敗|Import failed
+error.joinNeedsOpen|連接需要開放路徑。|Join needs open paths.
+error.lastArtboard|文件至少要保留一個畫板。|A document needs at least one artboard.
+error.layerHidden|圖層已隱藏，無法繪製。|The layer is hidden.
+error.layerLocked|圖層已鎖定，無法修改。|The layer is locked.
+error.liquifyMask|液化不能用於遮色片。|Liquify cannot run on a mask.
+error.maskMissing|遮色片缺少像素資料。|The mask has no pixel data.
+error.needPath|請選取路徑。|Select a path.
+error.needTwoPaths|請選取至少兩個路徑。|Select at least two paths.
+error.needsRasterize|此圖層不是像素圖層。要在上面繪製，請先點陣化（或繪製於遮色片）。|This is not a pixel layer. Rasterize it first to paint (or paint on its mask).
+error.noArtboard|沒有畫板。|No artboard.
+error.noGroup|請選取群組。|Select a group.
+error.noMask|沒有遮色片。|No mask.
+error.noPixelLayer|請選取像素圖層才能使用此工具。|Select a pixel layer to use this tool.
+error.noPixelSelection|沒有像素選取範圍。|No pixel selection.
+error.noStroke|物件沒有筆畫。|The object has no stroke.
+error.noText|請選取文字。|Select text.
+error.noVectorMask|沒有向量遮色片。|No vector mask.
+error.nothingSelected|尚未選取物件。|Nothing is selected.
+error.nothingToRasterize|物件沒有可見像素。|The object has no visible pixels.
+error.pixelsMissing|像素資料未載入。|Pixel data is not loaded.
+error.projectMissing|找不到專案檔案。|Project file not found.
+error.saveFailed|保存失敗——原有檔案未被覆蓋|Save failed — the previous version was not overwritten
+error.sizeZero|尺寸必須大於 0。|Size must be greater than 0.
+error.targetChanged|目標圖層已改變，請重新開啟對話框。|The target layer changed; reopen the dialog.
+error.unknownFormat|無法辨識的檔案格式|Unrecognised file format
+error.wandNeedsLayer|請先選取像素或影像圖層。|Select a pixel or image layer first.
+error.noOutlineFont|找不到可轉外框的字型檔（系統字型無法讀取外框，請匯入字型）|No outline font data (system fonts cannot be read — import the font file)
+error.glyphsMissing|字型缺少這些字元的字形|The font has no glyphs for
+export.allArtboards|所有畫板（批次）|All artboards (batch)
+export.currentArtboard|目前畫板|Current artboard
+export.format|格式|Format
+export.formativeNote|完整可編輯的原生專案檔（含圖層、遮色片、文字、效果與像素）。|Fully editable native project (layers, masks, text, effects, pixels).
+export.pdfNote|一個畫板一頁、實際尺寸。單純向量以 PDF 向量輸出；漸層、文字、遮色片與效果會以 2× 影像嵌入並列於報告。尚未提供 CMYK／ICC／PDF/X。|One page per artboard at physical size. Plain vectors stay vector; gradients, text, masks and effects are embedded as 2× images and listed in the report. No CMYK/ICC/PDF/X yet.
+export.quality|品質|Quality
+export.scale|縮放|Scale
+export.selection|選取範圍|Selection
+export.svgNote|路徑、文字、漸層與遮色片保留為向量；像素圖層以 PNG 嵌入；無法表達的功能會列於相容性報告。|Paths, text, gradients and masks stay vector; pixel layers are embedded as PNG; anything SVG cannot express is listed in the report.
+export.target|範圍|Target
+export.transparent|透明背景|Transparent background
+fillRule.nonzero|非零（Nonzero）|Nonzero
+fillRule.evenodd|奇偶（Even-odd）|Even-odd
+filter.gaussianBlur|高斯模糊|Gaussian Blur
+filter.boxBlur|方框模糊|Box Blur
+filter.motionBlur|動態模糊|Motion Blur
+filter.radialBlur|放射狀模糊|Radial Blur
+filter.sharpen|銳利化|Sharpen
+filter.unsharpMask|遮色片銳利化|Unsharp Mask
+filter.highPass|顏色快調（High Pass）|High Pass
+filter.addNoise|增加雜訊|Add Noise
+filter.median|中間值|Median
+filter.denoise|基本降噪|Basic Denoise
+filter.liquify|液化|Liquify
+filter.limitedToSelection|效果只會套用在目前的像素選取範圍內。|The effect applies only inside the pixel selection.
+format.png|PNG|PNG
+format.jpeg|JPEG|JPEG
+format.webp|WebP|WebP
+format.svg|SVG（向量）|SVG (vector)
+format.pdf|PDF|PDF
+format.formative|FORMATIVE 專案|FORMATIVE project
+fparam.radius|半徑|Radius
+fparam.angle|角度|Angle
+fparam.distance|距離|Distance
+fparam.amount|總量|Amount
+fparam.mode|模式|Mode
+fparam.spin|迴轉|Spin
+fparam.zoom|縮放|Zoom
+fparam.strength|強度|Strength
+fparam.threshold|臨界值|Threshold
+fparam.gaussian|高斯分布|Gaussian
+fparam.monochrome|單色|Monochromatic
+fparam.seed|隨機種子|Seed
+fx.amount|總量|Amount
+fx.angle|角度|Angle
+fx.blur|模糊|Blur
+fx.distance|距離|Distance
+fx.monochrome|單色|Monochrome
+fx.radius|半徑|Radius
+history.open|開啟|Open
+history.memory|歷史記錄佔用 {0} MB|History uses {0} MB
+history.addAdjustment|新增調整圖層|Add adjustment layer
+history.addAnchor|新增錨點|Add anchor
+history.addArtboard|新增畫板|Add artboard
+history.addEffect|新增效果|Add effect
+history.addMask|新增遮色片|Add mask
+history.adjust|影像調整|Adjustment
+history.align|對齊|Align
+history.applyMask|套用遮色片|Apply mask
+history.applyTransform|套用變形|Apply transform
+history.arrangeArtboards|排列畫板|Arrange artboards
+history.artboard|畫板屬性|Artboard properties
+history.canvasSize|版面尺寸|Canvas size
+history.clearGuides|清除參考線|Clear guides
+history.clearPixels|清除像素|Clear pixels
+history.closePath|封閉路徑|Close path
+history.colorRange|顏色範圍|Color range
+history.compound|製作複合路徑|Make compound path
+history.convertAnchor|轉換錨點|Convert anchor
+history.convertWidth|全半形轉換|Width conversion
+history.crop|裁切|Crop
+history.curvature|曲率工具|Curvature
+history.delete|刪除|Delete
+history.deleteAnchor|刪除錨點|Delete anchor
+history.deleteAnchors|刪除錨點|Delete anchors
+history.deleteArtboard|刪除畫板|Delete artboard
+history.deleteEmptyText|移除空白文字|Remove empty text
+history.deleteMask|刪除遮色片|Delete mask
+history.deselect|取消選取|Deselect
+history.distribute|均分|Distribute
+history.documentSettings|文件設定|Document settings
+history.duplicate|再製|Duplicate
+history.editAdjustment|編輯調整|Edit adjustment
+history.editAnchors|編輯錨點|Edit anchors
+history.editEffect|編輯效果|Edit effect
+history.editHandle|調整控制把手|Edit handle
+history.expandShape|轉換為路徑|Expand shape
+history.fill|填色|Fill
+history.fillPixels|填滿像素|Fill pixels
+history.fillRule|填色規則|Fill rule
+history.filter|濾鏡|Filter
+history.flipH|水平翻轉|Flip horizontal
+history.flipV|垂直翻轉|Flip vertical
+history.gradient|漸層|Gradient
+history.group|群組|Group
+history.guide|參考線|Guide
+history.imageSize|影像尺寸|Image size
+history.importFont|匯入字型|Import font
+history.importSvg|匯入 SVG|Import SVG
+history.invertMask|反轉遮色片|Invert mask
+history.join|連接|Join
+history.layerProps|圖層屬性|Layer properties
+history.layerViaCopy|拷貝的圖層|Layer via copy
+history.liquify|液化|Liquify
+history.lockAlpha|鎖定透明像素|Lock transparency
+history.makeClip|製作剪裁路徑|Make clipping path
+history.move|移動|Move
+history.moveArtboard|移動畫板|Move artboard
+history.newGroup|新增群組|New group
+history.newPixelLayer|新增像素圖層|New pixel layer
+history.newText|新增文字|New text
+history.nudge|微調|Nudge
+history.offsetPath|位移路徑|Offset path
+history.outlineStroke|外框筆畫|Outline stroke
+history.outlines|建立外框|Create outlines
+history.paragraph|段落|Paragraph
+history.paste|貼上|Paste
+history.pathText|路徑文字|Type on a path
+history.pen|鋼筆|Pen
+history.place|置入|Place
+history.placePixels|置入為像素|Place as pixels
+history.rasterize|點陣化|Rasterize
+history.releaseClip|釋放剪裁|Release clipping
+history.releaseCompound|釋放複合路徑|Release compound path
+history.removeEffect|移除效果|Remove effect
+history.reorder|重新排序|Reorder
+history.reorderEffect|調整效果順序|Reorder effects
+history.resizeArtboard|調整畫板尺寸|Resize artboard
+history.reverse|反轉路徑方向|Reverse path
+history.rotate|旋轉|Rotate
+history.scale|縮放|Scale
+history.selectAll|全選像素|Select all pixels
+history.selectLayer|載入圖層選取範圍|Load layer selection
+history.selection|選取範圍|Selection
+history.selection.invert|反轉選取|Invert selection
+history.selection.feather|羽化|Feather
+history.selection.expand|擴張|Expand
+history.selection.contract|縮減|Contract
+history.shape|形狀|Shape
+history.shapeBuilderDelete|形狀建立程式：刪除|Shape Builder: delete
+history.shapeBuilderMerge|形狀建立程式：合併|Shape Builder: merge
+history.shapeParams|形狀參數|Shape parameters
+history.simplify|簡化|Simplify
+history.stroke|筆畫|Stroke
+history.swatch|色票|Swatch
+history.template|範本|Template
+history.textBox|文字框|Text box
+history.textMode|文字類型|Text mode
+history.textStyle|字元樣式|Character style
+history.toggleMask|啟用／停用遮色片|Toggle mask
+history.transform|變形|Transform
+history.typing|輸入文字|Typing
+history.ungroup|取消群組|Ungroup
+history.writingMode|文字方向|Text orientation
+history.paint|畫筆|Brush
+history.erase|橡皮擦|Eraser
+history.clone|仿製印章|Clone stamp
+history.heal|修復筆刷|Healing
+history.dodge|加亮|Dodge
+history.burn|加深|Burn
+history.sponge|海綿|Sponge
+history.arrange.forward|上移一層|Bring forward
+history.arrange.backward|下移一層|Send backward
+history.arrange.front|移至最前|Bring to front
+history.arrange.back|移至最後|Send to back
+history.pathfinder.union|聯集|Unite
+history.pathfinder.subtract|減去上層|Minus front
+history.pathfinder.intersect|交集|Intersect
+history.pathfinder.exclude|差集|Exclude
+history.pathfinder.divide|分割|Divide
+home.tagline|向量 × 點陣 × 文字的專業創作工作區。作品只保存在這台裝置上。|A professional vector × pixel × type workspace. Your work stays on this device.
+home.back|返回編輯器|Back to editor
+home.openFile|開啟檔案…|Open file…
+home.recent|最近的專案|Recent projects
+home.noProjects|還沒有保存的專案。建立新文件或從範本開始。|No saved projects yet. Create a document or start from a template.
+home.recovery|可復原的作品|Recovered work available
+home.recoveryHint|偵測到比已保存版本更新的自動保存內容（例如瀏覽器意外關閉）。|An autosave newer than the saved version was found (e.g. after a crash).
+home.unsavedProject|未保存的文件|Unsaved document
+home.storage|本機儲存：已用 {0}／可用 {1}|Local storage: {0} used of {1}
+home.persisted|已啟用持久保存|Persistent storage on
+home.persist|要求持久保存|Request persistent storage
+home.localFirst|清除網站資料會刪除本機專案，重要作品請另存 .formative 備份。|Clearing site data deletes local projects — keep .formative backups of important work.
+imageSize.method|重新取樣|Resample
+imageSize.print|列印尺寸：{0} × {1} in|Print size: {0} × {1} in
+imageSize.resample|重新取樣（改變像素數量）|Resample (change pixel count)
+job.running|運算中…|Processing…
+label.blendMode|混合模式|Blend mode
+label.clipped|剪裁遮色片|Clipping mask
+label.color|顏色|Color
+label.commands|指令|Commands
+label.distancePx|距離（px）|Distance (px)
+label.enabled|啟用|Enabled
+label.expand|展開|Expand
+label.fill|填色|Fill
+label.fillRule|填色規則|Fill rule
+label.fills|填色|Fills
+label.fuzziness|朦朧度|Fuzziness
+label.height|高度|Height
+label.layerContent|圖層內容（Ctrl/⌘+點按載入選取範圍）|Layer content (Ctrl/⌘-click loads selection)
+label.layerMask|圖層遮色片（點按以編輯）|Layer mask (click to edit)
+label.lockAlpha|鎖定透明像素|Lock transparent pixels
+label.name|名稱|Name
+label.none|無|None
+label.opacity|不透明度|Opacity
+label.opacityShort|不透明|Opacity
+label.panels|面板|Panels
+label.radiusPx|半徑（px）|Radius (px)
+label.readOnly|唯讀|Read-only
+label.resizePanels|調整面板寬度|Resize panels
+label.rulerH|水平尺規（拖曳建立參考線）|Horizontal ruler (drag to make a guide)
+label.rulerV|垂直尺規（拖曳建立參考線）|Vertical ruler (drag to make a guide)
+label.stroke|筆畫|Stroke
+label.strokes|筆畫|Strokes
+label.swap|交換填色與筆畫|Swap fill and stroke
+label.tools|工具|Tools
+label.vectorMask|向量遮色片|Vector mask
+label.width|寬度|Width
+label.workspace|工作區|Workspace
+label.zoom|縮放比例|Zoom
+layers.empty|沒有圖層。使用工具開始創作，或拖放影像到畫布。|No layers. Start drawing or drop an image on the canvas.
+mask.editMask|繪製於遮色片|Paint on mask
+mask.enabled|啟用遮色片|Mask enabled
+mask.inverted|反轉|Inverted
+mask.vectorEnabled|啟用向量遮色片|Vector mask enabled
+menu.file|檔案|File
+menu.edit|編輯|Edit
+menu.image|影像|Image
+menu.object|物件|Object
+menu.layer|圖層|Layer
+menu.type|文字|Type
+menu.select|選取|Select
+menu.filter|濾鏡|Filter
+menu.effect|效果|Effect
+menu.view|檢視|View
+menu.window|視窗|Window
+menu.help|說明|Help
+menu.adjustments|調整|Adjustments
+menu.arrange|排列順序|Arrange
+menu.artboards|畫板|Artboards
+menu.clippingPath|剪裁路徑|Clipping Path
+menu.compound|複合路徑|Compound Path
+menu.layerMask|圖層遮色片|Layer Mask
+menu.newAdjustment|新增調整圖層|New Adjustment Layer
+menu.path|路徑|Path
+menu.pathfinder|路徑管理員|Pathfinder
+menu.transform|變形|Transform
+menu.workspace|工作區|Workspace
+menu.filter.blur|模糊|Blur
+menu.filter.sharpen|銳利化|Sharpen
+menu.filter.noise|雜訊|Noise
+menu.filter.stylize|風格化|Stylize
+menu.filter.adjust|調整|Adjust
+new.pixels|像素尺寸：{0} × {1} px|Pixel size: {0} × {1} px
+offset.distance|位移距離|Offset
+opt.aligned|對齊|Aligned
+opt.antialias|消除鋸齒|Anti-alias
+opt.cloneHint|Alt／Option + 點按設定來源點|Alt/Option-click to set the source
+opt.closed|封閉|Closed
+opt.contiguous|連續的|Contiguous
+opt.cropHint|拖曳調整裁切框，Enter 確認、Esc 取消|Drag to adjust, Enter to commit, Esc to cancel
+opt.decay|衰減|Decay
+opt.deletePixels|刪除裁切的像素|Delete cropped pixels
+opt.desaturate|降低飽和度|Desaturate
+opt.saturate|增加飽和度|Saturate
+opt.exposure|曝光度|Exposure
+opt.feather|羽化|Feather
+opt.flow|流量|Flow
+opt.font|字型|Font
+opt.fontSize|字級|Size
+opt.gradientType|漸層類型|Gradient
+opt.hardness|硬度|Hardness
+opt.inner|內半徑|Inner radius
+opt.innerRatio|內徑比例|Inner ratio
+opt.liquify.push|向前推|Push
+opt.liquify.restore|重建|Reconstruct
+opt.mode|模式|Mode
+opt.opacity|不透明度|Opacity
+opt.points|星角|Points
+opt.pressure|壓力|Pressure
+opt.pressureOpacity|壓力控制不透明度|Pressure → opacity
+opt.pressureSize|壓力控制尺寸|Pressure → size
+opt.radius|圓角|Corner radius
+opt.range|範圍|Range
+opt.range.shadows|陰影|Shadows
+opt.range.midtones|中間調|Midtones
+opt.range.highlights|亮部|Highlights
+opt.ratio|比例|Ratio
+opt.ratio.free|自由|Free
+opt.ratio.original|原始比例|Original
+opt.rubberBand|橡皮筋預覽|Rubber band
+opt.sample|取樣|Sample
+opt.sampleLayer|目前圖層|Current layer
+opt.sampleMerged|所有圖層|All layers
+opt.selHint|Shift 增加、Alt 減去、Shift+Alt 交集|Shift adds, Alt subtracts, Shift+Alt intersects
+opt.selectionMode|選取模式|Selection mode
+opt.sel.replace|新選取範圍|New selection
+opt.sel.add|增加至選取範圍|Add to selection
+opt.sel.subtract|從選取範圍減去|Subtract from selection
+opt.sel.intersect|與選取範圍交集|Intersect with selection
+opt.sel.replace.short|新|New
+opt.sel.add.short|＋|+
+opt.sel.subtract.short|－|−
+opt.sel.intersect.short|∩|∩
+opt.sides|邊數|Sides
+opt.size|尺寸|Size
+opt.smoothing|平滑化|Smoothing
+opt.spacing|間距|Spacing
+opt.strokeWidth|筆畫寬度|Stroke width
+opt.sweep|角度|Sweep
+opt.tolerance|容許度|Tolerance
+opt.turns|圈數|Turns
+opt.useColors|使用填色／筆畫色|Use fill/stroke colors
+opt.weight|字重|Weight
+paint.none|無|None
+paint.solid|純色|Solid
+paint.linear|線性漸層|Linear gradient
+paint.radial|放射漸層|Radial gradient
+paint.pattern|圖樣|Pattern
+paint.addStopHint|點按漸層列新增色標|Click the bar to add a stop
+paint.angle|角度|Angle
+paint.location|位置|Location
+paint.radius|半徑|Radius
+paint.removeStop|移除色標|Remove stop
+paint.reverse|反轉漸層|Reverse gradient
+paint.stop|色標|Stop
+palette.placeholder|搜尋指令（中文或英文），例如「高斯模糊」或 Gaussian Blur|Search commands in Chinese or English, e.g. “高斯模糊” or Gaussian Blur
+palette.none|沒有符合的指令。|No matching commands.
+panel.properties|內容|Properties
+panel.appearance|外觀|Appearance
+panel.color|顏色|Color
+panel.swatches|色票|Swatches
+panel.typography|字元與段落|Typography
+panel.effects|效果|Effects
+panel.layers|圖層|Layers
+panel.history|步驟記錄|History
+panel.align|對齊與路徑管理員|Align & Pathfinder
+panel.brush|筆刷|Brush
+panel.pathfinder|路徑管理員|Pathfinder
+panel.noDocument|沒有開啟的文件。|No document open.
+props.artboard|畫板|Artboard
+props.background|背景|Background
+props.document|文件|Document
+props.image|嵌入影像（非破壞）|Embedded image (non-destructive)
+props.liveShape|即時形狀|Live shape
+props.lockAspect|鎖定長寬比|Lock aspect ratio
+props.masks|遮色片|Masks
+props.pixelLayer|像素圖層|Pixel layer
+props.rotation|旋轉角度|Rotation
+props.smoothing|平滑縮放|Smooth scaling
+props.text|文字|Text
+props.textMode|文字類型|Text type
+props.transform|變形|Transform
+props.transparentBg|透明背景|Transparent background
+props.units|單位|Units
+reason.clipboardEmpty|剪貼簿是空的|Clipboard is empty
+reason.lastArtboard|至少要保留一個畫板|At least one artboard is required
+reason.maskTarget|目前正在編輯遮色片|You are editing a mask
+reason.needPath|需要選取路徑|Requires a selected path
+reason.needTwoPaths|需要選取兩個以上的路徑|Requires two or more selected paths
+reason.need.text|需要選取文字|Requires selected text
+reason.need.group|需要選取群組|Requires a selected group
+reason.noDocument|沒有開啟的文件|No document open
+reason.noMask|選取的圖層沒有遮色片|The selected layer has no mask
+reason.noPixelSelection|沒有像素選取範圍|No pixel selection
+reason.noSelection|沒有選取物件|Nothing selected
+reason.nothingToRedo|沒有可重做的步驟|Nothing to redo
+reason.nothingToUndo|沒有可復原的步驟|Nothing to undo
+reason.readOnly|文件為唯讀|Document is read-only
+reason.unavailable|目前無法使用|Unavailable
+report.compat|相容性報告|Compatibility report
+report.psd|PSD 匯入報告|PSD import report
+report.recovered|已開啟，但部分資料已修復|Opened with repairs
+report.svg|SVG 匯入報告|SVG import report
+resample.nearest|最接近像素（硬邊）|Nearest neighbor
+resample.bilinear|雙線性|Bilinear
+resample.bicubic|環迴增值（Bicubic）|Bicubic
+resample.lanczos3|Lanczos-3|Lanczos-3
+save.saved|已保存|Saved
+save.unsaved|未保存|Unsaved
+save.saving|保存中…|Saving…
+save.failed|保存失敗|Save failed
+save.recovery|已復原（尚未保存）|Recovered (not saved)
+shape.rect|矩形|Rectangle
+shape.ellipse|橢圓|Ellipse
+shape.line|線段|Line
+shape.polygon|多邊形|Polygon
+shape.star|星形|Star
+shape.arc|弧形|Arc
+shape.spiral|螺旋|Spiral
+shortcut.spacePan|按住暫時切換手形工具|Hold for the Hand tool
+shortcut.brushSize|縮小／放大筆刷|Brush size down/up
+status.tool|工具|Tool
+status.selected|已選取 {0} 個物件|{0} selected
+status.noSelection|未選取|No selection
+status.pixelSelection|像素選取中|Pixel selection
+status.editingMask|正在編輯遮色片|Editing mask
+storage.quota|裝置儲存空間不足：作品未被覆蓋，請下載備份並釋放空間。|Storage is full: nothing was overwritten. Download a backup and free up space.
+stroke.align|對齊筆畫|Align stroke
+stroke.align.center|居中|Center
+stroke.align.inside|內側|Inside
+stroke.align.outside|外側|Outside
+stroke.cap|端點|Cap
+stroke.cap.butt|平端|Butt
+stroke.cap.round|圓端|Round
+stroke.cap.square|方端|Square
+stroke.dash|虛線|Dash
+stroke.dashOffset|虛線位移|Dash offset
+stroke.join|轉角|Join
+stroke.join.miter|尖角|Miter
+stroke.join.round|圓角|Round
+stroke.join.bevel|斜角|Bevel
+stroke.miter|尖角限度|Miter limit
+stroke.profile|寬度描述檔|Width profile
+stroke.profile.uniform|一致|Uniform
+stroke.profile.taper|兩端漸細|Taper both
+stroke.profile.start|起點漸細|Taper start
+stroke.profile.end|終點漸細|Taper end
+stroke.profile.bulge|中段加粗|Bulge
+swatch.add|將目前填色加入色票|Add current fill as swatch
+template.poster|文字海報|Typography Poster
+template.poster.desc|大標題排版、中英混排與漸層形狀|Display type, mixed CJK/Latin, gradient shape
+template.logo|向量 LOGO|Vector Logo
+template.logo.desc|Bézier 標誌與品牌字|Bézier mark with logotype
+template.photo|照片合成|Photo Composition
+template.photo.desc|像素圖層、調整圖層與暈影|Pixel layer, adjustment layer, vignette
+template.social|社群貼文|Social Post
+template.social.desc|1080×1080 卡片版型|1080×1080 card layout
+template.hybrid|混合作品|Hybrid Artwork
+template.hybrid.desc|像素 × 向量 × 剪裁遮色片 × 混合模式|Pixels × vectors × clipping × blend modes
+text.point|點文字|Point text
+text.area|區域文字|Area text
+text.path|路徑文字|Path text
+text.startOffset|起始位置|Start offset
+toast.cloneNeedsSource|請先按住 Alt／Option 點按設定仿製來源。|Alt/Option-click first to set a clone source.
+toast.cloneSource|已設定仿製來源|Clone source set
+toast.exported|已匯出|Exported
+toast.fontImported|字型已匯入並嵌入文件（請確認你有使用授權）|Font imported and embedded (make sure your license allows it)
+toast.migrated|已從舊版格式升級|Upgraded from an older format version
+toast.openElsewhere|此專案已在另一個分頁開啟，這裡以唯讀模式開啟以避免互相覆寫。|This project is open in another tab; it was opened read-only here to prevent overwrites.
+toast.rasterized|已點陣化（可 Undo）|Rasterized (Undo available)
+toast.readOnly|文件為唯讀。|The document is read-only.
+toast.shapeBuilderHint|先選取兩個以上重疊的路徑，再拖曳合併區域（Alt 點按刪除區域）。|Select overlapping paths, then drag across regions to merge (Alt-click deletes).
+toast.typePathHint|點按一條路徑，讓文字沿著它排列。|Click a path to place text along it.
+tooltip.holdForMore|長按或右鍵顯示同組工具|Hold or right-click for more tools
+typo.autoKerning|字型內建字距調整|Font kerning
+typo.baseline|基線位移|Baseline shift
+typo.cjkBreak|中日韓斷行規則（禁則）|CJK line-break rules
+typo.hscale|水平縮放|Horizontal scale
+typo.indentFirst|首行縮排|First-line indent
+typo.indentLeft|左側縮排|Left indent
+typo.italic|斜體|Italic
+typo.kerning|字距微調|Kerning
+typo.kerningHint|在字元後加入的間距（1/1000 em）|Space after each character (1/1000 em)
+typo.leading|行距|Leading
+typo.leadingHint|0 = 自動（字級 × 1.2）|0 = auto (size × 1.2)
+typo.paragraph|段落|Paragraph
+typo.spaceAfter|段後間距|Space after
+typo.spaceBefore|段前間距|Space before
+typo.strike|刪除線|Strikethrough
+typo.tracking|字元間距|Tracking
+typo.underline|底線|Underline
+typo.vscale|垂直縮放|Vertical scale
+typo.align.left|靠左|Align left
+typo.align.center|置中|Center
+typo.align.right|靠右|Align right
+typo.align.justify|左右對齊|Justify
+typo.align.left.short|左|L
+typo.align.center.short|中|C
+typo.align.right.short|右|R
+typo.align.justify.short|齊|J
+typography.missing|缺少字型：{0}（目前以 {1} 顯示，原設定已保留）|Missing font: {0} (shown as {1}; the original reference is kept)
+typography.selectText|選取文字物件或進入文字編輯以設定字元與段落。|Select a text object or edit text to set character and paragraph styles.
+type.group|群組|Group
+type.path|路徑|Path
+type.text|文字|Text
+type.image|影像|Image
+type.raster|像素圖層|Pixel layer
+type.adjustment|調整圖層|Adjustment layer
+viewport.empty|建立或開啟文件以開始創作|Create or open a document to start
+workspace.essentials|基本功能|Essentials
+workspace.vector|向量|Vector
+workspace.raster|點陣|Raster
+workspace.hybrid|混合|Hybrid
+workspace.photo|照片|Photo
+workspace.typography|排版|Typography
+workspace.illustration|插畫|Illustration
+tool.select|選取工具|Selection
+tool.direct|直接選取工具|Direct Selection
+tool.artboard|畫板工具|Artboard
+tool.pen|鋼筆工具|Pen
+tool.curvature|曲率工具|Curvature
+tool.addAnchor|增加錨點工具|Add Anchor Point
+tool.deleteAnchor|刪除錨點工具|Delete Anchor Point
+tool.convertAnchor|轉換錨點工具|Convert Anchor Point
+tool.type|文字工具|Type
+tool.typePath|路徑文字工具|Type on a Path
+tool.rect|矩形工具|Rectangle
+tool.roundRect|圓角矩形工具|Rounded Rectangle
+tool.ellipse|橢圓工具|Ellipse
+tool.line|線段工具|Line Segment
+tool.polygon|多邊形工具|Polygon
+tool.star|星形工具|Star
+tool.arc|弧形工具|Arc
+tool.spiral|螺旋工具|Spiral
+tool.shapeBuilder|形狀建立程式工具|Shape Builder
+tool.marqueeRect|矩形選取畫面|Rectangular Marquee
+tool.marqueeEllipse|橢圓選取畫面|Elliptical Marquee
+tool.lasso|套索工具|Lasso
+tool.polyLasso|多邊形套索工具|Polygonal Lasso
+tool.magicWand|魔術棒工具|Magic Wand
+tool.crop|裁切工具|Crop
+tool.brush|筆刷工具|Brush
+tool.eraser|橡皮擦工具|Eraser
+tool.clone|仿製印章工具|Clone Stamp
+tool.heal|修復筆刷工具|Healing Brush
+tool.dodge|加亮工具|Dodge
+tool.burn|加深工具|Burn
+tool.sponge|海綿工具|Sponge
+tool.liquify|液化（推移）|Liquify (push)
+tool.gradient|漸層工具|Gradient
+tool.eyedropper|滴管工具|Eyedropper
+tool.hand|手形工具|Hand
+tool.zoom|縮放顯示工具|Zoom
+tooldesc.select|點按或框選物件；拖曳移動、控制點縮放、角落外旋轉；Alt 拖曳再製；Shift 等比例。|Click or marquee objects; drag to move, handles to scale, outside corners to rotate; Alt-drag duplicates; Shift constrains.
+tooldesc.direct|選取與移動錨點、控制把手；Alt 拖曳把手可分離成轉角。|Select and move anchors and handles; Alt-drag a handle to break it.
+tooldesc.artboard|點選、移動或調整畫板；在空白處拖曳建立新畫板。|Select, move or resize artboards; drag on empty space to create one.
+tooldesc.pen|點按建立直線錨點、拖曳拉出曲線；點按起點封閉；Enter／Esc 結束。在已選路徑上可增刪錨點。|Click for corners, drag for curves; click the start to close; Enter/Esc to finish. Add/delete anchors on a selected path.
+tooldesc.curvature|點按放置點，自動產生平滑曲線；Alt 點按為轉角。|Click to place points with automatic smooth curves; Alt-click for a corner.
+tooldesc.addAnchor|在路徑線段上點按以加入錨點（曲線形狀不變）。|Click a segment to add an anchor (shape preserved).
+tooldesc.deleteAnchor|點按錨點將其刪除。|Click an anchor to delete it.
+tooldesc.convertAnchor|點按錨點切換為轉角；拖曳拉出平滑把手；拖曳把手可獨立調整。|Click an anchor to make a corner; drag to pull smooth handles; drag a handle to break it.
+tooldesc.type|點按建立點文字、拖曳建立區域文字；支援中文輸入法。|Click for point text, drag for area text; IME input supported.
+tooldesc.typePath|點按路徑，文字會沿著路徑排列。|Click a path to set text along it.
+tooldesc.rect|拖曳繪製矩形；Shift 正方形、Alt 從中心。|Drag to draw; Shift for a square, Alt from the centre.
+tooldesc.roundRect|拖曳繪製圓角矩形；圓角可在內容面板調整。|Drag to draw; edit the corner radius in Properties.
+tooldesc.ellipse|拖曳繪製橢圓；Shift 正圓。|Drag to draw; Shift for a circle.
+tooldesc.line|拖曳繪製線段；Shift 限制 45°。|Drag to draw; Shift snaps to 45°.
+tooldesc.polygon|拖曳繪製多邊形；邊數可調。|Drag to draw a polygon.
+tooldesc.star|拖曳繪製星形；星角與內徑可調。|Drag to draw a star.
+tooldesc.arc|拖曳繪製弧形。|Drag to draw an arc.
+tooldesc.spiral|從中心拖曳繪製螺旋。|Drag from the centre to draw a spiral.
+tooldesc.shapeBuilder|選取重疊路徑後，拖曳跨越區域以合併；Alt 點按刪除區域。|With overlapping paths selected, drag across regions to merge; Alt-click to delete.
+tooldesc.marqueeRect|拖曳建立矩形選取範圍。|Drag a rectangular selection.
+tooldesc.marqueeEllipse|拖曳建立橢圓選取範圍。|Drag an elliptical selection.
+tooldesc.lasso|手繪任意形狀選取範圍。|Draw a freehand selection.
+tooldesc.polyLasso|點按建立多邊形選取；雙擊或 Enter 完成。|Click points; double-click or Enter to finish.
+tooldesc.magicWand|依顏色選取相近區域；可設定容許度與是否連續。|Select similar colours with tolerance and contiguity.
+tooldesc.crop|裁切畫板；可選擇刪除裁切掉的像素。|Crop the artboard; optionally delete cropped pixels.
+tooldesc.brush|在像素圖層或遮色片上繪製（支援壓力）。|Paint on a pixel layer or mask (pressure supported).
+tooldesc.eraser|擦除像素為透明；在遮色片上會恢復顯示。|Erase to transparency; on a mask it reveals.
+tooldesc.clone|Alt 點按設定來源，再於目標繪製複製像素。|Alt-click a source, then paint to copy pixels.
+tooldesc.heal|像仿製印章，但會配合目標周圍色調（基本修復）。|Like Clone Stamp but matches the surrounding tone (basic healing).
+tooldesc.dodge|提亮指定的色調範圍。|Lighten a tonal range.
+tooldesc.burn|加深指定的色調範圍。|Darken a tonal range.
+tooldesc.sponge|增加或降低飽和度。|Saturate or desaturate.
+tooldesc.liquify|推移像素變形（實驗性）。|Push pixels to warp (experimental).
+tooldesc.gradient|在向量物件上拖曳設定漸層方向；在像素圖層上拖曳繪製漸層。|Drag on a vector object to set its gradient; on a pixel layer to paint one.
+tooldesc.eyedropper|點按取樣顏色為填色；Alt 點按為筆畫色。|Click to sample the fill colour; Alt-click for stroke.
+tooldesc.hand|拖曳平移畫面（按住空白鍵可暫時切換）。|Drag to pan (hold Space anywhere).
+tooldesc.zoom|點按放大、Alt 點按縮小、拖曳框選放大。|Click to zoom in, Alt-click out, drag to zoom to area.
+cmd.file.new|新增…|New…
+cmd.file.open|開啟…|Open…
+cmd.file.projects|專案管理…|Projects…
+cmd.file.templates|從範本開始…|New from Template…
+cmd.file.place|置入…|Place…
+cmd.file.save|保存|Save
+cmd.file.saveAs|另存為檔案…|Save As File…
+cmd.file.export|匯出…|Export…
+cmd.file.quickPng|快速匯出 PNG|Quick Export as PNG
+cmd.file.close|關閉|Close
+cmd.edit.undo|復原|Undo
+cmd.edit.redo|重做|Redo
+cmd.edit.cut|剪下|Cut
+cmd.edit.copy|拷貝|Copy
+cmd.edit.paste|貼上|Paste
+cmd.edit.pasteInPlace|貼至原處|Paste in Place
+cmd.edit.duplicate|再製|Duplicate
+cmd.edit.delete|刪除|Delete
+cmd.edit.fillPixels|填滿像素|Fill Pixels
+cmd.edit.palette|指令搜尋…|Command Search…
+cmd.image.imageSize|影像尺寸…|Image Size…
+cmd.image.canvasSize|版面尺寸…|Canvas Size…
+cmd.image.cropToSelection|依選取範圍裁切|Crop to Selection
+cmd.image.rasterize|點陣化圖層|Rasterize Layer
+cmd.image.adjust.brightnessContrast|亮度／對比…|Brightness/Contrast…
+cmd.image.adjust.levels|色階…|Levels…
+cmd.image.adjust.curves|曲線…|Curves…
+cmd.image.adjust.exposure|曝光度…|Exposure…
+cmd.image.adjust.hueSaturation|色相／飽和度…|Hue/Saturation…
+cmd.image.adjust.vibrance|自然飽和度…|Vibrance…
+cmd.image.adjust.colorBalance|色彩平衡…|Color Balance…
+cmd.image.adjust.blackWhite|黑白…|Black & White…
+cmd.image.adjust.invert|負片效果|Invert
+cmd.image.adjust.threshold|臨界值…|Threshold…
+cmd.image.adjust.posterize|色調分離…|Posterize…
+cmd.object.group|群組|Group
+cmd.object.ungroup|取消群組|Ungroup
+cmd.object.front|移至最前|Bring to Front
+cmd.object.forward|上移一層|Bring Forward
+cmd.object.backward|下移一層|Send Backward
+cmd.object.back|移至最後|Send to Back
+cmd.object.flipH|水平翻轉|Flip Horizontal
+cmd.object.flipV|垂直翻轉|Flip Vertical
+cmd.object.rotateCW|順時針旋轉 90°|Rotate 90° CW
+cmd.object.rotateCCW|逆時針旋轉 90°|Rotate 90° CCW
+cmd.object.applyTransform|套用變形到路徑|Apply Transform to Path
+cmd.object.join|連接|Join
+cmd.object.offsetPath|位移路徑…|Offset Path…
+cmd.object.outlineStroke|外框筆畫|Outline Stroke
+cmd.object.simplify|簡化|Simplify
+cmd.object.reverse|反轉路徑方向|Reverse Path Direction
+cmd.object.expandShape|轉換為一般路徑|Expand Shape to Path
+cmd.object.compound|製作複合路徑|Make Compound Path
+cmd.object.releaseCompound|釋放複合路徑|Release Compound Path
+cmd.object.clipPath|製作剪裁路徑|Make Clipping Path
+cmd.object.releaseClip|釋放剪裁路徑|Release Clipping Path
+cmd.object.pathfinder.union|聯集|Unite
+cmd.object.pathfinder.subtract|減去上層|Minus Front
+cmd.object.pathfinder.intersect|交集|Intersect
+cmd.object.pathfinder.exclude|差集|Exclude
+cmd.object.pathfinder.divide|分割|Divide
+cmd.object.lock|鎖定|Lock
+cmd.object.unlockAll|全部解鎖|Unlock All
+cmd.object.hide|隱藏|Hide
+cmd.object.showAll|全部顯示|Show All
+cmd.object.artboard.new|新增畫板|New Artboard
+cmd.object.artboard.delete|刪除畫板|Delete Artboard
+cmd.object.artboard.arrange|重新排列畫板|Rearrange Artboards
+cmd.layer.newPixel|新增像素圖層|New Pixel Layer
+cmd.layer.newGroup|新增群組|New Group
+cmd.layer.viaCopy|拷貝的圖層|Layer via Copy
+cmd.layer.mask.reveal|新增遮色片：全部顯示|Add Mask: Reveal All
+cmd.layer.mask.hide|新增遮色片：全部隱藏|Add Mask: Hide All
+cmd.layer.mask.selection|新增遮色片：顯示選取範圍|Add Mask: Reveal Selection
+cmd.layer.mask.toggle|停用／啟用遮色片|Disable/Enable Mask
+cmd.layer.mask.invert|反轉遮色片|Invert Mask
+cmd.layer.mask.apply|套用遮色片|Apply Mask
+cmd.layer.mask.delete|刪除遮色片|Delete Mask
+cmd.layer.adjustment.brightnessContrast|亮度／對比|Brightness/Contrast
+cmd.layer.adjustment.levels|色階|Levels
+cmd.layer.adjustment.curves|曲線|Curves
+cmd.layer.adjustment.exposure|曝光度|Exposure
+cmd.layer.adjustment.hueSaturation|色相／飽和度|Hue/Saturation
+cmd.layer.adjustment.vibrance|自然飽和度|Vibrance
+cmd.layer.adjustment.colorBalance|色彩平衡|Color Balance
+cmd.layer.adjustment.blackWhite|黑白|Black & White
+cmd.layer.adjustment.invert|負片效果|Invert
+cmd.layer.adjustment.threshold|臨界值|Threshold
+cmd.layer.adjustment.posterize|色調分離|Posterize
+cmd.layer.clip|建立／釋放剪裁遮色片|Create/Release Clipping Mask
+cmd.layer.rasterize|點陣化|Rasterize
+cmd.layer.delete|刪除圖層|Delete Layer
+cmd.type.outlines|建立外框|Create Outlines
+cmd.type.importFont|匯入字型…|Import Font…
+cmd.type.fullWidth|轉為全形|Convert to Full-width
+cmd.type.halfWidth|轉為半形|Convert to Half-width
+cmd.type.vertical|切換直排／橫排|Toggle Vertical/Horizontal
+cmd.select.allObjects|全部選取|Select All
+cmd.select.deselect|取消選取|Deselect
+cmd.select.allPixels|全選像素|Select All Pixels
+cmd.select.invert|反轉選取|Invert Selection
+cmd.select.feather|羽化…|Feather…
+cmd.select.expand|擴張…|Expand…
+cmd.select.contract|縮減…|Contract…
+cmd.select.colorRange|顏色範圍（以填色為目標）…|Color Range (fill colour)…
+cmd.select.fromLayer|載入圖層透明度為選取範圍|Load Layer Transparency
+cmd.filter.gaussianBlur|高斯模糊…|Gaussian Blur…
+cmd.filter.boxBlur|方框模糊…|Box Blur…
+cmd.filter.motionBlur|動態模糊…|Motion Blur…
+cmd.filter.radialBlur|放射狀模糊…|Radial Blur…
+cmd.filter.sharpen|銳利化…|Sharpen…
+cmd.filter.unsharpMask|遮色片銳利化…|Unsharp Mask…
+cmd.filter.highPass|顏色快調…|High Pass…
+cmd.filter.addNoise|增加雜訊…|Add Noise…
+cmd.filter.median|中間值…|Median…
+cmd.filter.denoise|基本降噪…|Basic Denoise…
+cmd.filter.liquify|液化（工具）|Liquify (tool)
+cmd.effect.dropShadow|投影|Drop Shadow
+cmd.effect.outerGlow|外光暈|Outer Glow
+cmd.effect.gaussianBlur|高斯模糊（非破壞）|Gaussian Blur (live)
+cmd.effect.motionBlur|動態模糊（非破壞）|Motion Blur (live)
+cmd.effect.noise|雜訊（非破壞）|Noise (live)
+cmd.effect.unsharpMask|銳利化（非破壞）|Unsharp Mask (live)
+cmd.effect.adjustment|色彩調整（非破壞）|Color Adjustment (live)
+cmd.view.zoomIn|放大顯示|Zoom In
+cmd.view.zoomOut|縮小顯示|Zoom Out
+cmd.view.fit|畫板符合視窗|Fit Artboard in Window
+cmd.view.actual|實際尺寸|Actual Size
+cmd.view.resetRotation|重設畫面旋轉|Reset View Rotation
+cmd.view.rulers|尺規|Rulers
+cmd.view.grid|格點|Grid
+cmd.view.guides|參考線|Guides
+cmd.view.snap|智慧型參考線與對齊|Smart Guides & Snapping
+cmd.view.pixelGrid|像素格點|Pixel Grid
+cmd.view.clearGuides|清除參考線|Clear Guides
+cmd.view.focus|專注模式|Focus Mode
+cmd.view.fullscreen|全螢幕|Full Screen
+cmd.view.theme|淺色主題|Light Theme
+cmd.window.workspace.essentials|基本功能|Essentials
+cmd.window.workspace.vector|向量|Vector
+cmd.window.workspace.raster|點陣|Raster
+cmd.window.workspace.hybrid|混合|Hybrid
+cmd.window.workspace.photo|照片|Photo
+cmd.window.workspace.typography|排版|Typography
+cmd.window.workspace.illustration|插畫|Illustration
+cmd.window.resetPanels|重設工作區|Reset Workspace
+cmd.window.language|切換語言（中文／English）|Switch Language (中文/English)
+cmd.help.shortcuts|鍵盤快捷鍵…|Keyboard Shortcuts…
+cmd.help.about|關於 FORMATIVE|About FORMATIVE
+cmd.help.backup|下載目前文件備份|Download Backup of Document
+a11y.colorModel|色彩模型|Colour model
+a11y.paintType|填色類型|Paint type
+a11y.effectAdjustment|調整類型|Adjustment type
+a11y.alignTarget|對齊對象|Align to
+a11y.commandResults|指令搜尋結果|Command results
+a11y.documents|開啟的文件|Open documents
+label.mainMenu|主選單|Main menu
+tool.distort|扭曲／透視|Distort / Perspective
+tooldesc.distort|拖曳像素圖層的四個角落進行扭曲或透視變形；Enter 套用、Esc 還原。|Drag the four corners of a pixel layer to distort it or change its perspective; Enter applies, Esc resets.
+cmd.image.distort|扭曲／透視…|Distort / Perspective…
+opt.distortMode|模式|Mode
+opt.distortMode.distort|自由扭曲|Distort (free corners)
+opt.distortMode.perspective|透視（對稱）|Perspective (symmetric)
+distort.hint|拖曳角落・Enter 套用・Esc 還原|Drag corners · Enter applies · Esc resets
+distort.needsPixels|請先選取一個像素圖層（向量、文字或影像請先點陣化）。|Select a pixel layer first (rasterize vector, text or image objects first).
+error.distortNeedsPixels|扭曲只能套用在像素圖層上。|Distort works on pixel layers only.
+error.distortInvalidQuad|四個角落必須形成不自我交叉的凸四邊形。|The four corners must form a convex, non-crossing quadrilateral.
+error.distortTooLarge|扭曲後的圖層超過最大尺寸（16384×16384）。|The distorted layer would exceed the maximum size (16384×16384).
+history.distort|扭曲／透視|Distort / Perspective
+tool.quickSelect|快速選取|Quick Selection
+tooldesc.quickSelect|在區域上塗抹，選取範圍會延伸到顏色相近的相鄰像素（依顏色判斷，非 AI）。Shift 加入、Alt 減去。|Paint over an area and the selection grows to neighbouring pixels of similar colour (colour-based, not AI). Shift adds, Alt subtracts.
+quick.hint|塗抹以延伸選取・Alt 減去|Paint to grow the selection · Alt subtracts
+history.quickSelect|快速選取|Quick Selection
+tool.warp|網格彎曲|Mesh Warp
+tooldesc.warp|拖曳網格上的點彎曲像素圖層；預覽與套用結果一致。Enter 套用、Esc 還原。|Drag grid points to bend a pixel layer; the preview matches the result. Enter applies, Esc resets.
+cmd.image.warp|網格彎曲…|Mesh Warp…
+opt.warpGrid|網格|Grid
+history.meshWarp|網格彎曲|Mesh Warp
+cmd.object.blend|混合（漸變補間）…|Blend…
+cmd.object.repeat|重複（格狀／放射）…|Repeat (grid / radial)…
+blend.steps|中間步驟|Steps
+repeat.mode|方式|Mode
+repeat.grid|格狀|Grid
+repeat.radial|放射|Radial
+repeat.columns|欄|Columns
+repeat.rows|列|Rows
+repeat.gapX|水平間距|Horizontal gap
+repeat.gapY|垂直間距|Vertical gap
+repeat.count|數量|Copies
+repeat.radius|半徑|Radius
+repeat.angle|總角度|Total angle
+generate.expandedNote|產生的是一般可編輯物件（展開形式）；之後修改原始物件不會自動更新複本。|Creates ordinary editable objects (expanded): editing the originals later does not update the copies.
+history.blend|混合|Blend
+history.repeat|重複|Repeat
+error.blendNeedsTwoPaths|混合需要恰好兩個路徑。|Blend needs exactly two paths.
+error.blendSubpaths|兩個路徑的子路徑數量或開閉狀態不同，無法混合。|The two paths have different numbers of sub-paths (or open/closed state) and cannot be blended.
+error.blendSteps|步驟數必須是 1 到 200 的整數。|Steps must be a whole number from 1 to 200.
+error.repeatCount|複本數量超出範圍（最多 2500）。|The number of copies is out of range (at most 2500).
+report.pdf|PDF／AI 匯入報告|PDF / AI import report
+panel.symbols|符號|Symbols
+menu.symbols|符號|Symbols
+cmd.object.symbol.create|從選取建立符號|New Symbol from Selection
+cmd.object.symbol.break|解除符號連結|Break Link to Symbol
+reason.needSymbol|請選取一個符號實例|Select a symbol instance
+symbols.empty|尚無符號。選取物件後按「從選取建立符號」（F8）。|No symbols yet. Select objects and choose New Symbol from Selection (F8).
+symbols.instances|此文件中的實例數|Instances in this document
+symbols.place|放置實例|Place instance
+symbols.redefine|以目前選取重新定義（所有實例更新）|Redefine from selection (updates every instance)
+symbols.delete|刪除符號|Delete symbol
+symbols.deleteTitle|刪除符號？|Delete symbol?
+symbols.deleteBody|所有實例會轉為一般群組（外觀不變），然後刪除符號定義。|All instances become ordinary groups (they look the same), then the symbol definition is removed.
+error.notSymbol|請選取一個符號實例。|Select a symbol instance.
+error.symbolMissing|找不到這個符號的定義。|This symbol's definition is missing.
+history.symbolCreate|建立符號|New Symbol
+history.symbolPlace|放置符號|Place Symbol
+history.symbolBreak|解除符號連結|Break Link to Symbol
+history.symbolRedefine|重新定義符號|Redefine Symbol
+history.symbolDelete|刪除符號|Delete Symbol
+history.symbolRename|重新命名符號|Rename Symbol
+generate.live|即時（之後修改原始物件會自動更新）|Live (editing the originals updates the result)
+generate.liveNote|原始物件保留在群組內可直接編輯，複本／中間步驟會跟著更新。之後可用「展開」轉為一般物件。|The originals stay editable inside the group and the copies / steps follow every edit. Use Expand later to turn them into ordinary objects.
+cmd.object.live.expand|展開即時重複／漸變|Expand Live Repeat / Blend
+cmd.object.live.release|釋放即時重複／漸變（只保留原始物件）|Release Live Repeat / Blend (keep only the originals)
+reason.needLive|請選取即時重複或即時漸變群組|Select a live Repeat or Blend group
+error.notLive|選取的不是即時重複／漸變群組。|The selection is not a live Repeat / Blend group.
+live.repeatGrid|即時重複：格狀|Live Repeat: Grid
+live.repeatRadial|即時重複：放射|Live Repeat: Radial
+live.blend|即時漸變|Live Blend
+live.editHint|在原始物件上雙擊即可進入群組編輯它；複本／中間步驟會立即更新（複本本身不能單獨選取）。|Double-click an original to enter the group and edit it; the copies / steps update immediately (copies cannot be selected on their own).
+live.status.blendNeedsTwoPaths|即時漸變需要群組內剛好兩個路徑；目前只顯示原始物件。|A live blend needs exactly two paths in the group; only the originals are shown.
+live.status.blendSubpaths|兩個路徑的子路徑數量或開閉狀態不同；目前只顯示原始物件。|The two paths have different sub-paths (or open/closed state); only the originals are shown.
+live.status.truncated|複本太多，超過上限的部分未繪製。|Too many copies: the ones over the limit are not drawn.
+live.status.empty|群組內沒有可重複的可見物件。|The group has no visible objects to repeat.
+history.liveParams|變更即時重複／漸變設定|Change Live Repeat / Blend
+history.liveExpand|展開即時重複／漸變|Expand Live Repeat / Blend
+history.liveRelease|釋放即時重複／漸變|Release Live Repeat / Blend
+cmd.object.livePaint.make|建立即時上色群組|Make Live Paint Group
+tool.livePaint|即時上色油漆桶|Live Paint Bucket
+tooldesc.livePaint|點按即時上色群組中的區域，以目前的填色上色；Alt 點按移除顏色。|Click a region of a Live Paint group to fill it with the current fill colour; Alt-click removes the colour.
+toast.livePaintHint|請點按即時上色群組（先選取封閉路徑並執行「物件 › 建立即時上色群組」）。|Click inside a Live Paint group (select closed paths and choose Object › Make Live Paint Group first).
+toast.livePaintOutside|這裡不在任何區域內。|There is no region here.
+reason.needClosedPaths|請只選取封閉路徑|Select closed paths only
+error.livePaintNeedsPaths|即時上色需要一個以上的封閉路徑，且選取中只能有路徑。|Live Paint needs one or more closed paths (and only paths) selected.
+error.livePaintFailed|無法計算這些路徑形成的區域。|The regions formed by these paths could not be computed.
+live.livePaint|即時上色|Live Paint
+live.status.livePaintFailed|無法計算區域；目前只顯示原始路徑。|The regions could not be computed; only the original paths are shown.
+livePaint.count|已上色區域：{0}／{1}|Painted regions: {0} of {1}
+livePaint.hint|路徑本身只提供輪廓（筆畫）；區域的顏色由油漆桶決定，移動或修改路徑後，顏色會跟著該位置的區域。|The paths only contribute outlines (strokes); region colours come from the bucket and follow whatever region is at their spot when the paths change.
+history.livePaintMake|建立即時上色群組|Make Live Paint Group
+history.livePaint|即時上色|Live Paint
+history.livePaintClear|移除即時上色顏色|Remove Live Paint Colour
+tool.objectSelect|物件選取工具（機器學習）|Object Selection (machine learning)
+tooldesc.objectSelect|點按物件，由在本機執行的機器學習模型選取它；Shift 加入、Alt 減去。|Click an object and a machine-learning model running on this device selects it; Shift adds, Alt subtracts.
+objectSelect.hint|點按要選取的物件。模型（MediaPipe MagicTouch，Apache-2.0）在此瀏覽器中執行，影像不會上傳。|Click the object to select. The model (MediaPipe MagicTouch, Apache-2.0) runs in this browser; the image is not uploaded.
+objectSelect.status.idle|第一次使用時會從本網站下載模型（約 21 MB），之後可離線使用。|The model (about 21 MB) is downloaded from this site on first use, then works offline.
+objectSelect.status.loading|正在載入模型…|Loading the model…
+objectSelect.status.ready|模型已就緒（在此裝置上執行）|Model ready (runs on this device)
+objectSelect.status.error|無法載入模型|The model could not be loaded
+error.objectSelectOutside|點按的位置不在影像範圍內。|The click is outside the image.
+error.objectSelectFailed|模型沒有傳回選取結果。|The model returned no result.
+history.objectSelect|物件選取|Object Selection
+error.mlModelIntegrity|模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。|The model file does not match the reviewed version (SHA-256 differs) and was refused.
+error.objectSelectNothing|模型在這個位置沒有找到物件。|The model found no object at this point.
+error.mlNeedsWebGL|此瀏覽器無法使用 WebGL（可能已停用），物件選取需要 WebGL 才能執行模型。|WebGL is not available in this browser (it may be turned off); Object Selection needs WebGL to run the model.

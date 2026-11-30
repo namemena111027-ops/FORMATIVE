@@ -1,0 +1,321 @@
+import type { EditorEngine } from './engine';
+import type { Adjustment, Effect } from '../core/document/types';
+import type { Workspace } from './types';
+import { FILTERS } from '../features/filterRegistry';
+import * as vec from './ops/vector';
+import * as lay from './ops/layers';
+import * as docOps from './ops/document';
+import * as sel from './ops/selection';
+import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
+import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
+import { exportDocument, download, importFiles, packageBytes } from './ops/io';
+import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
+import * as sym from './ops/symbols';
+import * as live from './ops/live';
+import { endTextEdit } from './ops/text';
+
+export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
+export const MENUS: MenuId[] = ['file', 'edit', 'image', 'object', 'layer', 'type', 'select', 'filter', 'effect', 'view', 'window', 'help'];
+
+export interface Command {
+  id: string;
+  menu: MenuId;
+  /** submenu key (i18n) */
+  sub?: string;
+  shortcut?: string;
+  /** extra search terms, both languages */
+  keywords?: string;
+  /** separator before this item */
+  sep?: boolean;
+  /** true, or an i18n key explaining why it is disabled (§20.1) */
+  enabled?: (e: EditorEngine) => true | string;
+  checked?: (e: EditorEngine) => boolean;
+  run: (e: EditorEngine) => unknown;
+  maturity?: 'beta' | 'experimental';
+}
+
+export interface Services {
+  save(): Promise<void>;
+  saveAs(): Promise<void>;
+  openFilePicker(): void;
+  placeFilePicker(): void;
+  fontFilePicker(): void;
+}
+
+let services: Services | null = null;
+export function setServices(s: Services) {
+  services = s;
+}
+
+// ── enable predicates ──────────────────────────────────────────────────────
+const hasDoc = (e: EditorEngine) => (e.active() ? true : 'reason.noDocument');
+const writable = (e: EditorEngine) => {
+  const s = e.active();
+  if (!s) return 'reason.noDocument';
+  return s.readOnly ? 'reason.readOnly' : true;
+};
+const hasLive = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  return e.editableSelection().some((id) => { const n = e.active()?.doc.nodes[id]; return n?.type === 'group' && !!n.live; }) ? true : 'reason.needLive';
+};
+const hasClosedPaths = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  const ids = e.editableSelection();
+  return ids.length > 0 && ids.every((id) => { const n = e.active()?.doc.nodes[id]; return n?.type === 'path' && n.geometry.subpaths.some((sp) => sp.closed); }) ? true : 'reason.needClosedPaths';
+};
+const hasSel = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  return e.editableSelection().length ? true : 'reason.noSelection';
+};
+const nPaths = (n: number) => (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  const s = e.active()!;
+  const c = e.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
+  return c >= n ? true : n > 1 ? 'reason.needTwoPaths' : 'reason.needPath';
+};
+const hasType = (t: string) => (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  const s = e.active()!;
+  return e.editableSelection().some((id) => s.doc.nodes[id]?.type === t) ? true : `reason.need.${t}`;
+};
+const pixelTarget = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  try {
+    const t = paintTarget(e.active()!);
+    return t.isMask ? 'reason.maskTarget' : true;
+  } catch (err) {
+    return (err as Error).message;
+  }
+};
+const anyPixelTarget = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  try {
+    paintTarget(e.active()!);
+    return true;
+  } catch (err) {
+    return (err as Error).message;
+  }
+};
+const hasPixelSel = (e: EditorEngine) => (e.active()?.rasterSelection ? true : 'reason.noPixelSelection');
+const hasMask = (e: EditorEngine) => {
+  const s = e.active();
+  return s && e.editableSelection().some((id) => s.doc.nodes[id]?.mask) ? true : 'reason.noMask';
+};
+const single = (e: EditorEngine) => {
+  const s = e.active();
+  return s && (s.activeLayer || s.selection.length) ? (s.readOnly ? 'reason.readOnly' : true) : 'reason.noSelection';
+};
+
+const run = (e: EditorEngine, f: () => unknown) => e.guard(f);
+const dialog = (e: EditorEngine, d: Parameters<EditorEngine['dialog']>[0]) => e.dialog(d);
+const ADJ: Adjustment['kind'][] = ['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'];
+const FX: Effect['type'][] = ['dropShadow', 'outerGlow', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'];
+const WORKSPACES: Workspace[] = ['essentials', 'vector', 'raster', 'hybrid', 'photo', 'typography', 'illustration'];
+
+function prompt(e: EditorEngine, title: string, label: string, value: string, fn: (v: number) => void) {
+  e.dialog({ kind: 'prompt', title, label, value, onSubmit: (v) => run(e, () => fn(Number(v))) });
+}
+
+export const COMMANDS: Command[] = [
+  // File
+  { id: 'file.new', menu: 'file', shortcut: 'Mod+N', keywords: 'new document 新增 新文件', run: (e) => dialog(e, { kind: 'new-document' }) },
+  { id: 'file.open', menu: 'file', shortcut: 'Mod+O', keywords: 'open import 開啟 匯入 psd svg png', run: () => services?.openFilePicker() },
+  { id: 'file.projects', menu: 'file', shortcut: 'Mod+Alt+O', keywords: 'projects recent 專案 最近', run: (e) => e.store.set({ home: true }) },
+  { id: 'file.templates', menu: 'file', keywords: 'templates 範本', run: (e) => dialog(e, { kind: 'templates' }) },
+  { id: 'file.place', menu: 'file', shortcut: 'Mod+Shift+P', sep: true, keywords: 'place embed 置入', enabled: writable, run: () => services?.placeFilePicker() },
+  { id: 'file.save', menu: 'file', shortcut: 'Mod+S', sep: true, keywords: 'save 保存 儲存', enabled: writable, run: () => services?.save() },
+  { id: 'file.saveAs', menu: 'file', shortcut: 'Mod+Shift+S', keywords: 'save as download 另存 下載', enabled: hasDoc, run: () => services?.saveAs() },
+  { id: 'file.export', menu: 'file', shortcut: 'Mod+Shift+E', keywords: 'export png jpeg webp svg pdf 匯出 輸出', enabled: hasDoc, run: (e) => dialog(e, { kind: 'export' }) },
+  {
+    id: 'file.quickPng', menu: 'file', shortcut: 'Mod+Alt+Shift+E', keywords: 'quick export png 快速匯出', enabled: hasDoc,
+    run: (e) => void e.guardAsync(async () => {
+      for (const f of await exportDocument(e, { format: 'png', target: 'artboard', scale: 1, transparent: false, quality: 0.92 })) download(f.blob, f.name);
+    }),
+  },
+  {
+    id: 'file.close', menu: 'file', shortcut: 'Mod+W', sep: true, keywords: 'close 關閉', enabled: hasDoc,
+    run: (e) => {
+      const s = e.active()!;
+      if (!s.dirty) {
+        e.closeSession(s.id);
+        return;
+      }
+      e.dialog({
+        kind: 'confirm', title: 'confirm.unsavedTitle', message: 'confirm.unsavedBody', confirmLabel: 'action.saveAndClose',
+        onConfirm: () => void services?.save().then(() => !s.dirty && e.closeSession(s.id)),
+        onAlt: { label: 'action.discard', run: () => e.closeSession(s.id, true) },
+      });
+    },
+  },
+  // Edit
+  { id: 'edit.undo', menu: 'edit', shortcut: 'Mod+Z', keywords: 'undo 復原', enabled: (e) => (e.active()?.history.canUndo || e.active()?.inTransaction ? true : 'reason.nothingToUndo'), run: (e) => e.active()?.undo() },
+  { id: 'edit.redo', menu: 'edit', shortcut: 'Mod+Shift+Z', keywords: 'redo 重做', enabled: (e) => (e.active()?.history.canRedo ? true : 'reason.nothingToRedo'), run: (e) => e.active()?.redo() },
+  { id: 'edit.cut', menu: 'edit', shortcut: 'Mod+X', sep: true, keywords: 'cut 剪下', enabled: hasSel, run: (e) => void e.guardAsync(() => copySelection(e, true)) },
+  { id: 'edit.copy', menu: 'edit', shortcut: 'Mod+C', keywords: 'copy 複製', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection ? true : 'reason.noSelection'), run: (e) => void e.guardAsync(() => copySelection(e)) },
+  { id: 'edit.paste', menu: 'edit', shortcut: 'Mod+V', keywords: 'paste 貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, false)) },
+  { id: 'edit.pasteInPlace', menu: 'edit', shortcut: 'Mod+Shift+V', keywords: 'paste in place 原位貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true)) },
+  { id: 'edit.duplicate', menu: 'edit', shortcut: 'Mod+D', keywords: 'duplicate 再製 拷貝', enabled: hasSel, run: (e) => run(e, () => lay.duplicateSelection(e)) },
+  { id: 'edit.delete', menu: 'edit', shortcut: 'Delete', keywords: 'delete remove clear 刪除 清除', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection || e.active()?.pathEdit?.points.length ? writable(e) : 'reason.noSelection'), run: (e) => run(e, () => lay.deleteSelection(e)) },
+  { id: 'edit.fillPixels', menu: 'edit', shortcut: 'Shift+F5', sep: true, keywords: 'fill 填滿', enabled: anyPixelTarget, run: (e) => run(e, () => lay.fillPixels(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 })) },
+  { id: 'edit.palette', menu: 'edit', shortcut: 'Mod+K', sep: true, keywords: 'command search 指令 搜尋', run: (e) => e.store.set({ palette: true }) },
+  // Image
+  { id: 'image.distort', menu: 'image', keywords: 'distort perspective skew keystone warp transform 扭曲 透視 變形', enabled: writable, run: (e) => e.setTool('distort') },
+  { id: 'image.warp', menu: 'image', keywords: 'warp mesh bend 彎曲 網格 變形', enabled: writable, run: (e) => e.setTool('warp') },
+  { id: 'image.imageSize', menu: 'image', shortcut: 'Mod+Alt+I', keywords: 'image size resample 影像尺寸 重新取樣', enabled: writable, run: (e) => dialog(e, { kind: 'image-size' }) },
+  { id: 'image.canvasSize', menu: 'image', shortcut: 'Mod+Alt+C', keywords: 'canvas size 版面尺寸', enabled: writable, run: (e) => dialog(e, { kind: 'canvas-size' }) },
+  {
+    id: 'image.cropToSelection', menu: 'image', keywords: 'crop selection 裁切', enabled: hasPixelSel,
+    run: (e) => run(e, () => {
+      const b = e.active()!.rasterSelection!.bounds();
+      if (b) docOps.cropToRect(e, b, e.state.options.crop.deletePixels);
+    }),
+  },
+  { id: 'image.rasterize', menu: 'image', keywords: 'rasterize 點陣化', enabled: single, run: (e) => run(e, () => rasterizeNode(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
+  ...ADJ.map<Command>((k, i) => ({
+    id: `image.adjust.${k}`, menu: 'image', sub: 'menu.adjustments', sep: i === 0, shortcut: k === 'invert' ? 'Mod+I' : k === 'levels' ? 'Mod+L' : k === 'curves' ? 'Mod+M' : k === 'hueSaturation' ? 'Mod+U' : undefined,
+    keywords: `adjust ${k} 調整`, enabled: pixelTarget,
+    run: (e) => (k === 'invert' ? run(e, () => lay.applyAdjustmentNow(e, { kind: 'invert' })) : dialog(e, { kind: 'adjustment', adjustment: k, destructive: true })),
+  })),
+  // Object
+  { id: 'object.group', menu: 'object', shortcut: 'Mod+G', keywords: 'group 群組', enabled: hasSel, run: (e) => run(e, () => lay.groupSelection(e)) },
+  { id: 'object.ungroup', menu: 'object', shortcut: 'Mod+Shift+G', keywords: 'ungroup 取消群組', enabled: hasType('group'), run: (e) => run(e, () => lay.ungroupSelection(e)) },
+  { id: 'object.front', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+Shift+]', keywords: 'bring to front 移至最前', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'front')) },
+  { id: 'object.forward', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+]', keywords: 'bring forward 上移', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'forward')) },
+  { id: 'object.backward', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+[', keywords: 'send backward 下移', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'backward')) },
+  { id: 'object.back', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+Shift+[', keywords: 'send to back 移至最後', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'back')) },
+  { id: 'object.flipH', menu: 'object', sub: 'menu.transform', keywords: 'flip horizontal 水平翻轉 鏡射', enabled: hasSel, run: (e) => run(e, () => vec.flipH(e)) },
+  { id: 'object.flipV', menu: 'object', sub: 'menu.transform', keywords: 'flip vertical 垂直翻轉', enabled: hasSel, run: (e) => run(e, () => vec.flipV(e)) },
+  { id: 'object.rotateCW', menu: 'object', sub: 'menu.transform', keywords: 'rotate 90 旋轉', enabled: hasSel, run: (e) => run(e, () => vec.rotateBy(e, 90)) },
+  { id: 'object.rotateCCW', menu: 'object', sub: 'menu.transform', keywords: 'rotate -90 旋轉', enabled: hasSel, run: (e) => run(e, () => vec.rotateBy(e, -90)) },
+  { id: 'object.applyTransform', menu: 'object', sub: 'menu.transform', keywords: 'apply transform bake 套用變形', enabled: nPaths(1), run: (e) => run(e, () => vec.applyTransformOp(e)) },
+  { id: 'object.join', menu: 'object', sub: 'menu.path', shortcut: 'Mod+Alt+J', keywords: 'join close 連接 封閉', enabled: nPaths(1), run: (e) => run(e, () => vec.joinOp(e)) },
+  { id: 'object.offsetPath', menu: 'object', sub: 'menu.path', keywords: 'offset path 位移路徑', enabled: nPaths(1), run: (e) => dialog(e, { kind: 'offset-path' }) },
+  { id: 'object.outlineStroke', menu: 'object', sub: 'menu.path', keywords: 'outline stroke expand 外框筆畫', enabled: nPaths(1), run: (e) => run(e, () => vec.outlineStrokeOp(e)) },
+  { id: 'object.simplify', menu: 'object', sub: 'menu.path', keywords: 'simplify 簡化', enabled: nPaths(1), run: (e) => run(e, () => vec.simplifyOp(e, 1)) },
+  { id: 'object.reverse', menu: 'object', sub: 'menu.path', keywords: 'reverse direction 反轉方向', enabled: nPaths(1), run: (e) => run(e, () => vec.reversePathOp(e)) },
+  { id: 'object.expandShape', menu: 'object', sub: 'menu.path', keywords: 'expand shape convert to path 轉換為路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.convertToPath(e)) },
+  { id: 'object.symbol.create', menu: 'object', sub: 'menu.symbols', shortcut: 'F8', keywords: 'symbol new create 符號 元件 建立', enabled: hasSel, run: (e) => run(e, () => sym.createSymbol(e)) },
+  { id: 'object.symbol.break', menu: 'object', sub: 'menu.symbols', keywords: 'symbol break link expand 符號 解除連結', enabled: (e) => { const w = writable(e); if (w !== true) return w; return e.editableSelection().some((id) => e.active()?.doc.nodes[id]?.type === 'symbol') ? true : 'reason.needSymbol'; }, run: (e) => run(e, () => sym.breakSymbolLink(e)) },
+  { id: 'object.blend', menu: 'object', keywords: 'blend interpolate steps morph 漸變 混合 補間', enabled: nPaths(2), run: (e) => dialog(e, { kind: 'blend' }) },
+  { id: 'object.repeat', menu: 'object', keywords: 'repeat grid radial array copies 重複 陣列 放射', enabled: hasSel, run: (e) => dialog(e, { kind: 'repeat' }) },
+  { id: 'object.livePaint.make', menu: 'object', keywords: 'live paint bucket regions fill 即時上色 上色 區域', enabled: hasClosedPaths, run: (e) => run(e, () => live.makeLivePaint(e)) },
+  { id: 'object.live.expand', menu: 'object', keywords: 'expand live repeat blend 展開 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.expandLive(e)) },
+  { id: 'object.live.release', menu: 'object', keywords: 'release live repeat blend 釋放 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.releaseLive(e)) },
+  { id: 'object.compound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+8', keywords: 'compound path 複合路徑', enabled: nPaths(2), run: (e) => run(e, () => vec.makeCompound(e)) },
+  { id: 'object.releaseCompound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+Alt+Shift+8', keywords: 'release compound 釋放複合路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.releaseCompound(e)) },
+  { id: 'object.clipPath', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+7', keywords: 'clipping path mask 剪裁路徑 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => vec.makeClippingPath(e)) },
+  { id: 'object.releaseClip', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+Alt+7', keywords: 'release clipping 釋放', enabled: hasSel, run: (e) => run(e, () => vec.releaseVectorMask(e)) },
+  ...(['union', 'subtract', 'intersect', 'exclude'] as const).map<Command>((op) => ({ id: `object.pathfinder.${op}`, menu: 'object', sub: 'menu.pathfinder', keywords: `pathfinder boolean ${op} 路徑管理員 聯集 減去 交集 差集`, enabled: nPaths(2), run: (e) => run(e, () => vec.pathfinder(e, op)) })),
+  { id: 'object.pathfinder.divide', menu: 'object', sub: 'menu.pathfinder', keywords: 'pathfinder divide 分割', enabled: nPaths(2), run: (e) => run(e, () => vec.dividePathsOp(e)) },
+  { id: 'object.lock', menu: 'object', shortcut: 'Mod+2', sep: true, keywords: 'lock 鎖定', enabled: hasSel, run: (e) => run(e, () => lay.setNodeProps(e, e.editableSelection(), { locked: true })) },
+  { id: 'object.unlockAll', menu: 'object', shortcut: 'Mod+Alt+2', keywords: 'unlock all 全部解鎖', enabled: writable, run: (e) => run(e, () => lay.setNodeProps(e, Object.values(e.active()!.doc.nodes).filter((n) => n.locked && n.id !== e.active()!.doc.rootId).map((n) => n.id), { locked: false })) },
+  { id: 'object.hide', menu: 'object', shortcut: 'Mod+3', keywords: 'hide 隱藏', enabled: hasSel, run: (e) => run(e, () => lay.setNodeProps(e, e.editableSelection(), { visible: false })) },
+  { id: 'object.showAll', menu: 'object', shortcut: 'Mod+Alt+3', keywords: 'show all 全部顯示', enabled: writable, run: (e) => run(e, () => lay.setNodeProps(e, Object.values(e.active()!.doc.nodes).filter((n) => !n.visible).map((n) => n.id), { visible: true })) },
+  { id: 'object.artboard.new', menu: 'object', sub: 'menu.artboards', sep: true, keywords: 'artboard new 新增畫板', enabled: writable, run: (e) => run(e, () => docOps.duplicateArtboard(e)) },
+  { id: 'object.artboard.delete', menu: 'object', sub: 'menu.artboards', keywords: 'artboard delete 刪除畫板', enabled: (e) => ((e.active()?.doc.artboards.length ?? 0) > 1 ? writable(e) : 'reason.lastArtboard'), run: (e) => run(e, () => docOps.deleteArtboard(e)) },
+  { id: 'object.artboard.arrange', menu: 'object', sub: 'menu.artboards', keywords: 'arrange artboards 重新排列畫板', enabled: writable, run: (e) => run(e, () => docOps.arrangeArtboards(e)) },
+  // Layer
+  { id: 'layer.newPixel', menu: 'layer', shortcut: 'Mod+Shift+N', keywords: 'new pixel layer raster 新增像素圖層 點陣圖層', enabled: writable, run: (e) => run(e, () => newRasterLayer(e)) },
+  { id: 'layer.newGroup', menu: 'layer', keywords: 'new group 新增群組', enabled: writable, run: (e) => run(e, () => lay.newGroup(e)) },
+  { id: 'layer.viaCopy', menu: 'layer', shortcut: 'Mod+J', keywords: 'layer via copy duplicate 拷貝的圖層', enabled: hasSel, run: (e) => run(e, () => (e.active()?.rasterSelection ? lay.layerViaCopy(e) : lay.duplicateSelection(e, 0))) },
+  { id: 'layer.mask.reveal', menu: 'layer', sub: 'menu.layerMask', sep: true, keywords: 'layer mask reveal all 圖層遮色片 全部顯示', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'reveal')) },
+  { id: 'layer.mask.hide', menu: 'layer', sub: 'menu.layerMask', keywords: 'layer mask hide all 全部隱藏', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'hide')) },
+  { id: 'layer.mask.selection', menu: 'layer', sub: 'menu.layerMask', keywords: 'mask from selection 從選取範圍', enabled: (e) => (e.active()?.rasterSelection ? single(e) : 'reason.noPixelSelection'), run: (e) => run(e, () => lay.addLayerMask(e, 'selection')) },
+  { id: 'layer.mask.toggle', menu: 'layer', sub: 'menu.layerMask', keywords: 'disable enable mask 停用 啟用遮色片', enabled: hasMask, run: (e) => run(e, () => lay.patchLayerMask(e, { enabled: !e.selectedNodes().find((n) => n.mask)?.mask?.enabled })) },
+  { id: 'layer.mask.invert', menu: 'layer', sub: 'menu.layerMask', keywords: 'invert mask 反轉遮色片', enabled: hasMask, run: (e) => run(e, () => lay.patchLayerMask(e, { inverted: !e.selectedNodes().find((n) => n.mask)?.mask?.inverted })) },
+  { id: 'layer.mask.apply', menu: 'layer', sub: 'menu.layerMask', keywords: 'apply mask 套用遮色片', enabled: hasMask, run: (e) => run(e, () => lay.applyLayerMask(e)) },
+  { id: 'layer.mask.delete', menu: 'layer', sub: 'menu.layerMask', keywords: 'delete mask 刪除遮色片', enabled: hasMask, run: (e) => run(e, () => lay.deleteLayerMask(e)) },
+  ...ADJ.map<Command>((k, i) => ({ id: `layer.adjustment.${k}`, menu: 'layer', sub: 'menu.newAdjustment', sep: i === 0, keywords: `adjustment layer ${k} 調整圖層`, enabled: writable, run: (e) => run(e, () => lay.addAdjustmentLayer(e, k)) })),
+  { id: 'layer.clip', menu: 'layer', shortcut: 'Mod+Alt+G', sep: true, keywords: 'clipping mask 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => lay.toggleClipping(e)) },
+  { id: 'layer.rasterize', menu: 'layer', keywords: 'rasterize 點陣化', enabled: single, run: (e) => run(e, () => rasterizeNode(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
+  { id: 'layer.delete', menu: 'layer', keywords: 'delete layer 刪除圖層', enabled: hasSel, run: (e) => run(e, () => lay.deleteSelection(e)) },
+  // Type
+  { id: 'type.outlines', menu: 'type', shortcut: 'Mod+Shift+O', keywords: 'create outlines text to path 建立外框 文字轉外框', enabled: hasType('text'), run: (e) => void e.guardAsync(() => textToOutlines(e)), maturity: 'beta' },
+  { id: 'type.importFont', menu: 'type', keywords: 'import font 字型 匯入字型', enabled: writable, run: () => services?.fontFilePicker() },
+  { id: 'type.fullWidth', menu: 'type', sep: true, keywords: 'full width 全形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'full')) },
+  { id: 'type.halfWidth', menu: 'type', keywords: 'half width 半形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'half')) },
+  { id: 'type.vertical', menu: 'type', keywords: 'vertical text orientation 直排 橫排', enabled: hasType('text'), run: (e) => run(e, () => toggleWritingMode(e)), maturity: 'beta' },
+  // Select
+  { id: 'select.allObjects', menu: 'select', shortcut: 'Mod+A', keywords: 'select all 全選', enabled: hasDoc, run: (e) => {
+    const s = e.active()!;
+    const root = s.doc.nodes[s.doc.rootId];
+    if (root.type === 'group') e.select(root.children.filter((id) => s.doc.nodes[id].visible && !s.doc.nodes[id].locked));
+  } },
+  { id: 'select.deselect', menu: 'select', shortcut: 'Mod+Shift+A', keywords: 'deselect 取消選取', enabled: hasDoc, run: (e) => {
+    e.select([]);
+    if (e.active()?.rasterSelection) sel.deselectPixels(e);
+    if (e.state.activeTextNode) endTextEdit(e);
+  } },
+  { id: 'select.allPixels', menu: 'select', sep: true, keywords: 'select all pixels 全選像素', enabled: hasDoc, run: (e) => run(e, () => sel.selectAllPixels(e)) },
+  { id: 'select.invert', menu: 'select', shortcut: 'Mod+Shift+I', keywords: 'invert selection 反轉選取', enabled: hasDoc, run: (e) => run(e, () => sel.modifySelection(e, 'invert')) },
+  { id: 'select.feather', menu: 'select', shortcut: 'Shift+F6', keywords: 'feather 羽化', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.feather', 'label.radiusPx', '8', (v) => sel.modifySelection(e, 'feather', v)) },
+  { id: 'select.expand', menu: 'select', keywords: 'expand grow 擴張', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.expand', 'label.distancePx', '4', (v) => sel.modifySelection(e, 'expand', v)) },
+  { id: 'select.contract', menu: 'select', keywords: 'contract shrink 縮減', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.contract', 'label.distancePx', '4', (v) => sel.modifySelection(e, 'contract', v)) },
+  { id: 'select.colorRange', menu: 'select', keywords: 'color range 顏色範圍', enabled: hasDoc, run: (e) => prompt(e, 'cmd.select.colorRange', 'label.fuzziness', '40', (v) => sel.selectColorRange(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 }, v)) },
+  { id: 'select.fromLayer', menu: 'select', keywords: 'load transparency layer selection 載入選取範圍', enabled: single, run: (e) => run(e, () => sel.selectionFromLayer(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
+  // Filter (destructive, with preview)
+  ...FILTERS.map<Command>((f, i) => ({ id: `filter.${f.id}`, menu: 'filter', sub: `menu.filter.${f.category}`, sep: i === 0, keywords: `filter ${f.id} 濾鏡`, enabled: pixelTarget, maturity: f.maturity === 'beta' ? 'beta' : undefined, run: (e) => dialog(e, { kind: 'filter', filter: f.id }) })),
+  { id: 'filter.liquify', menu: 'filter', sep: true, keywords: 'liquify warp 液化', enabled: pixelTarget, run: (e) => e.setTool('liquify'), maturity: 'experimental' },
+  // Effect (non-destructive)
+  ...FX.map<Command>((t) => ({ id: `effect.${t}`, menu: 'effect', keywords: `effect live ${t} 效果 非破壞`, enabled: hasSel, run: (e) => run(e, () => lay.addEffect(e, t)) })),
+  // View
+  { id: 'view.zoomIn', menu: 'view', shortcut: 'Mod+=', keywords: 'zoom in 放大', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) * 1.25) },
+  { id: 'view.zoomOut', menu: 'view', shortcut: 'Mod+-', keywords: 'zoom out 縮小', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) / 1.25) },
+  { id: 'view.fit', menu: 'view', shortcut: 'Mod+0', keywords: 'fit artboard 符合視窗', enabled: hasDoc, run: (e) => e.fitToScreen() },
+  { id: 'view.actual', menu: 'view', shortcut: 'Mod+1', keywords: 'actual size 100% 實際尺寸', enabled: hasDoc, run: (e) => e.setZoom(1) },
+  { id: 'view.resetRotation', menu: 'view', keywords: 'reset rotation 重設旋轉', enabled: hasDoc, run: (e) => { const s = e.active()!; s.viewport = { ...s.viewport, rotation: 0 }; s.touch(); } },
+  { id: 'view.rulers', menu: 'view', shortcut: 'Mod+R', sep: true, keywords: 'rulers 尺規', checked: (e) => e.state.view.rulers, run: (e) => e.store.set((s) => ({ view: { ...s.view, rulers: !s.view.rulers } })) },
+  { id: 'view.grid', menu: 'view', shortcut: "Mod+'", keywords: 'grid 格線', checked: (e) => e.state.view.grid, run: (e) => e.store.set((s) => ({ view: { ...s.view, grid: !s.view.grid, snap: { ...s.view.snap, grid: !s.view.grid } } })) },
+  { id: 'view.guides', menu: 'view', shortcut: 'Mod+;', keywords: 'guides 參考線', checked: (e) => e.state.view.guides, run: (e) => e.store.set((s) => ({ view: { ...s.view, guides: !s.view.guides } })) },
+  { id: 'view.snap', menu: 'view', shortcut: 'Mod+Shift+;', keywords: 'snap smart guides 對齊 吸附 智慧參考線', checked: (e) => e.state.view.snap.enabled, run: (e) => e.store.set((s) => ({ view: { ...s.view, snap: { ...s.view.snap, enabled: !s.view.snap.enabled } } })) },
+  { id: 'view.pixelGrid', menu: 'view', keywords: 'pixel grid 像素格點', checked: (e) => e.state.view.pixelGrid, run: (e) => e.store.set((s) => ({ view: { ...s.view, pixelGrid: !s.view.pixelGrid } })) },
+  { id: 'view.clearGuides', menu: 'view', keywords: 'clear guides 清除參考線', enabled: writable, run: (e) => run(e, () => docOps.clearGuides(e)) },
+  { id: 'view.focus', menu: 'view', shortcut: 'F', sep: true, keywords: 'focus mode hide panels 專注模式', checked: (e) => e.state.focusMode, run: (e) => e.store.set((s) => ({ focusMode: !s.focusMode })) },
+  { id: 'view.fullscreen', menu: 'view', shortcut: 'Mod+Shift+F', keywords: 'full screen 全螢幕', run: () => (document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.()) },
+  { id: 'view.theme', menu: 'view', keywords: 'dark light theme 深色 淺色 主題', checked: (e) => e.state.theme === 'light', run: (e) => e.store.set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })) },
+  // Window
+  ...WORKSPACES.map<Command>((w, i) => ({ id: `window.workspace.${w}`, menu: 'window', sub: 'menu.workspace', sep: i === 0, keywords: `workspace ${w} 工作區`, checked: (e) => e.state.workspace === w, run: (e) => e.setWorkspace(w) })),
+  { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set({ panels: Object.fromEntries(Object.keys(e.state.panels).map((k) => [k, { collapsed: false, visible: true }])), dockWidth: 300 }) },
+  { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },
+  // Help
+  { id: 'help.shortcuts', menu: 'help', shortcut: 'Mod+/', keywords: 'keyboard shortcuts 快捷鍵', run: (e) => dialog(e, { kind: 'shortcuts' }) },
+  { id: 'help.about', menu: 'help', keywords: 'about version commit 關於 版本', run: (e) => dialog(e, { kind: 'about' }) },
+  {
+    id: 'help.backup', menu: 'help', keywords: 'download backup 下載備份', enabled: hasDoc,
+    run: (e) => void e.guardAsync(async () => {
+      const s = e.active()!;
+      download(new Blob([(await packageBytes(s)) as BlobPart]), `${s.doc.name}.formative`);
+    }),
+  },
+];
+
+export const commandById = new Map(COMMANDS.map((c) => [c.id, c]));
+
+export function isEnabled(e: EditorEngine, c: Command): true | string {
+  try {
+    return c.enabled ? c.enabled(e) : true;
+  } catch {
+    return 'reason.unavailable';
+  }
+}
+
+export function runCommand(e: EditorEngine, id: string): void {
+  const c = commandById.get(id);
+  if (!c) return;
+  const ok = isEnabled(e, c);
+  if (ok !== true) {
+    e.toast('info', ok);
+    return;
+  }
+  e.store.set((s) => ({ recentCommands: [id, ...s.recentCommands.filter((x) => x !== id)].slice(0, 8) }));
+  void c.run(e);
+}
+
+export { importFiles };
