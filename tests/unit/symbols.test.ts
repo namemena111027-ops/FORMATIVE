@@ -10,6 +10,7 @@ import { worldBounds } from '../../src/engine/render/bounds';
 import { checkDocumentSchema } from '../../src/core/serialization/schema';
 import { readPackage, writePackage } from '../../src/core/serialization/format';
 import { migrate } from '../../src/core/serialization/migrations';
+import { FORMAT_VERSION } from '../../src/core/document/types';
 import { exportSvg } from '../../src/engine/render/svgExport';
 import { hitTest } from '../../src/tools/common';
 import { Surface } from '../../src/engine/raster/surface';
@@ -116,8 +117,8 @@ describe('symbols (VEC-23)', () => {
     const v1 = { ...createDocument({ width: 10, height: 10 }), formatVersion: 1 } as Record<string, unknown>;
     delete v1.symbols;
     const m = migrate(v1, 1);
-    expect(m.applied).toEqual([1, 2]);
-    expect(m.doc.formatVersion).toBe(3);
+    expect(m.applied).toEqual(Array.from({ length: FORMAT_VERSION - 1 }, (_, i) => i + 1)); // every step up to the current version
+    expect(m.doc.formatVersion).toBe(FORMAT_VERSION);
     expect(m.doc.symbols).toEqual({});
     expect(checkDocumentSchema(m.doc)).toEqual([]);
   });

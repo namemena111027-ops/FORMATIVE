@@ -116,7 +116,7 @@ const single = (e: EditorEngine) => {
 const run = (e: EditorEngine, f: () => unknown) => e.guard(f);
 const dialog = (e: EditorEngine, d: Parameters<EditorEngine['dialog']>[0]) => e.dialog(d);
 const ADJ: Adjustment['kind'][] = ['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'];
-const FX: Effect['type'][] = ['dropShadow', 'outerGlow', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'];
+const FX: Effect['type'][] = ['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'];
 const WORKSPACES: Workspace[] = ['essentials', 'vector', 'raster', 'hybrid', 'photo', 'typography', 'illustration'];
 
 function prompt(e: EditorEngine, title: string, label: string, value: string, fn: (v: number) => void) {

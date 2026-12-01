@@ -999,3 +999,40 @@ history.objectSelect|物件選取|Object Selection
 error.mlModelIntegrity|模型檔案與審核過的版本不符（SHA-256 不同），已拒絕載入。|The model file does not match the reviewed version (SHA-256 differs) and was refused.
 error.objectSelectNothing|模型在這個位置沒有找到物件。|The model found no object at this point.
 error.mlNeedsWebGL|此瀏覽器無法使用 WebGL（可能已停用），物件選取需要 WebGL 才能執行模型。|WebGL is not available in this browser (it may be turned off); Object Selection needs WebGL to run the model.
+effect.innerShadow|內陰影|Inner Shadow
+effect.innerGlow|內光暈|Inner Glow
+effect.bevel|斜角和浮雕|Bevel & Emboss
+effect.layerStroke|筆畫（圖層樣式）|Stroke (layer style)
+effect.colorOverlay|顏色覆蓋|Color Overlay
+effect.gradientOverlay|漸層覆蓋|Gradient Overlay
+effect.satin|緞面|Satin
+cmd.effect.innerShadow|內陰影|Inner Shadow
+cmd.effect.innerGlow|內光暈|Inner Glow
+cmd.effect.bevel|斜角和浮雕|Bevel & Emboss
+cmd.effect.layerStroke|筆畫（圖層樣式）|Stroke (layer style)
+cmd.effect.colorOverlay|顏色覆蓋|Color Overlay
+cmd.effect.gradientOverlay|漸層覆蓋|Gradient Overlay
+cmd.effect.satin|緞面|Satin
+fx.choke|填塞|Choke
+fx.source|來源|Source
+fx.source.edge|邊緣|Edge
+fx.source.center|中央|Center
+fx.size|尺寸|Size
+fx.style|樣式|Style
+fx.direction|方向|Direction
+fx.up|上|Up
+fx.down|下|Down
+fx.depth|深度|Depth
+fx.soften|柔化|Soften
+fx.altitude|高度|Altitude
+fx.highlight|亮部|Highlight
+fx.shadow|陰影|Shadow
+fx.position|位置|Position
+fx.from|起點顏色|From
+fx.to|終點顏色|To
+fx.reverse|反轉|Reverse
+fx.invert|負片|Invert
+fx.bevel.inner|內斜角|Inner bevel
+fx.bevel.outer|外斜角|Outer bevel
+fx.bevel.emboss|浮雕|Emboss
+fx.bevel.pillow|枕狀浮雕|Pillow emboss

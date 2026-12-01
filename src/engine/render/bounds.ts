@@ -4,6 +4,7 @@ import { geometryBounds } from '../../core/geometry/path';
 import { BoundsBuilder, type Rect, transformRect, inflateRect } from '../../core/geometry/rect';
 import { worldMatrix } from '../../core/document/tree';
 import { symbolView } from '../../core/document/symbols';
+import { layerStylePadding } from './layerStyles';
 import { liveView, type LiveView } from '../../core/document/live';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
 
@@ -93,7 +94,7 @@ export function effectPadding(node: SceneNode): number {
     else if (e.type === 'dropShadow') pad = Math.max(pad, Math.hypot(e.dx, e.dy) + e.blur * 3);
     else if (e.type === 'outerGlow') pad = Math.max(pad, e.blur * 3);
   }
-  return pad;
+  return Math.max(pad, layerStylePadding(node.effects));
 }
 
 /** World-space visual bounds (incl. stroke, effects). */

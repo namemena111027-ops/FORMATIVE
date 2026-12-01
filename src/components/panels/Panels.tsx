@@ -509,7 +509,7 @@ export function EffectsPanel() {
   return (
     <div data-testid="effects-panel">
       <Row>
-        <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
+        <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
       </Row>
       {n.effects.map((e) => (
         <div key={e.id} className="effect-item" data-testid="effect-item">
@@ -549,6 +549,86 @@ export function EffectsPanel() {
             <>
               <Slider label={t('fx.amount')} value={e.amount} min={1} max={500} onChange={(v) => U(e, { amount: v })} />
               <Slider label={t('fx.radius')} value={e.radius} min={0.1} max={50} step={0.1} precision={1} onChange={(v) => U(e, { radius: v })} />
+            </>
+          )}
+          {e.type === 'innerShadow' && (
+            <>
+              <Row>
+                <NumberField label="X" value={e.dx} onChange={(v) => U(e, { dx: v })} width={90} />
+                <NumberField label="Y" value={e.dy} onChange={(v) => U(e, { dy: v })} width={90} />
+              </Row>
+              <Slider label={t('fx.blur')} value={e.blur} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { blur: v })} testId="fx-blur" />
+              <Slider label={t('fx.choke')} value={Math.round(e.choke * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { choke: v / 100 })} />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'innerGlow' && (
+            <>
+              <Select label={t('fx.source')} value={e.source} onChange={(v) => U(e, { source: v })} options={[{ value: 'edge', label: t('fx.source.edge') }, { value: 'center', label: t('fx.source.center') }]} testId="fx-source" />
+              <Slider label={t('fx.size')} value={e.blur} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { blur: v })} testId="fx-blur" />
+              <Slider label={t('fx.choke')} value={Math.round(e.choke * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { choke: v / 100 })} />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'bevel' && (
+            <>
+              <Row>
+                <Select label={t('fx.style')} value={e.style} onChange={(v) => U(e, { style: v })} options={(['inner', 'outer', 'emboss', 'pillow'] as const).map((v) => ({ value: v, label: t(`fx.bevel.${v}`) }))} testId="fx-bevel-style" />
+                <Select label={t('fx.direction')} value={e.direction} onChange={(v) => U(e, { direction: v })} options={[{ value: 'up', label: t('fx.up') }, { value: 'down', label: t('fx.down') }]} testId="fx-direction" />
+              </Row>
+              <Slider label={t('fx.depth')} value={e.depth} min={1} max={1000} unit="%" onChange={(v) => U(e, { depth: v })} />
+              <Slider label={t('fx.size')} value={e.size} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { size: v })} testId="fx-size" />
+              <Slider label={t('fx.soften')} value={e.soften} min={0} max={30} step={0.5} precision={1} onChange={(v) => U(e, { soften: v })} />
+              <Row>
+                <NumberField label={t('fx.angle')} value={e.angle} unit="°" onChange={(v) => U(e, { angle: v })} width={90} />
+                <NumberField label={t('fx.altitude')} value={e.altitude} min={0} max={90} unit="°" onChange={(v) => U(e, { altitude: v })} width={90} />
+              </Row>
+              <Row>
+                <FxColor label={t('fx.highlight')} value={e.highlight} onChange={(c) => U(e, { highlight: c })} />
+                <FxColor label={t('fx.shadow')} value={e.shadow} onChange={(c) => U(e, { shadow: c })} />
+              </Row>
+            </>
+          )}
+          {e.type === 'layerStroke' && (
+            <>
+              <Slider label={t('fx.size')} value={e.size} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { size: v })} testId="fx-size" />
+              <Select label={t('fx.position')} value={e.position} onChange={(v) => U(e, { position: v })} options={(['outside', 'inside', 'center'] as const).map((v) => ({ value: v, label: t(`stroke.align.${v}`) }))} testId="fx-position" />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} testId="fx-color" />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'colorOverlay' && (
+            <>
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} testId="fx-color" />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'gradientOverlay' && (
+            <>
+              <Row>
+                <FxColor label={t('fx.from')} value={e.stops[0].color} onChange={(c) => U(e, { stops: [{ ...e.stops[0], color: c }, ...e.stops.slice(1)] })} />
+                <FxColor label={t('fx.to')} value={e.stops[e.stops.length - 1].color} onChange={(c) => U(e, { stops: [...e.stops.slice(0, -1), { ...e.stops[e.stops.length - 1], color: c }] })} />
+              </Row>
+              <Row>
+                <Select label={t('fx.style')} value={e.style} onChange={(v) => U(e, { style: v })} options={[{ value: 'linear', label: t('paint.linear') }, { value: 'radial', label: t('paint.radial') }]} />
+                <NumberField label={t('fx.angle')} value={e.angle} unit="°" onChange={(v) => U(e, { angle: v })} width={90} testId="fx-angle" />
+              </Row>
+              <Check label={t('fx.reverse')} checked={e.reverse} onChange={(v) => U(e, { reverse: v })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'satin' && (
+            <>
+              <Row>
+                <NumberField label="X" value={e.dx} onChange={(v) => U(e, { dx: v })} width={90} />
+                <NumberField label="Y" value={e.dy} onChange={(v) => U(e, { dy: v })} width={90} />
+              </Row>
+              <Slider label={t('fx.size')} value={e.blur} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { blur: v })} />
+              <Check label={t('fx.invert')} checked={e.invert} onChange={(v) => U(e, { invert: v })} />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} />
             </>
           )}
           {e.type === 'adjustment' && (
@@ -652,3 +732,14 @@ export function BrushPanel() {
 }
 
 export { setNodeProps };
+
+/** Colour swatch input for effect parameters (keeps the colour's alpha). */
+function FxColor({ label, value, onChange, testId }: { label: string; value: RGBA; onChange: (c: RGBA) => void; testId?: string }) {
+  const hex = `#${[value.r, value.g, value.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+  return (
+    <label className="field fx-color">
+      <span className="field-label">{label}</span>
+      <input type="color" value={hex} data-testid={testId} onChange={(ev) => { const h = ev.target.value; onChange({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: value.a }); }} />
+    </label>
+  );
+}

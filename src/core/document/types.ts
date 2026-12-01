@@ -6,7 +6,7 @@ import type { LineCap, LineJoin } from '../geometry/offset';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -90,7 +90,18 @@ export type EffectBody =
   | { type: 'outerGlow'; blur: number; color: RGBA; opacity: number }
   | { type: 'noise'; amount: number; monochrome: boolean; seed: number }
   | { type: 'unsharpMask'; amount: number; radius: number; threshold: number }
-  | { type: 'adjustment'; adjustment: Adjustment };
+  | { type: 'adjustment'; adjustment: Adjustment }
+  // ── layer styles (format v4) ──
+  | { type: 'innerShadow'; dx: number; dy: number; blur: number; choke: number; color: RGBA; opacity: number }
+  | { type: 'innerGlow'; blur: number; choke: number; source: 'edge' | 'center'; color: RGBA; opacity: number }
+  | { type: 'bevel'; style: 'inner' | 'outer' | 'emboss' | 'pillow'; direction: 'up' | 'down'; depth: number; size: number; soften: number; angle: number; altitude: number; highlight: RGBA; highlightOpacity: number; shadow: RGBA; shadowOpacity: number }
+  | { type: 'layerStroke'; size: number; position: 'outside' | 'inside' | 'center'; color: RGBA; opacity: number }
+  | { type: 'colorOverlay'; color: RGBA; opacity: number }
+  | { type: 'gradientOverlay'; stops: GradientStop[]; angle: number; style: 'linear' | 'radial'; reverse: boolean; opacity: number }
+  | { type: 'satin'; dx: number; dy: number; blur: number; invert: boolean; color: RGBA; opacity: number };
+
+/** Effects that draw on, around or beneath the content without changing its pixels first (Photoshop-style layer styles). */
+export const LAYER_STYLE_TYPES = ['innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin'] as const;
 
 export type Effect = { id: ID; enabled: boolean } & EffectBody;
 export type EffectType = EffectBody['type'];

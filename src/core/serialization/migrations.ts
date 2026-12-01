@@ -6,12 +6,16 @@ import { FORMAT_VERSION } from '../document/types';
  * v2 → v3: groups may carry a live generator (`live`: Repeat / Blend). No
  *          existing data changes; the version bump makes builds that only
  *          know v2 refuse v3 files instead of silently dropping the copies.
+ * v3 → v4: layer styles (inner shadow / glow, bevel, stroke, colour and
+ *          gradient overlay, satin) may appear in `effects`. Identity
+ *          migration; v3 builds refuse files that use them.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
 export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   1: (doc) => ({ ...doc, symbols: doc.symbols && typeof doc.symbols === 'object' ? doc.symbols : {} }),
   2: (doc) => ({ ...doc }),
+  3: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

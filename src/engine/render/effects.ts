@@ -2,6 +2,7 @@ import type { Effect } from '../../core/document/types';
 import { applyAdjustment } from '../filters/adjustments';
 import { addNoise, gaussianBlur, motionBlur, unsharpMask } from '../filters/filters';
 import type { PixelBuffer } from '../raster/surface';
+import { applyLayerStyles } from './layerStyles';
 
 /**
  * Non-destructive effect chain (§46): always recomputed from the node's
@@ -55,6 +56,8 @@ export function applyEffectChain(src: PixelBuffer, effects: Effect[], scale: num
       }
     }
   }
+  // layer styles (inner shadow, bevel, overlays, stroke…) work on the result of the pixel effects
+  cur = applyLayerStyles(cur, effects, scale);
   if (!under.length) return cur;
   // composite shadows/glows beneath the content (source-over, straight alpha)
   const out = new Uint8ClampedArray(cur.data.length);

@@ -17,7 +17,7 @@ import { monoMeasurer } from '../../src/engine/text/layout';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -90,6 +90,28 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createText('Hybrid 混合', { transform: [1, 0, 0, 1, 520, 40] }));
       break;
     }
+    case 'styles-v4': {
+      // every layer style on vector shapes (format v4)
+      const stops = [{ offset: 0, color: rgba(20, 40, 160) }, { offset: 1, color: rgba(120, 220, 255) }];
+      const style = (id: string, body: Record<string, unknown>) => ({ id, enabled: true, ...body });
+      const a = createShape({ kind: 'rect', x: 30, y: 30, width: 140, height: 100, radius: 16 }, { fills: [makeFill(solid(rgba(200, 120, 60)))], strokes: [] });
+      doc = insertNode(doc, a);
+      doc = updateNode(doc, a.id, { effects: [
+        style('s1', { type: 'bevel', style: 'inner', direction: 'up', depth: 120, size: 8, soften: 1, angle: 120, altitude: 30, highlight: rgba(255, 255, 255), highlightOpacity: 0.8, shadow: rgba(0, 0, 0), shadowOpacity: 0.6 }),
+        style('s2', { type: 'layerStroke', size: 4, position: 'outside', color: rgba(30, 30, 30), opacity: 1 }),
+        style('s3', { type: 'innerShadow', dx: 3, dy: 3, blur: 5, choke: 0, color: rgba(0, 0, 0), opacity: 0.5 }),
+      ] as never });
+      const b = createShape({ kind: 'ellipse', cx: 290, cy: 90, rx: 70, ry: 60 }, { fills: [makeFill(solid(rgba(90, 90, 90)))], strokes: [] });
+      doc = insertNode(doc, b);
+      doc = updateNode(doc, b.id, { effects: [
+        style('s4', { type: 'gradientOverlay', stops, angle: 90, style: 'linear', reverse: false, opacity: 1 }),
+        style('s5', { type: 'innerGlow', blur: 10, choke: 0, source: 'edge', color: rgba(255, 240, 190), opacity: 0.7 }),
+        style('s6', { type: 'satin', dx: 8, dy: 8, blur: 10, invert: true, color: rgba(0, 0, 0), opacity: 0.4 }),
+        style('s7', { type: 'colorOverlay', color: rgba(255, 0, 80), opacity: 0.2 }),
+        style('s8', { type: 'dropShadow', dx: 6, dy: 8, blur: 8, color: rgba(0, 0, 0), opacity: 0.45 }),
+      ] as never });
+      break;
+    }
     case 'live-v3': {
       // live Repeat (grid and radial) and a live Blend, each holding its editable sources
       const a = createShape({ kind: 'rect', x: 10, y: 10, width: 30, height: 20, radius: 4 }, { fills: [makeFill(solid(rgba(47, 140, 255)))], strokes: [] });
@@ -128,7 +150,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {

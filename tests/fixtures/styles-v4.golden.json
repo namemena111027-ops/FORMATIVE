@@ -1,0 +1,18 @@
+{
+  "formatVersion": 4,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 2
+  },
+  "anchors": 12,
+  "text": [],
+  "masks": 0,
+  "effects": 8,
+  "blend": []
+}

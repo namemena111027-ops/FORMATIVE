@@ -258,6 +258,65 @@ function effect(c: Checker, v: unknown, p: string) {
       n('opacity', 0, 1);
       rgba(c, v.color, `${p}.color`);
       return;
+    case 'innerShadow':
+      n('dx', -10000, 10000);
+      n('dy', -10000, 10000);
+      n('blur', 0, 1000);
+      n('choke', 0, 1);
+      n('opacity', 0, 1);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'innerGlow':
+      n('blur', 0, 1000);
+      n('choke', 0, 1);
+      n('opacity', 0, 1);
+      c.oneOf(v.source, `${p}.source`, ['edge', 'center'] as const);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'bevel':
+      c.oneOf(v.style, `${p}.style`, ['inner', 'outer', 'emboss', 'pillow'] as const);
+      c.oneOf(v.direction, `${p}.direction`, ['up', 'down'] as const);
+      n('depth', 0, 1000);
+      n('size', 0, 250);
+      n('soften', 0, 100);
+      n('angle', -360, 360);
+      n('altitude', 0, 90);
+      n('highlightOpacity', 0, 1);
+      n('shadowOpacity', 0, 1);
+      rgba(c, v.highlight, `${p}.highlight`);
+      rgba(c, v.shadow, `${p}.shadow`);
+      return;
+    case 'layerStroke':
+      n('size', 0, 250);
+      n('opacity', 0, 1);
+      c.oneOf(v.position, `${p}.position`, ['outside', 'inside', 'center'] as const);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'colorOverlay':
+      n('opacity', 0, 1);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'gradientOverlay':
+      n('angle', -360, 360);
+      n('opacity', 0, 1);
+      c.oneOf(v.style, `${p}.style`, ['linear', 'radial'] as const);
+      c.bool(v.reverse, `${p}.reverse`);
+      if (c.arr(v.stops, `${p}.stops`, 64) && v.stops.length >= 1)
+        v.stops.forEach((st, i) => {
+          if (!c.obj(st, `${p}.stops[${i}]`)) return;
+          c.num(st.offset, `${p}.stops[${i}].offset`, 0, 1);
+          rgba(c, st.color, `${p}.stops[${i}].color`);
+        });
+      else c.fail(`${p}.stops`, 'needs at least one stop');
+      return;
+    case 'satin':
+      n('dx', -10000, 10000);
+      n('dy', -10000, 10000);
+      n('blur', 0, 1000);
+      n('opacity', 0, 1);
+      c.bool(v.invert, `${p}.invert`);
+      rgba(c, v.color, `${p}.color`);
+      return;
     case 'noise':
       n('amount', 0, 1000);
       c.bool(v.monochrome, `${p}.monochrome`);

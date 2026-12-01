@@ -100,6 +100,7 @@
 | MSK-06 | 非破壞性效果鏈（投影、外光暈、高斯／動態模糊、雜訊、銳利化、色彩調整）＋快取失效 | PS/AI | render/effects | ✓ | ✓ | PNG ✓／SVG 部分 | e2e:70.2, i:fixtures | 效果在主執行緒計算（有快取） | VERIFIED |
 | MSK-07 | 嵌入影像（類 Smart Object：原始位元組保留、可再點陣化） | PS | ImageNode | ✓ | ✓ | ✓ | e2e:B, 70.2, i:fixtures | 不提供內容替換／Smart Filter 堆疊 | VERIFIED |
 | MSK-08 | 混合模式 16 種（含非分離式 Hue/Saturation/Color/Luminosity） | PS | Canvas + compositing/blend | ✓ | ✓ | ✓ | u:raster.blend, r:16 模式對照 W3C 公式 | – | VERIFIED |
+| MSK-09 | 圖層樣式：內陰影、內光暈（邊緣／中央）、斜角和浮雕（內斜角、外斜角、浮雕、枕狀；方向、深度、尺寸、柔化、光源角度與高度、亮部與陰影色）、筆畫（外側／內側／居中，精確距離場）、顏色覆蓋、漸層覆蓋（線性／放射、角度、反轉）、緞面；與既有投影、外光暈同一條非破壞效果鏈 | PS | engine/render/layerStyles | ✓ | ✓ | PNG／JPEG／WebP／PDF：像素；SVG：該物件以影像嵌入並回報 | u:layerStyles（距離場、筆畫位置精確到像素、光源方向、裁切到形狀、堆疊順序、schema、v3→v4 遷移）, i:fixtures（styles-v4）, e2e:verification（效果面板加入筆畫／顏色覆蓋／斜角，像素、Undo、保存→重開、SVG 匯出） | 樣式本身只有一般混合模式；無圖樣覆蓋（需要圖樣資源面板）；斜角無光澤輪廓與紋理；無「全域光源」；筆畫無漸層填色 | VERIFIED (Beta) |
 
 ## 5. 濾鏡
 
@@ -172,14 +173,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 107 |
+| VERIFIED | 108 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **110** |
+| **合計** | **111** |
 
-完成率解讀：「VERIFIED + TESTED」= 109／110 ≈ 99%（其中 VERIFIED 107／110 ≈ 97%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 110／111 ≈ 99%（其中 VERIFIED 108／111 ≈ 97%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。

@@ -5,7 +5,7 @@
 | 項目 | 值 |
 |---|---|
 | 目前版本 | 0.1.0 |
-| 原生格式版本 | 3（v1、v2 檔案自動遷移） |
+| 原生格式版本 | 4（v1～v3 檔案自動遷移） |
 | 開發分支 | `claude/formative-professional-editor-o72vpm` |
 | 最後可用 commit | 以 `git log -1` 為準；CI 綠燈的 commit 都可視為可用版本 |
 | 部署狀態 | **已部署**（2026-11-30）：PR #1 合併到 `main`（7e04b87），CI #43 部署成功，部署後 Smoke Test 對公開網址通過 |
@@ -18,9 +18,9 @@
 |---|---|---|
 | TypeScript strict（`npm run typecheck`） | 通過 | |
 | ESLint | 通過（0 error） | |
-| Vitest 單元 + 整合 | 215／215 通過（28 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
+| Vitest 單元 + 整合 | 228／228 通過（29 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
 | 變異測試 | 6／6 變異被捕捉 | `npm run test:mutation` |
-| Playwright E2E — Chromium（正式建置） | 125 通過、0 失敗（本機與 CI #40） | 本機與 CI；含 §77 整合文件測試 |
+| Playwright E2E — Chromium（正式建置） | 126 通過、0 失敗（本機） | 本機與 CI；含 §77 整合文件測試 |
 | Playwright E2E — Firefox（CI） | run #40（commit 5f510a0）120 通過、5 跳過、0 失敗，部分跳過（物件選取在此只驗證「需要 WebGL」的錯誤路徑，因為 headless Firefox 沒有 WebGL）；run #28／#29 在改正前失敗 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
 | Playwright E2E — WebKit（CI） | run #40（commit 5f510a0）120 通過、5 跳過、0 失敗 | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
 | 無障礙（axe-core，WCAG 2.1 AA） | 通過 | 首頁、編輯器（深／淺色）、對話框、指令面板、選單 |
@@ -30,7 +30,7 @@
 
 ## 模組狀態
 
-**完成（有自動化測試）**：物件選取（機器學習，MediaPipe MagicTouch，Beta）、Live Paint（Beta）、即時 Repeat／Blend（格式 v3，Beta）、Symbols（格式 v2，Beta）、PDF／AI（PDF 相容）匯入（Beta）、液化（Beta，只重算筆刷範圍）、面板收合／寬度調整／重設、文件模型與不變量、完整型別檢查（schema）、交易與 Undo、幾何（矩陣、Bézier、路徑、SVG path、即時形狀、曲線擬合）、Pathfinder（含曲線重建）、位移與外框筆畫、可變寬度筆畫、簡化／反轉／連接／複合路徑、對齊／均分、吸附、曲率工具、形狀建立程式、Blend 與 Repeat（展開式）、分塊點陣與筆刷家族、選取遮罩、快速選取（依顏色）、濾鏡、調整、混合模式、扭曲／透視、網格彎曲、點陣化、Canvas 渲染器、文字排版、字型匯入與嵌入、SVG 匯入匯出、`.formative` 格式與 fixtures、IndexedDB 保存／自動保存／復原／分頁鎖／空間不足、專案管理、PNG／JPEG／WebP 匯出、PSD 部分匯入、PDF 匯出（Beta，經 Poppler 驗證）、i18n、快捷鍵、觸控／筆（模擬）、手機版版面（模擬）、無障礙（自動檢查）、PWA。
+**完成（有自動化測試）**：圖層樣式（內陰影、內光暈、斜角和浮雕、筆畫、顏色／漸層覆蓋、緞面；格式 v4，Beta）、物件選取（機器學習，MediaPipe MagicTouch，Beta）、Live Paint（Beta）、即時 Repeat／Blend（格式 v3，Beta）、Symbols（格式 v2，Beta）、PDF／AI（PDF 相容）匯入（Beta）、液化（Beta，只重算筆刷範圍）、面板收合／寬度調整／重設、文件模型與不變量、完整型別檢查（schema）、交易與 Undo、幾何（矩陣、Bézier、路徑、SVG path、即時形狀、曲線擬合）、Pathfinder（含曲線重建）、位移與外框筆畫、可變寬度筆畫、簡化／反轉／連接／複合路徑、對齊／均分、吸附、曲率工具、形狀建立程式、Blend 與 Repeat（展開式）、分塊點陣與筆刷家族、選取遮罩、快速選取（依顏色）、濾鏡、調整、混合模式、扭曲／透視、網格彎曲、點陣化、Canvas 渲染器、文字排版、字型匯入與嵌入、SVG 匯入匯出、`.formative` 格式與 fixtures、IndexedDB 保存／自動保存／復原／分頁鎖／空間不足、專案管理、PNG／JPEG／WebP 匯出、PSD 部分匯入、PDF 匯出（Beta，經 Poppler 驗證）、i18n、快捷鍵、觸控／筆（模擬）、手機版版面（模擬）、無障礙（自動檢查）、PWA。
 
 **已整合但缺自動化測試**：無。
 

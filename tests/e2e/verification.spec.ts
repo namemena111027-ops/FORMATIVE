@@ -221,7 +221,7 @@ test.describe('Files and preferences (IO-02, UI-09)', () => {
       await expect(page.getByTestId('home')).toBeHidden();
       await expect(page.locator('.toasts')).toContainText(/已從舊版格式升級|Upgraded from an older format/);
       const d = await doc(page);
-      expect(await engineEval<number>(page, `(e) => e.active().doc.formatVersion`)).toBe(3);
+      expect(await engineEval<number>(page, `(e) => e.active().doc.formatVersion`)).toBe(4);
       expect(nodesOfType(d, 'path')).toHaveLength(paths);
       if (text) expect(nodesOfType(d, 'text').map((t) => t.runs![0].text)).toContain(text);
     }
@@ -352,12 +352,12 @@ test.describe('Filters and adjustment layers (FLT-02, FLT-03, FLT-04, MSK-05)', 
 });
 
 test.describe('About (UI-15)', () => {
-  test('Help › About shows version, commit, build date and native format version 3', async ({ page }) => {
+  test('Help › About shows version, commit, build date and the native format version', async ({ page }) => {
     await freshApp(page);
     await command(page, 'help.about');
     await expect(page.getByTestId('dialog-about')).toBeVisible();
     await expect(page.getByTestId('about-version')).toContainText('0.1.0');
-    await expect(page.getByTestId('about-format')).toContainText('3');
+    await expect(page.getByTestId('about-format')).toContainText('4');
     await expect(page.getByTestId('about-commit')).toHaveText(/[0-9a-f]{7,40}|unknown/);
   });
 });
@@ -985,5 +985,60 @@ test.describe('Traditional Chinese line breaking (TXT-06)', () => {
     expect(nodesOfType(await doc(page), 'text')[0].runs!.map((r) => r.text).join('')).toBe('ＡＢＣ　１２３　中文');
     await command(page, 'type.halfWidth');
     expect(nodesOfType(await doc(page), 'text')[0].runs!.map((r) => r.text).join('')).toBe('ABC 123 中文');
+  });
+});
+
+test.describe('Layer styles (FX-10)', () => {
+  test('stroke, colour overlay and bevel from the Effects panel: pixels, undo, save → reload, SVG export', async ({ page }) => {
+    test.setTimeout(180_000);
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Layer styles');
+    await tool(page, 'rect');
+    await dragWorld(page, 100, 80, 300, 220);
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await fill(page, id, [128, 128, 128]);
+    await select(page, [id]);
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, effects: { collapsed: false, visible: true } } }))`);
+    const addFx = page.getByTestId('effects-panel').getByTestId('add-effect');
+    // stroke outside, 6 px, red
+    await addFx.selectOption('layerStroke');
+    const strokeItem = page.getByTestId('effect-item').last();
+    await strokeItem.getByTestId('fx-size').fill('6');
+    await strokeItem.getByTestId('fx-size').press('Enter');
+    await strokeItem.getByTestId('fx-color').fill('#ff0000');
+    await expect.poll(() => rgb(page, 96, 150)).toEqual([255, 0, 0]); // 4 units outside the left edge
+    expect(await rgb(page, 90, 150)).toEqual(WHITE); // 10 units outside: beyond the stroke
+    // colour overlay, blue
+    await addFx.selectOption('colorOverlay');
+    await page.getByTestId('effect-item').last().getByTestId('fx-color').fill('#0000ff');
+    await expect.poll(() => rgb(page, 200, 150)).toEqual([0, 0, 255]);
+    // inner bevel: light from the upper left lights the left edge and shades the right edge
+    await addFx.selectOption('bevel');
+    await expect.poll(async () => { const l = await rgb(page, 103, 150), r = await rgb(page, 297, 150); return l[0] + l[1] + l[2] - (r[0] + r[1] + r[2]); }).toBeGreaterThan(60);
+    expect(await rgb(page, 200, 150)).toEqual([0, 0, 255]); // flat middle unchanged
+    const effects = () => engineEval<string[]>(page, `(e) => e.active().doc.nodes['${id}'].effects.map((x) => x.type)`);
+    expect(await effects()).toEqual(['layerStroke', 'colorOverlay', 'bevel']);
+    // the shape's own data is untouched (non-destructive)
+    expect(((await doc(page)).nodes[id] as unknown as { fills: Array<{ paint: { color: { r: number } } }> }).fills[0].paint.color.r).toBe(128);
+    // undo removes the bevel only
+    await page.keyboard.press('Control+z');
+    expect(await effects()).toEqual(['layerStroke', 'colorOverlay']);
+    await page.keyboard.press('Control+Shift+z');
+    // save → reload: the same styles and pixels
+    const before = [await rgb(page, 96, 150), await rgb(page, 200, 150), await rgb(page, 103, 150)];
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    expect(await effects()).toEqual(['layerStroke', 'colorOverlay', 'bevel']);
+    expect([await rgb(page, 96, 150), await rgb(page, 200, 150), await rgb(page, 103, 150)]).toEqual(before);
+    // SVG cannot express these styles: the object is embedded as pixels and the export says so
+    await page.keyboard.press('Control+Shift+e');
+    await page.getByTestId('export-format').selectOption('svg');
+    const dl = page.waitForEvent('download');
+    await page.getByTestId('do-export').click();
+    const svg = Buffer.concat(await (await (await dl).createReadStream())!.toArray()).toString('utf8');
+    expect(svg).toContain('<image');
   });
 });

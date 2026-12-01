@@ -26,7 +26,7 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 | 瀏覽器 | Chromium、Firefox、WebKit 的 E2E 皆在 CI 通過（少數項目依引擎跳過，見 release-test-matrix） |
 | GitHub Pages 正式部署 | 已部署：<https://namemena111027-ops.github.io/FORMATIVE/>（部署後 Smoke Test 通過） |
 
-完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（110 項；VERIFIED 107、TESTED 2、SPECIFIED 1、RELEASED 0）。
+完整逐項狀態：[`docs/feature-matrix.md`](docs/feature-matrix.md)（111 項；VERIFIED 108、TESTED 2、SPECIFIED 1、RELEASED 0）。
 
 ## 快速開始
 

@@ -256,6 +256,20 @@ export function defaultEffect(type: Effect['type']): EffectBody {
       return { type, amount: 80, radius: 1.5, threshold: 0 };
     case 'adjustment':
       return { type, adjustment: defaultAdjustment('hueSaturation') };
+    case 'innerShadow':
+      return { type, dx: 4, dy: 4, blur: 6, choke: 0, color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 0.6 };
+    case 'innerGlow':
+      return { type, blur: 8, choke: 0, source: 'edge', color: { r: 255, g: 240, b: 190, a: 1 }, opacity: 0.75 };
+    case 'bevel':
+      return { type, style: 'inner', direction: 'up', depth: 100, size: 6, soften: 0, angle: 120, altitude: 30, highlight: { r: 255, g: 255, b: 255, a: 1 }, highlightOpacity: 0.75, shadow: { r: 0, g: 0, b: 0, a: 1 }, shadowOpacity: 0.75 };
+    case 'layerStroke':
+      return { type, size: 3, position: 'outside', color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 1 };
+    case 'colorOverlay':
+      return { type, color: { r: 230, g: 57, b: 70, a: 1 }, opacity: 1 };
+    case 'gradientOverlay':
+      return { type, stops: [{ offset: 0, color: { r: 0, g: 0, b: 0, a: 1 } }, { offset: 1, color: { r: 255, g: 255, b: 255, a: 1 } }], angle: 90, style: 'linear', reverse: false, opacity: 1 };
+    case 'satin':
+      return { type, dx: 8, dy: 8, blur: 10, invert: true, color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 0.5 };
   }
 }
 

@@ -7,7 +7,7 @@
 | 項目 | 值 |
 |---|---|
 | 版本 | 0.1.0 |
-| 原生格式版本 | 3（v1、v2 檔案讀取時自動遷移，fixtures 驗證） |
+| 原生格式版本 | 4（v1～v3 檔案讀取時自動遷移，fixtures 驗證） |
 | GitHub 儲存庫 | `namemena111027-ops/FORMATIVE` |
 | 分支 | `claude/formative-professional-editor-o72vpm`（所有工作都在此分支；`main` 仍只有初始 commit） |
 | Commit SHA | 以 `git log -1` 為準；本報告最後更新時的程式碼 commit 見 `DEVELOPMENT_STATUS.md` 與 `git log` |
@@ -33,12 +33,12 @@
 | 套件 | 通過 | 失敗 | 跳過 | 未執行 |
 |---|---|---|---|---|
 | TypeScript strict、ESLint | ✓ | 0 | – | – |
-| Unit + Integration（Vitest，28 檔） | 215 | 0 | 0（外部工具未安裝時才跳過；CI 已安裝） | – |
+| Unit + Integration（Vitest，29 檔） | 228 | 0 | 0（外部工具未安裝時才跳過；CI 已安裝） | – |
 | Geometry Tests（含於上，例：布林、擬合、位移、變形） | ✓ | 0 | – | – |
 | Serialization Tests（fixtures、golden、往返、schema、模糊） | ✓ | 0 | – | – |
 | Rendering Tests（16 種混合模式公式、漸層、透明邊緣；PDF／SVG 外部閱讀器對照） | ✓ | 0 | – | – |
 | 突變測試 | 6／6 被捕捉 | 0 | – | – |
-| E2E — Chromium（正式建置） | 125 | 0 | 0 | – |
+| E2E — Chromium（正式建置） | 126 | 0 | 0 | – |
 | E2E — Firefox、WebKit（CI） | 見 `DEVELOPMENT_STATUS.md`（最後完成的一輪全部通過） | 0 | 依引擎跳過少數項目，原因寫在測試中 | – |
 | 無障礙（axe-core WCAG 2.1 AA） | ✓ | 0 | – | – |
 | Performance Tests | 已量測（含 1×／4×／6× CPU 節流） | – | – | – |
@@ -47,7 +47,7 @@
 
 ## 92.4 功能完成率
 
-依 [`feature-matrix.md`](feature-matrix.md)（110 項）：VERIFIED 107、TESTED 2、SPECIFIED 1（選取主體）、RELEASED 0。
+依 [`feature-matrix.md`](feature-matrix.md)（111 項）：VERIFIED 108、TESTED 2、SPECIFIED 1（選取主體）、RELEASED 0。
 「VERIFIED + TESTED」≈ 98% **只代表本矩陣列出的項目**，不是與 Illustrator／Photoshop 的功能同等性；許多項目為 Beta 並在矩陣中列出限制。
 
 ## 92.5 已知限制
