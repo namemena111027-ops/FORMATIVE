@@ -111,14 +111,6 @@ const choked = (v: number, choke: number) => (choke <= 0 ? v : Math.min(1, v / M
 
 // ── colour helpers ────────────────────────────────────────────────────────
 
-function mixInto(d: Uint8ClampedArray, i: number, c: RGBA, t: number): void {
-  if (t <= 0) return;
-  const k = Math.min(1, t);
-  d[i] += (c.r - d[i]) * k;
-  d[i + 1] += (c.g - d[i + 1]) * k;
-  d[i + 2] += (c.b - d[i + 2]) * k;
-}
-
 function gradientAt(stops: GradientStop[], t: number): RGBA {
   const s = stops.length ? stops : [{ offset: 0, color: { r: 0, g: 0, b: 0, a: 1 } }, { offset: 1, color: { r: 255, g: 255, b: 255, a: 1 } }];
   if (t <= s[0].offset) return s[0].color;
@@ -163,9 +155,9 @@ function isStyle(e: Effect): e is StyleEffect {
 }
 
 /** Apply the enabled layer styles of `effects` to `src` (returns a new buffer). */
-export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: number): PixelBuffer {
+export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: number, fillOpacity = 1): PixelBuffer {
   const styles = effects.filter((e): e is StyleEffect => e.enabled && isStyle(e));
-  if (!styles.length) return src;
+  if (!styles.length && fillOpacity >= 1) return src;
   const { width: w, height: h } = src;
   const N = w * h;
   const out = src.data.slice();
@@ -184,6 +176,10 @@ export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: num
         if (y > y1) y1 = y;
       }
   if (x1 < 0) return src;
+  // styles that sit on the content build up in their own layer, so that fill
+  // opacity can fade the content while they keep their strength
+  const inner = new Uint8ClampedArray(N * 4);
+  const paint = (i: number, c: RGBA, t: number) => over(inner, i * 4, c, t, false);
 
   // shared bevel shading (computed once per bevel style)
   const bevelShade = (b: Extract<StyleEffect, { type: 'bevel' }>, outerField: boolean) => {
@@ -225,7 +221,7 @@ export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: num
 
   // fills on the content
   for (const e of get('colorOverlay'))
-    for (let i = 0; i < N; i++) if (A[i] > 0) mixInto(out, i * 4, e.color, e.opacity * e.color.a);
+    for (let i = 0; i < N; i++) if (A[i] > 0) paint(i, e.color, e.opacity);
 
   for (const e of get('gradientOverlay')) {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -241,7 +237,7 @@ export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: num
         let t = e.style === 'radial' ? Math.hypot(x - cx, y - cy) / rad : ((x - cx) * ux + (y - cy) * uy) / (2 * half) + 0.5;
         t = Math.min(1, Math.max(0, e.reverse ? 1 - t : t));
         const c = gradientAt(e.stops, t);
-        mixInto(out, i * 4, c, e.opacity * c.a);
+        paint(i, c, e.opacity);
       }
   }
 
@@ -254,7 +250,7 @@ export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: num
       if (A[i] <= 0) continue;
       let v = Math.abs(a[i] - b[i]);
       if (e.invert) v = 1 - v;
-      mixInto(out, i * 4, e.color, v * e.opacity * e.color.a * A[i]);
+      paint(i, e.color, v * e.opacity);
     }
   }
 
@@ -266,7 +262,7 @@ export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: num
       if (A[i] <= 0) continue;
       const edge = choked(g[i] * 2, e.choke);
       const v = e.source === 'center' ? 1 - Math.min(1, edge) : edge;
-      mixInto(out, i * 4, e.color, v * e.opacity * e.color.a);
+      paint(i, e.color, v * e.opacity);
     }
   }
 
@@ -275,7 +271,7 @@ export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: num
     const inv = new Float32Array(N);
     for (let i = 0; i < N; i++) inv[i] = 1 - A[i];
     const sh = blurField(shift(inv, w, h, Math.round(e.dx * scale), Math.round(e.dy * scale), 1), w, h, e.blur * scale);
-    for (let i = 0; i < N; i++) if (A[i] > 0) mixInto(out, i * 4, e.color, choked(sh[i], e.choke) * e.opacity * e.color.a);
+    for (let i = 0; i < N; i++) if (A[i] > 0) paint(i, e.color, choked(sh[i], e.choke) * e.opacity);
   }
 
   for (const b of get('bevel')) {
@@ -284,9 +280,17 @@ export function applyLayerStyles(src: PixelBuffer, effects: Effect[], scale: num
     for (let i = 0; i < N; i++) {
       if (A[i] <= 0) continue;
       const s = shade[i] * 3;
-      if (s > 0) mixInto(out, i * 4, b.highlight, s * b.highlightOpacity * b.highlight.a);
-      else if (s < 0) mixInto(out, i * 4, b.shadow, -s * b.shadowOpacity * b.shadow.a);
+      if (s > 0) paint(i, b.highlight, s * b.highlightOpacity);
+      else if (s < 0) paint(i, b.shadow, -s * b.shadowOpacity);
     }
+  }
+
+  // fade the content by the fill opacity, then lay the inner styles on it, clipped to the shape
+  if (fillOpacity < 1) for (let i = 0; i < N; i++) out[i * 4 + 3] = Math.round(out[i * 4 + 3] * fillOpacity);
+  for (let i = 0; i < N; i++) {
+    const ia = inner[i * 4 + 3];
+    if (!ia || A[i] <= 0) continue;
+    over(out, i * 4, { r: inner[i * 4], g: inner[i * 4 + 1], b: inner[i * 4 + 2], a: 1 }, (ia / 255) * A[i], false);
   }
 
   // stroke last, on top, from exact distances to the shape's edge

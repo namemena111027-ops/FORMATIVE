@@ -107,15 +107,24 @@ export function reorderSelection(engine: EditorEngine, op: ReorderOp): void {
   s.execute(`history.arrange.${op}`, (doc) => reorder(doc, ids, op));
 }
 
-export function setNodeProps(engine: EditorEngine, ids: ID[], patch: Partial<Pick<SceneNode, 'visible' | 'locked' | 'opacity' | 'blendMode' | 'name' | 'clipped'>>, coalesce?: string): void {
+export function setNodeProps(engine: EditorEngine, ids: ID[], patch: Partial<Pick<SceneNode, 'visible' | 'locked' | 'opacity' | 'blendMode' | 'name' | 'clipped' | 'fillOpacity'>>, coalesce?: string): void {
   const s = engine.requireActive();
   if (!ids.length) return;
   if (patch.opacity !== undefined) patch.opacity = Math.max(0, Math.min(1, patch.opacity));
+  if (patch.fillOpacity !== undefined) patch.fillOpacity = Math.max(0, Math.min(1, Number.isFinite(patch.fillOpacity) ? patch.fillOpacity : 1));
   s.execute('history.layerProps', (doc) => {
     let d = doc;
     for (const id of ids) if (d.nodes[id]) d = updateNode(d, id, patch);
     return d;
   }, coalesce);
+}
+
+/** Pass Through on/off for the selected groups. */
+export function setPassThrough(engine: EditorEngine, on: boolean): void {
+  const s = engine.requireActive();
+  const ids = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'group');
+  if (!ids.length) throw new Error('error.noGroup');
+  s.execute('history.layerProps', (doc) => ids.reduce((d, id) => updateNode<GroupNode>(d, id, { passThrough: on }), doc));
 }
 
 export function setBlendMode(engine: EditorEngine, mode: BlendMode): void {

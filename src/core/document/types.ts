@@ -148,6 +148,11 @@ export interface NodeBase {
   mask: LayerMask | null;
   vectorMask: VectorMask | null;
   effects: Effect[];
+  /**
+   * Fill opacity 0..1 (format v4; absent = 1): fades the object's own pixels
+   * but not its layer styles or drop shadow, unlike `opacity`.
+   */
+  fillOpacity?: number;
   /** object revision; bumped on every committed change (cache keys, §80.2) */
   rev: number;
 }
@@ -179,6 +184,13 @@ export interface GroupNode extends NodeBase {
   children: ID[];
   /** live Repeat / Blend (format v3); absent or null for an ordinary group */
   live?: LiveGenerator | null;
+  /**
+   * Pass Through (format v4): the group is not composited on its own, so
+   * adjustment layers and blend modes inside it act on everything beneath
+   * the group. Applies while the group has full opacity, Normal mode and no
+   * mask or effects; otherwise the group is isolated as usual.
+   */
+  passThrough?: boolean;
 }
 
 export interface PathNode extends NodeBase {

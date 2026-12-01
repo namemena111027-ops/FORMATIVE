@@ -1070,3 +1070,57 @@ test.describe('Photoshop blend modes (MSK-08)', () => {
     }
   });
 });
+
+test.describe('Fill opacity and Pass Through (MSK-10)', () => {
+  test('fill 0 % keeps the stroke style (outline look); opacity 0 hides everything; saved and reloaded', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Fill');
+    await tool(page, 'rect');
+    await dragWorld(page, 60, 50, 240, 150);
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await fill(page, id, [40, 90, 200]);
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('fx', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, effects: [{ id: 'st', enabled: true, type: 'layerStroke', size: 5, position: 'outside', color: { r: 230, g: 0, b: 0, a: 1 }, opacity: 1 }], rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    expect(await rgb(page, 150, 100)).toEqual([40, 90, 200]);
+    await page.getByTestId('layer-fill').fill('0');
+    await expect.poll(() => rgb(page, 150, 100)).toEqual(WHITE); // the fill is gone…
+    expect(await rgb(page, 57, 100)).toEqual([230, 0, 0]); // …the stroke stays
+    await page.getByTestId('layer-fill').fill('100');
+    await page.getByTestId('layer-opacity').fill('0');
+    await expect.poll(() => rgb(page, 57, 100)).toEqual(WHITE); // opacity hides the style too
+    await page.getByTestId('layer-opacity').fill('100');
+    await page.getByTestId('layer-fill').fill('25');
+    await expect.poll(async () => (await rgb(page, 150, 100))[0]).toBeGreaterThan(180);
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    expect(((await doc(page)).nodes[id] as unknown as { fillOpacity: number }).fillOpacity).toBe(0.25);
+    expect(await rgb(page, 57, 100)).toEqual([230, 0, 0]);
+  });
+
+  test('Pass Through lets an adjustment layer inside a group recolour what lies beneath the group', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Pass through');
+    await tool(page, 'rect');
+    await dragWorld(page, 10, 10, 290, 190);
+    await dragWorld(page, 200, 60, 260, 140);
+    const [bg, small] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, bg, [220, 40, 40]);
+    await fill(page, small, [20, 20, 200]);
+    await select(page, [small]);
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('Control+g');
+    await select(page, [small]);
+    await command(page, 'layer.adjustment.invert');
+    const g = nodesOfType(await doc(page), 'group').find((x) => x.children?.includes(small))!.id;
+    expect(nodesOfType(await doc(page), 'group').find((x) => x.id === g)!.children).toHaveLength(2); // the adjustment is inside the group
+    expect(await rgb(page, 100, 100)).toEqual([220, 40, 40]); // isolated: the background is untouched
+    expect(await rgb(page, 230, 100)).toEqual([235, 235, 55]); // the shape inside the group is inverted
+    await select(page, [g]);
+    await page.getByTestId('layer-pass-through').check();
+    await expect.poll(() => rgb(page, 100, 100)).toEqual([35, 215, 215]); // now the background is inverted too
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => rgb(page, 100, 100)).toEqual([220, 40, 40]);
+  });
+});

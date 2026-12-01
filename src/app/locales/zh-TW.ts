@@ -1048,5 +1048,10 @@ export const zhTW: Record<string, string> = {
  "blend.pin-light": "小光源",
  "blend.hard-mix": "實色疊印混合",
  "blend.subtract": "差集（減去）",
- "blend.divide": "分割"
+ "blend.divide": "分割",
+ "label.fillOpacity": "填滿不透明度",
+ "label.fillOpacityShort": "填滿",
+ "label.fillOpacityHint": "只淡化物件本身，不影響圖層樣式與投影",
+ "label.passThrough": "穿透",
+ "label.passThroughHint": "群組不單獨合成：群組內的調整圖層與混合模式會作用到群組下方的所有內容"
 };

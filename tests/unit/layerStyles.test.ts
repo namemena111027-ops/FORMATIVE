@@ -144,3 +144,29 @@ describe('layer styles (Photoshop-style, non-destructive)', () => {
     expect(m.doc.formatVersion).toBe(4);
   });
 });
+
+describe('fill opacity (format v4)', () => {
+  it('fades the content but not the stroke, overlays or drop shadow', () => {
+    const out = applyEffectChain(square(), [fx('layerStroke', { size: 3, position: 'outside', color: red }), fx('dropShadow', { dx: 8, dy: 8, blur: 0, opacity: 1 })], 1, 0);
+    expect(px(out, 23, 23)[3]).toBe(0); // content gone (this corner is outside the 8-px-offset shadow)
+    expect(px(out, 18, 30)).toEqual([255, 0, 0, 255]); // stroke intact
+    expect(px(out, 45, 45)[3]).toBeGreaterThan(200); // shadow intact (from the shape, not the faded fill)
+    const half = applyEffectChain(square(), [], 1, 0.5);
+    expect(px(half, 30, 30)).toEqual([128, 128, 128, 128]);
+    const overlay = applyEffectChain(square(), [fx('colorOverlay', { color: { r: 0, g: 0, b: 255, a: 1 }, opacity: 1 })], 1, 0);
+    expect(px(overlay, 30, 30)).toEqual([0, 0, 255, 255]); // the overlay keeps its strength at fill 0
+  });
+
+  it('exports fold fill opacity into opacity when the object has no effects', async () => {
+    const { foldFillOpacity } = await import('../../src/engine/render/expand');
+    const { insertNode } = await import('../../src/core/document/tree');
+    const a = { ...createShape({ kind: 'rect', x: 0, y: 0, width: 5, height: 5, radius: 0 }), opacity: 0.8, fillOpacity: 0.5 };
+    const b = { ...createShape({ kind: 'rect', x: 0, y: 0, width: 5, height: 5, radius: 0 }), fillOpacity: 0.5, effects: [fx('layerStroke')] };
+    const d = foldFillOpacity(insertNode(insertNode(createDocument({ width: 10, height: 10 }), a), b));
+    expect(d.nodes[a.id].opacity).toBeCloseTo(0.4);
+    expect(d.nodes[a.id].fillOpacity).toBe(1);
+    expect(d.nodes[b.id].fillOpacity).toBe(0.5); // kept: styles must not fade with it
+    expect(checkNodeSchema({ ...a, fillOpacity: 1.5 }).length).toBeGreaterThan(0);
+    expect(checkNodeSchema({ ...createShape({ kind: 'rect', x: 0, y: 0, width: 1, height: 1, radius: 0 }) })).toEqual([]);
+  });
+});

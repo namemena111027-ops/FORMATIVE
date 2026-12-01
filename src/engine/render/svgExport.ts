@@ -289,6 +289,8 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
       return '';
     }
     const fx = bare ? { attr: '', unsupported: [] as Effect[] } : svgFilter(n.effects, n.name);
+    // fill opacity with effects cannot be expressed with an SVG filter: draw the object as an image
+    if (!bare && (n.fillOpacity ?? 1) < 1 && !fx.unsupported.length) fx.unsupported.push(...n.effects.filter((e) => e.enabled));
     if (fx.unsupported.length) {
       const r = src.rasterizeNode ? await src.rasterizeNode(n.id) : null;
       if (r) {

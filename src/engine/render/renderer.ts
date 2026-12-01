@@ -102,8 +102,15 @@ function renderChildren(rc: RC, target: Ctx2D, children: ID[], parentWorld: Mat,
   }
 }
 
+/** A Pass Through group that can really pass through (otherwise it is isolated like any group). */
+export function passesThrough(n: SceneNode): boolean {
+  return n.type === 'group' && !!n.passThrough && n.opacity >= 1 && n.blendMode === 'normal' && !n.mask?.enabled && !n.vectorMask?.enabled && !n.effects.some((e) => e.enabled);
+}
+
 function needsLayer(rc: RC, n: SceneNode): boolean {
+  if (passesThrough(n)) return false;
   if (n.opacity < 1 || n.blendMode !== 'normal') return true;
+  if ((n.fillOpacity ?? 1) < 1) return true;
   if (n.mask?.enabled || n.vectorMask?.enabled) return true;
   if (n.effects.some((e) => e.enabled)) return true;
   if (n.type === 'group') return n.children.some((c) => rc.doc.nodes[c]?.type === 'adjustment' || rc.doc.nodes[c]?.clipped);
@@ -232,11 +239,12 @@ function contentKey(rc: RC, n: SceneNode): string {
 function renderToLayer(rc: RC, n: SceneNode, world: Mat): Layer | null {
   const r = layerBounds(rc, n, world);
   if (!r) return null;
-  const hasEffects = n.effects.some((e) => e.enabled);
+  const fill = n.fillOpacity ?? 1;
+  const hasEffects = n.effects.some((e) => e.enabled) || fill < 1;
   const dev = multiply(rc.opts.view, world);
   let cacheKey = '';
   if (hasEffects) {
-    cacheKey = `${contentKey(rc, n)}|${JSON.stringify(n.effects)}|${dev.slice(0, 4).map((v) => v.toFixed(5)).join(',')}|${(dev[4] - r.x).toFixed(2)},${(dev[5] - r.y).toFixed(2)}|${r.width}x${r.height}|${JSON.stringify(n.mask)}|${n.vectorMask ? 'v' : ''}`;
+    cacheKey = `${contentKey(rc, n)}|${JSON.stringify(n.effects)}|f${fill}|${dev.slice(0, 4).map((v) => v.toFixed(5)).join(',')}|${(dev[4] - r.x).toFixed(2)},${(dev[5] - r.y).toFixed(2)}|${r.width}x${r.height}|${JSON.stringify(n.mask)}|${n.vectorMask ? 'v' : ''}`;
     const hit = rc.res.effectCache.get(n.id);
     if (hit && hit.key === cacheKey) return { canvas: hit.canvas, ctx: ctx2d(hit.canvas), x: r.x, y: r.y, w: r.width, h: r.height };
   }
@@ -253,7 +261,7 @@ function renderToLayer(rc: RC, n: SceneNode, world: Mat): Layer | null {
   applyMasks(rc, L, n, world);
   if (hasEffects) {
     const img = L.ctx.getImageData(0, 0, L.w, L.h);
-    const out = applyEffectChain({ width: L.w, height: L.h, channels: 4, data: img.data }, n.effects, meanScale(dev));
+    const out = applyEffectChain({ width: L.w, height: L.h, channels: 4, data: img.data }, n.effects, meanScale(dev), fill);
     L.ctx.putImageData(new ImageData(new Uint8ClampedArray(out.data), L.w, L.h), 0, 0);
     rc.res.effectCache.set(n.id, { key: cacheKey, canvas: L.canvas, x: r.x, y: r.y });
   }
@@ -329,8 +337,8 @@ function renderClipGroup(rc: RC, target: Ctx2D, base: SceneNode, clipped: SceneN
   const out = L.ctx.getImageData(0, 0, L.w, L.h);
   for (let i = 0, p = 0; i < out.data.length; i += 4, p++) out.data[i + 3] = alpha[p];
   L.ctx.putImageData(out, 0, 0);
-  if (base.effects.some((e) => e.enabled)) {
-    const eff = applyEffectChain({ width: L.w, height: L.h, channels: 4, data: out.data }, base.effects, meanScale(multiply(rc.opts.view, world)));
+  if (base.effects.some((e) => e.enabled) || (base.fillOpacity ?? 1) < 1) {
+    const eff = applyEffectChain({ width: L.w, height: L.h, channels: 4, data: out.data }, base.effects, meanScale(multiply(rc.opts.view, world)), base.fillOpacity ?? 1);
     L.ctx.putImageData(new ImageData(new Uint8ClampedArray(eff.data), L.w, L.h), 0, 0);
   }
   drawComposited(target, L.canvas, L.w, L.h, L.x - origin.x, L.y - origin.y, base.opacity, base.blendMode, ditherAnchor(rc, world, origin));

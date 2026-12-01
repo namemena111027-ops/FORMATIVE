@@ -399,6 +399,7 @@ function node(c: Checker, v: unknown, p: string) {
   c.bool(v.locked, `${p}.locked`);
   c.num(v.opacity, `${p}.opacity`, 0, 1);
   c.oneOf(v.blendMode, `${p}.blendMode`, BLEND_MODES);
+  if (v.fillOpacity !== undefined) c.num(v.fillOpacity, `${p}.fillOpacity`, 0, 1);
   c.bool(v.clipped, `${p}.clipped`);
   c.num(v.rev, `${p}.rev`, 0, Number.MAX_SAFE_INTEGER);
   if (v.mask !== null && c.obj(v.mask, `${p}.mask`)) {
@@ -423,6 +424,7 @@ function node(c: Checker, v: unknown, p: string) {
     case 'group':
       if (c.arr(v.children, `${p}.children`)) v.children.forEach((id, i) => c.str(id, `${p}.children[${i}]`, 200));
       if (v.live !== undefined && v.live !== null) live(c, v.live, `${p}.live`);
+      if (v.passThrough !== undefined) c.bool(v.passThrough, `${p}.passThrough`);
       return;
     case 'path':
       geometry(c, v.geometry, `${p}.geometry`);

@@ -1048,5 +1048,10 @@ export const en: Record<string, string> = {
  "blend.pin-light": "Pin Light",
  "blend.hard-mix": "Hard Mix",
  "blend.subtract": "Subtract",
- "blend.divide": "Divide"
+ "blend.divide": "Divide",
+ "label.fillOpacity": "Fill opacity",
+ "label.fillOpacityShort": "Fill",
+ "label.fillOpacityHint": "Fades only the object itself, not its layer styles or shadow",
+ "label.passThrough": "Pass through",
+ "label.passThroughHint": "The group is not composited on its own: adjustment layers and blend modes inside it affect everything beneath the group"
 };

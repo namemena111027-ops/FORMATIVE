@@ -9,7 +9,7 @@ import { applyLayerStyles } from './layerStyles';
  * unmodified source pixels, never from a previous effect result. `scale` is
  * device px per document px so preview and export match at any zoom.
  */
-export function applyEffectChain(src: PixelBuffer, effects: Effect[], scale: number): PixelBuffer {
+export function applyEffectChain(src: PixelBuffer, effects: Effect[], scale: number, fillOpacity = 1): PixelBuffer {
   let cur = src;
   const under: PixelBuffer[] = [];
   for (const e of effects) {
@@ -57,7 +57,7 @@ export function applyEffectChain(src: PixelBuffer, effects: Effect[], scale: num
     }
   }
   // layer styles (inner shadow, bevel, overlays, stroke…) work on the result of the pixel effects
-  cur = applyLayerStyles(cur, effects, scale);
+  cur = applyLayerStyles(cur, effects, scale, fillOpacity);
   if (!under.length) return cur;
   // composite shadows/glows beneath the content (source-over, straight alpha)
   const out = new Uint8ClampedArray(cur.data.length);

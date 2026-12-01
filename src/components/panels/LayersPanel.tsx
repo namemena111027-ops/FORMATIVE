@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEngine, useSession, useTr } from '../context';
 import { Icon } from '../ui/Icon';
-import { IconButton, Select } from '../ui/controls';
+import { Check, IconButton, Select } from '../ui/controls';
 import type { ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
 import { updateNode } from '../../core/document/tree';
 import { BLEND_MODES } from '../../core/document/types';
-import { setNodeProps, setMaskTarget, deleteSelection, addLayerMask } from '../../app/ops/layers';
+import { setNodeProps, setMaskTarget, deleteSelection, addLayerMask, setPassThrough } from '../../app/ops/layers';
 import { reparent } from '../../app/ops/vector';
 import { newRasterLayer } from '../../app/ops/raster';
 import { runCommand } from '../../app/commands';
@@ -129,6 +129,24 @@ export function LayersPanel() {
           />
           <span className="field-unit">%</span>
         </label>
+        {primary && primary.type !== 'group' && primary.type !== 'adjustment' && (
+          <label className="field num" title={t('label.fillOpacityHint')}>
+            <span className="field-label">{t('label.fillOpacityShort')}</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              data-testid="layer-fill"
+              aria-label={t('label.fillOpacity')}
+              value={Math.round((primary.fillOpacity ?? 1) * 100)}
+              onChange={(e) => engine.guard(() => setNodeProps(engine, engine.editableSelection(), { fillOpacity: Number(e.target.value) / 100 }, 'fill'))}
+            />
+            <span className="field-unit">%</span>
+          </label>
+        )}
+        {primary?.type === 'group' && (
+          <Check label={t('label.passThrough')} title={t('label.passThroughHint')} checked={!!primary.passThrough} onChange={(v) => engine.guard(() => setPassThrough(engine, v))} testId="layer-pass-through" />
+        )}
         {primary?.type === 'raster' && (
           <IconButton icon="lock" small label={t('label.lockAlpha')} active={primary.lockAlpha} onClick={() => engine.guard(() => s.execute('history.lockAlpha', (d) => updateNode<RasterNode>(d, primary.id, { lockAlpha: !primary.lockAlpha })))} />
         )}

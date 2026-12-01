@@ -101,6 +101,7 @@
 | MSK-07 | 嵌入影像（類 Smart Object：原始位元組保留、可再點陣化） | PS | ImageNode | ✓ | ✓ | ✓ | e2e:B, 70.2, i:fixtures | 不提供內容替換／Smart Filter 堆疊 | VERIFIED |
 | MSK-08 | 混合模式 27 種：W3C 16 種（Canvas 原生）＋ Photoshop 的溶解、線性加深、線性加亮、顏色變暗、顏色變亮、強烈光源、線性光源、小光源、實色疊印混合、差集（減去）、分割（軟體合成，同一公式） | PS | Canvas + compositing/blend | ✓ | ✓ | ✓ | u:raster.blend, r:16 模式對照 W3C 公式, u:blendModes（獨立參考定義對照、軟體合成＝參考公式、溶解比例與可重現）, e2e:rendering（27 種在瀏覽器中逐一對照公式）, e2e:verification（圖層面板選擇線性加深，像素符合公式；PDF／SVG 匯出明確回報無法表達） | 新增的 11 種在 SVG（CSS）與 PDF 中沒有對應，匯出時以「正常」輸出並在匯出報告中明確列出；溶解的顆粒圖樣隨縮放倍率改變；軟體合成較 Canvas 原生慢 | VERIFIED |
 | MSK-09 | 圖層樣式：內陰影、內光暈（邊緣／中央）、斜角和浮雕（內斜角、外斜角、浮雕、枕狀；方向、深度、尺寸、柔化、光源角度與高度、亮部與陰影色）、筆畫（外側／內側／居中，精確距離場）、顏色覆蓋、漸層覆蓋（線性／放射、角度、反轉）、緞面；與既有投影、外光暈同一條非破壞效果鏈 | PS | engine/render/layerStyles | ✓ | ✓ | PNG／JPEG／WebP／PDF：像素；SVG：該物件以影像嵌入並回報 | u:layerStyles（距離場、筆畫位置精確到像素、光源方向、裁切到形狀、堆疊順序、schema、v3→v4 遷移）, i:fixtures（styles-v4）, e2e:verification（效果面板加入筆畫／顏色覆蓋／斜角，像素、Undo、保存→重開、SVG 匯出） | 樣式本身只有一般混合模式；無圖樣覆蓋（需要圖樣資源面板）；斜角無光澤輪廓與紋理；無「全域光源」；筆畫無漸層填色 | VERIFIED (Beta) |
+| MSK-10 | 填滿不透明度（只淡化物件本身，圖層樣式與投影保持強度）與群組「穿透」（群組不單獨合成，群組內的調整圖層與混合模式作用到群組下方） | PS | renderer, layerStyles | ✓ | ✓ | 無效果時匯出併入不透明度（結果相同）；有效果時 SVG 以影像嵌入、PDF／PNG 為像素 | u:layerStyles（填滿 0 時筆畫／覆蓋／投影不變、匯出併入規則、schema）, e2e:verification（填滿 0% ＋筆畫＝外框效果、不透明度 0 全隱藏、保存→重開；穿透讓群組內的負片調整作用到背景、Undo） | 穿透只在群組不透明度 100%、正常模式、無遮色片與效果時生效（否則照常隔離）；無「內部效果混合為群組」等進階選項 | VERIFIED (Beta) |
 
 ## 5. 濾鏡
 
@@ -173,14 +174,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 108 |
+| VERIFIED | 109 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **111** |
+| **合計** | **112** |
 
-完成率解讀：「VERIFIED + TESTED」= 110／111 ≈ 99%（其中 VERIFIED 108／111 ≈ 97%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 111／112 ≈ 99%（其中 VERIFIED 109／112 ≈ 97%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。

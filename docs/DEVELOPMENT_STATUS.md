@@ -18,9 +18,9 @@
 |---|---|---|
 | TypeScript strict（`npm run typecheck`） | 通過 | |
 | ESLint | 通過（0 error） | |
-| Vitest 單元 + 整合 | 234／234 通過（30 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
+| Vitest 單元 + 整合 | 236／236 通過（30 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
 | 變異測試 | 6／6 變異被捕捉 | `npm run test:mutation` |
-| Playwright E2E — Chromium（正式建置） | 127 通過、0 失敗（本機） | 本機與 CI；含 §77 整合文件測試 |
+| Playwright E2E — Chromium（正式建置） | 129 通過、0 失敗（本機） | 本機與 CI；含 §77 整合文件測試 |
 | Playwright E2E — Firefox（CI） | run #40（commit 5f510a0）120 通過、5 跳過、0 失敗，部分跳過（物件選取在此只驗證「需要 WebGL」的錯誤路徑，因為 headless Firefox 沒有 WebGL）；run #28／#29 在改正前失敗 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
 | Playwright E2E — WebKit（CI） | run #40（commit 5f510a0）120 通過、5 跳過、0 失敗 | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
 | 無障礙（axe-core，WCAG 2.1 AA） | 通過 | 首頁、編輯器（深／淺色）、對話框、指令面板、選單 |
@@ -30,7 +30,7 @@
 
 ## 模組狀態
 
-**完成（有自動化測試）**：Photoshop 混合模式 27 種、圖層樣式（內陰影、內光暈、斜角和浮雕、筆畫、顏色／漸層覆蓋、緞面；格式 v4，Beta）、物件選取（機器學習，MediaPipe MagicTouch，Beta）、Live Paint（Beta）、即時 Repeat／Blend（格式 v3，Beta）、Symbols（格式 v2，Beta）、PDF／AI（PDF 相容）匯入（Beta）、液化（Beta，只重算筆刷範圍）、面板收合／寬度調整／重設、文件模型與不變量、完整型別檢查（schema）、交易與 Undo、幾何（矩陣、Bézier、路徑、SVG path、即時形狀、曲線擬合）、Pathfinder（含曲線重建）、位移與外框筆畫、可變寬度筆畫、簡化／反轉／連接／複合路徑、對齊／均分、吸附、曲率工具、形狀建立程式、Blend 與 Repeat（展開式）、分塊點陣與筆刷家族、選取遮罩、快速選取（依顏色）、濾鏡、調整、混合模式、扭曲／透視、網格彎曲、點陣化、Canvas 渲染器、文字排版、字型匯入與嵌入、SVG 匯入匯出、`.formative` 格式與 fixtures、IndexedDB 保存／自動保存／復原／分頁鎖／空間不足、專案管理、PNG／JPEG／WebP 匯出、PSD 部分匯入、PDF 匯出（Beta，經 Poppler 驗證）、i18n、快捷鍵、觸控／筆（模擬）、手機版版面（模擬）、無障礙（自動檢查）、PWA。
+**完成（有自動化測試）**：填滿不透明度、群組穿透、Photoshop 混合模式 27 種、圖層樣式（內陰影、內光暈、斜角和浮雕、筆畫、顏色／漸層覆蓋、緞面；格式 v4，Beta）、物件選取（機器學習，MediaPipe MagicTouch，Beta）、Live Paint（Beta）、即時 Repeat／Blend（格式 v3，Beta）、Symbols（格式 v2，Beta）、PDF／AI（PDF 相容）匯入（Beta）、液化（Beta，只重算筆刷範圍）、面板收合／寬度調整／重設、文件模型與不變量、完整型別檢查（schema）、交易與 Undo、幾何（矩陣、Bézier、路徑、SVG path、即時形狀、曲線擬合）、Pathfinder（含曲線重建）、位移與外框筆畫、可變寬度筆畫、簡化／反轉／連接／複合路徑、對齊／均分、吸附、曲率工具、形狀建立程式、Blend 與 Repeat（展開式）、分塊點陣與筆刷家族、選取遮罩、快速選取（依顏色）、濾鏡、調整、混合模式、扭曲／透視、網格彎曲、點陣化、Canvas 渲染器、文字排版、字型匯入與嵌入、SVG 匯入匯出、`.formative` 格式與 fixtures、IndexedDB 保存／自動保存／復原／分頁鎖／空間不足、專案管理、PNG／JPEG／WebP 匯出、PSD 部分匯入、PDF 匯出（Beta，經 Poppler 驗證）、i18n、快捷鍵、觸控／筆（模擬）、手機版版面（模擬）、無障礙（自動檢查）、PWA。
 
 **已整合但缺自動化測試**：無。
 
@@ -59,7 +59,7 @@
 ## 已知重大問題與限制
 
 1. **效能**：濾鏡為純 JS（2048² 高斯模糊 ≈ 1 s，Worker 中執行）；非破壞性效果與調整圖層在主執行緒計算，大畫面時拖曳不夠流暢；4× CPU 節流下 1000 個物件渲染約 110 ms。尚未使用 WebGL／WASM。
-2. **調整圖層語意**：只作用於同一群組內、其下方的內容；群組一律隔離（沒有 pass-through 群組模式）。
+2. **調整圖層語意**：只作用於同一群組內、其下方的內容；群組預設隔離，勾選「穿透」後作用到群組下方（群組需 100% 不透明、正常模式、無遮色片與效果）。
 3. **布林運算**：交點以 0.02 px 精度近似；複雜的 nonzero 自我交疊為近似結果。
 4. **文字**：段落樣式以物件為單位；無標點擠壓；直排為基本版。
 5. **字型**：系統字型無法轉外框；PDF 匯出不嵌入字型（文字轉為影像並報告）。
