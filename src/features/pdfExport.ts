@@ -135,6 +135,7 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
     const xobjs: string[] = [];
     let gsSeq = 0, imSeq = 0;
     const gs = (ca: number, CA: number, bm: BlendMode) => {
+      if (!PDF_BM[bm]) report.add(`The blend mode "${bm}" has no PDF equivalent; affected objects use Normal in this PDF.`);
       const name = `GS${++gsSeq}`;
       const id = w.add(`<< /Type /ExtGState /ca ${f(ca)} /CA ${f(CA)} /BM /${PDF_BM[bm] ?? 'Normal'} >>`);
       gsDefs.push(`/${name} ${id} 0 R`);

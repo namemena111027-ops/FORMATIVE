@@ -11,6 +11,8 @@ import { cssFont, type RenderResources } from './resources';
 import { symbolView } from '../../core/document/symbols';
 import { liveViewOf } from './bounds';
 import { applyEffectChain } from './effects';
+import { NATIVE_BLEND_MODES } from '../../core/document/types';
+import { compositeSoftware } from '../compositing/blend';
 
 /**
  * The single compositor used for the editor viewport, layer thumbnails and
@@ -142,12 +144,40 @@ function renderNode(rc0: RC, target: Ctx2D, n0: SceneNode, parentWorld: Mat, ori
   }
   const layer = renderToLayer(rc, n, world);
   if (!layer) return;
-  target.save();
-  target.setTransform(1, 0, 0, 1, 0, 0);
-  target.globalAlpha = n.opacity;
-  target.globalCompositeOperation = blendOp(n.blendMode);
-  target.drawImage(layer.canvas as CanvasImageSource, 0, 0, layer.w, layer.h, layer.x - origin.x, layer.y - origin.y, layer.w, layer.h);
-  target.restore();
+  drawComposited(target, layer.canvas, layer.w, layer.h, layer.x - origin.x, layer.y - origin.y, n.opacity, n.blendMode, ditherAnchor(rc, world, origin));
+}
+
+/** Where the object's own origin lands on `target`: anchors the Dissolve pattern to the object (not to the visible crop). */
+function ditherAnchor(rc: RC, world: Mat, origin: Origin): { x: number; y: number } {
+  const dev = multiply(rc.opts.view, world);
+  return { x: Math.round(dev[4] - origin.x), y: Math.round(dev[5] - origin.y) };
+}
+
+/**
+ * Composite a rendered layer onto `target` (device pixels, identity
+ * transform). The 16 W3C modes use Canvas 2D; Photoshop's other modes
+ * (dissolve, linear burn, vivid light, …) are composited in software with
+ * the same formulas the tests check.
+ */
+function drawComposited(target: Ctx2D, src: AnyCanvas, w: number, h: number, dx: number, dy: number, opacity: number, mode: BlendMode, anchor = { x: 0, y: 0 }): void {
+  if (NATIVE_BLEND_MODES.has(mode)) {
+    target.save();
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    target.globalAlpha = opacity;
+    target.globalCompositeOperation = blendOp(mode);
+    target.drawImage(src as CanvasImageSource, 0, 0, w, h, dx, dy, w, h);
+    target.restore();
+    return;
+  }
+  const ix = Math.round(dx), iy = Math.round(dy);
+  const x0 = Math.max(0, ix), y0 = Math.max(0, iy);
+  const x1 = Math.min(target.canvas.width, ix + w), y1 = Math.min(target.canvas.height, iy + h);
+  if (x1 <= x0 || y1 <= y0) return;
+  const sx = x0 - ix, sy = y0 - iy, cw = x1 - x0, ch = y1 - y0;
+  const sd = ctx2d(src).getImageData(sx, sy, cw, ch);
+  const dd = target.getImageData(x0, y0, cw, ch);
+  compositeSoftware(dd.data, sd.data, cw, ch, mode, opacity, x0 - anchor.x, y0 - anchor.y);
+  target.putImageData(dd, x0, y0);
 }
 
 function visibleOnCanvas(rc: RC, id: ID, world: Mat): boolean {
@@ -303,12 +333,7 @@ function renderClipGroup(rc: RC, target: Ctx2D, base: SceneNode, clipped: SceneN
     const eff = applyEffectChain({ width: L.w, height: L.h, channels: 4, data: out.data }, base.effects, meanScale(multiply(rc.opts.view, world)));
     L.ctx.putImageData(new ImageData(new Uint8ClampedArray(eff.data), L.w, L.h), 0, 0);
   }
-  target.save();
-  target.setTransform(1, 0, 0, 1, 0, 0);
-  target.globalAlpha = base.opacity;
-  target.globalCompositeOperation = blendOp(base.blendMode);
-  target.drawImage(L.canvas as CanvasImageSource, 0, 0, L.w, L.h, L.x - origin.x, L.y - origin.y, L.w, L.h);
-  target.restore();
+  drawComposited(target, L.canvas, L.w, L.h, L.x - origin.x, L.y - origin.y, base.opacity, base.blendMode, ditherAnchor(rc, world, origin));
 }
 
 /** Adjustment layer: recolours everything already composited beneath it in the same group. */
@@ -323,12 +348,7 @@ function applyAdjustmentLayer(rc: RC, target: Ctx2D, n: AdjustmentNode, parentWo
   tx.putImageData(new ImageData(adj, W, H), 0, 0);
   const world = multiply(parentWorld, n.transform);
   applyMasks(rc, { canvas: T, ctx: tx, x: origin.x, y: origin.y, w: W, h: H }, n, world);
-  target.save();
-  target.setTransform(1, 0, 0, 1, 0, 0);
-  target.globalAlpha = n.opacity;
-  target.globalCompositeOperation = blendOp(n.blendMode);
-  target.drawImage(T as CanvasImageSource, 0, 0);
-  target.restore();
+  drawComposited(target, T, W, H, 0, 0, n.opacity, n.blendMode);
 }
 
 export function paintToStyle(ctx: Ctx2D, paint: Paint, res: RenderResources): string | CanvasGradient | CanvasPattern | null {

@@ -13,7 +13,12 @@ export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 export const BLEND_MODES = [
   'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn',
   'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
+  // Photoshop modes with no Canvas 2D / CSS / PDF equivalent (composited in software)
+  'dissolve', 'linear-burn', 'linear-dodge', 'darker-color', 'lighter-color', 'vivid-light', 'linear-light', 'pin-light', 'hard-mix', 'subtract', 'divide',
 ] as const;
+
+/** The 16 W3C modes that Canvas 2D, CSS (SVG) and PDF implement natively. */
+export const NATIVE_BLEND_MODES: ReadonlySet<string> = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity']);
 export type BlendMode = (typeof BLEND_MODES)[number];
 
 /** sRGB colour: r,g,b in 0..255, a in 0..1 (straight alpha). */

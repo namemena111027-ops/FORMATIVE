@@ -1037,5 +1037,16 @@ export const zhTW: Record<string, string> = {
  "fx.bevel.inner": "內斜角",
  "fx.bevel.outer": "外斜角",
  "fx.bevel.emboss": "浮雕",
- "fx.bevel.pillow": "枕狀浮雕"
+ "fx.bevel.pillow": "枕狀浮雕",
+ "blend.dissolve": "溶解",
+ "blend.linear-burn": "線性加深",
+ "blend.linear-dodge": "線性加亮（增加）",
+ "blend.darker-color": "顏色變暗",
+ "blend.lighter-color": "顏色變亮",
+ "blend.vivid-light": "強烈光源",
+ "blend.linear-light": "線性光源",
+ "blend.pin-light": "小光源",
+ "blend.hard-mix": "實色疊印混合",
+ "blend.subtract": "差集（減去）",
+ "blend.divide": "分割"
 };

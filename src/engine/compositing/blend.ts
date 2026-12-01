@@ -25,7 +25,23 @@ const separable: Record<string, (cb: number, cs: number) => number> = {
   },
   difference: (b, s) => Math.abs(b - s),
   exclusion: (b, s) => b + s - 2 * b * s,
+  // Photoshop modes (per channel, 0..1)
+  'linear-burn': (b, s) => Math.max(0, b + s - 1),
+  'linear-dodge': (b, s) => Math.min(1, b + s),
+  'vivid-light': (b, s) => vividLight(b, s),
+  'linear-light': (b, s) => Math.min(1, Math.max(0, b + 2 * s - 1)),
+  'pin-light': (b, s) => (s <= 0.5 ? Math.min(b, 2 * s) : Math.max(b, 2 * s - 1)),
+  'hard-mix': (b, s) => (b + s >= 1 ? 1 : 0),
+  subtract: (b, s) => Math.max(0, b - s),
+  divide: (b, s) => (s <= 0 ? (b <= 0 ? 0 : 1) : Math.min(1, b / s)),
+  // dissolve picks the source colour; its effect is on coverage (see the compositor)
+  dissolve: (_b, s) => s,
 };
+
+function vividLight(b: number, s: number): number {
+  if (s <= 0.5) return s <= 0 ? (b >= 1 ? 1 : 0) : Math.max(0, 1 - (1 - b) / (2 * s));
+  return s >= 1 ? (b <= 0 ? 0 : 1) : Math.min(1, b / (2 * (1 - s)));
+}
 
 function hardLight(b: number, s: number): number {
   return s <= 0.5 ? b * 2 * s : separable.screen(b, 2 * s - 1);
@@ -73,6 +89,11 @@ export function blendColor(mode: BlendMode, cb: RGB, cs: RGB): RGB {
       return setLum(cs, lum(cb));
     case 'luminosity':
       return setLum(cb, lum(cs));
+    // whole-colour comparison by the sum of the channels, like Photoshop
+    case 'darker-color':
+      return cs[0] + cs[1] + cs[2] < cb[0] + cb[1] + cb[2] ? cs : cb;
+    case 'lighter-color':
+      return cs[0] + cs[1] + cs[2] > cb[0] + cb[1] + cb[2] ? cs : cb;
     default: {
       const f = separable[mode];
       if (!f) throw new Error(`Unsupported blend mode ${mode}`);
@@ -119,4 +140,40 @@ export function compositeBuffers(
     dst[o + 2] = Math.round(r.c[2] * 255);
     dst[o + 3] = Math.round(r.a * 255);
   }
+}
+
+/** Deterministic per-pixel threshold in [0, 1) for Dissolve (stable for a given layer position). */
+export function dissolveNoise(x: number, y: number): number {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Software compositing (W3C general formula) of `src` onto `dst` (both
+ * straight-alpha RGBA, same size): used for the blend modes Canvas 2D does
+ * not implement. `opacity` scales the source alpha; `ox, oy` place the
+ * Dissolve pattern so it moves with the layer.
+ */
+export function compositeSoftware(dst: Uint8ClampedArray, src: Uint8ClampedArray, w: number, h: number, mode: BlendMode, opacity: number, ox = 0, oy = 0): void {
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let as = (src[i + 3] / 255) * opacity;
+      if (as <= 0) continue;
+      if (mode === 'dissolve') {
+        if (dissolveNoise(x + ox, y + oy) >= as) continue;
+        as = 1;
+      }
+      const ab = dst[i + 3] / 255;
+      const cs: RGB = [src[i] / 255, src[i + 1] / 255, src[i + 2] / 255];
+      const cb: RGB = [dst[i] / 255, dst[i + 1] / 255, dst[i + 2] / 255];
+      const bl = ab > 0 ? blendColor(mode, cb, cs) : cs;
+      const ao = as + ab - as * ab;
+      for (let c = 0; c < 3; c++) {
+        const co = as * (1 - ab) * cs[c] + as * ab * bl[c] + (1 - as) * ab * cb[c];
+        dst[i + c] = Math.round((co / ao) * 255);
+      }
+      dst[i + 3] = Math.round(ao * 255);
+    }
 }

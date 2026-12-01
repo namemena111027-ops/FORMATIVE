@@ -1037,5 +1037,16 @@ export const en: Record<string, string> = {
  "fx.bevel.inner": "Inner bevel",
  "fx.bevel.outer": "Outer bevel",
  "fx.bevel.emboss": "Emboss",
- "fx.bevel.pillow": "Pillow emboss"
+ "fx.bevel.pillow": "Pillow emboss",
+ "blend.dissolve": "Dissolve",
+ "blend.linear-burn": "Linear Burn",
+ "blend.linear-dodge": "Linear Dodge (Add)",
+ "blend.darker-color": "Darker Color",
+ "blend.lighter-color": "Lighter Color",
+ "blend.vivid-light": "Vivid Light",
+ "blend.linear-light": "Linear Light",
+ "blend.pin-light": "Pin Light",
+ "blend.hard-mix": "Hard Mix",
+ "blend.subtract": "Subtract",
+ "blend.divide": "Divide"
 };

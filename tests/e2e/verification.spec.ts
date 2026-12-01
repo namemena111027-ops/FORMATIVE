@@ -1042,3 +1042,31 @@ test.describe('Layer styles (FX-10)', () => {
     expect(svg).toContain('<image');
   });
 });
+
+test.describe('Photoshop blend modes (MSK-08)', () => {
+  test('Linear Burn from the Layers panel renders by its formula; PDF and SVG exports say they cannot express it', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Blend modes');
+    await tool(page, 'rect');
+    await dragWorld(page, 20, 20, 200, 180);
+    await dragWorld(page, 100, 20, 280, 180);
+    const [bg, fg] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, bg, [200, 160, 120]);
+    await fill(page, fg, [180, 100, 60]);
+    await select(page, [fg]);
+    await page.getByTestId('layer-blend').selectOption('linear-burn');
+    // Linear Burn: max(0, b + s − 255) per channel
+    expect(await rgb(page, 150, 100)).toEqual([125, 5, 0]);
+    expect(await rgb(page, 250, 100)).toEqual([180, 100, 60]); // over white: b + s − 255 = s
+    expect(((await doc(page)).nodes[fg] as unknown as { blendMode: string }).blendMode).toBe('linear-burn');
+    for (const format of ['pdf', 'svg']) {
+      await page.keyboard.press('Control+Shift+e');
+      await page.getByTestId('export-format').selectOption(format);
+      const dl = page.waitForEvent('download');
+      await page.getByTestId('do-export').click();
+      await dl;
+      await expect(page.getByTestId('export-report')).toContainText('linear-burn');
+      await page.keyboard.press('Escape');
+    }
+  });
+});

@@ -1036,3 +1036,14 @@ fx.bevel.inner|內斜角|Inner bevel
 fx.bevel.outer|外斜角|Outer bevel
 fx.bevel.emboss|浮雕|Emboss
 fx.bevel.pillow|枕狀浮雕|Pillow emboss
+blend.dissolve|溶解|Dissolve
+blend.linear-burn|線性加深|Linear Burn
+blend.linear-dodge|線性加亮（增加）|Linear Dodge (Add)
+blend.darker-color|顏色變暗|Darker Color
+blend.lighter-color|顏色變亮|Lighter Color
+blend.vivid-light|強烈光源|Vivid Light
+blend.linear-light|線性光源|Linear Light
+blend.pin-light|小光源|Pin Light
+blend.hard-mix|實色疊印混合|Hard Mix
+blend.subtract|差集（減去）|Subtract
+blend.divide|分割|Divide

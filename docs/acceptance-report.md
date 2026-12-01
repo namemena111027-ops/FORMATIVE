@@ -33,12 +33,12 @@
 | 套件 | 通過 | 失敗 | 跳過 | 未執行 |
 |---|---|---|---|---|
 | TypeScript strict、ESLint | ✓ | 0 | – | – |
-| Unit + Integration（Vitest，29 檔） | 228 | 0 | 0（外部工具未安裝時才跳過；CI 已安裝） | – |
+| Unit + Integration（Vitest，30 檔） | 234 | 0 | 0（外部工具未安裝時才跳過；CI 已安裝） | – |
 | Geometry Tests（含於上，例：布林、擬合、位移、變形） | ✓ | 0 | – | – |
 | Serialization Tests（fixtures、golden、往返、schema、模糊） | ✓ | 0 | – | – |
 | Rendering Tests（16 種混合模式公式、漸層、透明邊緣；PDF／SVG 外部閱讀器對照） | ✓ | 0 | – | – |
 | 突變測試 | 6／6 被捕捉 | 0 | – | – |
-| E2E — Chromium（正式建置） | 126 | 0 | 0 | – |
+| E2E — Chromium（正式建置） | 127 | 0 | 0 | – |
 | E2E — Firefox、WebKit（CI） | 見 `DEVELOPMENT_STATUS.md`（最後完成的一輪全部通過） | 0 | 依引擎跳過少數項目，原因寫在測試中 | – |
 | 無障礙（axe-core WCAG 2.1 AA） | ✓ | 0 | – | – |
 | Performance Tests | 已量測（含 1×／4×／6× CPU 節流） | – | – | – |

@@ -7,6 +7,7 @@ import { layoutText, type Measurer } from '../text/layout';
 import type { RasterStore } from '../raster/surface';
 import { dataUrl, encodePng } from '../raster/png';
 import { expandForExport } from './expand';
+import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { cssFamily } from './resources';
 
 export interface SvgExportOptions {
@@ -267,7 +268,10 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
     let a = '';
     if (n.opacity < 1) a += ` opacity="${num(n.opacity, 4)}"`;
     const style: string[] = [];
-    if (n.blendMode !== 'normal') style.push(`mix-blend-mode:${n.blendMode}`);
+    if (n.blendMode !== 'normal') {
+      if (NATIVE_BLEND_MODES.has(n.blendMode)) style.push(`mix-blend-mode:${n.blendMode}`);
+      else report.add(`The blend mode "${n.blendMode}" has no SVG/CSS equivalent; affected objects use Normal in this SVG.`);
+    }
     if (isolate) style.push('isolation:isolate');
     if (style.length) a += ` style="${style.join(';')}"`;
     return a;

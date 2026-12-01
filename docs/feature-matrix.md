@@ -99,7 +99,7 @@
 | MSK-05 | 調整圖層：亮度/對比、曝光度、色階、曲線、色相/飽和度、自然飽和度、色彩平衡、黑白、負片、臨界值、色調分離 | PS | filters/adjustments | ✓ | ✓ | PNG ✓／SVG 省略並報告 | u:raster.filters, i:fixtures, e2e:verification（11 種調整圖層經屬性面板／曲線編輯器設定後改變下方像素，刪除後還原） | 影響同群組內下方內容；不支援混合模式下的 pass-through 群組 | VERIFIED |
 | MSK-06 | 非破壞性效果鏈（投影、外光暈、高斯／動態模糊、雜訊、銳利化、色彩調整）＋快取失效 | PS/AI | render/effects | ✓ | ✓ | PNG ✓／SVG 部分 | e2e:70.2, i:fixtures | 效果在主執行緒計算（有快取） | VERIFIED |
 | MSK-07 | 嵌入影像（類 Smart Object：原始位元組保留、可再點陣化） | PS | ImageNode | ✓ | ✓ | ✓ | e2e:B, 70.2, i:fixtures | 不提供內容替換／Smart Filter 堆疊 | VERIFIED |
-| MSK-08 | 混合模式 16 種（含非分離式 Hue/Saturation/Color/Luminosity） | PS | Canvas + compositing/blend | ✓ | ✓ | ✓ | u:raster.blend, r:16 模式對照 W3C 公式 | – | VERIFIED |
+| MSK-08 | 混合模式 27 種：W3C 16 種（Canvas 原生）＋ Photoshop 的溶解、線性加深、線性加亮、顏色變暗、顏色變亮、強烈光源、線性光源、小光源、實色疊印混合、差集（減去）、分割（軟體合成，同一公式） | PS | Canvas + compositing/blend | ✓ | ✓ | ✓ | u:raster.blend, r:16 模式對照 W3C 公式, u:blendModes（獨立參考定義對照、軟體合成＝參考公式、溶解比例與可重現）, e2e:rendering（27 種在瀏覽器中逐一對照公式）, e2e:verification（圖層面板選擇線性加深，像素符合公式；PDF／SVG 匯出明確回報無法表達） | 新增的 11 種在 SVG（CSS）與 PDF 中沒有對應，匯出時以「正常」輸出並在匯出報告中明確列出；溶解的顆粒圖樣隨縮放倍率改變；軟體合成較 Canvas 原生慢 | VERIFIED |
 | MSK-09 | 圖層樣式：內陰影、內光暈（邊緣／中央）、斜角和浮雕（內斜角、外斜角、浮雕、枕狀；方向、深度、尺寸、柔化、光源角度與高度、亮部與陰影色）、筆畫（外側／內側／居中，精確距離場）、顏色覆蓋、漸層覆蓋（線性／放射、角度、反轉）、緞面；與既有投影、外光暈同一條非破壞效果鏈 | PS | engine/render/layerStyles | ✓ | ✓ | PNG／JPEG／WebP／PDF：像素；SVG：該物件以影像嵌入並回報 | u:layerStyles（距離場、筆畫位置精確到像素、光源方向、裁切到形狀、堆疊順序、schema、v3→v4 遷移）, i:fixtures（styles-v4）, e2e:verification（效果面板加入筆畫／顏色覆蓋／斜角，像素、Undo、保存→重開、SVG 匯出） | 樣式本身只有一般混合模式；無圖樣覆蓋（需要圖樣資源面板）；斜角無光澤輪廓與紋理；無「全域光源」；筆畫無漸層填色 | VERIFIED (Beta) |
 
 ## 5. 濾鏡
