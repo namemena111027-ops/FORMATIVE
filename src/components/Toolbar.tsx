@@ -4,7 +4,7 @@ import type { ToolId } from '../app/types';
 import { useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
 import { Check, NumberField, Select, Slider, Badge } from './ui/controls';
-import { displayShortcut } from '../app/shortcuts';
+import { displayShortcut, toolShortcut } from '../app/shortcuts';
 import { ColorPicker, swatchStyle } from './ColorPicker';
 import type { RGBA } from '../core/document/types';
 import { cropToRect } from '../app/ops/document';
@@ -28,8 +28,10 @@ export function Toolbar() {
   const stroke = useEditor((s) => s.stroke);
   const [flyout, setFlyout] = useState<string | null>(null);
   const [colorEdit, setColorEdit] = useState<'fill' | 'stroke' | null>(null);
+  const keymap = useEditor((s) => s.keymap);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const groups = TOOLBAR.map((g) => ({ ...g, tools: g.tools.filter((id) => visibleIn(id, ws)) })).filter((g) => g.tools.length);
+  const key = (id: ToolId) => toolShortcut(keymap, id);
   return (
     <nav className="toolbar" aria-label={t('label.tools')} data-testid="toolbar">
       {groups.map((g) => {
@@ -44,7 +46,7 @@ export function Toolbar() {
               aria-pressed={active}
               aria-label={t(`tool.${shown}`)}
               data-testid={`tool-${shown}`}
-              title={`${t(`tool.${shown}`)}${meta.shortcut ? ` (${displayShortcut(meta.shortcut)})` : ''}\n${t(`tooldesc.${shown}`)}${meta.maturity !== 'stable' ? `\n[${meta.maturity}]` : ''}${g.tools.length > 1 ? `\n${t('tooltip.holdForMore')}` : ''}`}
+              title={`${t(`tool.${shown}`)}${key(shown) ? ` (${displayShortcut(key(shown)!)})` : ''}\n${t(`tooldesc.${shown}`)}${meta.maturity !== 'stable' ? `\n[${meta.maturity}]` : ''}${g.tools.length > 1 ? `\n${t('tooltip.holdForMore')}` : ''}`}
               onClick={() => engine.setTool(shown)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -67,7 +69,7 @@ export function Toolbar() {
                     <button key={id} type="button" role="menuitem" className={`menu-item${id === tool ? ' active' : ''}`} data-testid={`tool-${id}`} onClick={() => { engine.setTool(id); setFlyout(null); }}>
                       <Icon name={m.icon} size={16} />
                       <span className="menu-label">{t(`tool.${id}`)}<Badge kind={m.maturity} /></span>
-                      {m.shortcut && <kbd>{displayShortcut(m.shortcut)}</kbd>}
+                      {key(id) && <kbd>{displayShortcut(key(id)!)}</kbd>}
                     </button>
                   );
                 })}

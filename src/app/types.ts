@@ -1,3 +1,4 @@
+import type { KeymapState } from './keymap';
 import type { RGBA, GradientStop, ID } from '../core/document/types';
 import type { BrushSettings } from '../engine/raster/brush';
 import type { SelectionOp } from '../core/selections/selectionMask';
@@ -97,6 +98,8 @@ export interface EditorState {
   palette: boolean;
   focusMode: boolean;
   recentCommands: string[];
+  /** keyboard shortcuts: preset + user overrides (saved with the preferences) */
+  keymap: KeymapState;
   /** bumped whenever a session changes (selector invalidation) */
   rev: number;
   /** show the start screen (project manager) */

@@ -64,7 +64,8 @@
 | VEC-26 | Pathfinder：修剪、合併、裁切、外框、減去後方（補齊 10 項） | AI | ops/vector（pathfinderExtra） | ✓ | ✓ | ✓ | u:pathfinder（面積、點包含、顏色、變形後的物件、Undo、空結果）, e2e:verification（路徑管理員面板逐一點按，逐像素確認並 Undo） | 修剪／合併／裁切移除筆畫（同 Illustrator 定義）；「外框」輸出每個區域的完整外框，共用邊會重疊成兩條（Illustrator 輸出個別線段）；合併只比較純色／漸層定義是否完全相同 | VERIFIED |
 | VEC-27 | 鋼筆專業操作：Backspace 刪最後錨點（只剩一點時刪除路徑）、點按／拖曳最後錨點收回並單獨重拉出控制柄、Shift 限制控制柄 45°、拖曳中按住 Space 移動錨點、Ctrl／⌘ 點按結束、Space 抓手後回到同一條路徑 | AI | tools/pathTools, app/shortcuts | – | – | – | e2e:drawing（真實滑鼠與鍵盤輸入，逐項確認錨點與控制柄座標） | 閉合時拖曳的控制柄仍為對稱（Alt 可斷開）；無「路徑預覽中顯示下一段曲線」以外的額外預覽選項 | VERIFIED |
 | VEC-28 | 鉛筆工具（N）：手繪後以曲線擬合（精確度選項）、終點靠近起點自動封閉、可選擇為新筆畫填色 | AI | tools/pencilTools | ✓ | ✓ | ✓ | u:pencilScissors（擬合誤差 ≤ 精確度、精確度越高錨點越少）, e2e:drawing（實際拖曳圓與波浪線） | 不支援「編輯選取的路徑」（以鉛筆重畫既有路徑的一段）；無 Alt 畫直線 | VERIFIED |
-| VEC-29 | 剪刀工具：在線段或錨點上剪開；封閉路徑在該處打開，開放路徑分成兩個物件（複合路徑則分成兩個子路徑） | AI | core/geometry/path（cutSubPathAt）, tools/pencilTools | ✓ | ✓ | ✓ | u:pencilScissors（剪開後外形不變、控制柄保留、端點拒絕、Undo）, e2e:drawing | 美工刀工具尚未實作；預設快捷鍵設定沒有剪刀的單鍵（C 為裁切），Illustrator 快捷鍵預設集為 C | VERIFIED |
+| VEC-29 | 剪刀工具：在線段或錨點上剪開；封閉路徑在該處打開，開放路徑分成兩個物件（複合路徑則分成兩個子路徑） | AI | core/geometry/path（cutSubPathAt）, tools/pencilTools | ✓ | ✓ | ✓ | u:pencilScissors（剪開後外形不變、控制柄保留、端點拒絕、Undo）, e2e:drawing | 美工刀工具尚未實作；FORMATIVE 預設沒有剪刀的單鍵（C 為裁切），「Illustrator 風格」快捷鍵為 C | VERIFIED |
+| VEC-30 | 貼至上層／貼至下層（Ctrl／⌘+F、B：原位貼在最前面選取物件之上／最後面選取物件之下；未選取時貼在目前圖層頂端／底部）、全選使用中畫板上的物件（Ctrl／⌘+Alt+A） | AI | ops/clipboard, ops/selection | – | – | – | u:pasteStack（堆疊順序、位置不變、Undo、畫板重疊判斷、隱藏與鎖定物件排除）, e2e:shortcuts（真實按鍵） | 「使用中的畫板」：畫板工具選取的畫板，否則為選取物件所在畫板，否則為最接近畫面中心的畫板 | VERIFIED |
 
 ## 3. 點陣引擎
 
@@ -163,7 +164,7 @@
 | UI-03 | e2e:coverage（切換工作區不改變文件） | e2e（hybrid/photo 範本） | VERIFIED |
 | UI-04 | e2e:coverage（收合／展開、鍵盤、寬度調整、重新整理後保留、重設面板） | – | VERIFIED |
 | UI-05 | e2e:coverage（尺規拖出參考線、Alt+滾輪旋轉） | – | VERIFIED |
-| UI-06 | 集中式快捷鍵（Ctrl／⌘、衝突檢查、輸入欄位安全、空白鍵手形） | u:registry, e2e:IME, e2e:verification（12 個單鍵工具快捷鍵、文字輸入時不觸發、按住空白鍵平移後回到原工具） | VERIFIED |
+| UI-06 | 可自訂的集中式快捷鍵：FORMATIVE／Illustrator 風格兩組預設（後者只為已實作的功能指定按鍵）、搜尋、分類、已自訂／衝突篩選、錄製新按鍵（衝突時先詢問再取代）、移除、單項與全部還原、瀏覽器保留鍵警示、匯出／匯入（檔案視為不受信任資料）、隨偏好設定保存；選單、工具提示與工具列顯示使用者目前的按鍵；Ctrl／⌘（macOS 的 Ctrl 不會觸發單鍵）、輸入欄位與 IME 安全、空白鍵手形 | u:keymap（兩組預設 × Windows／macOS，每個綁定都以 KeyboardEvent 派送確認；編輯、衝突、匯入驗證含原型污染）, e2e:shortcuts（真實鍵盤逐一按下兩組預設的全部綁定、設定對話框完整流程、重新載入後保存、匯出→匯入、拒絕格式錯誤檔案）, u:registry, e2e:IME, e2e:verification | VERIFIED |
 | UI-07 | 指令搜尋（中英文） | e2e:features | VERIFIED |
 | UI-08 | e2e:coverage（文字／空白畫布選單不同） | – | VERIFIED |
 | UI-09 | 深色／淺色主題、繁中／英文 | u:registry（語系完整性）, e2e:verification（切換主題與語言、重新載入後保留） | VERIFIED |
@@ -178,14 +179,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 113 |
+| VERIFIED | 114 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **116** |
+| **合計** | **117** |
 
-完成率解讀：「VERIFIED + TESTED」= 115／116 ≈ 99%（其中 VERIFIED 113／116 ≈ 97%）（以本矩陣列出的 116 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 116／117 ≈ 99%（其中 VERIFIED 114／117 ≈ 97%）（以本矩陣列出的 117 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。

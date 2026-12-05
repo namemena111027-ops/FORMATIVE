@@ -52,6 +52,8 @@ export class EditorEngine {
   ui: Ui = { viewportSize: { width: 1200, height: 800 }, requestRender: () => {} };
   /** listeners for "document changed" (autosave, thumbnails) */
   onSessionCommit: ((s: DocSession) => void) | null = null;
+  /** automation hook: when set and it returns true, runCommand only reports the id (shortcut dispatch tests) */
+  commandSpy: ((id: string) => boolean) | null = null;
   onSessionOpen: ((s: DocSession) => void) | null = null;
   onSessionClose: ((s: DocSession) => void) | null = null;
 
@@ -78,6 +80,7 @@ export class EditorEngine {
       palette: false,
       focusMode: false,
       recentCommands: [],
+      keymap: { preset: 'formative', overrides: {} },
       rev: 0,
       home: true,
       activeTextNode: null,

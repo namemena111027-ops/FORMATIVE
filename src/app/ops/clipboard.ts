@@ -1,6 +1,7 @@
 import type { EditorEngine } from '../engine';
-import type { AssetMeta, ID, SceneNode, FormativeDocument, RasterMeta, SymbolDef } from '../../core/document/types';
-import { cloneSubtrees, insertSubtree, worldMatrix, topLevelOnly, sortByRenderOrder } from '../../core/document/tree';
+import type { AssetMeta, GroupNode, ID, SceneNode, FormativeDocument, RasterMeta, SymbolDef } from '../../core/document/types';
+import type { DocSession } from '../session';
+import { ancestors, cloneSubtrees, insertSubtree, worldMatrix, topLevelOnly, sortByRenderOrder, isEffectivelyLocked } from '../../core/document/tree';
 import { invert, multiply, translate, IDENTITY } from '../../core/geometry/matrix';
 import { Surface } from '../../engine/raster/surface';
 import { newId } from '../../core/document/ids';
@@ -104,12 +105,34 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
   return { text: svgText };
 }
 
-/** Paste internal content. inPlace keeps positions; otherwise centre on the viewport. */
-export function pasteInternal(engine: EditorEngine, inPlace = false): ID[] {
+/**
+ * Where Paste in Front / Paste in Back insert (Illustrator): directly above the
+ * front-most / below the back-most selected object, else at the top / bottom
+ * of the active layer.
+ */
+function stackPoint(s: DocSession, where: 'front' | 'back'): { parent: ID; index: number | undefined } {
+  const sel = sortByRenderOrder(s.doc, s.selection.filter((id) => s.doc.nodes[id]));
+  const ref = where === 'front' ? sel[sel.length - 1] : sel[0];
+  const n = ref ? s.doc.nodes[ref] : undefined;
+  if (n?.parent && !isEffectivelyLocked(s.doc, n.parent)) {
+    const i = (s.doc.nodes[n.parent] as GroupNode).children.indexOf(n.id);
+    return { parent: n.parent, index: where === 'front' ? i + 1 : i };
+  }
+  // the current layer: the top-level group that holds the active item (else the document root)
+  const chain = s.activeLayer && s.doc.nodes[s.activeLayer] ? [s.activeLayer, ...ancestors(s.doc, s.activeLayer)] : [];
+  const top = chain.find((id) => s.doc.nodes[id]?.parent === s.doc.rootId);
+  const layer = top ? s.doc.nodes[top] : undefined;
+  const parent = layer?.type === 'group' && !layer.live && !isEffectivelyLocked(s.doc, layer.id) ? layer.id : s.doc.rootId;
+  return { parent, index: where === 'front' ? undefined : 0 };
+}
+
+/** Paste internal content. inPlace keeps positions; otherwise centre on the viewport. `stack` = Paste in Front / Back (always in place). */
+export function pasteInternal(engine: EditorEngine, inPlace = false, stack?: 'front' | 'back'): ID[] {
   const s = engine.requireActive();
   if (!clip) return [];
   const c = clip;
-  const ip = engine.insertionPoint(s);
+  if (stack) inPlace = true;
+  const ip = stack ? stackPoint(s, stack) : engine.insertionPoint(s);
   const pinv = invert(ip.parent === s.doc.rootId ? s.doc.nodes[s.doc.rootId].transform : worldMatrix(s.doc, ip.parent)) ?? IDENTITY;
   let offset = { x: 0, y: 0 };
   if (!inPlace && c.bounds) {

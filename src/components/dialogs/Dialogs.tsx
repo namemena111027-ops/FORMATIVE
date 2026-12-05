@@ -15,8 +15,9 @@ import { commitPixels } from '../../app/ops/layers';
 import { defaultAdjustment } from '../../core/document/factory';
 import { AdjustmentControls } from '../panels/AdjustmentControls';
 import { offsetPathOp } from '../../app/ops/vector';
-import { COMMANDS } from '../../app/commands';
-import { displayShortcut, shortcutConflicts } from '../../app/shortcuts';
+import { COMMANDS, MENUS } from '../../app/commands';
+import { comboOf, displayShortcut } from '../../app/shortcuts';
+import { type ActionId, type KeymapState, PRESETS, addBinding, bindingIndex, cmdAction, effectiveBindings, exportKeymap, importKeymap, isBrowserReserved, isCustomized, isValidCombo, keymapConflicts, removeBinding, resetAction, setPreset, toolAction } from '../../app/keymap';
 import { TOOLS } from '../../tools/registry';
 import { FORMAT_VERSION } from '../../core/document/types';
 import { createCanvas, ctx2d } from '../../engine/render/canvas';
@@ -413,29 +414,151 @@ function AboutDialog({ close }: { close: () => void }) {
   );
 }
 
+type KmRow = { action: ActionId; label: string; cat: string };
+
+/** Keyboard Shortcuts (Edit menu, Ctrl/⌘+Alt+Shift+K): presets, search, rebind, remove, reset, conflicts, import/export. */
 function ShortcutsDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
   const t = useTr();
-  const conflicts = shortcutConflicts();
+  const km = useEditor((s) => s.keymap);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('all');
+  const [recording, setRecording] = useState<ActionId | null>(null);
+  const [pending, setPending] = useState<{ action: ActionId; combo: string; others: ActionId[] } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const bindings = useMemo(() => effectiveBindings(km), [km]);
+  const index = useMemo(() => bindingIndex(bindings), [bindings]);
+  const conflicts = useMemo(() => keymapConflicts(bindings), [bindings]);
+  const setKm = (k: KeymapState) => engine.store.set({ keymap: k });
+  const labelOf = (a: ActionId) => (a.startsWith('tool:') ? t(`tool.${a.slice(5)}`) : t(`cmd.${a.slice(4)}`));
+  const rows: KmRow[] = useMemo(
+    () => [
+      ...TOOLS.map((x) => ({ action: toolAction(x.meta.id), label: t(`tool.${x.meta.id}`), cat: 'tools' })),
+      ...COMMANDS.map((c) => ({ action: cmdAction(c.id), label: t(`cmd.${c.id}`), cat: c.menu as string })),
+    ],
+    [t],
+  );
+  const needle = q.trim().toLowerCase();
+  const shown = rows.filter(
+    (r) =>
+      (cat === 'all' || r.cat === cat || (cat === 'custom' && isCustomized(km, r.action)) || (cat === 'conflicts' && conflicts.some((c) => c.actions.includes(r.action)))) &&
+      (!needle || r.label.toLowerCase().includes(needle) || r.action.toLowerCase().includes(needle) || (bindings[r.action] ?? []).some((k) => displayShortcut(k).toLowerCase().includes(needle) || k.toLowerCase().includes(needle))),
+  );
+
+  // recording: the next key combination is captured before any other handler sees it
+  useEffect(() => {
+    if (!recording) return;
+    const k = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.isComposing || e.keyCode === 229) return;
+      if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)) return;
+      if (e.key === 'Escape') {
+        setRecording(null);
+        return;
+      }
+      const combo = comboOf(e);
+      if (!isValidCombo(combo)) {
+        setMsg(`shortcut.invalidKey:${displayShortcut(combo)}`);
+        return;
+      }
+      const others = (index.get(combo) ?? []).filter((a) => a !== recording);
+      setRecording(null);
+      if (others.length) setPending({ action: recording, combo, others });
+      else {
+        setKm(addBinding(km, recording, combo, false));
+        setMsg(isBrowserReserved(combo) ? `shortcut.browserReserved:${displayShortcut(combo)}` : null);
+      }
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  });
+
+  const exportFile = () => download(new Blob([exportKeymap(km)], { type: 'application/json' }), 'formative-shortcuts.json');
+  const importFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const { keymap, dropped } = importKeymap(await f.text());
+      setKm(keymap);
+      setMsg(dropped.length ? `shortcut.importDropped:${dropped.length}` : 'shortcut.imported');
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'error.keymapInvalid');
+    }
+  };
+  const cats = ['all', 'tools', ...MENUS, 'custom', 'conflicts'];
+
   return (
-    <Modal title={t('cmd.help.shortcuts')} onClose={close} wide testId="dialog-shortcuts">
-      {conflicts.length > 0 && <div className="warn">{conflicts.join('; ')}</div>}
-      <div className="shortcut-cols">
-        <div>
-          <div className="sub-title">{t('label.tools')}</div>
-          {TOOLS.filter((x) => x.meta.shortcut).map((x) => (
-            <div key={x.meta.id} className="kv-row"><span>{t(`tool.${x.meta.id}`)}</span><kbd>{displayShortcut(x.meta.shortcut!)}</kbd></div>
-          ))}
-          <div className="kv-row"><span>{t('shortcut.spacePan')}</span><kbd>Space</kbd></div>
-          <div className="kv-row"><span>{t('shortcut.brushSize')}</span><kbd>[ ]</kbd></div>
-          <div className="kv-row"><span>{t('label.swap')}</span><kbd>X</kbd></div>
+    <Modal
+      title={t('cmd.edit.keyboardShortcuts')}
+      onClose={close}
+      wide
+      testId="dialog-shortcuts"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={() => setKm(setPreset(km, km.preset))} disabled={!Object.keys(km.overrides).length} data-testid="km-reset-all">{t('shortcut.resetAll')}</button>
+          <button type="button" className="btn" onClick={exportFile} data-testid="km-export">{t('shortcut.export')}</button>
+          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{t('shortcut.import')}</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden data-testid="km-import" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; }} />
+          <button type="button" className="btn primary" onClick={close}>{t('action.close')}</button>
+        </>
+      }
+    >
+      <Row>
+        <Select label={t('shortcut.preset')} value={km.preset} onChange={(v) => setKm(setPreset(km, v))} options={PRESETS.map((p) => ({ value: p, label: t(`shortcut.preset.${p}`) }))} testId="km-preset" />
+        <label className="field">
+          <span className="field-label">{t('shortcut.search')}</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('shortcut.searchHint')} data-testid="km-search" style={{ width: 200 }} />
+        </label>
+        <Select label={t('shortcut.category')} value={cat} onChange={setCat} options={cats.map((c) => ({ value: c, label: c === 'all' ? t('shortcut.cat.all') : c === 'tools' ? t('label.tools') : c === 'custom' ? t('shortcut.cat.custom') : c === 'conflicts' ? t('shortcut.cat.conflicts') : t(`menu.${c}`) }))} testId="km-category" />
+      </Row>
+      <p className="muted">{t(`shortcut.presetNote.${km.preset}`)}</p>
+      {conflicts.length > 0 && (
+        <div className="warn" data-testid="km-conflicts">
+          {t('shortcut.conflicts')}: {conflicts.map((c) => `${displayShortcut(c.combo)} → ${c.actions.map(labelOf).join(' / ')}`).join('; ')}
         </div>
-        <div>
-          <div className="sub-title">{t('label.commands')}</div>
-          {COMMANDS.filter((c) => c.shortcut).map((c) => (
-            <div key={c.id} className="kv-row"><span>{t(`cmd.${c.id}`)}</span><kbd>{displayShortcut(c.shortcut!)}</kbd></div>
-          ))}
+      )}
+      {msg && <div className="banner" role="status" data-testid="km-message">{t(msg)}</div>}
+      {pending && (
+        <div className="banner warn" role="alert" data-testid="km-pending">
+          {t('shortcut.inUse', `${displayShortcut(pending.combo)} → ${pending.others.map(labelOf).join(' / ')}`)}
+          <button type="button" className="btn small primary" data-testid="km-replace" onClick={() => { setKm(addBinding(km, pending.action, pending.combo, true)); setPending(null); }}>{t('shortcut.replace')}</button>
+          <button type="button" className="btn small" data-testid="km-cancel" onClick={() => setPending(null)}>{t('action.cancel')}</button>
         </div>
+      )}
+      <div className="km-table" role="table" aria-label={t('cmd.edit.keyboardShortcuts')}>
+        {shown.map((r) => {
+          const keys = bindings[r.action] ?? [];
+          return (
+            <div key={r.action} className={`km-row${isCustomized(km, r.action) ? ' custom' : ''}`} role="row" data-testid={`km-row-${r.action}`}>
+              <span className="km-label" role="cell">{r.label}</span>
+              <span className="km-cat muted" role="cell">{r.cat === 'tools' ? t('label.tools') : t(`menu.${r.cat}`)}</span>
+              <span className="km-keys" role="cell">
+                {keys.map((k) => (
+                  <span key={k} className={`km-key${(index.get(k)?.length ?? 0) > 1 ? ' conflict' : ''}`} title={isBrowserReserved(k) ? t('shortcut.browserReserved', displayShortcut(k)) : undefined}>
+                    <kbd>{displayShortcut(k)}</kbd>
+                    {isBrowserReserved(k) && <span aria-hidden="true">⚠</span>}
+                    <button type="button" className="icon-btn" aria-label={t('shortcut.remove', displayShortcut(k))} data-testid={`km-remove-${r.action}-${k}`} onClick={() => setKm(removeBinding(km, r.action, k))}>×</button>
+                  </span>
+                ))}
+                {recording === r.action ? (
+                  <span className="km-recording" data-testid="km-recording">{t('shortcut.pressKeys')}</span>
+                ) : (
+                  <button type="button" className="btn small" data-testid={`km-add-${r.action}`} onClick={() => { setMsg(null); setPending(null); setRecording(r.action); }}>{t('shortcut.add')}</button>
+                )}
+                {isCustomized(km, r.action) && (
+                  <button type="button" className="btn small" data-testid={`km-reset-${r.action}`} onClick={() => setKm(resetAction(km, r.action))}>{t('shortcut.reset')}</button>
+                )}
+              </span>
+            </div>
+          );
+        })}
+        {!shown.length && <div className="empty">{t('palette.none')}</div>}
       </div>
+      <div className="sub-title">{t('shortcut.fixed')}</div>
+      <div className="kv-row"><span>{t('shortcut.spacePan')}</span><kbd>Space</kbd></div>
+      <div className="kv-row"><span>{t('shortcut.escape')}</span><kbd>Esc</kbd></div>
+      <div className="kv-row"><span>{t('shortcut.nudge')}</span><kbd>← → ↑ ↓</kbd></div>
     </Modal>
   );
 }

@@ -32,6 +32,8 @@ export interface Command {
   checked?: (e: EditorEngine) => boolean;
   run: (e: EditorEngine) => unknown;
   maturity?: 'beta' | 'experimental';
+  /** not listed in the menu bar (still in the command palette and the shortcut settings) */
+  hidden?: boolean;
 }
 
 export interface Services {
@@ -161,6 +163,8 @@ export const COMMANDS: Command[] = [
   { id: 'edit.copy', menu: 'edit', shortcut: 'Mod+C', keywords: 'copy 複製', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection ? true : 'reason.noSelection'), run: (e) => void e.guardAsync(() => copySelection(e)) },
   { id: 'edit.paste', menu: 'edit', shortcut: 'Mod+V', keywords: 'paste 貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, false)) },
   { id: 'edit.pasteInPlace', menu: 'edit', shortcut: 'Mod+Shift+V', keywords: 'paste in place 原位貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true)) },
+  { id: 'edit.pasteInFront', menu: 'edit', shortcut: 'Mod+F', keywords: 'paste in front 貼至上層 原位', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true, 'front')) },
+  { id: 'edit.pasteInBack', menu: 'edit', shortcut: 'Mod+B', keywords: 'paste in back 貼至下層 原位', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true, 'back')) },
   { id: 'edit.duplicate', menu: 'edit', shortcut: 'Mod+D', keywords: 'duplicate 再製 拷貝', enabled: hasSel, run: (e) => run(e, () => lay.duplicateSelection(e)) },
   { id: 'edit.delete', menu: 'edit', shortcut: 'Delete', keywords: 'delete remove clear 刪除 清除', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection || e.active()?.pathEdit?.points.length ? writable(e) : 'reason.noSelection'), run: (e) => run(e, () => lay.deleteSelection(e)) },
   { id: 'edit.fillPixels', menu: 'edit', shortcut: 'Shift+F5', sep: true, keywords: 'fill 填滿', enabled: anyPixelTarget, run: (e) => run(e, () => lay.fillPixels(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 })) },
@@ -249,6 +253,7 @@ export const COMMANDS: Command[] = [
     const root = s.doc.nodes[s.doc.rootId];
     if (root.type === 'group') e.select(root.children.filter((id) => s.doc.nodes[id].visible && !s.doc.nodes[id].locked));
   } },
+  { id: 'select.allOnArtboard', menu: 'select', shortcut: 'Mod+Alt+A', keywords: 'select all on active artboard 全選使用中的畫板', enabled: (e) => (!e.active() ? 'reason.noDocument' : e.active()!.doc.artboards.length ? true : 'error.noArtboard'), run: (e) => run(e, () => sel.selectAllOnArtboard(e)) },
   { id: 'select.deselect', menu: 'select', shortcut: 'Mod+Shift+A', keywords: 'deselect 取消選取', enabled: hasDoc, run: (e) => {
     e.select([]);
     if (e.active()?.rasterSelection) sel.deselectPixels(e);
@@ -286,6 +291,11 @@ export const COMMANDS: Command[] = [
   { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set({ panels: Object.fromEntries(Object.keys(e.state.panels).map((k) => [k, { collapsed: false, visible: true }])), dockWidth: 300 }) },
   { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },
   // Help
+  { id: 'edit.keyboardShortcuts', menu: 'edit', shortcut: 'Mod+Alt+Shift+K', sep: true, keywords: 'keyboard shortcuts customize preset illustrator 鍵盤快速鍵 自訂', run: (e) => dialog(e, { kind: 'shortcuts' }) },
+  { id: 'edit.swapColors', menu: 'edit', hidden: true, shortcut: 'X', keywords: 'swap fill stroke 交換填色與筆畫', run: (e) => e.setColors({ fill: e.state.stroke, stroke: e.state.fill }) },
+  { id: 'edit.defaultColors', menu: 'edit', hidden: true, shortcut: 'D', keywords: 'default fill stroke 預設填色與筆畫', run: (e) => e.setColors({ fill: { r: 255, g: 255, b: 255, a: 1 }, stroke: { r: 0, g: 0, b: 0, a: 1 } }) },
+  { id: 'edit.brushSizeUp', menu: 'edit', hidden: true, shortcut: ']', keywords: 'brush size bigger 筆刷變大', run: (e) => brushSize(e, 1.15) },
+  { id: 'edit.brushSizeDown', menu: 'edit', hidden: true, shortcut: '[', keywords: 'brush size smaller 筆刷變小', run: (e) => brushSize(e, 1 / 1.15) },
   { id: 'help.shortcuts', menu: 'help', shortcut: 'Mod+/', keywords: 'keyboard shortcuts 快捷鍵', run: (e) => dialog(e, { kind: 'shortcuts' }) },
   { id: 'help.about', menu: 'help', keywords: 'about version commit 關於 版本', run: (e) => dialog(e, { kind: 'about' }) },
   {
@@ -307,9 +317,15 @@ export function isEnabled(e: EditorEngine, c: Command): true | string {
   }
 }
 
+function brushSize(e: EditorEngine, k: number): void {
+  const f = (v: number) => Math.max(1, Math.min(2000, v * k));
+  e.setOptions((o) => ({ brush: { ...o.brush, size: f(o.brush.size) }, eraser: { ...o.eraser, size: f(o.eraser.size) }, clone: { ...o.clone, size: f(o.clone.size) }, tone: { ...o.tone, size: f(o.tone.size) } }));
+}
+
 export function runCommand(e: EditorEngine, id: string): void {
   const c = commandById.get(id);
   if (!c) return;
+  if (e.commandSpy?.(id)) return;
   const ok = isEnabled(e, c);
   if (ok !== true) {
     e.toast('info', ok);

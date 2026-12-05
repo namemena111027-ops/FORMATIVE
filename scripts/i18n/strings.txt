@@ -1074,3 +1074,43 @@ opt.fidelity|精確度|Fidelity
 opt.fidelityHint|數值越大越平滑、錨點越少|Higher is smoother with fewer anchors
 opt.closeNearStart|靠近起點時封閉|Close near start
 opt.fillNewPencil|為新鉛筆筆畫填色|Fill new pencil strokes
+cmd.edit.pasteInFront|貼至上層|Paste in Front
+cmd.edit.pasteInBack|貼至下層|Paste in Back
+cmd.select.allOnArtboard|全選使用中畫板上的物件|All on Active Artboard
+cmd.edit.keyboardShortcuts|鍵盤快速鍵…|Keyboard Shortcuts…
+cmd.edit.swapColors|交換填色與筆畫顏色|Swap Fill and Stroke
+cmd.edit.defaultColors|預設填色與筆畫|Default Fill and Stroke
+cmd.edit.brushSizeUp|放大筆刷|Increase Brush Size
+cmd.edit.brushSizeDown|縮小筆刷|Decrease Brush Size
+shortcut.preset|快捷鍵組合|Set
+shortcut.preset.formative|FORMATIVE 預設|FORMATIVE defaults
+shortcut.preset.illustrator|Illustrator 風格|Illustrator style
+shortcut.presetNote.formative|FORMATIVE 預設：向量工具採 Illustrator 慣例，點陣工具與影像調整採 Photoshop 慣例（例如 U 矩形、M 選取框、C 裁切、Ctrl+J 拷貝圖層）。|FORMATIVE defaults: vector tools follow Illustrator conventions, pixel tools and adjustments follow Photoshop (e.g. U Rectangle, M Marquee, C Crop, Ctrl+J Layer via Copy).
+shortcut.presetNote.illustrator|Illustrator 風格：採用 Illustrator 的預設按鍵（M 矩形、L 橢圓、Q 套索、Y 魔術棒、C 剪刀、Ctrl+J 連接、Ctrl+U 智慧型參考線、Shift+X 交換顏色）。本產品尚未實作的 Illustrator 功能（例如 R 旋轉、O 鏡射、S 縮放、E 任意變形、Ctrl+D 再次變形、Ctrl+Y 外框檢視）不指定按鍵，以免誤導。|Illustrator style: Illustrator's default keys (M Rectangle, L Ellipse, Q Lasso, Y Magic Wand, C Scissors, Ctrl+J Join, Ctrl+U Smart Guides, Shift+X swap colours). Illustrator features this product does not have yet (e.g. R Rotate, O Reflect, S Scale, E Free Transform, Ctrl+D Transform Again, Ctrl+Y Outline view) are left unbound rather than pointing elsewhere.
+shortcut.search|搜尋|Search
+shortcut.searchHint|名稱或按鍵|Name or key
+shortcut.category|分類|Category
+shortcut.cat.all|全部|All
+shortcut.cat.custom|已自訂|Customized
+shortcut.cat.conflicts|衝突|Conflicts
+shortcut.conflicts|按鍵衝突|Conflicting keys
+shortcut.inUse|{0} 已被使用。要改為指定給這個項目嗎？|{0} is already in use. Assign it to this item instead?
+shortcut.replace|取代|Replace
+shortcut.add|＋ 新增按鍵|+ Add key
+shortcut.reset|還原|Reset
+shortcut.resetAll|全部還原為預設|Restore all defaults
+shortcut.remove|移除 {0}|Remove {0}
+shortcut.pressKeys|請按下新的按鍵組合（Esc 取消）|Press the new key combination (Esc cancels)
+shortcut.invalidKey|這個按鍵無法指定（Esc、Tab、Enter 與單獨的空白鍵保留給編輯操作）|This key cannot be assigned (Esc, Tab, Enter and Space alone are reserved for editing)
+shortcut.browserReserved|瀏覽器通常會先攔截 {0}；在已安裝的應用程式視窗中才可靠|Browsers usually intercept {0} first; it works reliably in the installed app window
+shortcut.export|匯出…|Export…
+shortcut.import|匯入…|Import…
+shortcut.imported|已匯入快捷鍵設定|Shortcut settings imported
+shortcut.importDropped|已匯入；略過無法辨識的項目數|Imported; unrecognised entries skipped
+shortcut.fixed|固定按鍵（不可變更）|Fixed keys (not customizable)
+shortcut.escape|取消目前操作、結束路徑|Cancel the current action, finish a path
+shortcut.nudge|微調選取物件（Shift ×10）|Nudge the selection (Shift ×10)
+error.keymapUnknownAction|未知的指令或工具|Unknown command or tool
+error.keymapInvalidKey|無效的按鍵組合|Invalid key combination
+error.keymapInvalid|不是有效的 FORMATIVE 快捷鍵檔案|Not a valid FORMATIVE shortcut file
+error.keymapTooLarge|檔案過大|The file is too large
