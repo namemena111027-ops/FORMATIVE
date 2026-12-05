@@ -1154,3 +1154,60 @@ panelui.ungroup|從分頁中分離|Separate from the tab group
 panelui.close|關閉面板|Close panel
 panelui.collapse|收合／展開|Collapse / expand
 panelui.floating|浮動面板|Floating panel
+tool.rotate|旋轉工具|Rotate
+tool.reflect|鏡射工具|Reflect
+tool.scale|縮放工具|Scale
+tool.shear|傾斜工具|Shear
+tooldesc.rotate|按一下設定原點（預設為選取範圍中心），拖曳以旋轉；Shift 以 45° 為單位；放開時按住 Alt 會旋轉拷貝；Alt+按一下開啟數值對話框。|Click to set the origin (default: the selection's centre), drag to rotate; Shift snaps to 45°; hold Alt when releasing to rotate a copy; Alt-click opens the dialog.
+tooldesc.reflect|按一下設定原點，拖曳時鏡射軸通過原點與游標；Shift 以 45° 為單位；放開時按住 Alt 會鏡射拷貝；Alt+按一下開啟數值對話框。|Click to set the origin; while dragging, the mirror axis runs through the origin and the pointer; Shift snaps to 45°; hold Alt when releasing to reflect a copy; Alt-click opens the dialog.
+tooldesc.scale|按一下設定原點，拖曳以縮放；Shift 等比例；放開時按住 Alt 會縮放拷貝；Alt+按一下開啟數值對話框。物件的筆畫寬度隨物件一起縮放。|Click to set the origin, drag to scale; Shift keeps proportions; hold Alt when releasing to scale a copy; Alt-click opens the dialog. Stroke widths scale with the object.
+tooldesc.shear|按一下設定原點，拖曳以傾斜（依拖曳方向水平或垂直）；放開時按住 Alt 會傾斜拷貝；Alt+按一下開啟數值對話框。|Click to set the origin, drag to shear (horizontally or vertically, following the drag); hold Alt when releasing to shear a copy; Alt-click opens the dialog.
+history.reflect|鏡射|Reflect
+history.shear|傾斜|Shear
+history.transformEach|個別變形|Transform Each
+history.transformCopy|變形並拷貝|Transform a copy
+toast.transformNeedsSelection|請先選取要變形的物件|Select the objects to transform first
+error.nothingToTransformAgain|還沒有可重複的變形。|There is no transform to repeat yet.
+error.shearRange|傾斜角度必須介於 −89.5° 與 89.5° 之間。|The shear angle must be between −89.5° and 89.5°.
+error.invalidNumber|請輸入有效的數字。|Enter a valid number.
+cmd.object.transformAgain|再次變形|Transform Again
+cmd.object.transform.move|移動…|Move…
+cmd.object.transform.rotate|旋轉…|Rotate…
+cmd.object.transform.reflect|鏡射…|Reflect…
+cmd.object.transform.scale|縮放…|Scale…
+cmd.object.transform.shear|傾斜…|Shear…
+cmd.object.transformEach|個別變形…|Transform Each…
+transform.axis|軸|Axis
+transform.axis.horizontal|水平|Horizontal
+transform.axis.vertical|垂直|Vertical
+transform.axis.angle|角度|Angle
+transform.axisAngle|軸角度|Axis angle
+transform.horizontal|水平|Horizontal
+transform.vertical|垂直|Vertical
+transform.angle|角度|Angle
+transform.uniform|等比例|Uniform
+transform.scale|縮放|Scale
+transform.shearAngle|傾斜角度|Shear angle
+transform.scaleH|水平縮放|Scale horizontal
+transform.scaleV|垂直縮放|Scale vertical
+transform.moveH|水平移動|Move horizontal
+transform.moveV|垂直移動|Move vertical
+transform.reflectX|鏡射 X（上下翻轉）|Reflect X (upside down)
+transform.reflectY|鏡射 Y（左右翻轉）|Reflect Y (left ↔ right)
+transform.reference|參考點|Reference point
+transform.ref.00|左上|Top left
+transform.ref.01|上方中央|Top centre
+transform.ref.02|右上|Top right
+transform.ref.10|左側中央|Middle left
+transform.ref.11|中央|Centre
+transform.ref.12|右側中央|Middle right
+transform.ref.20|左下|Bottom left
+transform.ref.21|下方中央|Bottom centre
+transform.ref.22|右下|Bottom right
+transform.copy|拷貝|Copy
+transform.preview|預視|Preview
+transform.note.move|距離以文件像素計，正值向右、向下。|Distances are in document pixels; positive is right and down.
+transform.note.each|每個物件以自己的參考點個別變形。|Each object is transformed about its own reference point.
+transform.note.origin|以您在畫布上按下的點為原點。|About the point you clicked on the canvas.
+transform.note.centre|以選取範圍的中心為原點。|About the centre of the selection.
+transform.note.clockwise|正值為順時針（Illustrator 以逆時針為正）。|Positive angles turn clockwise (Illustrator counts counter-clockwise).

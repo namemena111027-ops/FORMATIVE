@@ -15,6 +15,10 @@ import { commitPixels } from '../../app/ops/layers';
 import { defaultAdjustment } from '../../core/document/factory';
 import { AdjustmentControls } from '../panels/AdjustmentControls';
 import { offsetPathOp } from '../../app/ops/vector';
+import { type DialogOp, type DialogValues, DEFAULT_DIALOG_VALUES, applyMemory, matricesFor, memoryFor, transformTargets } from '../../app/ops/transform';
+import { invert, multiply, type Mat } from '../../core/geometry/matrix';
+import { parentWorldMatrix, updateNode, worldMatrix } from '../../core/document/tree';
+import type { ID } from '../../core/document/types';
 import { COMMANDS, MENUS } from '../../app/commands';
 import { comboOf, displayShortcut } from '../../app/shortcuts';
 import { type ActionId, type KeymapState, PRESETS, addBinding, bindingIndex, cmdAction, effectiveBindings, exportKeymap, importKeymap, isBrowserReserved, isCustomized, isValidCombo, keymapConflicts, removeBinding, resetAction, setPreset, toolAction } from '../../app/keymap';
@@ -391,6 +395,186 @@ function OffsetPathDialog({ close }: { close: () => void }) {
   );
 }
 
+/** values of the last transform dialog (Illustrator remembers them) */
+let lastTransformValues: DialogValues | null = null;
+
+/**
+ * Object ▸ Transform ▸ Move / Rotate / Reflect / Scale / Shear / Transform Each.
+ * Preview applies the change inside an open transaction that Cancel discards;
+ * OK and Copy run it as one undo step and remember it for Transform Again.
+ */
+function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: number; y: number } | null; close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [v, setV] = useState<DialogValues>(() => lastTransformValues ?? DEFAULT_DIALOG_VALUES());
+  const [preview, setPreview] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const base = useRef<{ ids: ID[]; orig: Map<ID, Mat> } | null>(null);
+  const previewing = useRef(false);
+  const set = (patch: Partial<DialogValues>) => setV((x) => ({ ...x, ...patch }));
+  const setEach = (patch: Partial<DialogValues['each']>) => setV((x) => ({ ...x, each: { ...x.each, ...patch } }));
+  useEffect(() => {
+    const s = engine.active();
+    try {
+      const ids = transformTargets(engine);
+      if (s) base.current = { ids, orig: new Map(ids.map((id) => [id, worldMatrix(s.doc, id)])) };
+      setReady(!!s);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    return () => {
+      const s2 = engine.active();
+      if (previewing.current && s2?.inTransaction) s2.cancel();
+      previewing.current = false;
+    };
+  }, [engine]);
+  const setAll = (M: Map<ID, Mat> | null) => {
+    const s = engine.active();
+    const b = base.current;
+    if (!s || !b) return;
+    s.update((doc) => {
+      let d = doc;
+      for (const [id, wm] of b.orig) {
+        const pinv = invert(parentWorldMatrix(d, id));
+        const D = M?.get(id);
+        if (pinv) d = updateNode(d, id, { transform: D ? multiply(pinv, multiply(D, wm)) : multiply(pinv, wm) });
+      }
+      return d;
+    });
+  };
+  // live preview
+  useEffect(() => {
+    const s = engine.active();
+    if (!s || !base.current) return;
+    if (!preview) {
+      if (previewing.current) s.cancel();
+      previewing.current = false;
+      return;
+    }
+    let mem;
+    try {
+      mem = memoryFor(op, v, origin, false);
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+      return;
+    }
+    if (!previewing.current) {
+      s.begin(mem.label);
+      previewing.current = true;
+    }
+    setAll(null); // measure pivots on the untransformed objects
+    setAll(matricesFor(s, base.current.ids, mem));
+  }, [preview, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finish = (copy: boolean) => {
+    const s = engine.active();
+    if (previewing.current && s?.inTransaction) s.cancel();
+    previewing.current = false;
+    lastTransformValues = v;
+    let ok = false;
+    engine.guard(() => {
+      applyMemory(engine, memoryFor(op, v, origin, copy));
+      ok = true;
+    });
+    if (ok) close();
+  };
+  const axisFields = (
+    <>
+      <Select label={t('transform.axis')} value={v.axis} onChange={(axis) => set({ axis })} testId="tf-axis" options={(['horizontal', 'vertical', 'angle'] as const).map((a) => ({ value: a, label: t(`transform.axis.${a}`) }))} />
+      {v.axis === 'angle' && <NumberField label={t('transform.axisAngle')} value={v.axisAngle} unit="°" onChange={(axisAngle) => set({ axisAngle })} width={120} testId="tf-axis-angle" />}
+    </>
+  );
+  let body: ReactNode = null;
+  switch (op) {
+    case 'move':
+      body = (
+        <Row>
+          <NumberField label={t('transform.horizontal')} value={v.dx} unit="px" onChange={(dx) => set({ dx })} width={130} testId="tf-dx" />
+          <NumberField label={t('transform.vertical')} value={v.dy} unit="px" onChange={(dy) => set({ dy })} width={130} testId="tf-dy" />
+        </Row>
+      );
+      break;
+    case 'rotate':
+      body = <NumberField label={t('transform.angle')} value={v.angle} unit="°" onChange={(angle) => set({ angle })} width={130} testId="tf-angle" />;
+      break;
+    case 'reflect':
+      body = axisFields;
+      break;
+    case 'scale':
+      body = (
+        <>
+          <Check label={t('transform.uniform')} checked={v.uniform} onChange={(uniform) => set({ uniform })} testId="tf-uniform" />
+          {v.uniform ? (
+            <NumberField label={t('transform.scale')} value={v.scale} unit="%" onChange={(scale) => set({ scale })} width={130} testId="tf-scale" />
+          ) : (
+            <Row>
+              <NumberField label={t('transform.horizontal')} value={v.scaleX} unit="%" onChange={(scaleX) => set({ scaleX })} width={130} testId="tf-scale-x" />
+              <NumberField label={t('transform.vertical')} value={v.scaleY} unit="%" onChange={(scaleY) => set({ scaleY })} width={130} testId="tf-scale-y" />
+            </Row>
+          )}
+        </>
+      );
+      break;
+    case 'shear':
+      body = (
+        <>
+          <NumberField label={t('transform.shearAngle')} value={v.angle} unit="°" onChange={(angle) => set({ angle })} width={130} testId="tf-angle" />
+          {axisFields}
+        </>
+      );
+      break;
+    case 'each':
+      body = (
+        <>
+          <Row>
+            <NumberField label={t('transform.scaleH')} value={v.each.scaleX} unit="%" onChange={(scaleX) => setEach({ scaleX })} width={130} testId="tf-each-sx" />
+            <NumberField label={t('transform.scaleV')} value={v.each.scaleY} unit="%" onChange={(scaleY) => setEach({ scaleY })} width={130} testId="tf-each-sy" />
+          </Row>
+          <Row>
+            <NumberField label={t('transform.moveH')} value={v.each.moveX} unit="px" onChange={(moveX) => setEach({ moveX })} width={130} testId="tf-each-mx" />
+            <NumberField label={t('transform.moveV')} value={v.each.moveY} unit="px" onChange={(moveY) => setEach({ moveY })} width={130} testId="tf-each-my" />
+          </Row>
+          <NumberField label={t('transform.angle')} value={v.each.angle} unit="°" onChange={(angle) => setEach({ angle })} width={130} testId="tf-each-angle" />
+          <Row>
+            <Check label={t('transform.reflectX')} checked={v.each.reflectX} onChange={(reflectX) => setEach({ reflectX })} testId="tf-each-rx" />
+            <Check label={t('transform.reflectY')} checked={v.each.reflectY} onChange={(reflectY) => setEach({ reflectY })} testId="tf-each-ry" />
+          </Row>
+          <div className="field">
+            <span className="field-label">{t('transform.reference')}</span>
+            <div className="ref-grid" role="group" aria-label={t('transform.reference')}>
+              {[0, 0.5, 1].map((vv) =>
+                [0, 0.5, 1].map((uu) => (
+                  <button key={`${uu}-${vv}`} type="button" className={`ref-pt${v.each.u === uu && v.each.v === vv ? ' on' : ''}`} aria-pressed={v.each.u === uu && v.each.v === vv} aria-label={t(`transform.ref.${vv * 2}${uu * 2}`)} onClick={() => setEach({ u: uu, v: vv })} data-testid={`tf-ref-${uu}-${vv}`} />
+                )),
+              )}
+            </div>
+          </div>
+        </>
+      );
+      break;
+  }
+  return (
+    <Modal
+      title={t(op === 'each' ? 'cmd.object.transformEach' : `cmd.object.transform.${op}`)}
+      onClose={close}
+      testId="dialog-transform"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={close}>{t('action.cancel')}</button>
+          <button type="button" className="btn" onClick={() => finish(true)} disabled={!ready} data-testid="tf-copy">{t('transform.copy')}</button>
+          <button type="button" className="btn primary" onClick={() => finish(false)} disabled={!ready} data-testid="tf-ok">{t('action.ok')}</button>
+        </>
+      }
+    >
+      {body}
+      <p className="muted">{t(op === 'move' ? 'transform.note.move' : op === 'each' ? 'transform.note.each' : origin ? 'transform.note.origin' : 'transform.note.centre')}{op === 'rotate' || op === 'shear' ? ` ${t('transform.note.clockwise')}` : ''}</p>
+      <Check label={t('transform.preview')} checked={preview} onChange={setPreview} testId="tf-preview" />
+      {err && <p className="error" role="alert" data-testid="tf-error">{t(err)}</p>}
+    </Modal>
+  );
+}
+
 function AboutDialog({ close }: { close: () => void }) {
   const t = useTr();
   const sha = typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'dev';
@@ -610,6 +794,8 @@ export function Dialogs() {
       return <PixelOpDialog close={close} adjustmentKind={d.adjustment as Adjustment['kind']} />;
     case 'offset-path':
       return <OffsetPathDialog close={close} />;
+    case 'transform':
+      return <TransformDialog key={d.op} op={d.op} origin={d.origin} close={close} />;
     case 'about':
       return <AboutDialog close={close} />;
     case 'shortcuts':

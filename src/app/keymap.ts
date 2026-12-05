@@ -7,9 +7,9 @@
  * is Ctrl on Windows/Linux and ⌘ on macOS.
  *
  * The Illustrator-style preset only binds features this product actually
- * implements; Illustrator keys whose feature is missing here (Rotate R, Reflect
- * O, Scale S, Free Transform E, Mesh U, Width Shift+W, Transform Again
- * Ctrl+D, …) are left unbound instead of pointing at something else.
+ * implements; Illustrator keys whose feature is missing here (Free Transform
+ * E, Mesh U, Width Shift+W, …) are left unbound instead of pointing at
+ * something else.
  */
 import { COMMANDS } from './commands';
 import { TOOLS } from '../tools/registry';
@@ -100,12 +100,16 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'tool:eraser': ['Shift+E'],
   'tool:marqueeRect': [], // M is the Rectangle tool in Illustrator
   'tool:crop': [], // C is Scissors in Illustrator
-  'tool:clone': [], // S is Scale in Illustrator (not implemented)
-  'tool:dodge': [], // O is Reflect in Illustrator (not implemented)
+  'tool:clone': [], // S is Scale in Illustrator
+  'tool:dodge': [], // O is Reflect in Illustrator
+  'tool:rotate': ['R'],
+  'tool:reflect': ['O'],
+  'tool:scale': ['S'],
   // commands
   'cmd:object.join': ['Mod+J'],
   'cmd:layer.viaCopy': [], // Ctrl+J is Join in Illustrator
-  'cmd:edit.duplicate': [], // Ctrl+D is Transform Again in Illustrator (not implemented)
+  'cmd:edit.duplicate': [], // Ctrl+D is Transform Again in Illustrator
+  'cmd:object.transformAgain': ['Mod+D'],
   'cmd:view.snap': ['Mod+U'], // Smart Guides
   'cmd:image.adjust.hueSaturation': [], // Ctrl+U is Smart Guides in Illustrator
   'cmd:image.adjust.levels': [], // Ctrl+L is New Layer in Illustrator

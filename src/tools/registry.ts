@@ -15,6 +15,7 @@ import { warpTool } from './warpTool';
 import { livePaintTool } from './livePaintTool';
 import { objectSelectTool } from './objectSelectTool';
 import { pencilTool, scissorsTool } from './pencilTools';
+import { rotateTool, reflectTool, scaleTool, shearTool } from './transformTools';
 
 /** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
 export const TOOLS: Tool[] = [
@@ -23,6 +24,7 @@ export const TOOLS: Tool[] = [
   typeTool, typePathTool,
   rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
   shapeBuilderTool, livePaintTool,
+  rotateTool, reflectTool, scaleTool, shearTool,
   marqueeRectTool, marqueeEllipseTool, lassoTool, polyLassoTool, magicWandTool, cropTool,
   brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, liquifyTool, distortTool, quickSelectTool, objectSelectTool, warpTool,
   gradientTool, eyedropperTool, handTool, zoomTool,
@@ -47,6 +49,8 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
   { group: 'type', tools: ['type', 'typePath'] },
   { group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral'] },
   { group: 'shapeBuilder', tools: ['shapeBuilder', 'livePaint'] },
+  { group: 'rotate', tools: ['rotate', 'reflect'] },
+  { group: 'scale', tools: ['scale', 'shear'] },
   { group: 'marquee', tools: ['marqueeRect', 'marqueeEllipse'] },
   { group: 'lasso', tools: ['lasso', 'polyLasso'] },
   { group: 'magicWand', tools: ['magicWand', 'quickSelect', 'objectSelect'] },

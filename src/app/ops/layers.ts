@@ -1,5 +1,6 @@
 import type { EditorEngine } from '../engine';
-import type { Adjustment, AdjustmentNode, Effect, EffectBody, ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
+import type { Adjustment, AdjustmentNode, Effect, EffectBody, FormativeDocument, ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
+import type { DocSession } from '../session';
 import { createAdjustmentLayer, createGroup, defaultAdjustment } from '../../core/document/factory';
 import { removeNodes, updateNode, groupNodes, reorder, type ReorderOp, cloneSubtrees, insertSubtree, topLevelOnly, sortByRenderOrder, insertNode, isEffectivelyLocked } from '../../core/document/tree';
 import { newId } from '../../core/document/ids';
@@ -42,29 +43,41 @@ export function deleteSelection(engine: EditorEngine): void {
   s.setSelection([]);
 }
 
+/**
+ * Copies of `ids` (whole subtrees, pixel data included), each placed directly
+ * above its original. Used inside a transaction; returns the copies' ids in
+ * the same order.
+ */
+export function duplicateInDoc(s: DocSession, doc: FormativeDocument, ids: ID[], offset = 0): { doc: FormativeDocument; ids: ID[] } {
+  let d = doc;
+  const out: ID[] = [];
+  const { roots } = cloneSubtrees(d, ids);
+  roots.forEach((list, i) => {
+    const src = d.nodes[ids[i]];
+    const parent = src.parent ?? d.rootId;
+    const p = d.nodes[parent] as GroupNode;
+    const rootCopy = list[0];
+    rootCopy.name = `${src.name} copy`;
+    if (offset) {
+      const pinv = invert(parentWorldMatrix(d, src.id)) ?? IDENTITY;
+      rootCopy.transform = multiply(pinv, multiply(translate(offset, offset), worldMatrix(d, src.id)));
+    }
+    d = cloneRasterResources(s, d, list);
+    d = insertSubtree(d, list, parent, p.children.indexOf(src.id) + 1);
+    out.push(rootCopy.id);
+  });
+  return { doc: d, ids: out };
+}
+
 export function duplicateSelection(engine: EditorEngine, offset = 10): ID[] {
   const s = engine.requireActive();
   const ids = sortByRenderOrder(s.doc, topLevelOnly(s.doc, s.selection));
   if (!ids.length) throw new Error('error.nothingSelected');
-  const out: ID[] = [];
+  let out: ID[] = [];
   s.execute('history.duplicate', (doc) => {
-    let d = doc;
-    const { roots } = cloneSubtrees(d, ids);
-    roots.forEach((list, i) => {
-      const src = d.nodes[ids[i]];
-      const parent = src.parent ?? d.rootId;
-      const p = d.nodes[parent] as GroupNode;
-      const rootCopy = list[0];
-      rootCopy.name = `${src.name} copy`;
-      if (offset) {
-        const pinv = invert(parentWorldMatrix(d, src.id)) ?? IDENTITY;
-        rootCopy.transform = multiply(pinv, multiply(translate(offset, offset), worldMatrix(d, src.id)));
-      }
-      d = cloneRasterResources(s, d, list);
-      d = insertSubtree(d, list, parent, p.children.indexOf(src.id) + 1);
-      out.push(rootCopy.id);
-    });
-    return d;
+    const r = duplicateInDoc(s, doc, ids, offset);
+    out = r.ids;
+    return r.doc;
   });
   s.setSelection(out);
   return out;

@@ -7,6 +7,7 @@ import * as lay from './ops/layers';
 import * as docOps from './ops/document';
 import * as sel from './ops/selection';
 import { SAME_KINDS, selectSame, reselect } from './ops/selectSame';
+import { transformAgain } from './ops/transform';
 import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
 import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
@@ -196,7 +197,14 @@ export const COMMANDS: Command[] = [
   { id: 'object.forward', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+]', keywords: 'bring forward 上移', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'forward')) },
   { id: 'object.backward', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+[', keywords: 'send backward 下移', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'backward')) },
   { id: 'object.back', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+Shift+[', keywords: 'send to back 移至最後', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'back')) },
-  { id: 'object.flipH', menu: 'object', sub: 'menu.transform', keywords: 'flip horizontal 水平翻轉 鏡射', enabled: hasSel, run: (e) => run(e, () => vec.flipH(e)) },
+  { id: 'object.transformAgain', menu: 'object', sub: 'menu.transform', shortcut: 'Mod+Alt+D', keywords: 'transform again repeat 再次變形 重複', enabled: (e) => { const w = hasSel(e); if (w !== true) return w; return e.lastTransform ? true : 'error.nothingToTransformAgain'; }, run: (e) => run(e, () => transformAgain(e)) },
+  ...(['move', 'rotate', 'reflect', 'scale', 'shear'] as const).map<Command>((op) => ({
+    id: `object.transform.${op}`, menu: 'object', sub: 'menu.transform', sep: op === 'move', shortcut: op === 'move' ? 'Mod+Shift+M' : undefined,
+    keywords: `transform ${op} dialog ${{ move: '移動', rotate: '旋轉', reflect: '鏡射', scale: '縮放', shear: '傾斜' }[op]}`,
+    enabled: hasSel, run: (e) => dialog(e, { kind: 'transform', op, origin: null }),
+  })),
+  { id: 'object.transformEach', menu: 'object', sub: 'menu.transform', shortcut: 'Mod+Alt+Shift+D', keywords: 'transform each individually 個別變形', enabled: hasSel, run: (e) => dialog(e, { kind: 'transform', op: 'each', origin: null }) },
+  { id: 'object.flipH', menu: 'object', sub: 'menu.transform', sep: true, keywords: 'flip horizontal 水平翻轉 鏡射', enabled: hasSel, run: (e) => run(e, () => vec.flipH(e)) },
   { id: 'object.flipV', menu: 'object', sub: 'menu.transform', keywords: 'flip vertical 垂直翻轉', enabled: hasSel, run: (e) => run(e, () => vec.flipV(e)) },
   { id: 'object.rotateCW', menu: 'object', sub: 'menu.transform', keywords: 'rotate 90 旋轉', enabled: hasSel, run: (e) => run(e, () => vec.rotateBy(e, 90)) },
   { id: 'object.rotateCCW', menu: 'object', sub: 'menu.transform', keywords: 'rotate -90 旋轉', enabled: hasSel, run: (e) => run(e, () => vec.rotateBy(e, -90)) },

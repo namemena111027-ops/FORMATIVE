@@ -9,7 +9,7 @@ export type ToolId =
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
   | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
-  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'scissors';
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'scissors' | 'rotate' | 'reflect' | 'scale' | 'shear';
 
 export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
 
@@ -69,6 +69,8 @@ export type DialogState =
   | { kind: 'offset-path' }
   | { kind: 'blend' }
   | { kind: 'repeat' }
+  /** Object ▸ Transform dialogs and the transform tools' Alt-click (origin null = the selection's centre) */
+  | { kind: 'transform'; op: 'move' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'each'; origin: { x: number; y: number } | null }
   | { kind: 'prompt'; title: string; label: string; value: string; onSubmit: (v: string) => void };
 
 export interface PanelState {

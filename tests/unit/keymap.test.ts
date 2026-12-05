@@ -99,12 +99,18 @@ describe('presets', () => {
     expectKey('Mod+T', 'cmd:window.panel.typography');
     expectKey('Mod+Y', 'cmd:view.outline');
     expectKey('Mod+6', 'cmd:select.reselect');
+    expectKey('R', 'tool:rotate');
+    expectKey('O', 'tool:reflect');
+    expectKey('S', 'tool:scale');
+    expectKey('Mod+D', 'cmd:object.transformAgain');
+    expectKey('Mod+Shift+M', 'cmd:object.transform.move');
+    expectKey('Mod+Alt+Shift+D', 'cmd:object.transformEach');
   });
 
   it('Illustrator keys of features this product lacks stay unbound (no misleading shortcuts)', () => {
     const idx = bindingIndex(presetBindings('illustrator'));
-    // Rotate, Reflect, Scale, Free Transform, Mesh, Blend tool, Width, Warp, Transform Again, Outline view, New Layer, Apply Last Effect
-    for (const k of ['R', 'O', 'S', 'E', 'U', 'W', 'Shift+W', 'Shift+R', 'Mod+D', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'Shift+F5', 'X']) expect(idx.get(k), k).toBeUndefined();
+    // Free Transform, Mesh, Blend tool, Width, Warp, New Layer, Apply Last Effect, …
+    for (const k of ['E', 'U', 'W', 'Shift+W', 'Shift+R', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'Shift+F5', 'X']) expect(idx.get(k), k).toBeUndefined();
   });
 });
 

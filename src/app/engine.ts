@@ -11,6 +11,7 @@ import type { Tool } from '../tools/types';
 import { getTool } from '../tools/registry';
 import { fitView } from './viewportOps';
 import type { SameKind } from './ops/selectSame';
+import type { TransformMemory } from './ops/transform';
 
 export const DEFAULT_OPTIONS = (): ToolOptions => ({
   brush: { ...defaultBrush({ r: 0, g: 0, b: 0, a: 1 }), size: 20 },
@@ -57,6 +58,8 @@ export class EditorEngine {
   commandSpy: ((id: string) => boolean) | null = null;
   /** the last Select ▸ Same command (Select ▸ Reselect repeats it) */
   lastSelectSame: SameKind | null = null;
+  /** the last transform (Object ▸ Transform ▸ Transform Again repeats it) */
+  lastTransform: TransformMemory | null = null;
   onSessionOpen: ((s: DocSession) => void) | null = null;
   onSessionClose: ((s: DocSession) => void) | null = null;
 

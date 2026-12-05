@@ -443,9 +443,14 @@ export function transformSelection(engine: EditorEngine, label: string, m: (c: V
   });
 }
 
-export const flipH = (e: EditorEngine) => transformSelection(e, 'history.flipH', (c) => about(scaling(-1, 1), c));
-export const flipV = (e: EditorEngine) => transformSelection(e, 'history.flipV', (c) => about(scaling(1, -1), c));
-export const rotateBy = (e: EditorEngine, deg: number) => transformSelection(e, 'history.rotate', (c) => about(rotation((deg * Math.PI) / 180), c));
+/** about the selection centre, remembered for Transform Again */
+function aboutCentre(e: EditorEngine, label: string, L: Mat): void {
+  transformSelection(e, label, (c) => about(L, c));
+  e.lastTransform = { kind: 'about', L, u: 0.5, v: 0.5, copy: false, label };
+}
+export const flipH = (e: EditorEngine) => aboutCentre(e, 'history.flipH', scaling(-1, 1));
+export const flipV = (e: EditorEngine) => aboutCentre(e, 'history.flipV', scaling(1, -1));
+export const rotateBy = (e: EditorEngine, deg: number) => aboutCentre(e, 'history.rotate', rotation((deg * Math.PI) / 180));
 
 /** Set world-space position/size/rotation of a single selection frame (Transform panel, §11.7). */
 export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; width?: number; height?: number }, lockAspect = false): void {

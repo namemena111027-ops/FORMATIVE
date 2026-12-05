@@ -1,6 +1,6 @@
 # FORMATIVE 功能對照矩陣（Feature Matrix）
 
-> 最後更新：2026-11-30 · 對應 commit：見 `docs/DEVELOPMENT_STATUS.md`
+> 最後更新：2026-12-05 · 對應 commit：見 `docs/DEVELOPMENT_STATUS.md`
 > 參考產品欄僅表示「長期比較基準」（§1.4），不代表已達到同等功能。
 
 ## 狀態定義（§36）
@@ -66,6 +66,8 @@
 | VEC-28 | 鉛筆工具（N）：手繪後以曲線擬合（精確度選項）、終點靠近起點自動封閉、可選擇為新筆畫填色 | AI | tools/pencilTools | ✓ | ✓ | ✓ | u:pencilScissors（擬合誤差 ≤ 精確度、精確度越高錨點越少）, e2e:drawing（實際拖曳圓與波浪線） | 不支援「編輯選取的路徑」（以鉛筆重畫既有路徑的一段）；無 Alt 畫直線 | VERIFIED |
 | VEC-29 | 剪刀工具：在線段或錨點上剪開；封閉路徑在該處打開，開放路徑分成兩個物件（複合路徑則分成兩個子路徑） | AI | core/geometry/path（cutSubPathAt）, tools/pencilTools | ✓ | ✓ | ✓ | u:pencilScissors（剪開後外形不變、控制柄保留、端點拒絕、Undo）, e2e:drawing | 美工刀工具尚未實作；FORMATIVE 預設沒有剪刀的單鍵（C 為裁切），「Illustrator 風格」快捷鍵為 C | VERIFIED |
 | VEC-30 | 貼至上層／貼至下層（Ctrl／⌘+F、B：原位貼在最前面選取物件之上／最後面選取物件之下；未選取時貼在目前圖層頂端／底部）、全選使用中畫板上的物件（Ctrl／⌘+Alt+A） | AI | ops/clipboard, ops/selection | – | – | – | u:pasteStack（堆疊順序、位置不變、Undo、畫板重疊判斷、隱藏與鎖定物件排除）, e2e:shortcuts（真實按鍵） | 「使用中的畫板」：畫板工具選取的畫板，否則為選取物件所在畫板，否則為最接近畫面中心的畫板 | VERIFIED |
+| VEC-31 | 物件 ▸ 變形：再次變形（Ctrl／⌘+Alt+D；Illustrator 風格為 Ctrl／⌘+D）、移動／旋轉／鏡射（水平、垂直、任意角度軸）／縮放（等比或分別）／傾斜的數值對話框（預覽、拷貝）、個別變形（每個物件以自己的參考點縮放、移動、旋轉、鏡射，9 點參考點） | AI | ops/transform, components/dialogs | – | – | – | u:transform（矩陣、再次變形與 Undo、拷貝序列、旋轉後物件的框架記憶、數值驗證、指令啟用狀態）, e2e:transform（對話框預覽→取消→確定→記住數值→再次變形→Undo；移動拷貝＋再次變形成一列；Alt 拖曳拷貝＋再次變形；個別變形） | 角度以順時針為正（與本產品其他角度一致；Illustrator 以逆時針為正）；筆畫寬度隨物件一起縮放（沒有「縮放筆畫與效果」、「變形圖樣」選項）；個別變形沒有「隨機」；再次變形記住選取工具拖曳／方向鍵移動、翻轉與旋轉 90°、變形工具與對話框，但不記住屬性面板的數值修改 | VERIFIED |
+| VEC-32 | 旋轉（R）、鏡射、縮放、傾斜工具：點按設定原點（預設為選取範圍中心）、拖曳變形、Shift 限制（45°、等比）、放開時按住 Alt 變形拷貝、Alt 點按設定原點並開啟數值對話框；每次拖曳一個 Undo 步驟並可再次變形 | AI | tools/transformTools | – | – | – | u:transform（拖曳矩陣、原點）, e2e:transform（真實滑鼠：R 工具 Shift 限制、Alt 拷貝、鏡射工具 Alt 點按→垂直軸對話框） | 傾斜工具依拖曳的主要方向決定水平或垂直傾斜（任意軸只能用對話框）；放置的原點只在選取範圍不變時保留 | VERIFIED |
 
 ## 3. 點陣引擎
 
@@ -181,14 +183,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 116 |
+| VERIFIED | 118 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **119** |
+| **合計** | **121** |
 
-完成率解讀：「VERIFIED + TESTED」= 118／119 ≈ 99%（其中 VERIFIED 116／119 ≈ 97%）（以本矩陣列出的 119 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 120／121 ≈ 99%（其中 VERIFIED 118／121 ≈ 98%）（以本矩陣列出的 121 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

@@ -18,8 +18,8 @@ type State =
   | { kind: 'idle' }
   | { kind: 'pending'; start: ToolPointer; hit: ID | null; alt: boolean }
   | { kind: 'marquee'; a: Vec2; b: Vec2; add: boolean }
-  | { kind: 'move'; start: Vec2; orig: Map<ID, Mat>; bounds: Rect; dup: boolean }
-  | { kind: 'scale'; handle: Handle; frame: { local: Rect; matrix: Mat }; orig: Map<ID, Mat>; fixed: Vec2; moving: Vec2 }
+  | { kind: 'move'; start: Vec2; orig: Map<ID, Mat>; bounds: Rect; dup: boolean; delta?: Vec2 }
+  | { kind: 'scale'; handle: Handle; frame: { local: Rect; matrix: Mat }; orig: Map<ID, Mat>; fixed: Vec2; moving: Vec2; fixedUV: [number, number]; last?: { sx: number; sy: number; centre: boolean } }
   | { kind: 'rotate'; center: Vec2; startAngle: number; orig: Map<ID, Mat>; angle: number };
 
 const HANDLES: Array<{ h: Handle; u: number; v: number }> = [
@@ -157,6 +157,7 @@ export const selectTool: Tool = {
         }
         const moved = { ...state.bounds, x: state.bounds.x + dx, y: state.bounds.y + dy };
         const sn = snapRect(ctx.engine, s, moved, [...state.orig.keys()]);
+        state.delta = { x: dx + sn.dx, y: dy + sn.dy };
         applyDelta(s, state.orig, translate(dx + sn.dx, dy + sn.dy));
         return;
       }
@@ -185,6 +186,7 @@ export const selectTool: Tool = {
         if (Math.abs(sx) < minS) sx = sx < 0 ? -minS : minS;
         if (Math.abs(sy) < minS) sy = sy < 0 ? -minS : minS;
         const D = compose(f.matrix, translate(fixed.x, fixed.y), scaling(sx, sy), translate(-fixed.x, -fixed.y), inv);
+        state.last = { sx, sy, centre: !!e.alt };
         applyDelta(s, state.orig, D);
         return;
       }
@@ -213,7 +215,7 @@ export const selectTool: Tool = {
       } else {
         const hd = HANDLES.find((x) => x.h === handle)!;
         const opp = HANDLES.find((x) => x.u === 1 - hd.u && x.v === 1 - hd.v)!;
-        state = { kind: 'scale', handle, frame: f, orig: origMatrices(s, ids), fixed: localPoint(f.local, opp.u, opp.v), moving: localPoint(f.local, hd.u, hd.v) };
+        state = { kind: 'scale', handle, frame: f, orig: origMatrices(s, ids), fixed: localPoint(f.local, opp.u, opp.v), moving: localPoint(f.local, hd.u, hd.v), fixedUV: [opp.u, opp.v] };
       }
       return;
     }
@@ -253,9 +255,17 @@ export const selectTool: Tool = {
       }
       case 'move':
       case 'scale':
-      case 'rotate':
-        ctx.engine.guard(() => s.commit());
+      case 'rotate': {
+        const st = state;
+        ctx.engine.guard(() => {
+          s.commit();
+          // remember it for Object ▸ Transform ▸ Transform Again
+          if (st.kind === 'move' && st.delta && (st.delta.x || st.delta.y)) ctx.engine.lastTransform = { kind: 'world', D: translate(st.delta.x, st.delta.y), copy: st.dup, label: 'history.move' };
+          if (st.kind === 'scale' && st.last) ctx.engine.lastTransform = { kind: 'frame', L: scaling(st.last.sx, st.last.sy), u: st.last.centre ? 0.5 : st.fixedUV[0], v: st.last.centre ? 0.5 : st.fixedUV[1], copy: false, label: 'history.scale' };
+          if (st.kind === 'rotate' && st.angle) ctx.engine.lastTransform = { kind: 'about', L: rotation(st.angle), u: 0.5, v: 0.5, copy: false, label: 'history.rotate' };
+        });
         break;
+      }
     }
     state = { kind: 'idle' };
     ctx.engine.ui.requestRender();
@@ -294,6 +304,7 @@ export const selectTool: Tool = {
       s.begin('history.nudge', 'nudge');
       applyDelta(s, origMatrices(s, ids), translate(d[0], d[1]));
       s.commit();
+      ctx.engine.lastTransform = { kind: 'world', D: translate(d[0], d[1]), copy: false, label: 'history.move' };
     });
     return true;
   },

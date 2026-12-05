@@ -92,6 +92,12 @@ const P: Record<string, string> = {
   pfCrop: 'M6 2v12h12 M2 6h12v12 M8 8h4v4H8z',
   pfOutline: 'M3 7h6 M3 7v10h8v-4 M11 13h6V3H9v4',
   pfMinusBack: 'M9 3h8v10h-6V7H9z',
+  // transform tools (original drawings)
+  tfRotate: 'M15.5 7A6.5 6.5 0 1 0 16.5 11 M15.5 3v4h-4 M10 9.2a.8.8 0 1 0 .01 0',
+  tfReflect: 'M10 2v16 M8 5L3 15h5z M12 5l5 10h-5z',
+  tfScale: 'M3 9h8v8H3z M9 3h8v8 M11 9l4-4 M12 5h3v3',
+  tfShear: 'M6 5h11l-3 10H3z M3 15l3-10',
+  transformAgain: 'M4 14h6v-6 M4 14l9-9 M13 5h4v4 M10 17h7v-4',
   save: 'M3 3h11l3 3v11H3z M6 3v5h7V3 M6 17v-6h8v6',
   export: 'M10 13V3 M6 7l4-4 4 4 M3 13v4h14v-4',
   download: 'M10 3v10 M6 9l4 4 4-4 M3 17h14',

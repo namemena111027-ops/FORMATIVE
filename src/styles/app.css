@@ -384,3 +384,8 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .symbols { display: flex; flex-direction: column; gap: 6px; }
 .symbol-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .symbol-row .symbol-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* transform dialogs: reference point grid */
+.ref-grid { display: grid; grid-template-columns: repeat(3, 16px); gap: 6px; padding: 4px; }
+.ref-pt { width: 16px; height: 16px; border: 1px solid var(--border); border-radius: 3px; background: var(--panel-2); padding: 0; cursor: pointer; }
+.ref-pt.on { background: var(--accent-fill); border-color: var(--accent); }
+.dialog p.error { color: var(--danger-text); }

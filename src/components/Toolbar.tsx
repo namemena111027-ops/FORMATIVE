@@ -255,6 +255,19 @@ export function OptionsBar() {
     case 'scissors':
       body = <span className="muted">{t(`tooldesc.${tool}`)}</span>;
       break;
+    case 'rotate':
+    case 'reflect':
+    case 'scale':
+    case 'shear':
+      body = (
+        <>
+          <button type="button" className="btn" onClick={() => engine.store.set({ dialog: { kind: 'transform', op: tool, origin: null } })} data-testid="opt-transform-dialog">
+            {t(`cmd.object.transform.${tool}`)}
+          </button>
+          <span className="muted">{t(`tooldesc.${tool}`)}</span>
+        </>
+      );
+      break;
     case 'type':
     case 'typePath':
       body = (
