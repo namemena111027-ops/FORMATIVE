@@ -1,10 +1,10 @@
 import { zlibSync } from 'fflate';
 import type { DocSession } from '../app/session';
-import type { Artboard, FormativeDocument, GroupNode, ID, Paint, PathNode, SceneNode, BlendMode } from '../core/document/types';
+import { NO_BLEED, type Artboard, type FormativeDocument, type GroupNode, type ID, type Paint, type PathNode, type SceneNode, type BlendMode } from '../core/document/types';
 import { type Mat, multiply, IDENTITY } from '../core/geometry/matrix';
 import { getSegment, segmentCount, isLineLikeSeg } from './pdfGeom';
 import { nodePixels } from '../app/ops/raster';
-import { renderRegion, artboardRegion } from '../engine/render/renderer';
+import { renderRegion } from '../engine/render/renderer';
 import { worldBounds } from '../engine/render/bounds';
 import { worldMatrix } from '../core/document/tree';
 import { expandForExport } from '../engine/render/expand';
@@ -117,7 +117,12 @@ export interface PdfResult {
   report: string[];
 }
 
-export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] } = {}): Promise<PdfResult> {
+/**
+ * Vector PDF, one page per artboard. With `bleed` (default) and a document
+ * bleed, each page is the artboard grown by the bleed (MediaBox = BleedBox)
+ * and the artboard itself is the TrimBox.
+ */
+export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[]; bleed?: boolean } = {}): Promise<PdfResult> {
   // symbol instances are written as ordinary groups (a copy of the definition each)
   const doc = expandForExport(session.doc, session.res.measurer);
   const s = { doc, res: session.res } as DocSession;
@@ -129,8 +134,12 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
   const k = 72 / doc.ppi;
   const artboards = doc.artboards.filter((a) => !opts.artboardIds?.length || opts.artboardIds.includes(a.id));
   const hasAdjust = Object.values(doc.nodes).some((n) => n.type === 'adjustment' && n.visible);
+  const bl = opts.bleed === false ? NO_BLEED : (doc.bleed ?? NO_BLEED);
+  const hasBleed = bl.top > 0 || bl.right > 0 || bl.bottom > 0 || bl.left > 0;
   for (const ab of artboards) {
-    const W = ab.width * k, H = ab.height * k;
+    // the page: the artboard plus the bleed, in world units
+    const page = { x: ab.x - bl.left, y: ab.y - bl.top, width: ab.width + bl.left + bl.right, height: ab.height + bl.top + bl.bottom };
+    const W = page.width * k, H = page.height * k;
     const gsDefs: string[] = [];
     const xobjs: string[] = [];
     let gsSeq = 0, imSeq = 0;
@@ -158,10 +167,11 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
     };
     const content: string[] = [];
     // page space: PDF origin bottom-left, y up; world → page = scale(k) with y flip
-    content.push(`${f(k)} 0 0 ${f(-k)} ${f(-ab.x * k)} ${f(H + ab.y * k)} cm`);
+    content.push(`${f(k)} 0 0 ${f(-k)} ${f(-page.x * k)} ${f(H + page.y * k)} cm`);
     if (ab.background) {
+      // the artboard colour runs into the bleed
       content.push(`${f(ab.background.r / 255)} ${f(ab.background.g / 255)} ${f(ab.background.b / 255)} rg`);
-      content.push(`${f(ab.x)} ${f(ab.y)} ${f(ab.width)} ${f(ab.height)} re f`);
+      content.push(`${f(page.x)} ${f(page.y)} ${f(page.width)} ${f(page.height)} re f`);
     }
     const placeRaster = (rect: { x: number; y: number; width: number; height: number }, rgba: Uint8ClampedArray, iw: number, ih: number, alpha = 1, bm: BlendMode = 'normal') => {
       const name = image(rgba, iw, ih);
@@ -172,9 +182,9 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
     };
     if (hasAdjust) {
       report.add('Adjustment layers cannot be expressed in PDF; artboards containing them were exported as images (2×).');
-      const { canvas } = renderRegion(doc, s.res, { region: artboardRegion(ab), scale: 2, backgrounds: true });
+      const { canvas } = renderRegion(doc, s.res, { region: page, scale: 2, backgrounds: true });
       const img = ctx2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
-      placeRaster(ab, img.data, img.width, img.height);
+      placeRaster(page, img.data, img.width, img.height);
     } else {
       const visit = (ids: ID[], parentM: Mat) => {
         for (let i = 0; i < ids.length; i++) {
@@ -225,7 +235,8 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
     }
     const contentId = w.stream('', w.enc.encode(content.join('\n')));
     const resources = `<< /ExtGState << ${gsDefs.join(' ')} >> /XObject << ${xobjs.join(' ')} >> >>`;
-    pageIds.push(w.add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Resources ${resources} /Contents ${contentId} 0 R >>`));
+    const boxes = hasBleed ? ` /BleedBox [0 0 ${f(W)} ${f(H)}] /TrimBox [${f(bl.left * k)} ${f(bl.bottom * k)} ${f((bl.left + ab.width) * k)} ${f((bl.bottom + ab.height) * k)}]` : '';
+    pageIds.push(w.add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${f(W)} ${f(H)}]${boxes} /Resources ${resources} /Contents ${contentId} 0 R >>`));
     void ab as unknown as Artboard;
   }
   w.set(pagesId, `<< /Type /Pages /Kids [${pageIds.map((p) => `${p} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);

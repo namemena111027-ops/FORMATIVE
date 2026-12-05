@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { freshApp, newDocument, tool, command, clickWorld, dragWorld, doc, nodesOfType, sample, engineEval, toScreen } from './helpers';
+import { FORMAT_VERSION } from '../../src/core/document/types';
 
 /**
  * End-to-end verification of features that previously had only unit tests
@@ -259,7 +260,7 @@ test.describe('Files and preferences (IO-02, UI-09)', () => {
       await expect(page.getByTestId('home')).toBeHidden();
       await expect(page.locator('.toasts')).toContainText(/已從舊版格式升級|Upgraded from an older format/);
       const d = await doc(page);
-      expect(await engineEval<number>(page, `(e) => e.active().doc.formatVersion`)).toBe(4);
+      expect(await engineEval<number>(page, `(e) => e.active().doc.formatVersion`)).toBe(FORMAT_VERSION);
       expect(nodesOfType(d, 'path')).toHaveLength(paths);
       if (text) expect(nodesOfType(d, 'text').map((t) => t.runs![0].text)).toContain(text);
     }
@@ -395,7 +396,7 @@ test.describe('About (UI-15)', () => {
     await command(page, 'help.about');
     await expect(page.getByTestId('dialog-about')).toBeVisible();
     await expect(page.getByTestId('about-version')).toContainText('0.1.0');
-    await expect(page.getByTestId('about-format')).toContainText('4');
+    await expect(page.getByTestId('about-format')).toContainText(String(FORMAT_VERSION));
     await expect(page.getByTestId('about-commit')).toHaveText(/[0-9a-f]{7,40}|unknown/);
   });
 });

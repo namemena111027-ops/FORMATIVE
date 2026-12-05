@@ -31,6 +31,8 @@ async function essentials(page: Page) {
 }
 
 test.describe('Panel system', () => {
+  // every docked panel fits without scrolling the dock, so drags start and end on visible headers
+  test.use({ viewport: { width: 1440, height: 1200 } });
   test('drag a panel onto another to make tabs, out onto the canvas to float it, move, resize, reload, dock back', async ({ page }) => {
     await essentials(page);
     // 1. history onto the Color header → one group with two tabs
@@ -69,8 +71,9 @@ test.describe('Panel system', () => {
     await page.mouse.move(rz.x + 60, rz.y + 50, { steps: 6 });
     await page.mouse.up();
     const b2 = (await win.boundingBox())!;
-    expect(Math.round(b2.width - b1.width)).toBe(60);
-    expect(Math.round(b2.height - b1.height)).toBe(50);
+    const why = JSON.stringify({ rz, b1, b2, floating: (await layout(page))?.floating });
+    expect(Math.round(b2.width - b1.width), why).toBe(60);
+    expect(Math.round(b2.height - b1.height), why).toBe(50);
 
     // 4. the layout is part of the preferences: survives a reload
     await page.waitForTimeout(400);

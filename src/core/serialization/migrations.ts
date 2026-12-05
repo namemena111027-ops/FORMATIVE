@@ -9,6 +9,8 @@ import { FORMAT_VERSION } from '../document/types';
  * v3 → v4: layer styles (inner shadow / glow, bevel, stroke, colour and
  *          gradient overlay, satin) may appear in `effects`. Identity
  *          migration; v3 builds refuse files that use them.
+ * v4 → v5: document bleed (`bleed`, four sides in document pixels), zero
+ *          for older files; v4 builds refuse v5 files instead of dropping it.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -16,6 +18,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   1: (doc) => ({ ...doc, symbols: doc.symbols && typeof doc.symbols === 'object' ? doc.symbols : {} }),
   2: (doc) => ({ ...doc }),
   3: (doc) => ({ ...doc }),
+  4: (doc) => ({ ...doc, bleed: { top: 0, right: 0, bottom: 0, left: 0 } }),
 };
 
 export class FutureFormatError extends Error {

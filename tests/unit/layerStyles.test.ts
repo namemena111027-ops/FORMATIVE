@@ -6,7 +6,7 @@ import { checkNodeSchema } from '../../src/core/serialization/schema';
 import { createShape } from '../../src/core/document/factory';
 import { migrate } from '../../src/core/serialization/migrations';
 import { createDocument } from '../../src/core/document/factory';
-import type { Effect, EffectBody, RGBA } from '../../src/core/document/types';
+import { FORMAT_VERSION, type Effect, type EffectBody, type RGBA } from '../../src/core/document/types';
 import type { PixelBuffer } from '../../src/engine/raster/surface';
 
 const W = 60, H = 60;
@@ -140,8 +140,9 @@ describe('layer styles (Photoshop-style, non-destructive)', () => {
     expect(checkNodeSchema({ ...node, effects: [fx('innerGlow', { opacity: 2 })] }).length).toBeGreaterThan(0);
     const v3 = { ...createDocument({ width: 10, height: 10 }), formatVersion: 3 } as Record<string, unknown>;
     const m = migrate(v3, 3);
-    expect(m.applied).toEqual([3]);
-    expect(m.doc.formatVersion).toBe(4);
+    expect(m.applied[0]).toBe(3); // v3 → v4 is the identity; later steps follow
+    expect(m.applied).toEqual(Array.from({ length: FORMAT_VERSION - 3 }, (_, i) => i + 3));
+    expect(m.doc.formatVersion).toBe(FORMAT_VERSION);
   });
 });
 

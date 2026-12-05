@@ -6,7 +6,8 @@ export interface DocSnapshot {
   rev: number;
   nodes: Record<string, { id: string; type: string; name: string; parent: string | null; transform: number[]; visible: boolean; locked: boolean; opacity: number; blendMode: string; mask: unknown; children?: string[]; geometry?: { subpaths: Array<{ closed: boolean; points: Array<{ x: number; y: number; inX: number; inY: number; outX: number; outY: number }> }> }; runs?: Array<{ text: string }>; strokes?: unknown[] }>;
   rootId: string;
-  artboards: Array<{ id: string; x: number; y: number; width: number; height: number }>;
+  artboards: Array<{ id: string; name: string; x: number; y: number; width: number; height: number }>;
+  bleed: { top: number; right: number; bottom: number; left: number };
 }
 
 export async function freshApp(page: Page): Promise<void> {

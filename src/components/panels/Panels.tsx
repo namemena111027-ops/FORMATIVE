@@ -14,7 +14,8 @@ import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
 import { decompose } from '../../core/geometry/matrix';
 import { applyTextStyle, applyParagraph, currentTextStyle } from '../../app/ops/text';
 import { COMMON_FAMILIES, resolveFamily } from '../../app/ops/fonts';
-import { setDocumentProps, updateArtboard } from '../../app/ops/document';
+import { setBleed, setDocumentProps, updateArtboard } from '../../app/ops/document';
+import { ArtboardFields } from '../ArtboardFields';
 import { fromPx, toPx } from '../../core/document/units';
 import { runCommand } from '../../app/commands';
 import { newId } from '../../core/document/ids';
@@ -26,6 +27,49 @@ import { liveViewOf } from '../../engine/render/bounds';
 import { livePaintRegions, livePaintSources } from '../../core/document/live';
 
 // ── Properties & Transform ─────────────────────────────────────────────────
+
+/** Document bleed (Illustrator: Document Setup ▸ Bleed): four sides, linked by default. */
+function BleedFields() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const b = s?.doc.bleed;
+  const [link, setLink] = useState(() => !b || (b.top === b.right && b.right === b.bottom && b.bottom === b.left));
+  if (!s || !b) return null;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const set = (side: 'top' | 'right' | 'bottom' | 'left', v: number) => engine.guard(() => setBleed(engine, link ? { top: P(v), right: P(v), bottom: P(v), left: P(v) } : { [side]: P(v) }));
+  const field = (side: 'top' | 'right' | 'bottom' | 'left') => <NumberField key={side} label={t(link ? 'props.bleed' : `props.bleed.${side}`)} value={U(b[side])} min={0} unit={units} onChange={(v) => set(side, v)} width={120} testId={link ? 'bleed-all' : `bleed-${side}`} />;
+  const toggleLink = (on: boolean) => {
+    setLink(on);
+    // linking makes every side the same as the top
+    if (on && !(b.top === b.right && b.right === b.bottom && b.bottom === b.left)) engine.guard(() => setBleed(engine, { right: b.top, bottom: b.top, left: b.top }));
+  };
+  return (
+    <>
+      <div className="sub-title" title={t('props.bleed.note')}>{t('props.bleed')}</div>
+      {link ? (
+        <Row>
+          {field('top')}
+          <Check label={t('props.bleed.link')} checked={link} onChange={toggleLink} testId="bleed-link" />
+        </Row>
+      ) : (
+        <>
+          <Row>
+            {field('top')}
+            {field('bottom')}
+          </Row>
+          <Row>
+            {field('left')}
+            {field('right')}
+          </Row>
+          <Check label={t('props.bleed.link')} checked={link} onChange={toggleLink} testId="bleed-link" />
+        </>
+      )}
+    </>
+  );
+}
 
 export function PropertiesPanel() {
   const engine = useEngine();
@@ -55,16 +99,17 @@ export function PropertiesPanel() {
         {ab && (
           <>
             <div className="sub-title">{t('props.artboard')}: {ab.name}</div>
-            <Row>
-              <NumberField label="W" value={U(ab.width)} min={0.01} unit={units} onChange={(v) => g(() => updateArtboard(engine, ab.id, { width: Math.max(1, Math.round(P(v))) }))} width={120} testId="artboard-w" />
-              <NumberField label="H" value={U(ab.height)} min={0.01} unit={units} onChange={(v) => g(() => updateArtboard(engine, ab.id, { height: Math.max(1, Math.round(P(v))) }))} width={120} testId="artboard-h" />
-            </Row>
+            <ArtboardFields s={s} ab={ab} layout="panel" />
             <Row>
               <Check label={t('props.transparentBg')} checked={!ab.background} onChange={(v) => g(() => updateArtboard(engine, ab.id, { background: v ? null : { r: 255, g: 255, b: 255, a: 1 } }))} />
               {ab.background && <input type="color" aria-label={t('props.background')} value={`#${[ab.background.r, ab.background.g, ab.background.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; g(() => updateArtboard(engine, ab.id, { background: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: 1 } })); }} />}
             </Row>
+            <Row>
+              <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.artboard.fitArtwork')} data-testid="artboard-fit-artwork">{t('cmd.object.artboard.fitArtwork')}</button>
+            </Row>
           </>
         )}
+        <BleedFields />
       </div>
     );
   }

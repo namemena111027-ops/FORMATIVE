@@ -33,7 +33,7 @@ ZIP（deflate），檔案順序與內容如下：
 
 ## 3. 文件模型（`document.json`）
 
-頂層欄位：`id, name, formatVersion, created, modified, units (px|mm|cm|pt|in), ppi, colorSpace ("srgb"), artboards[], rootId, nodes{}, symbols{}, assets{}, rasters{}, guides[], swatches[], grid, rev`。
+頂層欄位：`id, name, formatVersion, created, modified, units (px|mm|cm|pt|in), ppi, colorSpace ("srgb"), artboards[], rootId, nodes{}, symbols{}, assets{}, rasters{}, guides[], swatches[], grid, bleed, rev`。`bleed`（v5 起）：`{ top, right, bottom, left }`，文件像素，0..100000；匯出 PDF 時頁面加上出血，畫板為 TrimBox。
 
 - **artboards**：`{ id, name, x, y, width, height, background: RGBA|null }`（world 座標，px）。
 - **nodes**：扁平 map，`id → SceneNode`；樹狀結構由 `parent` 與 group 的 `children`（由下而上的渲染順序）表示。根節點為 `rootId` 指向的 group。
@@ -85,11 +85,12 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
 
 - `FORMAT_VERSION` 定義於 `src/core/document/types.ts`。
 - 遷移鏈：`src/core/serialization/migrations.ts` 的 `migrations[n]` 把 v`n` 轉成 v`n+1`；讀檔時依序套用，並回報「已從舊版格式升級」。
-- 目前版本：**4**。
+- 目前版本：**5**。
   - v1 → v2：新增頂層 `symbols`（舊檔沒有此欄位，遷移時補上 `{}`；沒有其他變更）。
   - v3 → v4：節點可有 `fillOpacity`（0..1，省略＝1）；group 可有 `passThrough`；`blendMode` 增加 11 種 Photoshop 模式；`effects` 可含圖層樣式 `innerShadow`、`innerGlow`、`bevel`、`layerStroke`、`colorOverlay`、`gradientOverlay`、`satin`（參數與範圍見 `src/core/serialization/schema.ts`）。恆等遷移，讓 v3 程式拒絕而不是丟失樣式。
   - v2 → v3：group 可帶 `live`。舊資料不需要改變（遷移為恆等），升版是為了讓只認得 v2 的程式**拒絕**含即時群組的檔案，而不是默默只顯示原始物件。
-- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+  - v4 → v5：新增頂層 `bleed`（舊檔遷移時補上四邊 0）。v4 程式拒絕 v5 檔案，而不是在再次保存時丟掉出血設定。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
 - 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）

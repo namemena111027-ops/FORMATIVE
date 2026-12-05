@@ -9,7 +9,8 @@ import { ColorPicker, swatchStyle } from './ColorPicker';
 import type { RGBA } from '../core/document/types';
 import { cropToRect } from '../app/ops/document';
 import { activeArtboard } from '../app/ops/raster';
-import { updateArtboard, addArtboard, deleteArtboard } from '../app/ops/document';
+import { addArtboard, deleteArtboard } from '../app/ops/document';
+import { ArtboardFields } from './ArtboardFields';
 import { COMMON_FAMILIES } from '../app/ops/fonts';
 import { mlStatus, onMlStatus } from '../features/mlSelect';
 
@@ -352,16 +353,9 @@ export function OptionsBar() {
       break;
     case 'artboard': {
       const ab = s ? s.doc.artboards.find((a) => a.id === s.artboardId) : null;
-      body = ab ? (
+      body = ab && s ? (
         <>
-          <label className="field">
-            <span className="field-label">{t('label.name')}</span>
-            <input value={ab.name} onChange={(e) => engine.guard(() => updateArtboard(engine, ab.id, { name: e.target.value }))} />
-          </label>
-          <NumberField label="X" value={ab.x} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { x: v }))} width={90} />
-          <NumberField label="Y" value={ab.y} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { y: v }))} width={90} />
-          <NumberField label="W" value={ab.width} min={1} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { width: v }))} width={100} />
-          <NumberField label="H" value={ab.height} min={1} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { height: v }))} width={100} />
+          <ArtboardFields s={s} ab={ab} layout="bar" />
           <button type="button" className="btn small" onClick={() => engine.guard(() => deleteArtboard(engine, ab.id))}>{t('action.delete')}</button>
         </>
       ) : (

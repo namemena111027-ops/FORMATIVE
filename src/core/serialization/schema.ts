@@ -495,6 +495,7 @@ export function checkDocumentSchema(doc: unknown): string[] {
     c.num(d.grid.size, 'grid.size', 1e-3, 1e6);
     c.int(d.grid.subdivisions, 'grid.subdivisions', 1, 1000);
   }
+  if (c.obj(d.bleed, 'bleed')) for (const side of ['top', 'right', 'bottom', 'left'] as const) c.num(d.bleed[side], `bleed.${side}`, 0, 1e5);
   if (c.arr(d.artboards, 'artboards', 10000))
     d.artboards.forEach((a, i) => {
       const p = `artboards[${i}]`;

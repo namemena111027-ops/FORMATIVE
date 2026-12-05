@@ -273,11 +273,25 @@ export function Viewport() {
       const vm = s.viewMatrix();
       // artboard labels + outlines
       g.font = '11px system-ui, sans-serif';
+      const bl = s.doc.bleed;
+      const bleeds = bl.top > 0 || bl.right > 0 || bl.bottom > 0 || bl.left > 0;
       for (const ab of s.doc.artboards) {
         const p = apply(vm, { x: ab.x, y: ab.y });
         const q = apply(vm, { x: ab.x + ab.width, y: ab.y + ab.height });
+        if (bleeds) {
+          // the bleed: a red outline around the artboard (follows canvas rotation)
+          const x0 = ab.x - bl.left, y0 = ab.y - bl.top, x1 = ab.x + ab.width + bl.right, y1 = ab.y + ab.height + bl.bottom;
+          const cs = [apply(vm, { x: x0, y: y0 }), apply(vm, { x: x1, y: y0 }), apply(vm, { x: x1, y: y1 }), apply(vm, { x: x0, y: y1 })];
+          g.strokeStyle = 'rgba(230, 40, 40, 0.85)';
+          g.lineWidth = 1;
+          g.beginPath();
+          cs.forEach((c, i) => (i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y)));
+          g.closePath();
+          g.stroke();
+        }
+        const lp = bleeds ? apply(vm, { x: ab.x - bl.left, y: ab.y - bl.top }) : p;
         g.fillStyle = 'rgba(180,180,180,0.9)';
-        g.fillText(ab.name, p.x, p.y - 5);
+        g.fillText(ab.name, lp.x, lp.y - 5);
         g.strokeStyle = ab.id === s.artboardId ? '#2f8cff' : 'rgba(0,0,0,0.25)';
         g.lineWidth = 1;
         g.strokeRect(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, Math.round(q.x - p.x), Math.round(q.y - p.y));

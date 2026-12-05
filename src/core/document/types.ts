@@ -6,7 +6,7 @@ import type { LineCap, LineJoin } from '../geometry/offset';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -344,6 +344,14 @@ export interface Swatch {
   color: RGBA;
 }
 
+export interface Bleed {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+export const NO_BLEED: Bleed = { top: 0, right: 0, bottom: 0, left: 0 };
+
 export interface FormativeDocument {
   id: ID;
   name: string;
@@ -364,6 +372,8 @@ export interface FormativeDocument {
   guides: Guide[];
   swatches: Swatch[];
   grid: { size: number; subdivisions: number };
+  /** print bleed around every artboard, in document pixels (format v5+); written to PDF as the bleed box */
+  bleed: Bleed;
   /** document revision; bumped on every committed change */
   rev: number;
 }

@@ -17,7 +17,7 @@ import { monoMeasurer } from '../../src/engine/text/layout';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -129,6 +129,13 @@ async function build(name: string): Promise<Built> {
       doc = updateNode(g3.doc, g3.groupId, { live: { kind: 'blend', steps: 6 } });
       break;
     }
+    case 'print-v5': {
+      // print setup (format v5): a document bleed and a second, landscape artboard; the red background runs into the bleed
+      doc = { ...doc, bleed: { top: 9, right: 9, bottom: 9, left: 9 }, artboards: [...doc.artboards, { id: 'abLetter', name: 'Letter 橫向', x: 480, y: 0, width: 792, height: 612, background: null }] };
+      doc = insertNode(doc, createShape({ kind: 'rect', x: -9, y: -9, width: 418, height: 318, radius: 0 }, { fills: [makeFill(solid(rgba(230, 57, 70)))], strokes: [] }));
+      doc = insertNode(doc, createText('Trim 裁切', { transform: [1, 0, 0, 1, 520, 40] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -150,7 +157,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -167,6 +174,7 @@ function summary(doc: FormativeDocument) {
     blend: Object.values(doc.nodes).map((n) => n.blendMode).filter((b) => b !== 'normal').sort(),
     // only present when the document has them (keeps older golden files unchanged)
     ...(Object.keys(doc.symbols ?? {}).length ? { symbols: Object.values(doc.symbols).map((d) => [d.name, Object.keys(d.nodes).length]) } : {}),
+    ...(doc.bleed && Object.values(doc.bleed).some((v) => v > 0) ? { bleed: doc.bleed } : {}),
     ...(Object.values(doc.nodes).some((n) => n.type === 'group' && n.live) ? { live: Object.values(doc.nodes).flatMap((n) => (n.type === 'group' && n.live ? [n.live] : [])) } : {}),
   };
 }
@@ -193,6 +201,7 @@ describe('fixtures & golden files (§68, §82.3)', () => {
         expect(pkg.migratedFrom).toBe(golden.formatVersion);
         expect(pkg.doc.formatVersion).toBe(FORMAT_VERSION);
         if (golden.formatVersion === 1) expect(pkg.doc.symbols).toEqual({});
+        if (golden.formatVersion < 5) expect(pkg.doc.bleed).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
       } else expect(pkg.migratedFrom).toBeNull();
       // … and their content is unchanged
       expect({ ...summary(pkg.doc), formatVersion: golden.formatVersion }).toEqual(golden);

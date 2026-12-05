@@ -30,7 +30,8 @@
 | DOC-06 | 多文件分頁（獨立選取／歷史／縮放／保存狀態） | AI/PS | app/engine | ✓ | ✓ | – | e2e:acceptance F | – | VERIFIED |
 | DOC-07 | 多畫板：新增／複製／刪除／命名／尺寸／排列 | AI | ops/document, tools/artboard | ✓ | ✓ | ✓ | e2e:features（批次匯出） | 畫板不擁有物件（與 AI 相同） | VERIFIED |
 | DOC-08 | 單位 px／mm／cm／pt／in 與 PPI | AI/PS | core/document/units | ✓ | ✓ | ✓ | u:vector-ops（單位換算來回）, e2e, e2e:verification（新文件對話框 mm→in→mm 精確來回、建立後 px／單位／PPI 正確） | – | VERIFIED |
-| DOC-09 | 尺寸預設（A4／A3／B4／海報／社群／桌布） | – | units | – | – | – | u:vector-ops（A4／A3／B4 實際尺寸）, e2e:verification（A4 @300 ppi = 2480×3508 px、海報 18×24 in @150 ppi = 2700×3600 px） | – | VERIFIED |
+| DOC-09 | 尺寸預設（A4／A3／B4／A5／Letter／Legal／Tabloid／海報／社群／桌布） | – | units | – | – | – | u:vector-ops（A4／A3／B4 實際尺寸）, u:artboards（A5／Letter／Tabloid 換算）, e2e:verification（A4 @300 ppi = 2480×3508 px、海報 18×24 in @150 ppi = 2700×3600 px） | – | VERIFIED |
+| DOC-10 | 畫板選項與出血：屬性面板與畫板工具列的名稱、X／Y、尺寸預設（保留目前方向）、直向／橫向、寬高；物件 ▸ 畫板 ▸ 符合作品範圍／符合選取的作品；文件出血（四邊，可連結）以紅框顯示於畫布，匯出 PDF 時頁面加上出血並寫入 BleedBox／TrimBox（可取消）；格式 v5 | AI | ops/document, components/ArtboardFields, features/pdfExport | ✓ | ✓ | PDF：出血與裁切框；PNG／JPEG／WebP／SVG：只輸出畫板 | u:artboards（預設換算與比對、方向、Undo 步驟、符合範圍的取整與排除隱藏／其他畫板的物件、出血驗證與 Image Size 縮放、v4→v5 遷移與 schema、PDF 方框與座標）, i:fixtures（print-v5）, e2e:artboards（面板選預設與方向、Undo、輸入名稱與位置、出血紅框像素、PDF 下載檢查 MediaBox／TrimBox、選單符合範圍、畫板工具列） | 尺寸變更以左上角為基準（Illustrator 可選參考點）；沒有獨立的「畫板」面板與畫板順序；出血四邊共用於所有畫板（與 Illustrator 相同，但沒有每個畫板個別設定）；PDF 沒有裁切標記與 PDF/X | VERIFIED |
 
 ## 2. 向量引擎
 
@@ -152,7 +153,7 @@
 | IO-10 | 剪貼簿：內部複製貼上（新 ID）、貼至原處、外部圖片／SVG／文字 | e2e:clipboard | 系統剪貼簿寫入依瀏覽器權限 | VERIFIED |
 | IO-11 | 匯出 PNG（含 pHYs DPI）／JPEG／WebP、縮放、透明背景、品質、選取範圍、批次 zip | e2e:D, 70.2, features | – | VERIFIED |
 | IO-12 | 匯出 SVG（真向量、文字、漸層、遮色片、混合模式；像素圖層 PNG 嵌入；降級報告） | u:svg, e2e:D, 70.1, e2e:external（librsvg 與瀏覽器 <img> 對照） | 調整圖層無法表達 → 省略並報告；文字依閱讀器字型（同樣式的字元合併為一個 <text>，逐字元 x 位置）；librsvg 對照找到並修正剪裁組合透明度錯誤 | VERIFIED |
-| IO-13 | 匯出 PDF（每畫板一頁、實際尺寸、向量路徑、ExtGState 混合／透明；其他以 2× 影像並報告） | u:formats, i:external-readers（Poppler）, e2e:external（5 個範本以 pdftocairo 對照 PNG） | 無字型嵌入、CMYK、ICC、PDF/X | VERIFIED (Beta) |
+| IO-13 | 匯出 PDF（每畫板一頁、實際尺寸、向量路徑、ExtGState 混合／透明；其他以 2× 影像並報告） | u:formats, i:external-readers（Poppler）, e2e:external（5 個範本以 pdftocairo 對照 PNG） | 無字型嵌入、CMYK、ICC、PDF/X、裁切標記（出血見 DOC-10） | VERIFIED (Beta) |
 | IO-14 | PSD 部分匯入（8-bit RGB：圖層、群組、不透明度、混合、剪裁、遮色片、合併圖） | u:formats, i:psd-independent（ag-psd 產生的 PSD）, i:fuzz（2000 個突變）, e2e:verification（以檔案›開啟 ag-psd 產生的 PSD：Unicode 圖層名、群組、50% 色彩增值、圖層遮色片像素） | 文字／Smart Object 轉像素；調整圖層略過；16-bit／CMYK 拒絕；未以 Photoshop 實際檔案測試 | VERIFIED (Beta) |
 | IO-15 | PDF／AI（PDF 相容）匯入：路徑、填色／筆畫／虛線、透明度、16 種混合、剪裁路徑、Form XObject、JPEG／Flate 影像（含 SMask）、文字（ToUnicode）、多頁 → 多畫板 | i:pdf-import（本程式匯出的 PDF 往返、cairo 產生的 PDF、損毀 xref、加密拒絕）, i:fuzz（2000 個突變）, e2e:external（範本 → PDF → 匯入 → PNG 與原圖比對；.ai） | 漸層網格（shading）、圖樣、內嵌影像、soft mask、Type 3 字型不匯入並報告；CMYK 無色彩管理；文字以最接近的字型顯示；Illustrator 專屬資料不可用 | VERIFIED (Beta) |
 | IO-16 | 匯出 `.formative`（下載或 File System Access API） | e2e:coverage（匯出後重新開啟內容相同） | – | VERIFIED |
@@ -183,14 +184,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 118 |
+| VERIFIED | 119 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **121** |
+| **合計** | **122** |
 
-完成率解讀：「VERIFIED + TESTED」= 120／121 ≈ 99%（其中 VERIFIED 118／121 ≈ 98%）（以本矩陣列出的 121 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 121／122 ≈ 99%（其中 VERIFIED 119／122 ≈ 98%）（以本矩陣列出的 122 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

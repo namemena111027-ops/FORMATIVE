@@ -234,31 +234,42 @@ export function PanelDock() {
 function FloatingWindow({ g, index, layout, children }: { g: FloatingGroup; index: number; layout: WorkspaceLayout; children: ReactNode }) {
   const engine = useEngine();
   const t = useTr();
-  const op = useRef<{ kind: 'move' | 'size'; x: number; y: number; g: FloatingGroup } | null>(null);
   const [live, setLive] = useState<FloatingGroup | null>(null);
+  const liveRef = useRef<FloatingGroup | null>(null);
   const cur = live ?? g;
+  const box = useRef<HTMLDivElement>(null);
+  // Move / resize follow the pointer on the window (not pointer capture on the
+  // handle), like panel drags: the same in every browser, and a lost capture
+  // cannot leave the window stuck. The start rectangle is the one on screen.
   const begin = (kind: 'move' | 'size') => (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    op.current = { kind, x: e.clientX, y: e.clientY, g: cur };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-  const onMove = (e: React.PointerEvent) => {
-    const o = op.current;
-    if (!o) return;
-    const dx = e.clientX - o.x;
-    const dy = e.clientY - o.y;
-    setLive(o.kind === 'move' ? { ...o.g, x: o.g.x + dx, y: o.g.y + dy } : { ...o.g, w: Math.max(200, o.g.w + dx), h: Math.max(120, o.g.h + dy) });
-  };
-  const end = () => {
-    if (op.current && live) setLayout(engine, moveFloating(layout, index, { x: live.x, y: live.y, w: live.w, h: live.h }));
-    op.current = null;
-    setLive(null);
+    const r = box.current?.getBoundingClientRect();
+    const start: FloatingGroup = r ? { ...cur, x: r.left, y: r.top, w: r.width, h: r.height } : cur;
+    const sx = e.clientX, sy = e.clientY;
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      const next = kind === 'move' ? { ...start, x: start.x + dx, y: start.y + dy } : { ...start, w: Math.max(200, start.w + dx), h: Math.max(120, start.h + dy) };
+      liveRef.current = next;
+      setLive(next);
+    };
+    const finish = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      const l = liveRef.current;
+      liveRef.current = null;
+      if (l) setLayout(engine, moveFloating(layout, index, { x: Math.round(l.x), y: Math.round(l.y), w: Math.round(l.w), h: Math.round(l.h) }));
+      setLive(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
   };
   return (
-    <div className="floating-panel" role="dialog" aria-label={g.tabs.map((id) => t(`panel.${id}`)).join(', ')} style={{ left: cur.x, top: cur.y, width: cur.w, height: cur.h }} data-testid={`floating-${index}`}>
-      <div className="floating-bar" onPointerDown={begin('move')} onPointerMove={onMove} onPointerUp={end} data-testid={`floating-bar-${index}`}>
+    <div ref={box} className="floating-panel" role="dialog" aria-label={g.tabs.map((id) => t(`panel.${id}`)).join(', ')} style={{ left: cur.x, top: cur.y, width: cur.w, height: cur.h }} data-testid={`floating-${index}`}>
+      <div className="floating-bar" onPointerDown={begin('move')} data-testid={`floating-bar-${index}`}>
         <span className="floating-title">{t('panelui.floating')}</span>
         <button type="button" className="icon-btn" aria-label={t('panelui.dock')} title={t('panelui.dock')} onPointerDown={(e) => e.stopPropagation()} onClick={() => setLayout(engine, dockFloating(layout, index))} data-testid={`floating-dock-${index}`}>
           <Icon name="dockIn" size={14} />
@@ -268,7 +279,7 @@ function FloatingWindow({ g, index, layout, children }: { g: FloatingGroup; inde
         </button>
       </div>
       <div className="floating-body">{children}</div>
-      <div className="floating-resize" onPointerDown={begin('size')} onPointerMove={onMove} onPointerUp={end} aria-hidden="true" data-testid={`floating-resize-${index}`} />
+      <div className="floating-resize" onPointerDown={begin('size')} aria-hidden="true" data-testid={`floating-resize-${index}`} />
     </div>
   );
 }

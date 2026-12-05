@@ -116,6 +116,7 @@ function ExportDialog({ close }: { close: () => void }) {
   const [target, setTarget] = useState<ExportOptions['target']>('artboard');
   const [scale, setScale] = useState(1);
   const [transparent, setTransparent] = useState(false);
+  const [withBleed, setWithBleed] = useState(true);
   const [quality, setQuality] = useState(90);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<string[]>([]);
@@ -124,7 +125,7 @@ function ExportDialog({ close }: { close: () => void }) {
     if (busy) return; // Apply never double-submits (§61)
     setBusy(true);
     try {
-      const files = await exportDocument(engine, { format, target, scale, transparent, quality: quality / 100 });
+      const files = await exportDocument(engine, { format, target, scale, transparent, quality: quality / 100, bleed: withBleed });
       if (files.length > 1) download(await zipFiles(files), `${s.doc.name}-export.zip`);
       else if (files[0]) download(files[0].blob, files[0].name);
       const rep = files.flatMap((f) => f.report);
@@ -146,6 +147,7 @@ function ExportDialog({ close }: { close: () => void }) {
         {format !== 'formative' && format !== 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }, { value: 'selection', label: t('export.selection') }]} testId="export-target" />}
         {format === 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }]} />}
       </Row>
+      {format === 'pdf' && Object.values(s.doc.bleed).some((v) => v > 0) && <Check label={t('export.bleed')} checked={withBleed} onChange={setWithBleed} testId="export-bleed" />}
       {raster && (
         <>
           <Row>

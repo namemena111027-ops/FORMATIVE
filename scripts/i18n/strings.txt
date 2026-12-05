@@ -157,6 +157,8 @@ error.needPath|請選取路徑。|Select a path.
 error.needTwoPaths|請選取至少兩個路徑。|Select at least two paths.
 error.needsRasterize|此圖層不是像素圖層。要在上面繪製，請先點陣化（或繪製於遮色片）。|This is not a pixel layer. Rasterize it first to paint (or paint on its mask).
 error.noArtboard|沒有畫板。|No artboard.
+error.noArtworkOnArtboard|使用中的畫板上沒有可見的物件。|There is no visible artwork on the active artboard.
+error.unknownPreset|未知的尺寸預設。|Unknown size preset.
 error.noGroup|請選取群組。|Select a group.
 error.noMask|沒有遮色片。|No mask.
 error.noPixelLayer|請選取像素圖層才能使用此工具。|Select a pixel layer to use this tool.
@@ -189,6 +191,7 @@ export.selection|選取範圍|Selection
 export.svgNote|路徑、文字、漸層與遮色片保留為向量；像素圖層以 PNG 嵌入；無法表達的功能會列於相容性報告。|Paths, text, gradients and masks stay vector; pixel layers are embedded as PNG; anything SVG cannot express is listed in the report.
 export.target|範圍|Target
 export.transparent|透明背景|Transparent background
+export.bleed|包含文件出血（出血框與裁切框）|Include document bleed (bleed and trim boxes)
 fillRule.nonzero|非零（Nonzero）|Nonzero
 fillRule.evenodd|奇偶（Even-odd）|Even-odd
 filter.gaussianBlur|高斯模糊|Gaussian Blur
@@ -240,6 +243,8 @@ history.applyMask|套用遮色片|Apply mask
 history.applyTransform|套用變形|Apply transform
 history.arrangeArtboards|排列畫板|Arrange artboards
 history.artboard|畫板屬性|Artboard properties
+history.bleed|出血|Bleed
+history.fitArtboard|畫板符合範圍|Fit artboard
 history.canvasSize|版面尺寸|Canvas size
 history.clearGuides|清除參考線|Clear guides
 history.clearPixels|清除像素|Clear pixels
@@ -537,6 +542,18 @@ props.text|文字|Text
 props.textMode|文字類型|Text type
 props.transform|變形|Transform
 props.transparentBg|透明背景|Transparent background
+props.preset|尺寸預設|Size preset
+props.preset.custom|自訂|Custom
+props.orientation|方向|Orientation
+props.portrait|直向|Portrait
+props.landscape|橫向|Landscape
+props.bleed|出血|Bleed
+props.bleed.top|上|Top
+props.bleed.right|右|Right
+props.bleed.bottom|下|Bottom
+props.bleed.left|左|Left
+props.bleed.link|四邊相同|Same on all sides
+props.bleed.note|出血只在匯出 PDF 時使用（畫布上以紅框表示）。|Bleed is used only for PDF export (shown on the canvas as a red outline).
 props.units|單位|Units
 reason.clipboardEmpty|剪貼簿是空的|Clipboard is empty
 reason.lastArtboard|至少要保留一個畫板|At least one artboard is required
@@ -819,6 +836,8 @@ cmd.object.showAll|全部顯示|Show All
 cmd.object.artboard.new|新增畫板|New Artboard
 cmd.object.artboard.delete|刪除畫板|Delete Artboard
 cmd.object.artboard.arrange|重新排列畫板|Rearrange Artboards
+cmd.object.artboard.fitArtwork|符合作品範圍|Fit to Artwork Bounds
+cmd.object.artboard.fitSelection|符合選取的作品|Fit to Selected Art
 cmd.layer.newPixel|新增像素圖層|New Pixel Layer
 cmd.layer.newGroup|新增群組|New Group
 cmd.layer.viaCopy|拷貝的圖層|Layer via Copy

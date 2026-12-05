@@ -236,6 +236,8 @@ export const COMMANDS: Command[] = [
   { id: 'object.artboard.new', menu: 'object', sub: 'menu.artboards', sep: true, keywords: 'artboard new 新增畫板', enabled: writable, run: (e) => run(e, () => docOps.duplicateArtboard(e)) },
   { id: 'object.artboard.delete', menu: 'object', sub: 'menu.artboards', keywords: 'artboard delete 刪除畫板', enabled: (e) => ((e.active()?.doc.artboards.length ?? 0) > 1 ? writable(e) : 'reason.lastArtboard'), run: (e) => run(e, () => docOps.deleteArtboard(e)) },
   { id: 'object.artboard.arrange', menu: 'object', sub: 'menu.artboards', keywords: 'arrange artboards 重新排列畫板', enabled: writable, run: (e) => run(e, () => docOps.arrangeArtboards(e)) },
+  { id: 'object.artboard.fitArtwork', menu: 'object', sub: 'menu.artboards', keywords: 'fit artboard to artwork bounds 畫板 符合作品範圍', enabled: (e) => ((e.active()?.doc.artboards.length ?? 0) ? writable(e) : 'error.noArtboard'), run: (e) => run(e, () => docOps.fitArtboard(e, 'artwork')) },
+  { id: 'object.artboard.fitSelection', menu: 'object', sub: 'menu.artboards', keywords: 'fit artboard to selected art 畫板 符合選取的作品', enabled: (e) => { const w = hasSel(e); if (w !== true) return w; return e.active()!.doc.artboards.length ? true : 'error.noArtboard'; }, run: (e) => run(e, () => docOps.fitArtboard(e, 'selection')) },
   // Layer
   { id: 'layer.newPixel', menu: 'layer', shortcut: 'Mod+Shift+N', keywords: 'new pixel layer raster 新增像素圖層 點陣圖層', enabled: writable, run: (e) => run(e, () => newRasterLayer(e)) },
   { id: 'layer.newGroup', menu: 'layer', keywords: 'new group 新增群組', enabled: writable, run: (e) => run(e, () => lay.newGroup(e)) },

@@ -7,7 +7,7 @@ import type {
   Adjustment, AdjustmentNode, Artboard, Fill, FormativeDocument, GroupNode, ImageNode, NodeBase, Paint, ParagraphStyle,
   PathNode, RasterNode, RGBA, Stroke, SymbolNode, TextNode, TextRun, TextStyle, Units,
 } from './types';
-import { FORMAT_VERSION } from './types';
+import { FORMAT_VERSION, NO_BLEED } from './types';
 
 export const rgba = (r: number, g: number, b: number, a = 1): RGBA => ({ r, g, b, a });
 export const BLACK = rgba(0, 0, 0);
@@ -225,6 +225,7 @@ export function createDocument(opts: NewDocumentOptions): FormativeDocument {
     guides: [],
     swatches: defaultSwatches(),
     grid: { size: 20, subdivisions: 4 },
+    bleed: { ...NO_BLEED },
     rev: 0,
   };
 }

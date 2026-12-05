@@ -206,6 +206,8 @@ export interface ExportOptions {
   transparent: boolean;
   quality: number;
   ppi?: number;
+  /** PDF: include the document bleed (default true) */
+  bleed?: boolean;
 }
 
 export interface ExportedFile {
@@ -266,7 +268,7 @@ export async function exportDocument(engine: EditorEngine, o: ExportOptions): Pr
   const s = engine.requireActive();
   if (o.format === 'formative') return [{ name: `${safeName(s.doc.name)}.formative`, blob: new Blob([(await packageBytes(s)) as BlobPart], { type: 'application/vnd.formative+zip' }), report: [] }];
   if (o.format === 'pdf') {
-    const r = await exportPdf(s, { artboardIds: o.target === 'all-artboards' ? s.doc.artboards.map((a) => a.id) : exportRegions(engine, o).map((x) => x.artboardId!).filter(Boolean) });
+    const r = await exportPdf(s, { artboardIds: o.target === 'all-artboards' ? s.doc.artboards.map((a) => a.id) : exportRegions(engine, o).map((x) => x.artboardId!).filter(Boolean), bleed: o.bleed !== false });
     return [{ name: `${safeName(s.doc.name)}.pdf`, blob: new Blob([r.bytes as BlobPart], { type: 'application/pdf' }), report: r.report }];
   }
   const out: ExportedFile[] = [];

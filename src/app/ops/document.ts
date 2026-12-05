@@ -1,7 +1,11 @@
 import type { EditorEngine } from '../engine';
-import type { Artboard, ID, RasterNode, FormativeDocument, GroupNode, ImageNode } from '../../core/document/types';
+import type { Artboard, Bleed, ID, RasterNode, FormativeDocument, GroupNode, ImageNode } from '../../core/document/types';
 import type { Rect } from '../../core/geometry/rect';
-import { intersectRect } from '../../core/geometry/rect';
+import { intersectRect, rectsIntersect, unionRect } from '../../core/geometry/rect';
+import { SIZE_PRESETS, toPx } from '../../core/document/units';
+import { worldBounds } from '../../engine/render/bounds';
+import { selectionBounds } from '../../tools/common';
+import { currentArtboard } from './selection';
 import { newId } from '../../core/document/ids';
 import { updateNode, worldMatrix, parentWorldMatrix } from '../../core/document/tree';
 import { compose, invert, multiply, scaling, translate, IDENTITY } from '../../core/geometry/matrix';
@@ -37,6 +41,87 @@ export function updateArtboard(engine: EditorEngine, id: ID, patch: Partial<Artb
   if (patch.width !== undefined && !(patch.width >= 1)) throw new Error('error.sizeZero');
   if (patch.height !== undefined && !(patch.height >= 1)) throw new Error('error.sizeZero');
   s.execute('history.artboard', (doc) => ({ ...doc, artboards: doc.artboards.map((a) => (a.id === id ? { ...a, ...patch } : a)) }), `artboard:${id}`);
+}
+
+/** Document bleed (four sides, document pixels); written to PDF as the bleed box. */
+export function setBleed(engine: EditorEngine, patch: Partial<Bleed>): void {
+  const s = engine.requireActive();
+  for (const v of Object.values(patch)) if (!(Number.isFinite(v) && v >= 0 && v <= 1e5)) throw new Error('error.invalidNumber');
+  s.execute('history.bleed', (doc) => ({ ...doc, bleed: { ...doc.bleed, ...patch } }), 'bleed');
+}
+
+/** A size preset in document pixels (at the document's ppi), portrait or landscape as defined. */
+export function presetSize(doc: FormativeDocument, presetId: string): { width: number; height: number } {
+  const p = SIZE_PRESETS.find((x) => x.id === presetId);
+  if (!p) throw new Error('error.unknownPreset');
+  return { width: Math.max(1, Math.round(toPx(p.width, p.units, doc.ppi))), height: Math.max(1, Math.round(toPx(p.height, p.units, doc.ppi))) };
+}
+
+/** The preset an artboard's size matches in either orientation, or null (custom size). */
+export function matchPreset(doc: FormativeDocument, ab: Pick<Artboard, 'width' | 'height'>): string | null {
+  for (const p of SIZE_PRESETS) {
+    const z = presetSize(doc, p.id);
+    if ((z.width === ab.width && z.height === ab.height) || (z.width === ab.height && z.height === ab.width)) return p.id;
+  }
+  return null;
+}
+
+export type Orientation = 'portrait' | 'landscape';
+export const orientationOf = (ab: Pick<Artboard, 'width' | 'height'>): Orientation | null => (ab.width === ab.height ? null : ab.width > ab.height ? 'landscape' : 'portrait');
+
+/** Resize an artboard to a preset, keeping its current orientation (its top-left corner stays). */
+export function applyArtboardPreset(engine: EditorEngine, id: ID, presetId: string): void {
+  const s = engine.requireActive();
+  const ab = s.doc.artboards.find((a) => a.id === id);
+  if (!ab) throw new Error('error.noArtboard');
+  let z = presetSize(s.doc, presetId);
+  if (orientationOf(ab) === 'landscape' && z.height > z.width) z = { width: z.height, height: z.width };
+  if (orientationOf(ab) === 'portrait' && z.width > z.height) z = { width: z.height, height: z.width };
+  resizeArtboard(engine, id, z);
+}
+
+/** A discrete resize (preset, orientation): its own undo step, never merged with typing in the size fields. */
+function resizeArtboard(engine: EditorEngine, id: ID, z: { width: number; height: number }): void {
+  const s = engine.requireActive();
+  s.execute('history.artboard', (doc) => ({ ...doc, artboards: doc.artboards.map((a) => (a.id === id ? { ...a, ...z } : a)) }));
+}
+
+/** Portrait ↔ landscape: swaps width and height (the top-left corner stays). */
+export function setArtboardOrientation(engine: EditorEngine, id: ID, o: Orientation): void {
+  const s = engine.requireActive();
+  const ab = s.doc.artboards.find((a) => a.id === id);
+  if (!ab) throw new Error('error.noArtboard');
+  const cur = orientationOf(ab);
+  if (!cur || cur === o) return;
+  resizeArtboard(engine, id, { width: ab.height, height: ab.width });
+}
+
+/**
+ * Object ▸ Artboards ▸ Fit to Artwork Bounds (the visible objects that overlap
+ * the active artboard) / Fit to Selected Art. Edges are rounded outward to
+ * whole pixels.
+ */
+export function fitArtboard(engine: EditorEngine, to: 'artwork' | 'selection'): void {
+  const s = engine.requireActive();
+  const ab = currentArtboard(engine);
+  if (!ab) throw new Error('error.noArtboard');
+  let r: Rect | null = null;
+  if (to === 'selection') {
+    if (!s.selection.length) throw new Error('error.nothingSelected');
+    r = selectionBounds(s, s.selection);
+  } else {
+    const root = s.doc.nodes[s.doc.rootId] as GroupNode;
+    for (const id of root.children) {
+      if (!s.doc.nodes[id].visible) continue;
+      const b = worldBounds(s.doc, id, s.res.measurer, true);
+      if (b && rectsIntersect(b, ab)) r = r ? unionRect(r, b) : b;
+    }
+  }
+  if (!r || !(r.width > 0 && r.height > 0)) throw new Error(to === 'selection' ? 'error.sizeZero' : 'error.noArtworkOnArtboard');
+  const x = Math.floor(r.x), y = Math.floor(r.y);
+  const width = Math.max(1, Math.ceil(r.x + r.width) - x), height = Math.max(1, Math.ceil(r.y + r.height) - y);
+  s.execute('history.fitArtboard', (doc) => ({ ...doc, artboards: doc.artboards.map((a) => (a.id === ab.id ? { ...a, x, y, width, height } : a)) }));
+  s.artboardId = ab.id;
 }
 
 /** Arrange artboards in a grid (§12.1). */
@@ -106,6 +191,7 @@ export function imageSize(engine: EditorEngine, scale: number, method: ResampleM
     let d: FormativeDocument = {
       ...doc,
       ppi: ppi ?? doc.ppi,
+      bleed: { top: doc.bleed.top * scale, right: doc.bleed.right * scale, bottom: doc.bleed.bottom * scale, left: doc.bleed.left * scale },
       artboards: doc.artboards.map((a) => ({ ...a, x: a.x * scale, y: a.y * scale, width: Math.max(1, Math.round(a.width * scale)), height: Math.max(1, Math.round(a.height * scale)) })),
     };
     const root = d.nodes[d.rootId] as GroupNode;
