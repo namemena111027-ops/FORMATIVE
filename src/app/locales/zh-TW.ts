@@ -1264,5 +1264,16 @@ export const zhTW: Record<string, string> = {
  "artboards.moveDown": "下移（編號加一）",
  "artboards.new": "新增畫板",
  "artboards.delete": "刪除使用中的畫板",
- "history.reorderArtboards": "調整畫板順序"
+ "history.reorderArtboards": "調整畫板順序",
+ "tool.smooth": "平滑工具",
+ "tool.pathEraser": "路徑橡皮擦工具",
+ "tool.knife": "美工刀工具",
+ "tooldesc.smooth": "沿著選取的路徑拖曳：刷過的錨點被移除，該段重新以平滑曲線擬合（誤差不超過 6 個螢幕像素），兩端錨點不動",
+ "tooldesc.pathEraser": "沿著選取的路徑拖曳，擦掉筆刷範圍內的部分；封閉路徑會打開，剩下的部分成為各自的物件",
+ "tooldesc.knife": "拖曳一條線穿過填色形狀，沿線切成數塊（按住 Alt 為直線）；沒有選取時切開線條經過的所有形狀",
+ "history.smooth": "平滑路徑",
+ "history.pathErase": "擦除路徑",
+ "history.knife": "美工刀切割",
+ "error.selectPath": "請先選取路徑。",
+ "toast.knifeNothing": "美工刀沒有切開任何填色形狀（線條要完整穿過形狀）"
 };

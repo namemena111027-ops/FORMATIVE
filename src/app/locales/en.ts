@@ -1264,5 +1264,16 @@ export const en: Record<string, string> = {
  "artboards.moveDown": "Move down (higher number)",
  "artboards.new": "New artboard",
  "artboards.delete": "Delete the active artboard",
- "history.reorderArtboards": "Reorder artboards"
+ "history.reorderArtboards": "Reorder artboards",
+ "tool.smooth": "Smooth",
+ "tool.pathEraser": "Path Eraser",
+ "tool.knife": "Knife",
+ "tooldesc.smooth": "Drag along a selected path: anchors under the stroke are removed and that stretch is refitted as a smooth curve (within 6 screen pixels); the end anchors stay",
+ "tooldesc.pathEraser": "Drag along a selected path to erase the part under the stroke; a closed path opens and the remaining pieces become separate objects",
+ "tooldesc.knife": "Drag a line across filled shapes to cut them into pieces along it (hold Alt for a straight cut); with nothing selected it cuts every shape it crosses",
+ "history.smooth": "Smooth path",
+ "history.pathErase": "Erase path",
+ "history.knife": "Knife cut",
+ "error.selectPath": "Select a path first.",
+ "toast.knifeNothing": "The Knife did not cut any shape (the line must cross it completely)"
 };

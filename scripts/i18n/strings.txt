@@ -1263,3 +1263,14 @@ artboards.moveDown|下移（編號加一）|Move down (higher number)
 artboards.new|新增畫板|New artboard
 artboards.delete|刪除使用中的畫板|Delete the active artboard
 history.reorderArtboards|調整畫板順序|Reorder artboards
+tool.smooth|平滑工具|Smooth
+tool.pathEraser|路徑橡皮擦工具|Path Eraser
+tool.knife|美工刀工具|Knife
+tooldesc.smooth|沿著選取的路徑拖曳：刷過的錨點被移除，該段重新以平滑曲線擬合（誤差不超過 6 個螢幕像素），兩端錨點不動|Drag along a selected path: anchors under the stroke are removed and that stretch is refitted as a smooth curve (within 6 screen pixels); the end anchors stay
+tooldesc.pathEraser|沿著選取的路徑拖曳，擦掉筆刷範圍內的部分；封閉路徑會打開，剩下的部分成為各自的物件|Drag along a selected path to erase the part under the stroke; a closed path opens and the remaining pieces become separate objects
+tooldesc.knife|拖曳一條線穿過填色形狀，沿線切成數塊（按住 Alt 為直線）；沒有選取時切開線條經過的所有形狀|Drag a line across filled shapes to cut them into pieces along it (hold Alt for a straight cut); with nothing selected it cuts every shape it crosses
+history.smooth|平滑路徑|Smooth path
+history.pathErase|擦除路徑|Erase path
+history.knife|美工刀切割|Knife cut
+error.selectPath|請先選取路徑。|Select a path first.
+toast.knifeNothing|美工刀沒有切開任何填色形狀（線條要完整穿過形狀）|The Knife did not cut any shape (the line must cross it completely)

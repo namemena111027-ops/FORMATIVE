@@ -1,0 +1,136 @@
+import type { EditorEngine } from '../engine';
+import type { DocSession } from '../session';
+import type { FormativeDocument, ID, PathNode } from '../../core/document/types';
+import type { Vec2 } from '../../core/geometry/vec';
+import { apply, invert } from '../../core/geometry/matrix';
+import type { PathGeometry } from '../../core/geometry/path';
+import { erasePath, nearPolyline } from '../../core/geometry/erase';
+import { smoothGeometry } from '../../core/geometry/smooth';
+import { knifePieces } from '../../core/geometry/knife';
+import { cloneSubtrees, descendants, insertNode, isEffectivelyLocked, isEffectivelyVisible, removeNodes, updateNode, worldMatrix } from '../../core/document/tree';
+import { worldBounds } from '../../engine/render/bounds';
+import { rectsIntersect } from '../../core/geometry/rect';
+import { isolationScope } from './isolation';
+
+/**
+ * Path Eraser, Smooth and Knife (takeover §5.7–5.9): edits along a stroke the
+ * user drags, given in world space. Each runs as one undo step. Live shapes
+ * that are edited become plain paths.
+ */
+
+interface Local {
+  line: Vec2[];
+  /** world → local length factor (1 / scale of the object) */
+  k: number;
+}
+function toLocal(doc: FormativeDocument, id: ID, line: ReadonlyArray<Vec2>): Local | null {
+  const W = worldMatrix(doc, id);
+  const inv = invert(W);
+  if (!inv) return null;
+  const scale = Math.sqrt(Math.abs(W[0] * W[3] - W[1] * W[2])) || 1;
+  return { line: line.map((p) => apply(inv, p)), k: 1 / scale };
+}
+
+const selectedPaths = (engine: EditorEngine, s: DocSession) => engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path');
+const unchanged = (a: PathGeometry, b: PathGeometry) => a === b || (a.subpaths.length === b.subpaths.length && a.subpaths.every((sp, i) => sp === b.subpaths[i]));
+
+/**
+ * Replace each node's geometry by its pieces: none → the object is deleted;
+ * one → the same object; more → copies of the object (same paint and effects)
+ * stacked just above it. Returns the ids of every resulting object.
+ */
+function applyPieces(s: DocSession, label: string, edits: Array<{ id: ID; pieces: PathGeometry[] }>): ID[] {
+  const out: ID[] = [];
+  s.execute(label, (doc) => {
+    let d = doc;
+    for (const { id, pieces } of edits) {
+      if (!pieces.length) {
+        d = removeNodes(d, [id]);
+        continue;
+      }
+      d = updateNode<PathNode>(d, id, { geometry: pieces[0], shape: null });
+      out.push(id);
+      const parent = d.nodes[id].parent!;
+      let at = (d.nodes[parent] as { children: ID[] }).children.indexOf(id) + 1;
+      for (const g of pieces.slice(1)) {
+        const copy = cloneSubtrees(d, [id]).roots[0][0] as PathNode;
+        copy.geometry = g;
+        copy.shape = null;
+        d = insertNode(d, copy, parent, at++);
+        out.push(copy.id);
+      }
+    }
+    return d;
+  });
+  s.setSelection(out);
+  return out;
+}
+
+/** Path Eraser: remove the parts of the selected paths within `r` (world units) of the stroke. */
+export function erasePathsAlong(engine: EditorEngine, line: ReadonlyArray<Vec2>, r: number): ID[] {
+  const s = engine.requireActive();
+  const ids = selectedPaths(engine, s);
+  if (!ids.length) throw new Error('error.selectPath');
+  const edits: Array<{ id: ID; pieces: PathGeometry[] }> = [];
+  for (const id of ids) {
+    const n = s.doc.nodes[id] as PathNode;
+    const L = toLocal(s.doc, id, line);
+    if (!L) continue;
+    // sample about every half screen pixel
+    const g = erasePath(n.geometry, nearPolyline(L.line, r * L.k), { step: Math.max(1e-3, (0.5 * L.k) / s.viewport.zoom) });
+    if (unchanged(g, n.geometry)) continue;
+    // one sub-path → each remaining piece becomes its own object (like the Scissors); a compound path stays one object
+    const pieces = n.geometry.subpaths.length === 1 ? g.subpaths.map((sp) => ({ ...g, subpaths: [sp] })) : g.subpaths.length ? [g] : [];
+    edits.push({ id, pieces });
+  }
+  if (!edits.length) return [];
+  return applyPieces(s, 'history.pathErase', edits);
+}
+
+/** Smooth: refit the stretch of the selected paths within `r` of the stroke, within `maxError` (world units). */
+export function smoothPathsAlong(engine: EditorEngine, line: ReadonlyArray<Vec2>, r: number, maxError: number): ID[] {
+  const s = engine.requireActive();
+  const ids = selectedPaths(engine, s);
+  if (!ids.length) throw new Error('error.selectPath');
+  const edits: Array<{ id: ID; pieces: PathGeometry[] }> = [];
+  for (const id of ids) {
+    const n = s.doc.nodes[id] as PathNode;
+    const L = toLocal(s.doc, id, line);
+    if (!L) continue;
+    const g = smoothGeometry(n.geometry, nearPolyline(L.line, r * L.k), maxError * L.k);
+    if (!unchanged(g, n.geometry)) edits.push({ id, pieces: [g] });
+  }
+  if (!edits.length) return [];
+  return applyPieces(s, 'history.smooth', edits);
+}
+
+/**
+ * Knife: cut filled shapes along the line. With a selection, the selected
+ * closed paths; without one, every visible, unlocked closed path the line
+ * crosses (inside the isolated group in isolation mode).
+ */
+export function knifeAlong(engine: EditorEngine, line: ReadonlyArray<Vec2>): ID[] {
+  const s = engine.requireActive();
+  if (line.length < 2) return [];
+  let ids = selectedPaths(engine, s);
+  if (!ids.length) {
+    const xs = line.map((p) => p.x), ys = line.map((p) => p.y);
+    const box = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+    ids = descendants(s.doc, isolationScope(s)).filter((id) => {
+      const n = s.doc.nodes[id];
+      if (n?.type !== 'path' || !isEffectivelyVisible(s.doc, id) || isEffectivelyLocked(s.doc, id)) return false;
+      const b = worldBounds(s.doc, id, s.res.measurer, false);
+      return !!b && rectsIntersect(b, box);
+    });
+  }
+  const edits: Array<{ id: ID; pieces: PathGeometry[] }> = [];
+  for (const id of ids) {
+    const n = s.doc.nodes[id] as PathNode;
+    const L = toLocal(s.doc, id, line);
+    if (!L) continue;
+    const pieces = knifePieces(n.geometry, L.line, 0.01 * L.k);
+    if (pieces) edits.push({ id, pieces });
+  }
+  if (!edits.length) return [];
+  return applyPieces(s, 'history.knife', edits);
+}
