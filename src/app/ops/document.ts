@@ -11,6 +11,7 @@ import { updateNode, worldMatrix, parentWorldMatrix } from '../../core/document/
 import { compose, invert, multiply, scaling, translate, IDENTITY } from '../../core/geometry/matrix';
 import { Surface } from '../../engine/raster/surface';
 import { resample, cropBuffer, type ResampleMethod } from '../../engine/raster/resample';
+import { fitRectView } from '../viewportOps';
 import { activeArtboard, registerRaster } from './raster';
 
 export function addArtboard(engine: EditorEngine, r: Rect, name?: string): ID {
@@ -19,6 +20,51 @@ export function addArtboard(engine: EditorEngine, r: Rect, name?: string): ID {
   s.execute('history.addArtboard', (doc) => ({ ...doc, artboards: [...doc.artboards, ab] }));
   s.artboardId = ab.id;
   return ab.id;
+}
+
+/** Artboards panel ▸ New Artboard: the size of the active artboard, to the right of all artboards. */
+export function newArtboard(engine: EditorEngine): ID {
+  const s = engine.requireActive();
+  const src = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
+  const size = src ? { width: src.width, height: src.height } : { width: 800, height: 600 };
+  const right = s.doc.artboards.length ? Math.max(...s.doc.artboards.map((a) => a.x + a.width)) + 80 : 0;
+  const used = new Set(s.doc.artboards.map((a) => a.name));
+  let k = s.doc.artboards.length + 1;
+  while (used.has(`Artboard ${k}`)) k++;
+  return addArtboard(engine, { x: right, y: src?.y ?? 0, ...size }, `Artboard ${k}`);
+}
+
+/**
+ * Artboards panel ▸ Move Up / Move Down: the order is the artboard number,
+ * the page order of a PDF and the order of "export all artboards".
+ */
+export function moveArtboard(engine: EditorEngine, id: ID, delta: -1 | 1): void {
+  const s = engine.requireActive();
+  const i = s.doc.artboards.findIndex((a) => a.id === id);
+  if (i < 0) throw new Error('error.noArtboard');
+  const j = i + delta;
+  if (j < 0 || j >= s.doc.artboards.length) return;
+  s.execute('history.reorderArtboards', (doc) => {
+    const list = [...doc.artboards];
+    [list[i], list[j]] = [list[j], list[i]];
+    return { ...doc, artboards: list };
+  });
+}
+
+export function renameArtboard(engine: EditorEngine, id: ID, name: string): void {
+  const n = name.trim();
+  if (!n) return;
+  updateArtboard(engine, id, { name: n.slice(0, 200) });
+}
+
+/** Make an artboard the active one (and show it, when `show`). Not an undo step: it is a view setting. */
+export function activateArtboard(engine: EditorEngine, id: ID, show = false): void {
+  const s = engine.requireActive();
+  const ab = s.doc.artboards.find((a) => a.id === id);
+  if (!ab) throw new Error('error.noArtboard');
+  s.artboardId = id;
+  if (show) s.viewport = fitRectView(ab, engine.ui.viewportSize);
+  s.touch();
 }
 
 export function duplicateArtboard(engine: EditorEngine, id?: ID): ID {

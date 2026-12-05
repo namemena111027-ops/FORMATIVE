@@ -10,7 +10,11 @@ export function fitView(s: DocSession, size: { width: number; height: number }, 
     const root = s.doc.nodes[s.doc.rootId];
     if (root.type === 'group') for (const c of root.children) b.addRect(worldBounds(s.doc, c, s.res.measurer));
   }
-  const r = b.rect() ?? { x: 0, y: 0, width: 800, height: 600 };
+  return fitRectView(b.rect() ?? { x: 0, y: 0, width: 800, height: 600 }, size);
+}
+
+/** Viewport that shows the world rect `r` as large as fits, centred, with a margin. */
+export function fitRectView(r: { x: number; y: number; width: number; height: number }, size: { width: number; height: number }): Viewport {
   const margin = 48;
   const zoom = Math.max(0.01, Math.min(16, Math.min((size.width - margin * 2) / Math.max(1, r.width), (size.height - margin * 2) / Math.max(1, r.height))));
   return {

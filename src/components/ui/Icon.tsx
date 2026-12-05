@@ -55,6 +55,8 @@ const P: Record<string, string> = {
   lock: 'M5 9h10v8H5z M7 9V6a3 3 0 0 1 6 0v3',
   unlock: 'M5 9h10v8H5z M7 9V6a3 3 0 0 1 6 0',
   chevronRight: 'M8 5l5 5-5 5',
+  chevronLeft: 'M12 5l-5 5 5 5',
+  chevronUp: 'M5 12l5-5 5 5',
   chevronDown: 'M5 8l5 5 5-5',
   plus: 'M10 4v12 M4 10h12',
   minus: 'M4 10h12',

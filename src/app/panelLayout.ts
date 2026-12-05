@@ -5,7 +5,7 @@
  */
 import type { PanelState, Workspace } from './types';
 
-export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush'] as const;
+export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'artboards'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && (PANEL_IDS as readonly string[]).includes(x);
 

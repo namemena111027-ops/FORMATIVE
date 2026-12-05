@@ -4,12 +4,13 @@ import type { ID } from '../core/document/types';
 import { type Mat, apply, compose, invert, multiply, translate, rotation, scaling, about } from '../core/geometry/matrix';
 import { rectCorners, rectFromPoints, type Rect } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
-import { worldMatrix, parentWorldMatrix, updateNode, cloneSubtrees, insertSubtree, isEffectivelyLocked } from '../core/document/tree';
+import { worldMatrix, parentWorldMatrix, updateNode, cloneSubtrees, insertSubtree, isEffectivelyLocked, isAncestor } from '../core/document/tree';
 import { hitTest, nodesInRect, selectionFrame, topLevelInScope, worldRectOfFrame } from './common';
 import { snapRect, clearSnap } from './snap';
 import { ACCENT, drawDashedRect, drawSquareHandle, frameScreenCorners, label, screenPoly, strokeGeometry } from './draw';
 import { TOL } from '../core/geometry/tolerance';
 import { cloneRasterResources } from '../app/ops/resources';
+import { enterIsolation, exitIsolation, isolationScope } from '../app/ops/isolation';
 import { beginTextEdit } from '../app/ops/text';
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rot';
@@ -78,10 +79,11 @@ function applyDelta(s: DocSession, orig: Map<ID, Mat>, D: Mat): void {
 }
 
 function scope(s: DocSession): ID {
-  // entering a group: selected nodes that share a non-root parent define the scope
+  // entering a group: selected nodes that share a parent inside the isolated group (or the document) define the scope
+  const base = isolationScope(s);
   const first = s.selection[0];
   const p = first ? s.doc.nodes[first]?.parent : null;
-  return p && s.selection.every((id) => s.doc.nodes[id]?.parent === p) ? p : s.doc.rootId;
+  return p && (p === base || isAncestor(s.doc, base, p)) && s.selection.every((id) => s.doc.nodes[id]?.parent === p) ? p : base;
 }
 
 export const selectTool: Tool = {
@@ -274,17 +276,20 @@ export const selectTool: Tool = {
     const s = ctx.session;
     if (!s) return;
     const deep = hitTest(s, e.world, { deep: true });
-    if (!deep) return;
+    if (!deep) {
+      // double-click on empty canvas leaves isolation mode one level
+      if (s.isolated) exitIsolation(ctx.engine, 'up');
+      return;
+    }
     const n = s.doc.nodes[deep];
     if (n.type === 'text') {
       beginTextEdit(ctx.engine, deep, e.world);
       return;
     }
-    const cur = s.selection[0];
-    const curNode = cur ? s.doc.nodes[cur] : null;
-    if (curNode?.type === 'group') {
-      // enter group: select the next level down under the cursor
-      s.setSelection([topLevelInScope(s.doc, deep, curNode.id)]);
+    const top = topLevelInScope(s.doc, deep, scope(s));
+    if (top !== deep && s.doc.nodes[top]?.type === 'group' && !isEffectivelyLocked(s.doc, top)) {
+      // isolate the group and select the next level down under the cursor
+      ctx.engine.guard(() => enterIsolation(ctx.engine, top, [topLevelInScope(s.doc, deep, top)]));
       return;
     }
     if (n.type === 'path') {

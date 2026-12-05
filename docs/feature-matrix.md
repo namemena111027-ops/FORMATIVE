@@ -32,6 +32,7 @@
 | DOC-08 | 單位 px／mm／cm／pt／in 與 PPI | AI/PS | core/document/units | ✓ | ✓ | ✓ | u:vector-ops（單位換算來回）, e2e, e2e:verification（新文件對話框 mm→in→mm 精確來回、建立後 px／單位／PPI 正確） | – | VERIFIED |
 | DOC-09 | 尺寸預設（A4／A3／B4／A5／Letter／Legal／Tabloid／海報／社群／桌布） | – | units | – | – | – | u:vector-ops（A4／A3／B4 實際尺寸）, u:artboards（A5／Letter／Tabloid 換算）, e2e:verification（A4 @300 ppi = 2480×3508 px、海報 18×24 in @150 ppi = 2700×3600 px） | – | VERIFIED |
 | DOC-10 | 畫板選項與出血：屬性面板與畫板工具列的名稱、X／Y、尺寸預設（保留目前方向）、直向／橫向、寬高；物件 ▸ 畫板 ▸ 符合作品範圍／符合選取的作品；文件出血（四邊，可連結）以紅框顯示於畫布，匯出 PDF 時頁面加上出血並寫入 BleedBox／TrimBox（可取消）；格式 v5 | AI | ops/document, components/ArtboardFields, features/pdfExport | ✓ | ✓ | PDF：出血與裁切框；PNG／JPEG／WebP／SVG：只輸出畫板 | u:artboards（預設換算與比對、方向、Undo 步驟、符合範圍的取整與排除隱藏／其他畫板的物件、出血驗證與 Image Size 縮放、v4→v5 遷移與 schema、PDF 方框與座標）, i:fixtures（print-v5）, e2e:artboards（面板選預設與方向、Undo、輸入名稱與位置、出血紅框像素、PDF 下載檢查 MediaBox／TrimBox、選單符合範圍、畫板工具列） | 尺寸變更以左上角為基準（Illustrator 可選參考點）；沒有獨立的「畫板」面板與畫板順序；出血四邊共用於所有畫板（與 Illustrator 相同，但沒有每個畫板個別設定）；PDF 沒有裁切標記與 PDF/X | VERIFIED |
+| DOC-11 | 畫板面板（視窗 ▸ 畫板）：依編號列出所有畫板與尺寸；按一下設為使用中的畫板、放大鏡按鈕顯示該畫板（符合視窗）、按兩下或 F2 重新命名（Esc 取消）；上移／下移改變編號（＝PDF 頁序與「匯出全部畫板」的順序）、新增（使用中畫板的尺寸，放在所有畫板右方，名稱不重複）、刪除使用中的畫板；每個變更一個 Undo 步驟，切換使用中的畫板不是 Undo 步驟 | AI | app/ops/document, components/panels/ArtboardsPanel | – | – | – | u:artboards（新增的位置與名稱、上移／下移與 PDF 頁序、兩端不動作、重新命名、使用中的畫板與視窗）, e2e:artboardsPanel（視窗選單開啟、新增、重新命名與 Esc、上移與 Undo、顯示、刪除與 Undo、axe-core） | 沒有預設快捷鍵（Illustrator 也沒有）；沒有「重新排列全部畫板」對話框（物件 ▸ 畫板 ▸ 重新排列使用固定的 3 欄與 80 px 間距）；不在任何預設工作區中，需由視窗選單開啟；清單不能拖曳排序 | VERIFIED |
 
 ## 2. 向量引擎
 
@@ -181,19 +182,20 @@
 | UI-16 | 選取 ▸ 相同（填色顏色、筆畫顏色、筆畫寬度、填色和筆畫、不透明度、混合模式、外觀、符號實體、字體系列）與「重新選取」（Ctrl／⌘+6，以目前選取重複上一個「相同」指令）：搜尋整份文件中可見且未鎖定的物件（含群組內），多個參考物件時符合任一個；漸層以色標比較、不依物件座標；「無筆畫」也是一種筆畫顏色 | u:selectSame（9 種條件、群組與隱藏／鎖定、多個參考、錯誤訊息、指令不改文件）, e2e:selectSame（選單子選單、Ctrl／⌘+6）, e2e:shortcuts | VERIFIED |
 | UI-17 | 檢視 ▸ 外框（Ctrl／⌘+Y）：向量只畫 1 CSS 像素線，不畫填色、筆畫樣式與效果；文字為黑色實心；影像與像素圖層畫成方框加叉；剪裁不套用（被遮住的路徑也看得到）；只能點路徑線選取；每個文件視窗各自切換、不存入檔案；匯出不受影響 | u:selectSame（外框模式的點選）, e2e:selectSame（畫面像素：內部變白、邊線變暗；點內部不選取、點線選取；文件像素仍為原色；選單勾選）, e2e:shortcuts | VERIFIED |
 | UI-18 | 檔案 ▸ 回復至上次保存（先開啟已保存版本再關閉編輯中的文件，保留同一分頁位置與專案鎖定、清除復原快照；只在有變更時可用；未保存過的文件提示無法回復）、檔案 ▸ 全部關閉（Ctrl／⌘+Alt+W；沒有變更的文件直接關閉，未保存的文件以一個對話框列出：全部保存並關閉／全部捨棄／取消） | AI | storage/persistence, app/commands | – | – | – | u:keymap（Ctrl／⌘+Alt+W、F12 不綁定）, e2e:fileRevert（選單停用狀態、取消、回復後內容／分頁位置／可寫入／無復原記錄、重新整理後不提供復原；未保存文件的錯誤；全部關閉的保存與捨棄） | 回復沒有快捷鍵（Illustrator 的 F12 是瀏覽器開發者工具）；「全部捨棄」不刪除自動備份（與單一文件的「捨棄」相同，首頁仍可從復原區找回） | VERIFIED |
+| UI-19 | 隔離模式：以選取工具雙擊群組（或 物件 ▸ 隔離選取的群組）只編輯該群組；其他物件在畫面上淡化（文件與匯出不受影響）且不能點選或框選；全選、新物件、貼上、貼至上層／下層都留在群組內；可巢狀隔離；畫布上方的列顯示文件到群組的路徑，可按返回鍵退一層或按外層名稱回到該層；Esc、雙擊空白處、物件 ▸ 結束隔離模式退一層；在圖層面板選取群組外的物件即結束隔離；Undo 移除群組時自動結束；圖層面板以淡色顯示群組外的列；不存入檔案、不產生 Undo 步驟 | AI | app/ops/isolation, tools/select, engine/render/renderer, components/IsolationBar | – | – | – | u:isolation（只能隔離群組、路徑、點選／框選／全選範圍、新物件與三種貼上位置、退一層／到外層／全部、選取外部物件結束、Undo 時的選取與群組消失）, e2e:isolation（真實滑鼠雙擊、畫面像素淡化而文件像素不變、點選外部無效、Ctrl／⌘+A、新矩形加入群組、Esc；巢狀路徑列、返回鍵、外層與文件、雙擊空白處、物件選單；axe-core 檢查隔離列與圖層列） | 沒有預設快捷鍵（Illustrator 也沒有）；圖層面板仍列出所有物件（Illustrator 只列出隔離的群組）；Photoshop 式的剪裁圖層（clipped）在群組外時不淡化；不能隔離單一路徑或符號實例 | VERIFIED |
 
 ## 統計
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 121 |
+| VERIFIED | 123 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **124** |
+| **合計** | **126** |
 
-完成率解讀：「VERIFIED + TESTED」= 123／124 ≈ 99%（其中 VERIFIED 121／124 ≈ 98%）（以本矩陣列出的 124 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 125／126 ≈ 99%（其中 VERIFIED 123／126 ≈ 98%）（以本矩陣列出的 126 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

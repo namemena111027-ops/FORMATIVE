@@ -145,6 +145,15 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .canvas-main { --pasteboard: #2a2b30; }
 :root[data-theme='light'] .canvas-main { --pasteboard: #d7d8dd; }
 .canvas-overlay { pointer-events: none; }
+/* isolation mode bar: above the canvas, its own pointer events */
+.isolation-bar { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 4px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); font-size: 12px; color: var(--text); z-index: 2; }
+.isolation-bar button { background: none; border: 0; color: var(--text); padding: 2px 6px; border-radius: 4px; cursor: pointer; font: inherit; display: inline-flex; align-items: center; }
+.isolation-bar button:hover, .isolation-bar button:focus-visible { background: var(--border); }
+.isolation-bar .iso-sep { color: var(--muted); }
+/* Layers panel rows outside the isolated group: muted (text stays readable) */
+.layer-row.outside-isolation { color: var(--muted); }
+.layer-row.outside-isolation .layer-thumb, .layer-row.outside-isolation canvas { opacity: 0.45; }
+.isolation-bar .iso-crumb.current { font-weight: 600; padding: 2px 6px; }
 .viewport-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 .text-input { position: absolute; width: 2px; height: 1.2em; opacity: 0; padding: 0; border: 0; resize: none; overflow: hidden; font-size: 16px; white-space: pre; pointer-events: none; }
 
@@ -277,6 +286,15 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .lock.on, .layer-row:hover .lock { opacity: 1; }
 .rename { flex: 1; background: var(--input); border: 1px solid var(--accent); border-radius: 3px; padding: 1px 4px; }
 .panel-foot { justify-content: flex-end; }
+.artboard-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
+.artboard-item { display: flex; align-items: center; gap: 6px; padding: 1px 2px; border-radius: 4px; }
+.artboard-item.current { background: rgba(47, 140, 255, 0.22); }
+.artboard-item .artboard-label { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: inherit; padding: 3px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; cursor: pointer; }
+.artboard-item .artboard-label:hover { text-decoration: underline; }
+.artboard-item .rename { flex: 1; min-width: 0; }
+.artboard-item .artboard-size { flex: none; }
+/* muted grey is too faint on the highlight: full text colour there */
+.artboard-item.current .artboard-size { color: var(--text); }
 .history { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; }
 .history-item { text-align: left; background: none; border: 0; padding: 3px 6px; border-radius: 4px; }
 .history-item:hover { background: var(--hover); }

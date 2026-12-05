@@ -1,6 +1,6 @@
 import type { FormativeDocument, ID } from '../core/document/types';
 import { History, type Reversible } from '../core/history/history';
-import { validateDocument, referencedRasters, nextRev } from '../core/document/tree';
+import { validateDocument, referencedRasters, nextRev, isAncestor } from '../core/document/tree';
 import type { SelectionMask } from '../core/selections/selectionMask';
 import { RenderResources } from '../engine/render/resources';
 import { newId } from '../core/document/ids';
@@ -67,6 +67,12 @@ export class DocSession {
   viewport: Viewport = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
   /** View ▸ Outline: vectors as hairlines, no paint or effects (a view of this window, not saved in the file) */
   outlineView = false;
+  /**
+   * Isolation mode: the group edited on its own (a view of this window, not
+   * saved in the file). Everything else is dimmed and cannot be picked; the
+   * selection stays inside the group and new objects go into it.
+   */
+  isolated: ID | null = null;
   saveState: SaveState = 'saved';
   /** document revision persisted by the last successful save */
   savedRev: number;
@@ -211,6 +217,13 @@ export class DocSession {
     if (this.activeLayer && !this.doc.nodes[this.activeLayer]) this.activeLayer = null;
     if (this.pathEdit && !this.doc.nodes[this.pathEdit.nodeId]) this.pathEdit = null;
     if (this.textEdit && !this.doc.nodes[this.textEdit.nodeId]) this.textEdit = null;
+    if (this.isolated && (this.isolated === this.doc.rootId || this.doc.nodes[this.isolated]?.type !== 'group')) this.isolated = null;
+    if (this.isolated) this.selection = this.selection.filter((id) => this.isInsideIsolation(id));
+  }
+
+  /** inside the isolated group (always true when nothing is isolated) */
+  isInsideIsolation(id: ID): boolean {
+    return !this.isolated || isAncestor(this.doc, this.isolated, id);
   }
 
   undo(): boolean {
@@ -246,6 +259,8 @@ export class DocSession {
 
   setSelection(ids: ID[]): void {
     this.selection = ids.filter((id) => this.doc.nodes[id] && id !== this.doc.rootId);
+    // choosing something outside the isolated group (e.g. in the Layers panel) leaves isolation mode
+    if (this.isolated && !this.selection.every((id) => this.isInsideIsolation(id))) this.isolated = null;
     if (this.selection.length) this.activeLayer = this.selection[this.selection.length - 1];
     this.maskTarget = this.maskTarget && !!this.activeLayer && !!this.doc.nodes[this.activeLayer]?.mask;
     this.touch();

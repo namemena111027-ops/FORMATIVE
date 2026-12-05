@@ -12,6 +12,7 @@ import { symbolView } from '../../core/document/symbols';
 import { liveViewOf } from './bounds';
 import { applyEffectChain } from './effects';
 import { NATIVE_BLEND_MODES } from '../../core/document/types';
+import { ancestors } from '../../core/document/tree';
 import { compositeSoftware } from '../compositing/blend';
 
 /**
@@ -34,6 +35,8 @@ export interface RenderOptions {
   rasterOverride?: Map<string, AnyCanvas>;
   /** device pixels per CSS pixel (Outline view lines are one CSS pixel wide) */
   pixelRatio?: number;
+  /** isolation mode (editor only): everything outside the group `keep` is drawn faded to `alpha` */
+  dim?: { keep: ID; alpha: number };
 }
 
 interface RC {
@@ -44,6 +47,10 @@ interface RC {
   warnings: Set<string>;
   /** Outline view: text in solid black */
   mono?: boolean;
+  /** isolation mode: the ancestors of the kept group (drawn as usual, their other children faded) */
+  dimPath?: Set<ID>;
+  /** inside the kept group, or inside something already faded: no further fading */
+  undimmed?: boolean;
 }
 
 interface Origin {
@@ -57,6 +64,7 @@ const setT = (ctx: Ctx2D, m: Mat) => ctx.setTransform(m[0], m[1], m[2], m[3], m[
 
 export function renderScene(ctx: Ctx2D, doc: FormativeDocument, res: RenderResources, opts: RenderOptions): { warnings: string[] } {
   const rc: RC = { doc, res, opts, clip: { x: 0, y: 0, width: opts.width, height: opts.height }, warnings: new Set() };
+  if (opts.dim && doc.nodes[opts.dim.keep]) rc.dimPath = new Set(ancestors(doc, opts.dim.keep));
   ctx.save();
   if (opts.backgrounds !== false)
     for (const ab of doc.artboards) {
@@ -203,7 +211,21 @@ function resolveSymbol(rc: RC, n: SceneNode): [RC, SceneNode] | null {
   return v ? [{ ...rc, doc: v.doc }, v.group] : null;
 }
 
-function renderNode(rc0: RC, target: Ctx2D, n0: SceneNode, parentWorld: Mat, origin: Origin): void {
+function renderNode(rc00: RC, target: Ctx2D, n0: SceneNode, parentWorld: Mat, origin: Origin): void {
+  let rc0 = rc00;
+  if (rc0.dimPath && !rc0.undimmed) {
+    if (n0.id === rc0.opts.dim!.keep) rc0 = { ...rc0, undimmed: true };
+    else if (!rc0.dimPath.has(n0.id)) {
+      // outside the isolated group: one faded layer (opacity × alpha), same content as usual
+      const r = resolveSymbol({ ...rc0, undimmed: true }, n0);
+      if (!r) return;
+      const [rc, n] = r;
+      const world = multiply(parentWorld, n.transform);
+      const layer = renderToLayer(rc, n, world);
+      if (layer) drawComposited(target, layer.canvas, layer.w, layer.h, layer.x - origin.x, layer.y - origin.y, n.opacity * rc0.opts.dim!.alpha, n.blendMode, ditherAnchor(rc, world, origin));
+      return;
+    }
+  }
   const r = resolveSymbol(rc0, n0);
   if (!r) return;
   const [rc, n] = r;

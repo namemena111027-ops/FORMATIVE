@@ -118,6 +118,8 @@ function stackPoint(s: DocSession, where: 'front' | 'back'): { parent: ID; index
     const i = (s.doc.nodes[n.parent] as GroupNode).children.indexOf(n.id);
     return { parent: n.parent, index: where === 'front' ? i + 1 : i };
   }
+  // isolation mode: the top / bottom of the isolated group
+  if (s.isolated && s.doc.nodes[s.isolated]) return { parent: s.isolated, index: where === 'front' ? undefined : 0 };
   // the current layer: the top-level group that holds the active item (else the document root)
   const chain = s.activeLayer && s.doc.nodes[s.activeLayer] ? [s.activeLayer, ...ancestors(s.doc, s.activeLayer)] : [];
   const top = chain.find((id) => s.doc.nodes[id]?.parent === s.doc.rootId);

@@ -8,7 +8,7 @@ import { RenderResources } from '../../src/engine/render/resources';
 import { monoMeasurer } from '../../src/engine/text/layout';
 import { createDocument, createShape, makeFill, solid, rgba } from '../../src/core/document/factory';
 import { insertNode, updateNode } from '../../src/core/document/tree';
-import { applyArtboardPreset, fitArtboard, imageSize, matchPreset, orientationOf, presetSize, setArtboardOrientation, setBleed } from '../../src/app/ops/document';
+import { activateArtboard, applyArtboardPreset, fitArtboard, imageSize, matchPreset, moveArtboard, newArtboard, orientationOf, presetSize, renameArtboard, setArtboardOrientation, setBleed } from '../../src/app/ops/document';
 import { exportPdf } from '../../src/features/pdfExport';
 import { migrate } from '../../src/core/serialization/migrations';
 import { checkDocumentSchema } from '../../src/core/serialization/schema';
@@ -153,5 +153,56 @@ describe('document bleed (format v5)', () => {
     expect(off.text).not.toContain('/TrimBox');
     const none = await pdfText(createDocument({ width: 400, height: 300 }));
     expect(none.text).not.toContain('/BleedBox');
+  });
+});
+
+describe('Artboards panel', () => {
+  it('New: the size of the active artboard, to the right of all artboards, with an unused name', () => {
+    const { e, s } = scene([], { secondArtboard: true });
+    s.artboardId = s.doc.artboards[1].id; // 200 × 200 at x 600
+    const id = newArtboard(e);
+    const a = s.doc.artboards.find((x) => x.id === id)!;
+    expect([a.x, a.y, a.width, a.height]).toEqual([880, 0, 200, 200]);
+    expect(a.name).toBe('Artboard 3');
+    expect(s.artboardId).toBe(id);
+    renameArtboard(e, s.doc.artboards[0].id, 'Artboard 4');
+    const id2 = newArtboard(e);
+    expect(s.doc.artboards.find((x) => x.id === id2)!.name).toBe('Artboard 5');
+  });
+
+  it('Move up / down changes the numbering and the PDF page order; one undo step each; no-op at the ends', async () => {
+    const { e, s } = scene([], { secondArtboard: true });
+    const [a, b] = s.doc.artboards.map((x) => x.id);
+    const past = s.history.entries().past.length;
+    moveArtboard(e, a, -1); // already first
+    expect(s.history.entries().past.length).toBe(past);
+    moveArtboard(e, a, 1);
+    expect(s.doc.artboards.map((x) => x.id)).toEqual([b, a]);
+    expect(s.history.entries().past.length).toBe(past + 1);
+    // PDF: page 1 is now the 200 × 200 artboard
+    const { bytes } = await exportPdf(s, {});
+    const boxes = [...Buffer.from(bytes).toString('latin1').matchAll(/\/MediaBox \[0 0 (\d+) (\d+)\]/g)].map((m) => `${m[1]}x${m[2]}`);
+    expect(boxes).toEqual(['200x200', '400x300']);
+    s.undo();
+    expect(s.doc.artboards.map((x) => x.id)).toEqual([a, b]);
+    expect(() => moveArtboard(e, 'nope', 1)).toThrow('error.noArtboard');
+  });
+
+  it('rename trims and ignores an empty name; activating is a view setting, not an undo step', () => {
+    const { e, s } = scene([], { secondArtboard: true });
+    const [a, b] = s.doc.artboards.map((x) => x.id);
+    renameArtboard(e, a, '  封面 Cover  ');
+    expect(s.doc.artboards[0].name).toBe('封面 Cover');
+    renameArtboard(e, a, '   ');
+    expect(s.doc.artboards[0].name).toBe('封面 Cover');
+    const past = s.history.entries().past.length;
+    e.ui.viewportSize = { width: 1000, height: 800 };
+    activateArtboard(e, b, true);
+    expect(s.artboardId).toBe(b);
+    expect(s.history.entries().past.length).toBe(past);
+    // the 200 × 200 artboard at x 600 fills the view (margin 48): zoom (800 − 96) / 200, centred
+    expect(s.viewport.zoom).toBeCloseTo(3.52, 5);
+    expect(s.viewport.panX).toBeCloseTo(500 - 700 * 3.52, 5);
+    expect(() => activateArtboard(e, 'nope')).toThrow('error.noArtboard');
   });
 });

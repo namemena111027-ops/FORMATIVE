@@ -7,6 +7,7 @@ import { mergedPixels } from './raster';
 import type { Artboard, GroupNode, ID, RGBA } from '../../core/document/types';
 import { selectionBounds } from '../../tools/common';
 import { worldBounds } from '../../engine/render/bounds';
+import { isolationScope } from './isolation';
 import { rectsIntersect } from '../../core/geometry/rect';
 
 /** Change the pixel selection as an undoable editor-state step (does not dirty the document). */
@@ -94,7 +95,7 @@ export function selectAllOnArtboard(engine: EditorEngine): ID[] {
   const s = engine.requireActive();
   const ab = currentArtboard(engine);
   if (!ab) throw new Error('error.noArtboard');
-  const root = s.doc.nodes[s.doc.rootId] as GroupNode;
+  const root = s.doc.nodes[isolationScope(s)] as GroupNode;
   const ids = root.children.filter((id) => {
     const n = s.doc.nodes[id];
     if (!n.visible || n.locked) return false;

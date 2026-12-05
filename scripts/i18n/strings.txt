@@ -1245,3 +1245,21 @@ transform.note.each|每個物件以自己的參考點個別變形。|Each object
 transform.note.origin|以您在畫布上按下的點為原點。|About the point you clicked on the canvas.
 transform.note.centre|以選取範圍的中心為原點。|About the centre of the selection.
 transform.note.clockwise|正值為順時針（Illustrator 以逆時針為正）。|Positive angles turn clockwise (Illustrator counts counter-clockwise).
+isolation.bar|隔離模式|Isolation mode
+isolation.back|結束一層隔離|Exit one level of isolation
+isolation.root|文件|Document
+isolation.group|群組|Group
+cmd.object.isolate|隔離選取的群組|Isolate Selected Group
+cmd.object.exitIsolation|結束隔離模式|Exit Isolation Mode
+reason.notIsolated|不在隔離模式|Not in isolation mode
+error.locked|物件已鎖定。|The object is locked.
+panel.artboards|畫板|Artboards
+cmd.window.panel.artboards|畫板|Artboards
+artboards.rename|畫板名稱|Artboard name
+artboards.renameHint|按一下設為使用中的畫板；按兩下或 F2 重新命名|Click to make it the active artboard; double-click or F2 to rename
+artboards.show|顯示「{0}」|Show “{0}”
+artboards.moveUp|上移（編號減一）|Move up (lower number)
+artboards.moveDown|下移（編號加一）|Move down (higher number)
+artboards.new|新增畫板|New artboard
+artboards.delete|刪除使用中的畫板|Delete the active artboard
+history.reorderArtboards|調整畫板順序|Reorder artboards

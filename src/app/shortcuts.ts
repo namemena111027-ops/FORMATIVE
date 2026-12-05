@@ -2,6 +2,7 @@ import type { EditorEngine } from './engine';
 import { runCommand } from './commands';
 import { TOOLBAR } from '../tools/registry';
 import type { ToolId } from './types';
+import { exitIsolation } from './ops/isolation';
 import { type ActionId, type KeymapState, PRESETS, bindingIndex, cmdAction, effectiveBindings, keymapConflicts, normalizeCombo, presetBindings, toolAction } from './keymap';
 
 /** commands that repeat while their key is held (everything else fires once per press) */
@@ -135,8 +136,12 @@ export function installShortcuts(engine: EditorEngine): () => void {
       return;
     }
     if (e.key === 'Escape') {
+      const s = engine.active();
+      const busy = !!s?.inTransaction || !!engine.state.contextMenu;
       engine.tool().cancel?.(ctx);
       engine.store.set({ contextMenu: null });
+      // Esc with nothing else to cancel leaves isolation mode one level
+      if (!busy && s?.isolated) exitIsolation(engine, 'up');
       engine.ui.requestRender();
       return;
     }

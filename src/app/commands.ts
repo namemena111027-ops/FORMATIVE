@@ -16,6 +16,7 @@ import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
 import * as sym from './ops/symbols';
 import * as live from './ops/live';
 import { endTextEdit } from './ops/text';
+import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
 import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
@@ -91,6 +92,12 @@ const hasType = (t: string) => (e: EditorEngine) => {
   if (w !== true) return w;
   const s = e.active()!;
   return e.editableSelection().some((id) => s.doc.nodes[id]?.type === t) ? true : `reason.need.${t}`;
+};
+const oneGroup = (e: EditorEngine) => {
+  const s = e.active();
+  if (!s) return 'reason.noDocument';
+  const ids = e.editableSelection();
+  return ids.length === 1 && s.doc.nodes[ids[0]]?.type === 'group' ? true : 'reason.need.group';
 };
 const pixelTarget = (e: EditorEngine) => {
   const w = writable(e);
@@ -226,6 +233,9 @@ export const COMMANDS: Command[] = [
   // Object
   { id: 'object.group', menu: 'object', shortcut: 'Mod+G', keywords: 'group 群組', enabled: hasSel, run: (e) => run(e, () => lay.groupSelection(e)) },
   { id: 'object.ungroup', menu: 'object', shortcut: 'Mod+Shift+G', keywords: 'ungroup 取消群組', enabled: hasType('group'), run: (e) => run(e, () => lay.ungroupSelection(e)) },
+  // isolation mode: no default key in either preset (Illustrator has none either); Esc leaves it
+  { id: 'object.isolate', menu: 'object', keywords: 'isolate isolation mode enter group 隔離模式 隔離選取的群組 進入群組', enabled: oneGroup, run: (e) => run(e, () => enterIsolation(e, e.editableSelection()[0])) },
+  { id: 'object.exitIsolation', menu: 'object', keywords: 'exit isolation mode 結束隔離模式', enabled: (e) => (e.active()?.isolated ? true : 'reason.notIsolated'), run: (e) => exitIsolation(e, 'up') },
   { id: 'object.front', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+Shift+]', keywords: 'bring to front 移至最前', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'front')) },
   { id: 'object.forward', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+]', keywords: 'bring forward 上移', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'forward')) },
   { id: 'object.backward', menu: 'object', sub: 'menu.arrange', shortcut: 'Mod+[', keywords: 'send backward 下移', enabled: hasSel, run: (e) => run(e, () => lay.reorderSelection(e, 'backward')) },
@@ -295,7 +305,7 @@ export const COMMANDS: Command[] = [
   // Select
   { id: 'select.allObjects', menu: 'select', shortcut: 'Mod+A', keywords: 'select all 全選', enabled: hasDoc, run: (e) => {
     const s = e.active()!;
-    const root = s.doc.nodes[s.doc.rootId];
+    const root = s.doc.nodes[isolationScope(s)]; // in isolation mode: everything in the isolated group
     if (root.type === 'group') e.select(root.children.filter((id) => s.doc.nodes[id].visible && !s.doc.nodes[id].locked));
   } },
   { id: 'select.allOnArtboard', menu: 'select', shortcut: 'Mod+Alt+A', keywords: 'select all on active artboard 全選使用中的畫板', enabled: (e) => (!e.active() ? 'reason.noDocument' : e.active()!.doc.artboards.length ? true : 'error.noArtboard'), run: (e) => run(e, () => sel.selectAllOnArtboard(e)) },

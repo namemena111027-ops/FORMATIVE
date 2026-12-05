@@ -303,6 +303,8 @@ export class EditorEngine {
   insertionPoint(s: DocSession): { parent: ID; index: number | undefined } {
     const ref = s.selection[s.selection.length - 1] ?? s.activeLayer;
     const n = ref ? s.doc.nodes[ref] : undefined;
+    // isolation mode: new objects go into the isolated group (on top, unless placed above an object inside it)
+    if (s.isolated && s.doc.nodes[s.isolated] && !(n && s.isInsideIsolation(n.id))) return { parent: s.isolated, index: undefined };
     if (n && n.parent && !isEffectivelyLocked(s.doc, n.parent)) {
       const p = s.doc.nodes[n.parent] as GroupNode;
       return { parent: p.id, index: p.children.indexOf(n.id) + 1 };

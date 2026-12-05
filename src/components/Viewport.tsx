@@ -16,6 +16,8 @@ import { isMac } from '../app/shortcuts';
 import { addGuide, moveGuide } from '../app/ops/document';
 import { pasteFromSystem, copySelection } from '../app/ops/clipboard';
 import { previewMap } from '../app/preview';
+import { ISOLATION_DIM } from '../app/ops/isolation';
+import { IsolationBar } from './IsolationBar';
 
 const CHECKER = 8;
 
@@ -249,7 +251,8 @@ export function Viewport() {
             g.restore();
           }
           try {
-            (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr });
+            const dim = s.isolated && s.doc.nodes[s.isolated] ? { keep: s.isolated, alpha: ISOLATION_DIM } : undefined;
+            (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr, dim });
           } catch (e) {
             // a rendering failure must never corrupt the document (§67)
             console.error(e);
@@ -698,6 +701,7 @@ export function Viewport() {
         <canvas ref={over} className="canvas-overlay" />
         {!activeId && <div className="viewport-empty">{t('viewport.empty')}</div>}
         <TextInput />
+        <IsolationBar />
       </div>
     </div>
   );

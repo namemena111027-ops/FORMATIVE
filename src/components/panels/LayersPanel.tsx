@@ -13,6 +13,7 @@ import { selectionFromLayer } from '../../app/ops/selection';
 import { nodePixels } from '../../app/ops/raster';
 import { worldBounds } from '../../engine/render/bounds';
 import { isMac } from '../../app/shortcuts';
+import { isolationPath } from '../../app/ops/isolation';
 import type { DocSession } from '../../app/session';
 
 const ICON: Record<SceneNode['type'], string> = { group: 'group', path: 'path', text: 'text', image: 'image', raster: 'raster', adjustment: 'adjust', symbol: 'symbol' };
@@ -65,6 +66,7 @@ export function LayersPanel() {
   const [rename, setRename] = useState<ID | null>(null);
   if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
   const sel = new Set(s.selection);
+  const isoPath = isolationPath(s);
   const rows: Array<{ n: SceneNode; depth: number }> = [];
   const walk = (gid: ID, depth: number) => {
     const g = s.doc.nodes[gid] as GroupNode;
@@ -152,13 +154,15 @@ export function LayersPanel() {
         )}
       </div>
       <div className="layer-list" role={rows.length ? 'tree' : undefined} aria-label={t('panel.layers')} onPointerUp={drop}>
-        {rows.map(({ n, depth }) => (
+        {rows.map(({ n, depth }) => {
+          const outside = !!s.isolated && !s.isInsideIsolation(n.id) && !isoPath.includes(n.id);
+          return (
           <div
             key={n.id}
             role="treeitem"
             aria-selected={sel.has(n.id)}
             aria-expanded={n.type === 'group' ? !collapsed.has(n.id) : undefined}
-            className={`layer-row${sel.has(n.id) ? ' selected' : ''}${!n.visible ? ' hidden' : ''}${drag?.over === n.id ? ` drop-${drag.pos}` : ''}`}
+            className={`layer-row${sel.has(n.id) ? ' selected' : ''}${!n.visible ? ' hidden' : ''}${outside ? ' outside-isolation' : ''}${drag?.over === n.id ? ` drop-${drag.pos}` : ''}`}
             style={{ paddingLeft: 4 + depth * 14 }}
             data-testid="layer-row"
             data-name={n.name}
@@ -233,7 +237,8 @@ export function LayersPanel() {
               <Icon name={n.locked ? 'lock' : 'unlock'} size={13} />
             </button>
           </div>
-        ))}
+          );
+        })}
         {!rows.length && <div className="empty">{t('layers.empty')}</div>}
       </div>
       <div className="row tight panel-foot">

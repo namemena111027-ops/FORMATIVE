@@ -7,6 +7,7 @@ import { type Rect, BoundsBuilder, rectContainsPoint, rectsIntersect, rectContai
 import type { Vec2 } from '../core/geometry/vec';
 import { TOL } from '../core/geometry/tolerance';
 import { symbolView } from '../core/document/symbols';
+import { isolationScope } from '../app/ops/isolation';
 import { liveViewOf, localBounds, worldBounds } from '../engine/render/bounds';
 
 /** Hit test a single (leaf) node at a world point. tol is in world units. */
@@ -64,7 +65,8 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
  */
 export function hitTest(s: DocSession, wp: Vec2, opts: { deep?: boolean; scope?: ID; skipLocked?: boolean; tolScreen?: number; below?: ID } = {}): ID | null {
   const tol = (opts.tolScreen ?? TOL.hitScreenPx) / s.viewport.zoom;
-  const scope = opts.scope ?? s.doc.rootId;
+  // in isolation mode nothing outside the isolated group can be picked
+  const scope = opts.scope ?? isolationScope(s);
   let passedBelow = !opts.below;
   const visit = (gid: ID, wm: Mat): ID | null => {
     const g = s.doc.nodes[gid] as GroupNode;
@@ -93,7 +95,7 @@ export function hitTest(s: DocSession, wp: Vec2, opts: { deep?: boolean; scope?:
 
 /** All nodes (top-level in scope) whose bounds intersect / are contained in a world rect. */
 export function nodesInRect(s: DocSession, r: Rect, mode: 'intersect' | 'contain' = 'intersect', scope?: ID): ID[] {
-  const g = s.doc.nodes[scope ?? s.doc.rootId] as GroupNode;
+  const g = s.doc.nodes[scope ?? isolationScope(s)] as GroupNode;
   const out: ID[] = [];
   for (const id of g.children) {
     const n = s.doc.nodes[id];
