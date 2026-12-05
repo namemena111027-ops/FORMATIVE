@@ -1,4 +1,5 @@
 import type { EditorEngine } from './engine';
+import type { DocSession } from './session';
 import type { Adjustment, Effect } from '../core/document/types';
 import type { Workspace } from './types';
 import { FILTERS } from '../features/filterRegistry';
@@ -40,7 +41,10 @@ export interface Command {
 }
 
 export interface Services {
-  save(): Promise<void>;
+  /** save the given session (default: the active one) */
+  save(s?: DocSession): Promise<void>;
+  /** File ▸ Revert for the active session */
+  revert(): Promise<void>;
   saveAs(): Promise<void>;
   openFilePicker(): void;
   placeFilePicker(): void;
@@ -137,6 +141,16 @@ export const COMMANDS: Command[] = [
   { id: 'file.place', menu: 'file', shortcut: 'Mod+Shift+P', sep: true, keywords: 'place embed 置入', enabled: writable, run: () => services?.placeFilePicker() },
   { id: 'file.save', menu: 'file', shortcut: 'Mod+S', sep: true, keywords: 'save 保存 儲存', enabled: writable, run: () => services?.save() },
   { id: 'file.saveAs', menu: 'file', shortcut: 'Mod+Shift+S', keywords: 'save as download 另存 下載', enabled: hasDoc, run: () => services?.saveAs() },
+  {
+    id: 'file.revert', menu: 'file', keywords: 'revert last saved 回復 還原為已保存的版本',
+    enabled: (e) => {
+      const s = e.active();
+      if (!s) return 'reason.noDocument';
+      if (s.readOnly) return 'reason.readOnly';
+      return s.dirty ? true : 'reason.notModified';
+    },
+    run: (e) => e.dialog({ kind: 'confirm', title: 'confirm.revertTitle', message: `confirm.revertBody:${e.active()!.doc.name}`, confirmLabel: 'action.revert', danger: true, onConfirm: () => void e.guardAsync(async () => services?.revert()) }),
+  },
   { id: 'file.export', menu: 'file', shortcut: 'Mod+Shift+E', keywords: 'export png jpeg webp svg pdf 匯出 輸出', enabled: hasDoc, run: (e) => dialog(e, { kind: 'export' }) },
   {
     id: 'file.quickPng', menu: 'file', shortcut: 'Mod+Alt+Shift+E', keywords: 'quick export png 快速匯出', enabled: hasDoc,
@@ -156,6 +170,25 @@ export const COMMANDS: Command[] = [
         kind: 'confirm', title: 'confirm.unsavedTitle', message: 'confirm.unsavedBody', confirmLabel: 'action.saveAndClose',
         onConfirm: () => void services?.save().then(() => !s.dirty && e.closeSession(s.id)),
         onAlt: { label: 'action.discard', run: () => e.closeSession(s.id, true) },
+      });
+    },
+  },
+  {
+    id: 'file.closeAll', menu: 'file', shortcut: 'Mod+Alt+W', keywords: 'close all 全部關閉', enabled: hasDoc,
+    run: (e) => {
+      const dirty = e.allSessions().filter((s) => s.dirty);
+      if (!dirty.length) {
+        for (const s of e.allSessions()) e.closeSession(s.id);
+        return;
+      }
+      // one question for every unsaved document (Illustrator asks once per document)
+      e.dialog({
+        kind: 'confirm', title: 'confirm.closeAllTitle', message: `confirm.closeAllBody:${dirty.map((s) => s.doc.name).join('、')}`, confirmLabel: 'action.saveAllAndClose',
+        onConfirm: () => void e.guardAsync(async () => {
+          for (const s of dirty) await services?.save(s);
+          for (const s of e.allSessions()) if (!s.dirty) e.closeSession(s.id);
+        }),
+        onAlt: { label: 'action.discardAll', run: () => e.allSessions().forEach((s) => e.closeSession(s.id, true)) },
       });
     },
   },

@@ -91,9 +91,13 @@ export function App() {
     };
     void loadBuiltinFonts().then(() => engine.notify());
     setServices({
-      save: async () => {
-        const s = engine.active();
+      save: async (target) => {
+        const s = target ?? engine.active();
         if (s) await persistence.save(s);
+      },
+      revert: async () => {
+        const s = engine.active();
+        if (s) await persistence.revert(s);
       },
       saveAs: async () => {
         const s = engine.active();

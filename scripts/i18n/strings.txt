@@ -12,6 +12,7 @@ action.create|建立|Create
 action.createOutlines|建立外框|Create Outlines
 action.delete|刪除|Delete
 action.discard|捨棄|Discard
+action.discardAll|全部捨棄|Discard all
 action.dismiss|關閉通知|Dismiss
 action.download|下載|Download
 action.downloadBackup|下載備份|Download backup
@@ -31,6 +32,8 @@ action.recover|復原此版本|Recover
 action.rename|重新命名|Rename
 action.reset|重設|Reset
 action.saveAndClose|保存並關閉|Save and close
+action.saveAllAndClose|全部保存並關閉|Save all and close
+action.revert|回復|Revert
 action.working|處理中…|Working…
 adj.brightness|亮度|Brightness
 adj.contrast|對比|Contrast
@@ -117,6 +120,10 @@ color.alpha|不透明度|Alpha
 color.eyedropper|從螢幕取色|Pick from screen
 color.hue|色相|Hue
 color.saturationValue|飽和度與明度|Saturation and value
+confirm.revertTitle|回復至上次保存的版本？|Revert to the last saved version?
+confirm.revertBody|上次保存後的所有變更都會遺失（包括復原記錄）：|All changes since the last save will be lost, including the undo history: 
+confirm.closeAllTitle|有未保存的文件|Unsaved documents
+confirm.closeAllBody|以下文件有未保存的變更：|These documents have unsaved changes: 
 confirm.deleteProjectTitle|刪除專案？|Delete project?
 confirm.deleteProjectBody|此專案及其本機備份將永久刪除，無法復原。|This project and its local backups will be permanently deleted.
 confirm.outlinesTitle|將文字轉為外框？|Convert text to outlines?
@@ -173,6 +180,7 @@ error.selectSameNoValue|選取的物件沒有這項屬性（例如沒有筆畫�
 error.nothingToReselect|還沒有可重複的「選取相同」指令。|There is no Select ▸ Same command to repeat yet.
 error.pixelsMissing|像素資料未載入。|Pixel data is not loaded.
 error.projectMissing|找不到專案檔案。|Project file not found.
+error.neverSaved|這份文件還沒有保存過，沒有可回復的版本。|This document has never been saved, so there is no version to revert to.
 error.saveFailed|保存失敗——原有檔案未被覆蓋|Save failed — the previous version was not overwritten
 error.sizeZero|尺寸必須大於 0。|Size must be greater than 0.
 error.targetChanged|目標圖層已改變，請重新開啟對話框。|The target layer changed; reopen the dialog.
@@ -563,6 +571,7 @@ reason.needTwoPaths|需要選取兩個以上的路徑|Requires two or more selec
 reason.need.text|需要選取文字|Requires selected text
 reason.need.group|需要選取群組|Requires a selected group
 reason.noDocument|沒有開啟的文件|No document open
+reason.notModified|文件在上次保存後沒有變更|No changes since the last save
 reason.noMask|選取的圖層沒有遮色片|The selected layer has no mask
 reason.noPixelSelection|沒有像素選取範圍|No pixel selection
 reason.noSelection|沒有選取物件|Nothing selected
@@ -773,6 +782,8 @@ cmd.file.saveAs|另存為檔案…|Save As File…
 cmd.file.export|匯出…|Export…
 cmd.file.quickPng|快速匯出 PNG|Quick Export as PNG
 cmd.file.close|關閉|Close
+cmd.file.closeAll|全部關閉|Close All
+cmd.file.revert|回復至上次保存|Revert
 cmd.edit.undo|復原|Undo
 cmd.edit.redo|重做|Redo
 cmd.edit.cut|剪下|Cut

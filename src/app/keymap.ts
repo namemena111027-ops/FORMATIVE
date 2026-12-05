@@ -9,7 +9,8 @@
  * The Illustrator-style preset only binds features this product actually
  * implements; Illustrator keys whose feature is missing here (Free Transform
  * E, Mesh U, Width Shift+W, …) are left unbound instead of pointing at
- * something else.
+ * something else. Illustrator keys that browsers keep for themselves (Revert
+ * F12 opens the developer tools) are not bound either.
  */
 import { COMMANDS } from './commands';
 import { TOOLS } from '../tools/registry';

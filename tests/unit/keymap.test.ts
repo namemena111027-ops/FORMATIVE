@@ -105,6 +105,16 @@ describe('presets', () => {
     expectKey('Mod+D', 'cmd:object.transformAgain');
     expectKey('Mod+Shift+M', 'cmd:object.transform.move');
     expectKey('Mod+Alt+Shift+D', 'cmd:object.transformEach');
+    expectKey('Mod+Alt+W', 'cmd:file.closeAll');
+  });
+
+  it('Revert has no key: Illustrator uses F12, which browsers keep for their developer tools', () => {
+    for (const p of ['formative', 'illustrator'] as const) {
+      const b = presetBindings(p);
+      expect(b['cmd:file.revert'] ?? []).toEqual([]);
+      expect(bindingIndex(b).get('F12')).toBeUndefined();
+    }
+    expect(isBrowserReserved('F12')).toBe(true);
   });
 
   it('Illustrator keys of features this product lacks stay unbound (no misleading shortcuts)', () => {
