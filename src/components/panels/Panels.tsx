@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useEditor, useEngine, useSession, useTr } from '../context';
 import { Check, IconButton, NumberField, RefPointGrid, Row, Select, Slider } from '../ui/controls';
-import { Icon } from '../ui/Icon';
 import { PaintEditor } from './PaintEditor';
 import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
@@ -421,26 +420,7 @@ export function ColorPanel() {
   );
 }
 
-export function SwatchesPanel() {
-  const engine = useEngine();
-  const t = useTr();
-  const s = useSession();
-  if (!s) return null;
-  return (
-    <div className="swatches" data-testid="swatches-panel">
-      {s.doc.swatches.map((sw) => (
-        <button key={sw.id} type="button" className="swatch" style={swatchStyle(sw.color)} title={sw.name} aria-label={sw.name} onClick={() => {
-          engine.setColors({ fill: sw.color });
-          const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path');
-          if (paths.length) engine.guard(() => setFillPaint(engine, { type: 'solid', color: sw.color }));
-        }} />
-      ))}
-      <button type="button" className="swatch add" aria-label={t('swatch.add')} title={t('swatch.add')} onClick={() => engine.state.fill && engine.guard(() => s.execute('history.swatch', (d) => ({ ...d, swatches: [...d.swatches, { id: newId('sw'), name: `Swatch ${d.swatches.length + 1}`, color: { ...engine.state.fill! } }] })))}>
-        <Icon name="plus" size={12} />
-      </button>
-    </div>
-  );
-}
+export { SwatchesPanel } from './SwatchesPanel';
 
 // ── Symbols (VEC-23) ───────────────────────────────────────────────────────
 

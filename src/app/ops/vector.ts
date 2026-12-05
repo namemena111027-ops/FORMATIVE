@@ -12,6 +12,7 @@ import { insertNode, removeNodes, updateNode, worldMatrix, parentWorldMatrix, so
 import { selectionBounds } from '../../tools/common';
 import { worldBounds } from '../../engine/render/bounds';
 import type { Rect } from '../../core/geometry/rect';
+import { keepLinkIfSameColor } from './swatches';
 
 const isPath = (n: SceneNode | undefined): n is PathNode => n?.type === 'path';
 
@@ -523,8 +524,9 @@ export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; 
 
 // ── paint (§6.8-6.9) ───────────────────────────────────────────────────────
 
-export function setFillPaint(engine: EditorEngine, paint: Paint, index = 0): void {
+export function setFillPaint(engine: EditorEngine, paintIn: Paint, index = 0): void {
   const s = engine.requireActive();
+  const paint = keepLinkIfSameColor(s.doc, paintIn);
   const ids = engine.editableSelection().filter((id) => isPath(s.doc.nodes[id]));
   if (!ids.length) return;
   s.execute('history.fill', (doc) => {
@@ -541,8 +543,9 @@ export function setFillPaint(engine: EditorEngine, paint: Paint, index = 0): voi
   }, 'fill');
 }
 
-export function setStrokePatch(engine: EditorEngine, patch: Partial<Stroke>, index = 0): void {
+export function setStrokePatch(engine: EditorEngine, patchIn: Partial<Stroke>, index = 0): void {
   const s = engine.requireActive();
+  const patch = patchIn.paint ? { ...patchIn, paint: keepLinkIfSameColor(s.doc, patchIn.paint) } : patchIn;
   const ids = engine.editableSelection().filter((id) => isPath(s.doc.nodes[id]));
   if (!ids.length) return;
   s.execute('history.stroke', (doc) => {

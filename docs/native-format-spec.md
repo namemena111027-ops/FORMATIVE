@@ -46,11 +46,12 @@ ZIP（deflate），檔案順序與內容如下：
   - `raster`：`rasterId, width, height, lockAlpha`
   - `adjustment`：`adjustment`（11 種之一及其參數）
   - `symbol`（v2 起）：`symbolId`——符號實體；以自己的 transform／opacity／blendMode／effects 繪製 `symbols[symbolId]` 的內容
-- **Paint**：`none | solid{color} | linear{stops,x1,y1,x2,y2} | radial{stops,cx,cy,r,fx,fy} | pattern{assetId,…}`；漸層座標在物件本地空間。顏色：`{ r,g,b 0..255, a 0..1 }`（sRGB、straight alpha）。
+- **Paint**：`none | solid{color, swatchId?} | linear{stops,x1,y1,x2,y2} | radial{stops,cx,cy,r,fx,fy} | pattern{assetId,…}`；漸層座標在物件本地空間。顏色：`{ r,g,b 0..255, a 0..1 }`（sRGB、straight alpha）。
 - **LayerMask**：`{ rasterId, x, y, width, height, enabled, inverted, outside 0|255 }`，位於節點本地座標。
 - **VectorMask**：`{ geometry, enabled, inverted }`。
 - **Effect**：`{ id, enabled, type, …參數 }`，依序套用於節點的原始渲染結果（非破壞）。
 - **pathEffects**（v6 起，path 上，最多 100 項）：`{ id, enabled, type, …參數 }`，依序套用於路徑的外框，結果是繪製、匯出（SVG／PDF／點陣）與點選測試使用的外框；`geometry` 保存的是可編輯的原始錨點。`roundCorners { radius 0..100000 }`、`zigZag { size -10000..10000, ridges 0..1000（整數）, smooth }`、`roughen { size 0..10000, detail 0..1000（每 100 單位的點數）, smooth, seed（0..2³²−1 的整數，同一個種子永遠得到同樣的外框） }`、`puckerBloat { amount -1000..1000（%） }`。尺寸以父層的單位計算（在物件自身的縮放、旋轉、傾斜之後；移動不影響）。未知的 `type` 由 schema 拒絕。
+- **swatches**：`{ id, name, color, global? }`。`global`（v7 起）為 true 時是全域色票：純色 Paint 的 `swatchId`（v7 起）指向它，編輯色票顏色時所有連結的 Paint 一起更新。Paint 的 `color` 永遠是實際繪製的顏色（連結本身不改變顯示）；`swatchId` 指向不存在或非全域的色票時視為沒有連結。
 - **live**（v3 起，group 上）：`{ kind: "repeatGrid", cols 1..100, rows 1..100（cols×rows ≤ 2500）, gapX, gapY }`、`{ kind: "repeatRadial", count 2..360, radius, angle -360..360 }` 、`{ kind: "blend", steps 1..200 }` 或 `{ kind: "livePaint", fills: [{ x, y, color }]（≤ 10000） }`。群組的 `children` 是**原始物件**（唯一保存的節點）；複本與中間步驟在繪製時依原始物件目前的幾何與參數計算，不寫入檔案。格狀間距以原始物件的幾何邊界（不含筆畫）為單位；放射的中心位於原始物件邊界中心下方 `radius`；Blend 需要剛好兩個子路徑數相同的路徑，否則只顯示原始物件。Live Paint：群組內可見的封閉路徑形成平面區域；每個 `fills` 項目把包含點 `(x, y)`（群組本地座標）的區域塗成 `color`（後面的項目優先）；原始路徑在群組內只繪製筆畫。
 - **symbols**（v2 起）：`id → { id, name, rootId, nodes{} }`。`nodes` 是一個獨立的小場景（結構與頂層 `nodes` 相同），`rootId` 指向其中的 group；定義的本地原點為實體的原點。限制：定義內**不得**再含 `symbol` 節點（不巢狀，讀取時 schema 拒絕）；實體的 `symbolId` 必須存在（`validateDocument` 的 `missing-symbol`）。定義內的 raster／asset 與頂層共用 `rasters{}`／`assets{}`，保存時一併寫入。
 
@@ -91,7 +92,7 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
   - v3 → v4：節點可有 `fillOpacity`（0..1，省略＝1）；group 可有 `passThrough`；`blendMode` 增加 11 種 Photoshop 模式；`effects` 可含圖層樣式 `innerShadow`、`innerGlow`、`bevel`、`layerStroke`、`colorOverlay`、`gradientOverlay`、`satin`（參數與範圍見 `src/core/serialization/schema.ts`）。恆等遷移，讓 v3 程式拒絕而不是丟失樣式。
   - v2 → v3：group 可帶 `live`。舊資料不需要改變（遷移為恆等），升版是為了讓只認得 v2 的程式**拒絕**含即時群組的檔案，而不是默默只顯示原始物件。
   - v4 → v5：新增頂層 `bleed`（舊檔遷移時補上四邊 0）。v4 程式拒絕 v5 檔案，而不是在再次保存時丟掉出血設定。
-- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
 - 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）

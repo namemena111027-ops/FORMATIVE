@@ -1301,5 +1301,18 @@ export const zhTW: Record<string, string> = {
  "history.editVectorEffect": "編輯向量效果",
  "history.removeVectorEffect": "移除向量效果",
  "history.reorderVectorEffect": "調整向量效果順序",
- "history.expandAppearance": "擴充外觀"
+ "history.expandAppearance": "擴充外觀",
+ "swatch.globalName": "{0}（全域）",
+ "swatch.hint": "點按色票可套用到選取路徑的填色，並在下方編輯。",
+ "swatch.global": "全域色票",
+ "swatch.globalHint": "全域色票改顏色時，用它上色的物件一起改變",
+ "swatch.users": "{0} 個物件使用此色票",
+ "swatch.applyStroke": "套用到筆畫",
+ "swatch.selectUsers": "選取使用此色票的物件",
+ "swatch.delete": "刪除色票（物件保留顏色）",
+ "error.noSwatch": "找不到色票。",
+ "history.swatchGlobal": "切換全域色票",
+ "history.swatchColor": "色票顏色",
+ "history.swatchRename": "重新命名色票",
+ "history.swatchDelete": "刪除色票"
 };

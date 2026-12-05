@@ -19,7 +19,7 @@ import type { PathEffect, PathNode } from '../../src/core/document/types';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -155,6 +155,23 @@ async function build(name: string): Promise<Built> {
       ]);
       break;
     }
+    case 'swatches-v7': {
+      // global swatches (format v7): two shapes linked to a global swatch, one to a plain swatch's colour, one stroke linked
+      const brand = rgba(0, 122, 204), accent = rgba(255, 196, 0);
+      doc = {
+        ...doc,
+        swatches: [
+          ...doc.swatches,
+          { id: 'swBrand', name: '品牌藍 Brand', color: brand, global: true },
+          { id: 'swAccent', name: 'Accent', color: accent },
+        ],
+      };
+      const linked = { type: 'solid' as const, color: brand, swatchId: 'swBrand' };
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 20, width: 100, height: 80, radius: 8 }, { fills: [makeFill(linked)], strokes: [] }));
+      doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 200, cy: 60, rx: 40, ry: 40 }, { fills: [makeFill(linked)], strokes: [] }));
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 280, y: 20, width: 100, height: 80, radius: 0 }, { fills: [makeFill(solid(accent))], strokes: [makeStroke(linked, 6)] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -176,7 +193,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -195,6 +212,12 @@ function summary(doc: FormativeDocument) {
     ...(Object.keys(doc.symbols ?? {}).length ? { symbols: Object.values(doc.symbols).map((d) => [d.name, Object.keys(d.nodes).length]) } : {}),
     ...(doc.bleed && Object.values(doc.bleed).some((v) => v > 0) ? { bleed: doc.bleed } : {}),
     ...(Object.values(doc.nodes).some((n) => n.type === 'group' && n.live) ? { live: Object.values(doc.nodes).flatMap((n) => (n.type === 'group' && n.live ? [n.live] : [])) } : {}),
+    // global swatches and how many paints are linked to each
+    ...(doc.swatches.some((w) => w.global)
+      ? {
+          globalSwatches: doc.swatches.filter((w) => w.global).map((w) => [w.name, Object.values(doc.nodes).reduce((k, n) => k + (n.type === 'path' ? [...n.fills, ...n.strokes].filter((f) => f.paint.type === 'solid' && f.paint.swatchId === w.id).length : 0), 0)]),
+        }
+      : {}),
     // vector effects and the anchors of the outlines they draw (Roughen's seeded randomness must not change)
     ...(Object.values(doc.nodes).some((n) => n.type === 'path' && n.pathEffects?.length)
       ? {

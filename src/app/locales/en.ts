@@ -1301,5 +1301,18 @@ export const en: Record<string, string> = {
  "history.editVectorEffect": "Edit vector effect",
  "history.removeVectorEffect": "Remove vector effect",
  "history.reorderVectorEffect": "Reorder vector effects",
- "history.expandAppearance": "Expand Appearance"
+ "history.expandAppearance": "Expand Appearance",
+ "swatch.globalName": "{0} (global)",
+ "swatch.hint": "Click a swatch to fill the selected paths with it and edit it below.",
+ "swatch.global": "Global",
+ "swatch.globalHint": "Objects painted from a global swatch change colour when the swatch does",
+ "swatch.users": "{0} objects use this swatch",
+ "swatch.applyStroke": "Apply to stroke",
+ "swatch.selectUsers": "Select objects using it",
+ "swatch.delete": "Delete swatch (objects keep the colour)",
+ "error.noSwatch": "Swatch not found.",
+ "history.swatchGlobal": "Toggle global swatch",
+ "history.swatchColor": "Swatch colour",
+ "history.swatchRename": "Rename swatch",
+ "history.swatchDelete": "Delete swatch"
 };

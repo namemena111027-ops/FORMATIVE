@@ -1300,3 +1300,16 @@ history.editVectorEffect|編輯向量效果|Edit vector effect
 history.removeVectorEffect|移除向量效果|Remove vector effect
 history.reorderVectorEffect|調整向量效果順序|Reorder vector effects
 history.expandAppearance|擴充外觀|Expand Appearance
+swatch.globalName|{0}（全域）|{0} (global)
+swatch.hint|點按色票可套用到選取路徑的填色，並在下方編輯。|Click a swatch to fill the selected paths with it and edit it below.
+swatch.global|全域色票|Global
+swatch.globalHint|全域色票改顏色時，用它上色的物件一起改變|Objects painted from a global swatch change colour when the swatch does
+swatch.users|{0} 個物件使用此色票|{0} objects use this swatch
+swatch.applyStroke|套用到筆畫|Apply to stroke
+swatch.selectUsers|選取使用此色票的物件|Select objects using it
+swatch.delete|刪除色票（物件保留顏色）|Delete swatch (objects keep the colour)
+error.noSwatch|找不到色票。|Swatch not found.
+history.swatchGlobal|切換全域色票|Toggle global swatch
+history.swatchColor|色票顏色|Swatch colour
+history.swatchRename|重新命名色票|Rename swatch
+history.swatchDelete|刪除色票|Delete swatch

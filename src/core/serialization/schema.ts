@@ -79,6 +79,7 @@ function paint(c: Checker, v: unknown, p: string) {
     case 'none':
       return;
     case 'solid':
+      if (v.swatchId !== undefined) c.str(v.swatchId, `${p}.swatchId`, 200);
       return rgba(c, v.color, `${p}.color`);
     case 'linear':
       stops(c, v.stops, `${p}.stops`);
@@ -546,6 +547,7 @@ export function checkDocumentSchema(doc: unknown): string[] {
       c.str(s.id, `swatches[${i}].id`, 200);
       c.str(s.name, `swatches[${i}].name`, 10000);
       rgba(c, s.color, `swatches[${i}].color`);
+      if (s.global !== undefined) c.bool(s.global, `swatches[${i}].global`);
     });
   const record = (v: unknown, p: string, each: (x: unknown, key: string) => void) => {
     if (!c.obj(v, p)) return;

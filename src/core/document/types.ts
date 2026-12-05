@@ -7,7 +7,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 6;
+export const FORMAT_VERSION = 7;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -38,7 +38,8 @@ export interface GradientStop {
 /** Gradient coordinates are in the object's local user space. */
 export type Paint =
   | { type: 'none' }
-  | { type: 'solid'; color: RGBA }
+  /** `swatchId` (format v7): linked to a global swatch, whose colour edits it follows; `color` is always the colour drawn */
+  | { type: 'solid'; color: RGBA; swatchId?: ID }
   | { type: 'linear'; stops: GradientStop[]; x1: number; y1: number; x2: number; y2: number }
   | { type: 'radial'; stops: GradientStop[]; cx: number; cy: number; r: number; fx: number; fy: number }
   | { type: 'pattern'; assetId: ID; scale: number; rotation: number; offsetX: number; offsetY: number };
@@ -351,6 +352,8 @@ export interface Swatch {
   id: ID;
   name: string;
   color: RGBA;
+  /** format v7: objects filled or stroked from a global swatch change colour when it is edited */
+  global?: boolean;
 }
 
 export interface Bleed {

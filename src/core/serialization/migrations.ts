@@ -14,6 +14,9 @@ import { FORMAT_VERSION } from '../document/types';
  * v5 → v6: paths may carry vector effects (`pathEffects`: Round Corners,
  *          Zig Zag, Roughen, Pucker & Bloat). Identity migration; v5 builds
  *          refuse v6 files instead of drawing the paths without them.
+ * v6 → v7: global swatches (`swatches[].global`) and solid paints linked to
+ *          them (`swatchId`). Identity migration; v6 builds refuse v7 files
+ *          instead of silently losing the links.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -23,6 +26,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   3: (doc) => ({ ...doc }),
   4: (doc) => ({ ...doc, bleed: { top: 0, right: 0, bottom: 0, left: 0 } }),
   5: (doc) => ({ ...doc }),
+  6: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {
