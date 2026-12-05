@@ -1114,3 +1114,4 @@ error.keymapUnknownAction|未知的指令或工具|Unknown command or tool
 error.keymapInvalidKey|無效的按鍵組合|Invalid key combination
 error.keymapInvalid|不是有效的 FORMATIVE 快捷鍵檔案|Not a valid FORMATIVE shortcut file
 error.keymapTooLarge|檔案過大|The file is too large
+history.reshapeSegment|調整線段曲線|Reshape segment

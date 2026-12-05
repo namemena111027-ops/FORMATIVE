@@ -341,6 +341,33 @@ export function moveHandle(g: PathGeometry, sub: number, index: number, which: '
   });
 }
 
+/**
+ * Reshape a curved segment by dragging the point at parameter t by (dx, dy):
+ * the two handles of the segment move so that the curve passes through the
+ * dragged point (weights favour the nearer handle, as in Inkscape/Illustrator);
+ * the anchors stay put and smooth anchors stay smooth (their other handle
+ * rotates with them).
+ */
+export function reshapeSegment(g: PathGeometry, sub: number, seg: number, t: number, dx: number, dy: number): PathGeometry {
+  const sp = g.subpaths[sub];
+  const n = sp.points.length;
+  const ia = seg;
+  const ib = (seg + 1) % n;
+  const a = sp.points[ia];
+  const b = sp.points[ib];
+  const u = Math.min(0.9, Math.max(0.1, t));
+  let w: number;
+  if (u <= 1 / 6) w = 0;
+  else if (u <= 0.5) w = Math.pow((6 * u - 1) / 2, 3) / 2;
+  else if (u <= 5 / 6) w = (1 - Math.pow((6 * (1 - u) - 1) / 2, 3)) / 2 + 0.5;
+  else w = 1;
+  const k0 = (1 - w) / (3 * u * (1 - u) * (1 - u));
+  const k1 = w / (3 * u * u * (1 - u));
+  let out = moveHandle(g, sub, ia, 'out', a.outX + k0 * dx, a.outY + k0 * dy);
+  out = moveHandle(out, sub, ib, 'in', b.inX + k1 * dx, b.inY + k1 * dy);
+  return out;
+}
+
 /** Convert anchor between corner (handles retracted) and smooth (handles auto-generated). */
 export function convertAnchor(g: PathGeometry, sub: number, index: number, to: AnchorKind): PathGeometry {
   return updateSub(g, sub, (sp) => {

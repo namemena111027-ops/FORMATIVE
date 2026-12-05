@@ -4,7 +4,7 @@ import type { ID, PathNode, SceneNode, TextNode } from '../core/document/types';
 import { type Mat, apply, applyLinear, invert, multiply } from '../core/geometry/matrix';
 import {
   type PathGeometry, type PathPoint, corner, insertPointAt, deletePoint, moveAnchors, moveHandle, convertAnchor, nearestOnGeometry,
-  reverseSubPath, hasIn, hasOut, getSegment, segmentCount,
+  reverseSubPath, hasIn, hasOut, getSegment, segmentCount, reshapeSegment,
 } from '../core/geometry/path';
 import type { Vec2 } from '../core/geometry/vec';
 import { rectFromPoints, rectContainsPoint } from '../core/geometry/rect';
@@ -131,6 +131,7 @@ type DState =
   | { kind: 'idle' }
   | { kind: 'anchors'; start: Vec2; orig: PathGeometry; nodeId: ID; moved: boolean }
   | { kind: 'handle'; nodeId: ID; sub: number; index: number; which: 'in' | 'out'; orig: PathGeometry }
+  | { kind: 'segment'; nodeId: ID; sub: number; seg: number; t: number; start: Vec2; orig: PathGeometry }
   | { kind: 'marquee'; a: Vec2; b: Vec2; add: boolean; nodeId: ID | null };
 
 let dstate: DState = { kind: 'idle' };
@@ -143,7 +144,7 @@ function editTarget(s: DocSession): ID | null {
 
 export const directTool: Tool = {
   meta: { id: 'direct', icon: 'direct', shortcut: 'A', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
-  cursor: () => (dstate.kind === 'anchors' || dstate.kind === 'handle' ? 'move' : 'default'),
+  cursor: () => (dstate.kind === 'anchors' || dstate.kind === 'handle' || dstate.kind === 'segment' ? 'move' : 'default'),
   down(ctx, e) {
     const s = ctx.session;
     if (!s || e.button !== 0) return;
@@ -170,12 +171,19 @@ export const directTool: Tool = {
       }
       const seg = segmentAt(s, target, e);
       if (seg) {
-        // dragging a segment moves both of its anchors
-        const sp = editableGeometry(s.doc.nodes[target])!.subpaths[seg.sub];
+        const geom = editableGeometry(s.doc.nodes[target])!;
+        const sp = geom.subpaths[seg.sub];
         const b = (seg.seg + 1) % sp.points.length;
         s.pathEdit = { nodeId: target, points: [{ sub: seg.sub, index: seg.seg }, { sub: seg.sub, index: b }] };
-        s.begin('history.editAnchors');
-        dstate = { kind: 'anchors', start: e.world, orig: editableGeometry(s.doc.nodes[target])!, nodeId: target, moved: false };
+        if (hasOut(sp.points[seg.seg]) || hasIn(sp.points[b])) {
+          // a curved segment is reshaped: the curve follows the pointer, the anchors stay
+          s.begin('history.reshapeSegment');
+          dstate = { kind: 'segment', nodeId: target, sub: seg.sub, seg: seg.seg, t: seg.t, start: e.world, orig: geom };
+        } else {
+          // a straight segment moves with both of its anchors
+          s.begin('history.editAnchors');
+          dstate = { kind: 'anchors', start: e.world, orig: geom, nodeId: target, moved: false };
+        }
         s.touch();
         return;
       }
@@ -221,6 +229,10 @@ export const directTool: Tool = {
       const dl = localDelta(s, st.nodeId, dw);
       st.moved = true;
       s.update((doc) => setGeometry(doc, st.nodeId, moveAnchors(st.orig, s.pathEdit?.points ?? [], dl.x, dl.y)));
+    } else if (dstate.kind === 'segment') {
+      const st = dstate;
+      const dl = localDelta(s, st.nodeId, { x: e.world.x - st.start.x, y: e.world.y - st.start.y });
+      s.update((doc) => setGeometry(doc, st.nodeId, reshapeSegment(st.orig, st.sub, st.seg, st.t, dl.x, dl.y)));
     } else if (dstate.kind === 'handle') {
       const st = dstate;
       const lp = toLocal(s, st.nodeId, e.world);
@@ -234,7 +246,7 @@ export const directTool: Tool = {
     const s = ctx.session;
     clearSnap();
     if (!s) return;
-    if (dstate.kind === 'anchors' || dstate.kind === 'handle') ctx.engine.guard(() => s.commit());
+    if (dstate.kind === 'anchors' || dstate.kind === 'handle' || dstate.kind === 'segment') ctx.engine.guard(() => s.commit());
     else if (dstate.kind === 'marquee') {
       const r = rectFromPoints(dstate.a, dstate.b);
       let target = dstate.nodeId;
@@ -283,7 +295,7 @@ export const directTool: Tool = {
     return true;
   },
   cancel(ctx) {
-    if (ctx.session?.inTransaction && (dstate.kind === 'anchors' || dstate.kind === 'handle')) ctx.session.cancel();
+    if (ctx.session?.inTransaction && (dstate.kind === 'anchors' || dstate.kind === 'handle' || dstate.kind === 'segment')) ctx.session.cancel();
     dstate = { kind: 'idle' };
   },
   activate(ctx) {

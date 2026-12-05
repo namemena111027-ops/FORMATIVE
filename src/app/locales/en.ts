@@ -1115,5 +1115,6 @@ export const en: Record<string, string> = {
  "error.keymapUnknownAction": "Unknown command or tool",
  "error.keymapInvalidKey": "Invalid key combination",
  "error.keymapInvalid": "Not a valid FORMATIVE shortcut file",
- "error.keymapTooLarge": "The file is too large"
+ "error.keymapTooLarge": "The file is too large",
+ "history.reshapeSegment": "Reshape segment"
 };

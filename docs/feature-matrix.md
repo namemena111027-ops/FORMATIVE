@@ -37,7 +37,7 @@
 | ID | 功能 | 參考 | 引擎 | U | S | E | 測試 | 限制 | 狀態 |
 |---|---|---|---|---|---|---|---|---|---|
 | VEC-01 | 選取工具：點選、Shift 加選、框選、移動、縮放、旋轉、Alt 再製、重疊物件循環 | AI | tools/select | ✓ | ✓ | – | e2e:C, E | – | VERIFIED |
-| VEC-02 | 直接選取：錨點／控制把手、多選、Alt 分離把手 | AI | tools/pathTools | ✓ | ✓ | – | e2e:A, 70.1, u:geometry.path | – | VERIFIED |
+| VEC-02 | 直接選取：錨點／控制把手、多選、Alt 分離把手；拖曳曲線線段時曲線通過游標（錨點不動、平滑錨點保持平滑），拖曳直線線段時兩端錨點一起移動 | AI | tools/pathTools, core/geometry/path（reshapeSegment） | ✓ | ✓ | – | e2e:A, 70.1, u:geometry.path, u:segmentReshape（拖曳點精確跟隨、錨點不變、平滑性、封閉段）, e2e:drawing（真實拖曳與 Undo） | 拖曳點以 t∈[0.1, 0.9] 計算（太靠近端點時改用 0.1／0.9，避免控制柄暴增） | VERIFIED |
 | VEC-03 | 鋼筆：直線、曲線、封閉、延續路徑、在路徑上增刪錨點、橡皮筋預覽 | AI | tools/pathTools | ✓ | ✓ | ✓ | e2e:A, 70.1 | – | VERIFIED |
 | VEC-04 | 增加／刪除／轉換錨點工具 | AI | tools/pathTools | ✓ | ✓ | – | u:geometry.path（insert 保形）, e2e:verification（三種錨點工具實際點按／拖曳、Undo） | 工具本身無 E2E | VERIFIED |
 | VEC-05 | 曲率工具 | AI | tools/pathTools | ✓ | ✓ | – | e2e:coverage（點擊點即錨點、內部錨點平滑） | Catmull-Rom 式自動把手 | VERIFIED (Beta) |

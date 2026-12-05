@@ -1115,5 +1115,6 @@ export const zhTW: Record<string, string> = {
  "error.keymapUnknownAction": "未知的指令或工具",
  "error.keymapInvalidKey": "無效的按鍵組合",
  "error.keymapInvalid": "不是有效的 FORMATIVE 快捷鍵檔案",
- "error.keymapTooLarge": "檔案過大"
+ "error.keymapTooLarge": "檔案過大",
+ "history.reshapeSegment": "調整線段曲線"
 };

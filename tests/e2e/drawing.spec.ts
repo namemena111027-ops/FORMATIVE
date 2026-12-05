@@ -78,6 +78,53 @@ test.describe('Pen, Pencil and Scissors (takeover §pen, §pencil, §scissors)',
     expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
   });
 
+  test('direct selection: dragging a curved segment reshapes it through the pointer; a straight one moves its anchors', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 500, 400, 'Segment drag');
+    await tool(page, 'pen');
+    // A(100,200) with out-handle (150,150); B(300,200) with in-handle (250,150)
+    const drag = async (x: number, y: number, hx: number, hy: number) => {
+      const a = await toScreen(page, x, y);
+      const h = await toScreen(page, hx, hy);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(h.x, h.y, { steps: 5 });
+      await page.mouse.up();
+    };
+    await drag(100, 200, 150, 150);
+    await drag(300, 200, 350, 250);
+    await page.keyboard.press('Enter');
+    await tool(page, 'direct');
+    const mid = (p: Array<{ x: number; y: number; outX: number; outY: number; inX: number; inY: number }>) => ({
+      x: (p[0].x + 3 * p[0].outX + 3 * p[1].inX + p[1].x) / 8,
+      y: (p[0].y + 3 * p[0].outY + 3 * p[1].inY + p[1].y) / 8,
+    });
+    let pts = (await pathPoints(page))[0][0].pts;
+    const m0 = mid(pts);
+    expect(m0.x).toBeCloseTo(200, 0);
+    expect(m0.y).toBeCloseTo(162.5, 0);
+    await drag(m0.x, m0.y, m0.x, m0.y - 40);
+    pts = (await pathPoints(page))[0][0].pts;
+    const m1 = mid(pts);
+    expect(m1.y).toBeCloseTo(m0.y - 40, 0);
+    expect(m1.x).toBeCloseTo(m0.x, 0);
+    // the anchors did not move
+    expect(pts.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([[100, 200], [300, 200]]);
+    await page.keyboard.press('Control+z');
+    expect(mid((await pathPoints(page))[0][0].pts).y).toBeCloseTo(162.5, 0);
+
+    // a straight segment still moves with its anchors
+    await engineEval(page, '(e) => e.select([])');
+    await tool(page, 'pen');
+    await clickWorld(page, 100, 300);
+    await clickWorld(page, 300, 300);
+    await page.keyboard.press('Enter');
+    await tool(page, 'direct');
+    await drag(200, 300, 200, 330);
+    const line = (await pathPoints(page))[1][0].pts;
+    expect(line.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([[100, 330], [300, 330]]);
+  });
+
   test('pen: Space between clicks pans with the hand tool and the same path continues', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 500, 400, 'Pen space');
