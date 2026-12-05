@@ -25,8 +25,11 @@ export type TransformMemory =
   | { kind: 'world'; D: Mat; copy: boolean; label: string }
   /** `L` in the selection frame's own axes, about its point (u, v): bounding-box scaling */
   | { kind: 'frame'; L: Mat; u: number; v: number; copy: boolean; label: string }
-  /** `L` in world axes about the selection's point (u, v): rotate / reflect / scale / shear about the centre */
-  | { kind: 'about'; L: Mat; u: number; v: number; copy: boolean; label: string }
+  /**
+   * `L` in world axes about the selection's point (u, v): rotate / reflect / scale / shear about the centre.
+   * The point is on the selection frame, or on the axis-aligned bounds with `box: 'bounds'` (Properties panel, flips)
+   */
+  | { kind: 'about'; L: Mat; u: number; v: number; box?: 'bounds'; copy: boolean; label: string }
   | { kind: 'each'; params: EachParams; copy: boolean; label: string };
 
 export interface EachParams {
@@ -65,6 +68,11 @@ function targets(engine: EditorEngine): { s: DocSession; ids: ID[] } {
 /** The world-space change a memory stands for, for this selection. */
 export function resolveMemory(s: DocSession, ids: ID[], t: Exclude<TransformMemory, { kind: 'each' }>): Mat {
   if (t.kind === 'world') return t.D;
+  if (t.kind === 'about' && t.box === 'bounds') {
+    const b = selectionBounds(s, ids);
+    if (!b) throw new Error('error.nothingSelected');
+    return about(t.L, point(b, t.u, t.v));
+  }
   const f = selectionFrame(s, ids);
   if (!f) throw new Error('error.nothingSelected');
   if (t.kind === 'about') return about(t.L, apply(f.matrix, point(f.local, t.u, t.v)));

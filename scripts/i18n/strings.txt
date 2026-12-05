@@ -545,6 +545,10 @@ props.lockAspect|鎖定長寬比|Lock aspect ratio
 props.masks|遮色片|Masks
 props.pixelLayer|像素圖層|Pixel layer
 props.rotation|旋轉角度|Rotation
+props.reference|參考點|Reference point
+props.refX|參考點 X|Reference point X
+props.refY|參考點 Y|Reference point Y
+props.shear|傾斜角度|Shear angle
 props.smoothing|平滑縮放|Smooth scaling
 props.text|文字|Text
 props.textMode|文字類型|Text type

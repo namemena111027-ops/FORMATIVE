@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useEditor, useEngine, useSession, useTr } from '../context';
-import { Check, IconButton, NumberField, Row, Select, Slider } from '../ui/controls';
+import { Check, IconButton, NumberField, RefPointGrid, Row, Select, Slider } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { PaintEditor } from './PaintEditor';
 import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
 import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
 import { selectionBounds } from '../../tools/common';
-import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, pathfinderExtra, dividePathsOp, rotateBy } from '../../app/ops/vector';
+import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
 import { updateNode, worldMatrix } from '../../core/document/tree';
 import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
@@ -76,6 +76,7 @@ export function PropertiesPanel() {
   const t = useTr();
   const s = useSession();
   const [lock, setLock] = useState(true);
+  const ref = useEditor((st) => st.refPoint);
   if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
   const nodes = engine.selectedNodes();
   const b = nodes.length ? selectionBounds(s) : null;
@@ -115,22 +116,26 @@ export function PropertiesPanel() {
   }
   const single = nodes.length === 1 ? nodes[0] : null;
   const rot = single ? (decompose(worldMatrix(s.doc, single.id)).rotation * 180) / Math.PI : 0;
+  const shear = single ? shearOf(worldMatrix(s.doc, single.id)) : 0;
+  const rp = b ? refPointOf(b, ref) : null;
   return (
     <div className="props" data-testid="properties-panel">
       <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>
       {b && (
         <>
           <Row>
-            <NumberField label="X" value={U(b.x)} unit={units} onChange={(v) => g(() => setFrame(engine, { x: P(v) }))} width={120} testId="prop-x" />
-            <NumberField label="Y" value={U(b.y)} unit={units} onChange={(v) => g(() => setFrame(engine, { y: P(v) }))} width={120} testId="prop-y" />
+            <RefPointGrid compact label={t('props.reference')} value={ref} onChange={(r) => engine.store.set({ refPoint: r })} pointLabel={(u, v) => t(`transform.ref.${v * 2}${u * 2}`)} testIdPrefix="prop-ref" />
+            <NumberField label="X" value={U(rp!.x)} unit={units} onChange={(v) => g(() => setFrame(engine, { x: P(v) }, false, ref))} width={104} testId="prop-x" title={t('props.refX')} />
+            <NumberField label="Y" value={U(rp!.y)} unit={units} onChange={(v) => g(() => setFrame(engine, { y: P(v) }, false, ref))} width={104} testId="prop-y" title={t('props.refY')} />
           </Row>
           <Row>
-            <NumberField label="W" value={U(b.width)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { width: P(v) }, lock))} width={120} testId="prop-w" />
-            <NumberField label="H" value={U(b.height)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { height: P(v) }, lock))} width={120} testId="prop-h" />
+            <NumberField label="W" value={U(b.width)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { width: P(v) }, lock, ref))} width={120} testId="prop-w" />
+            <NumberField label="H" value={U(b.height)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { height: P(v) }, lock, ref))} width={120} testId="prop-h" />
             <IconButton icon="link" small label={t('props.lockAspect')} active={lock} onClick={() => setLock(!lock)} />
           </Row>
           <Row>
-            <NumberField label="∠" value={single ? Math.round(rot * 100) / 100 : 0} unit="°" onChange={(v) => g(() => rotateBy(engine, v - rot))} width={120} testId="prop-rotation" title={t('props.rotation')} />
+            <NumberField label="∠" value={single ? Math.round(rot * 100) / 100 : 0} unit="°" onChange={(v) => g(() => rotateBy(engine, v - rot, ref))} width={96} testId="prop-rotation" title={t('props.rotation')} />
+            <NumberField label="⧄" value={Math.round(shear * 100) / 100} unit="°" min={-89} max={89} onChange={(v) => g(() => shearTo(engine, v, ref))} width={96} testId="prop-shear" title={t('props.shear')} />
             <IconButton icon="swap" small label={t('cmd.object.flipH')} onClick={() => runCommand(engine, 'object.flipH')} />
             <IconButton icon="swap" small label={t('cmd.object.flipV')} onClick={() => runCommand(engine, 'object.flipV')} />
           </Row>

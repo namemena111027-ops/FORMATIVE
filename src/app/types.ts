@@ -92,6 +92,8 @@ export interface EditorState {
   theme: 'dark' | 'light' | 'system';
   lang: 'zh-TW' | 'en';
   dockWidth: number;
+  /** Properties ▸ Transform reference point within the selection bounds (0, 0.5 or 1 each; Illustrator's default is the centre) */
+  refPoint: { u: number; v: number };
   panels: Record<string, PanelState>;
   panelOrder: string[];
   /** per-workspace panel arrangement: docked groups (tabs) and floating windows */

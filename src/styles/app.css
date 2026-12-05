@@ -388,4 +388,6 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .ref-grid { display: grid; grid-template-columns: repeat(3, 16px); gap: 6px; padding: 4px; }
 .ref-pt { width: 16px; height: 16px; border: 1px solid var(--border); border-radius: 3px; background: var(--panel-2); padding: 0; cursor: pointer; }
 .ref-pt.on { background: var(--accent-fill); border-color: var(--accent); }
+.ref-grid.compact { grid-template-columns: repeat(3, 12px); gap: 3px; padding: 2px; }
+.ref-grid.compact .ref-pt { width: 12px; height: 12px; border-radius: 2px; }
 .dialog p.error { color: var(--danger-text); }

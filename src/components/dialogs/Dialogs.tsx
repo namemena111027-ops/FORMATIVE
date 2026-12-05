@@ -2,7 +2,7 @@ import { blendPaths, repeatGrid, repeatRadial } from '../../app/ops/generate';
 import { makeLive } from '../../app/ops/live';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useEditor, useEngine, useSession, useTr } from '../context';
-import { Check, NumberField, Row, Select, Slider } from '../ui/controls';
+import { Check, NumberField, Row, Select, Slider, RefPointGrid } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { SIZE_PRESETS, toPx, fromPx } from '../../core/document/units';
 import type { Adjustment, Units } from '../../core/document/types';
@@ -544,13 +544,7 @@ function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: num
           </Row>
           <div className="field">
             <span className="field-label">{t('transform.reference')}</span>
-            <div className="ref-grid" role="group" aria-label={t('transform.reference')}>
-              {[0, 0.5, 1].map((vv) =>
-                [0, 0.5, 1].map((uu) => (
-                  <button key={`${uu}-${vv}`} type="button" className={`ref-pt${v.each.u === uu && v.each.v === vv ? ' on' : ''}`} aria-pressed={v.each.u === uu && v.each.v === vv} aria-label={t(`transform.ref.${vv * 2}${uu * 2}`)} onClick={() => setEach({ u: uu, v: vv })} data-testid={`tf-ref-${uu}-${vv}`} />
-                )),
-              )}
-            </div>
+            <RefPointGrid label={t('transform.reference')} value={v.each} onChange={setEach} pointLabel={(uu, vv) => t(`transform.ref.${vv * 2}${uu * 2}`)} testIdPrefix="tf-ref" />
           </div>
         </>
       );

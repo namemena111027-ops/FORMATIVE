@@ -19,11 +19,12 @@ import type { EditorState } from '../app/types';
 import { tr } from '../app/i18n';
 import { effectiveBindings, sanitizeKeymap } from '../app/keymap';
 import { sanitizeLayouts } from '../app/panelLayout';
+import { sanitizeRefPoint } from '../app/ops/vector';
 
 const commandLog: string[] = [];
 
 const PREFS_KEY = 'formative.prefs.v1';
-type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth' | 'keymap' | 'layouts'>;
+type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth' | 'keymap' | 'layouts' | 'refPoint'>;
 
 function loadPrefs(): Partial<Prefs> {
   try {
@@ -36,7 +37,7 @@ function loadPrefs(): Partial<Prefs> {
 
 function savePrefs(s: EditorState) {
   try {
-    const p: Prefs = { theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, keymap: s.keymap, layouts: s.layouts };
+    const p: Prefs = { theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, keymap: s.keymap, layouts: s.layouts, refPoint: s.refPoint };
     localStorage.setItem(PREFS_KEY, JSON.stringify(p));
   } catch {
     /* storage may be unavailable (private mode) — prefs are a convenience only */
@@ -51,7 +52,7 @@ function defaultLang(): 'zh-TW' | 'en' {
 export function App() {
   const engine = useMemo(() => {
     const prefs = loadPrefs();
-    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), layouts: sanitizeLayouts(prefs.layouts) });
+    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), layouts: sanitizeLayouts(prefs.layouts), refPoint: sanitizeRefPoint(prefs.refPoint) });
     return e;
   }, []);
   const persistence = useMemo(() => new Persistence(engine), [engine]);

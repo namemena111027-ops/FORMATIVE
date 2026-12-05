@@ -77,6 +77,7 @@ export class EditorEngine {
       theme: 'dark',
       lang: 'zh-TW',
       dockWidth: 300,
+      refPoint: { u: 0.5, v: 0.5 },
       panels: Object.fromEntries(DEFAULT_PANELS.map((p) => [p, { collapsed: ['history', 'swatches', 'brush', 'symbols'].includes(p), visible: true }])),
       panelOrder: DEFAULT_PANELS,
       layouts: {},

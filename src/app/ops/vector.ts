@@ -1,7 +1,7 @@
 import type { EditorEngine } from '../engine';
 import type { DocSession } from '../session';
 import type { GradientStop, ID, Paint, PathNode, SceneNode, Stroke, GroupNode, FormativeDocument } from '../../core/document/types';
-import { type Mat, IDENTITY, apply, invert, multiply, translate, scaling, about, rotation, compose, isIdentity } from '../../core/geometry/matrix';
+import { type Mat, IDENTITY, apply, invert, multiply, translate, scaling, about, rotation, compose, isIdentity, decompose, recompose } from '../../core/geometry/matrix';
 import type { Vec2 } from '../../core/geometry/vec';
 import { booleanOp, dividePaths, type BooleanOp } from '../../core/geometry/boolean';
 import { offsetPath, outlineStroke, type LineJoin } from '../../core/geometry/offset';
@@ -426,13 +426,13 @@ export function distribute(engine: EditorEngine, axis: 'x' | 'y', mode: 'center'
   });
 }
 
-/** Flip / rotate about the selection centre (world space). */
-export function transformSelection(engine: EditorEngine, label: string, m: (c: Vec2) => Mat): void {
+/** Flip / rotate about a point of the selection bounds (default: the centre), in world space. */
+export function transformSelection(engine: EditorEngine, label: string, m: (c: Vec2) => Mat, ref: RefPoint = { u: 0.5, v: 0.5 }): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
   const b = selectionBounds(s, ids);
   if (!b) throw new Error('error.nothingSelected');
-  const D = m({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+  const D = m(refPointOf(b, ref));
   s.execute(label, (doc) => {
     let d = doc;
     for (const id of ids) {
@@ -443,17 +443,58 @@ export function transformSelection(engine: EditorEngine, label: string, m: (c: V
   });
 }
 
-/** about the selection centre, remembered for Transform Again */
-function aboutCentre(e: EditorEngine, label: string, L: Mat): void {
-  transformSelection(e, label, (c) => about(L, c));
-  e.lastTransform = { kind: 'about', L, u: 0.5, v: 0.5, copy: false, label };
+/** about the selection centre (or another point of its bounds), remembered for Transform Again */
+function aboutCentre(e: EditorEngine, label: string, L: Mat, ref: RefPoint = { u: 0.5, v: 0.5 }): void {
+  transformSelection(e, label, (c) => about(L, c), ref);
+  e.lastTransform = { kind: 'about', L, u: ref.u, v: ref.v, box: 'bounds', copy: false, label };
 }
 export const flipH = (e: EditorEngine) => aboutCentre(e, 'history.flipH', scaling(-1, 1));
 export const flipV = (e: EditorEngine) => aboutCentre(e, 'history.flipV', scaling(1, -1));
-export const rotateBy = (e: EditorEngine, deg: number) => aboutCentre(e, 'history.rotate', rotation((deg * Math.PI) / 180));
+export const rotateBy = (e: EditorEngine, deg: number, ref?: RefPoint) => aboutCentre(e, 'history.rotate', rotation((deg * Math.PI) / 180), ref);
 
-/** Set world-space position/size/rotation of a single selection frame (Transform panel, §11.7). */
-export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; width?: number; height?: number }, lockAspect = false): void {
+/**
+ * Properties ▸ Shear, degrees (positive leans clockwise, as in Object ▸
+ * Transform ▸ Shear), about the reference point. One object: the value is its
+ * shear, replaced while rotation and scale stay; several: a horizontal shear
+ * by the value.
+ */
+export function shearTo(e: EditorEngine, deg: number, ref: RefPoint = { u: 0.5, v: 0.5 }): void {
+  if (!(Number.isFinite(deg) && Math.abs(deg) < 89.5)) throw new Error('error.shearRange');
+  const s = e.requireActive();
+  const ids = topLevelOnly(s.doc, e.editableSelection());
+  if (!ids.length) throw new Error('error.nothingSelected');
+  let L: Mat;
+  if (ids.length === 1) {
+    const W = worldMatrix(s.doc, ids[0]);
+    const dc = decompose(W);
+    const lin = (m: Mat): Mat => [m[0], m[1], m[2], m[3], 0, 0];
+    const inv = invert(lin(W));
+    if (!inv) throw new Error('error.sizeZero');
+    L = multiply(lin(recompose({ ...dc, skew: (-deg * Math.PI) / 180 })), inv);
+  } else L = [1, 0, -Math.tan((deg * Math.PI) / 180), 1, 0, 0];
+  aboutCentre(e, 'history.shear', L, ref);
+}
+/** the shear of one object as shown in Properties (degrees, positive leans clockwise) */
+export const shearOf = (m: Mat): number => (-decompose(m).skew * 180) / Math.PI + 0; // no −0
+
+/** A point of the selection bounds: (0, 0) top-left … (1, 1) bottom-right. */
+export interface RefPoint {
+  u: number;
+  v: number;
+}
+export const refPointOf = (b: Rect, r: RefPoint): Vec2 => ({ x: b.x + b.width * r.u, y: b.y + b.height * r.v });
+/** Saved preferences are untrusted: only the nine grid points are accepted. */
+export function sanitizeRefPoint(v: unknown): RefPoint {
+  const ok = (x: unknown): x is number => x === 0 || x === 0.5 || x === 1;
+  const r = v as Partial<RefPoint> | null;
+  return r && typeof r === 'object' && ok(r.u) && ok(r.v) ? { u: r.u, v: r.v } : { u: 0.5, v: 0.5 };
+}
+
+/**
+ * Properties ▸ X / Y / W / H. X and Y are the position of the reference point
+ * `ref` of the selection bounds; W and H scale about that point.
+ */
+export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; width?: number; height?: number }, lockAspect = false, ref: RefPoint = { u: 0, v: 0 }): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
   const b = selectionBounds(s, ids);
@@ -467,8 +508,9 @@ export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; 
   const sx = b.width > 1e-9 ? w / b.width : 1;
   const sy = b.height > 1e-9 ? h / b.height : 1;
   if (!(Math.abs(sx) > 1e-6 && Math.abs(sy) > 1e-6)) throw new Error('error.sizeZero');
-  const nx = patch.x ?? b.x, ny = patch.y ?? b.y;
-  const D = compose(translate(nx, ny), scaling(sx, sy), translate(-b.x, -b.y));
+  const p = refPointOf(b, ref);
+  const nx = patch.x ?? p.x, ny = patch.y ?? p.y;
+  const D = compose(translate(nx, ny), scaling(sx, sy), translate(-p.x, -p.y));
   s.execute('history.transform', (doc) => {
     let d = doc;
     for (const id of ids) {

@@ -21,6 +21,11 @@ export function NumberField(props: {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const scrub = useRef<{ x: number; v: number } | null>(null);
+  // one edit commits at most once: Enter commits and then blurs, Escape cancels and then blurs,
+  // and the blur that follows must not commit again (a relative field such as rotation would
+  // apply the change twice). Leaving a field whose text was not changed commits nothing.
+  const handled = useRef(false);
+  const start = useRef('');
   const fmt = (v: number | null) => (v === null || !Number.isFinite(v) ? '' : String(+v.toFixed(precision)));
   useEffect(() => {
     if (!focused) setText(fmt(value));
@@ -70,27 +75,33 @@ export function NumberField(props: {
         placeholder={value === null ? '—' : undefined}
         onFocus={(e) => {
           setFocused(true);
-          setText(fmt(value));
+          handled.current = false;
+          start.current = fmt(value);
+          setText(start.current);
           e.target.select();
         }}
         onBlur={() => {
           setFocused(false);
-          commit(text);
+          if (!handled.current && text !== start.current) commit(text);
+          handled.current = false;
         }}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
-            commit(text);
+            if (text !== start.current) commit(text);
+            handled.current = true;
             (e.target as HTMLInputElement).blur();
           } else if (e.key === 'Escape') {
             setText(fmt(value));
+            handled.current = true;
             (e.target as HTMLInputElement).blur();
           } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             const base = value ?? 0;
             const v = Math.max(min, Math.min(max, +(base + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1)).toFixed(precision)));
             onChange(v);
-            setText(fmt(v));
+            start.current = fmt(v);
+            setText(start.current);
           }
         }}
       />
@@ -228,4 +239,22 @@ export function evalArithmetic(src: string): number {
   };
   const v = expr();
   return i === s.length && Number.isFinite(v) ? v : NaN;
+}
+
+/**
+ * The 3 × 3 reference point grid (Illustrator's reference point locator).
+ * `pointLabel(u, v)` names each point for screen readers.
+ */
+export function RefPointGrid(props: { label: string; value: { u: number; v: number }; onChange: (r: { u: number; v: number }) => void; pointLabel: (u: number, v: number) => string; testIdPrefix: string; compact?: boolean }) {
+  const { value } = props;
+  return (
+    <div className={`ref-grid${props.compact ? ' compact' : ''}`} role="group" aria-label={props.label} title={props.label}>
+      {[0, 0.5, 1].map((v) =>
+        [0, 0.5, 1].map((u) => {
+          const on = value.u === u && value.v === v;
+          return <button key={`${u}-${v}`} type="button" className={`ref-pt${on ? ' on' : ''}`} aria-pressed={on} aria-label={props.pointLabel(u, v)} onClick={() => props.onChange({ u, v })} data-testid={`${props.testIdPrefix}-${u}-${v}`} />;
+        }),
+      )}
+    </div>
+  );
 }
