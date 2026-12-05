@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 export interface DocSnapshot {
   name: string;
   rev: number;
-  nodes: Record<string, { id: string; type: string; name: string; parent: string | null; transform: number[]; visible: boolean; locked: boolean; opacity: number; blendMode: string; mask: unknown; children?: string[]; geometry?: { subpaths: Array<{ closed: boolean; points: Array<{ x: number; y: number; inX: number; inY: number; outX: number; outY: number }> }> }; runs?: Array<{ text: string }> }>;
+  nodes: Record<string, { id: string; type: string; name: string; parent: string | null; transform: number[]; visible: boolean; locked: boolean; opacity: number; blendMode: string; mask: unknown; children?: string[]; geometry?: { subpaths: Array<{ closed: boolean; points: Array<{ x: number; y: number; inX: number; inY: number; outX: number; outY: number }> }> }; runs?: Array<{ text: string }>; strokes?: unknown[] }>;
   rootId: string;
   artboards: Array<{ id: string; x: number; y: number; width: number; height: number }>;
 }

@@ -118,10 +118,15 @@ export function installShortcuts(engine: EditorEngine): () => void {
       return;
     }
     const ctx = engine.toolContext();
+    // a tool in the middle of a drag may claim Space (e.g. the pen moves the anchor being placed)
+    if (e.code === 'Space' && !springTool && engine.tool().key?.(ctx, e)) {
+      e.preventDefault();
+      return;
+    }
     // spring-loaded hand tool
     if (e.code === 'Space' && !e.repeat && !springTool && engine.state.tool !== 'hand') {
       springTool = engine.state.tool;
-      engine.setTool('hand');
+      engine.setTool('hand', { spring: true });
       e.preventDefault();
       return;
     }
@@ -163,8 +168,9 @@ export function installShortcuts(engine: EditorEngine): () => void {
     }
   };
   const up = (e: KeyboardEvent) => {
+    if (!springTool && engine.tool().keyUp?.(engine.toolContext(), e)) return;
     if (e.code === 'Space' && springTool) {
-      engine.setTool(springTool);
+      engine.setTool(springTool, { spring: true });
       springTool = null;
     }
   };

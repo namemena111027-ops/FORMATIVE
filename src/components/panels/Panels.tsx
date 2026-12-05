@@ -7,7 +7,7 @@ import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
 import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
 import { selectionBounds } from '../../tools/common';
-import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, dividePathsOp, rotateBy } from '../../app/ops/vector';
+import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, pathfinderExtra, dividePathsOp, rotateBy } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
 import { updateNode, worldMatrix } from '../../core/document/tree';
 import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
@@ -699,7 +699,12 @@ export function AlignPanel() {
         {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (
           <IconButton key={op} icon={op} small label={t(`cmd.object.pathfinder.${op}`)} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => pathfinder(engine, op))} testId={`pathfinder-${op}`} />
         ))}
+      </Row>
+      <Row>
         <IconButton icon="divide" small label={t('cmd.object.pathfinder.divide')} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => dividePathsOp(engine))} testId="pathfinder-divide" />
+        {(['trim', 'merge', 'crop', 'outline', 'minusBack'] as const).map((op) => (
+          <IconButton key={op} icon={`pf${op[0].toUpperCase()}${op.slice(1)}`} small label={t(`cmd.object.pathfinder.${op}`)} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => pathfinderExtra(engine, op))} testId={`pathfinder-${op}`} />
+        ))}
       </Row>
     </div>
   );

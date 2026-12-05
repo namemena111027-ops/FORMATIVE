@@ -384,6 +384,30 @@ export function reverseSubPath(sp: SubPath): SubPath {
   return { closed: sp.closed, points: pts };
 }
 
+/**
+ * Cut a subpath at an anchor (Scissors). A closed subpath opens there and
+ * becomes one open subpath that starts and ends at the cut; an open subpath
+ * splits into two. Returns null when there is nothing to cut (an open end).
+ */
+export function cutSubPathAt(sp: SubPath, index: number): SubPath[] | null {
+  const n = sp.points.length;
+  if (index < 0 || index >= n || n < 2) return null;
+  const retractIn = (p: PathPoint): PathPoint => ({ ...p, inX: p.x, inY: p.y, kind: 'corner' });
+  const retractOut = (p: PathPoint): PathPoint => ({ ...p, outX: p.x, outY: p.y, kind: 'corner' });
+  if (sp.closed) {
+    const pts = [...sp.points.slice(index), ...sp.points.slice(0, index)].map(clonePoint);
+    pts[0] = retractIn(pts[0]);
+    pts.push(retractOut(clonePoint(sp.points[index])));
+    return [{ closed: false, points: pts }];
+  }
+  if (index === 0 || index === n - 1) return null;
+  const a = sp.points.slice(0, index + 1).map(clonePoint);
+  a[a.length - 1] = retractOut(a[a.length - 1]);
+  const b = sp.points.slice(index).map(clonePoint);
+  b[0] = retractIn(b[0]);
+  return [{ closed: false, points: a }, { closed: false, points: b }];
+}
+
 export function subPathLength(sp: SubPath): number {
   let l = 0;
   const n = segmentCount(sp);

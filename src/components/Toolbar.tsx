@@ -237,6 +237,22 @@ export function OptionsBar() {
         </>
       );
       break;
+    case 'pencil':
+      body = (
+        <>
+          <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />
+          <span title={t('opt.fidelityHint')}>
+            <NumberField label={t('opt.fidelity')} value={o.pencil.fidelity} min={0.5} max={20} step={0.5} precision={1} unit="px" onChange={(v) => set({ pencil: { ...o.pencil, fidelity: v } })} width={110} testId="opt-fidelity" />
+          </span>
+          <Check label={t('opt.closeNearStart')} checked={o.pencil.closeNearStart} onChange={(v) => set({ pencil: { ...o.pencil, closeNearStart: v } })} />
+          <Check label={t('opt.fillNewPencil')} checked={o.pencil.fillNew} onChange={(v) => set({ pencil: { ...o.pencil, fillNew: v } })} />
+          <span className="muted">{t(`tooldesc.${tool}`)}</span>
+        </>
+      );
+      break;
+    case 'scissors':
+      body = <span className="muted">{t(`tooldesc.${tool}`)}</span>;
+      break;
     case 'type':
     case 'typePath':
       body = (

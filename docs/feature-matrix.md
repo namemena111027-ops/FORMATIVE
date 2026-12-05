@@ -61,6 +61,10 @@
 | VEC-23 | Symbols（符號：建立 F8、置入實體、重新定義後所有實體更新、中斷連結、刪除時實體轉為群組、重新命名；可含像素） | AI | core/document/symbols, ops/symbols | ✓ | ✓ | ✓ | u:symbols, e2e:coverage（F8→置入→重新定義兩實體皆變色→中斷連結→保存→重開） | 定義不可巢狀（建立時內含的實體先展開）；實體無法覆寫定義內個別物件的屬性；無 9-slice；匯出 SVG／PDF 時展開成一般物件 | VERIFIED (Beta) |
 | VEC-24 | 即時（Live）Repeat（格狀／放射）與即時 Blend：原始物件留在群組內可編輯，複本／中間步驟隨原始物件與參數即時更新；屬性面板調整參數；展開、釋放；解散群組時先展開 | AI | core/document/live, ops/live | ✓ | ✓ | ✓ | u:live（含 2500 個複本、格式 v3、schema 範圍）, e2e:coverage（改原始物件與參數後逐像素確認、保存→重開、展開；Blend 改色與移動） | 複本不能單獨選取或覆寫屬性；無「鏡像」Repeat；Blend 只支援兩個路徑、無沿路徑（spine）分佈；匯出 SVG／PDF 時展開為一般物件 | VERIFIED (Beta) |
 | VEC-25 | Live Paint（即時上色）：封閉路徑交疊形成的區域以油漆桶（K）上色、Alt 點按移除；建立時保留原本外觀（重疊處取最前面的顏色）；移動／修改路徑後顏色跟著該位置的區域；展開、釋放 | AI | core/document/live, ops/live, tools/livePaintTool | ✓ | ✓ | ✓ | u:live（建立、上色、移動後跟隨、Alt 移除、Undo、展開、schema）, e2e:coverage（K 工具實際點按、逐像素確認、保存→重開） | 只有封閉路徑會分割區域（開放路徑不分割）；無間隙偵測；不能為邊（筆畫）上色；只支援純色；顏色以「點」記錄，區域移離該點時顏色會改屬新的區域或消失 | VERIFIED (Beta) |
+| VEC-26 | Pathfinder：修剪、合併、裁切、外框、減去後方（補齊 10 項） | AI | ops/vector（pathfinderExtra） | ✓ | ✓ | ✓ | u:pathfinder（面積、點包含、顏色、變形後的物件、Undo、空結果）, e2e:verification（路徑管理員面板逐一點按，逐像素確認並 Undo） | 修剪／合併／裁切移除筆畫（同 Illustrator 定義）；「外框」輸出每個區域的完整外框，共用邊會重疊成兩條（Illustrator 輸出個別線段）；合併只比較純色／漸層定義是否完全相同 | VERIFIED |
+| VEC-27 | 鋼筆專業操作：Backspace 刪最後錨點（只剩一點時刪除路徑）、點按／拖曳最後錨點收回並單獨重拉出控制柄、Shift 限制控制柄 45°、拖曳中按住 Space 移動錨點、Ctrl／⌘ 點按結束、Space 抓手後回到同一條路徑 | AI | tools/pathTools, app/shortcuts | – | – | – | e2e:drawing（真實滑鼠與鍵盤輸入，逐項確認錨點與控制柄座標） | 閉合時拖曳的控制柄仍為對稱（Alt 可斷開）；無「路徑預覽中顯示下一段曲線」以外的額外預覽選項 | VERIFIED |
+| VEC-28 | 鉛筆工具（N）：手繪後以曲線擬合（精確度選項）、終點靠近起點自動封閉、可選擇為新筆畫填色 | AI | tools/pencilTools | ✓ | ✓ | ✓ | u:pencilScissors（擬合誤差 ≤ 精確度、精確度越高錨點越少）, e2e:drawing（實際拖曳圓與波浪線） | 不支援「編輯選取的路徑」（以鉛筆重畫既有路徑的一段）；無 Alt 畫直線 | VERIFIED |
+| VEC-29 | 剪刀工具：在線段或錨點上剪開；封閉路徑在該處打開，開放路徑分成兩個物件（複合路徑則分成兩個子路徑） | AI | core/geometry/path（cutSubPathAt）, tools/pencilTools | ✓ | ✓ | ✓ | u:pencilScissors（剪開後外形不變、控制柄保留、端點拒絕、Undo）, e2e:drawing | 美工刀工具尚未實作；預設快捷鍵設定沒有剪刀的單鍵（C 為裁切），Illustrator 快捷鍵預設集為 C | VERIFIED |
 
 ## 3. 點陣引擎
 
@@ -174,14 +178,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 109 |
+| VERIFIED | 113 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **112** |
+| **合計** | **116** |
 
-完成率解讀：「VERIFIED + TESTED」= 111／112 ≈ 99%（其中 VERIFIED 109／112 ≈ 97%）（以本矩陣列出的 110 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 115／116 ≈ 99%（其中 VERIFIED 113／116 ≈ 97%）（以本矩陣列出的 116 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。

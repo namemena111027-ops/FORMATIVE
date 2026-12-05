@@ -34,13 +34,13 @@ function setGeometry(doc: Parameters<typeof updateNode>[0], id: ID, g: PathGeome
   return updateNode<PathNode>(doc, id, { geometry: g, shape: null });
 }
 
-interface AnchorHit {
+export interface AnchorHit {
   sub: number;
   index: number;
   part: 'anchor' | 'in' | 'out';
 }
 
-function anchorAt(s: DocSession, nodeId: ID, e: ToolPointer, includeHandles: boolean): AnchorHit | null {
+export function anchorAt(s: DocSession, nodeId: ID, e: ToolPointer, includeHandles: boolean): AnchorHit | null {
   const g = editableGeometry(s.doc.nodes[nodeId]);
   if (!g) return null;
   const v = multiply(s.viewMatrix(), worldMatrix(s.doc, nodeId));
@@ -69,7 +69,7 @@ function anchorAt(s: DocSession, nodeId: ID, e: ToolPointer, includeHandles: boo
   return best;
 }
 
-function segmentAt(s: DocSession, nodeId: ID, e: ToolPointer): { sub: number; seg: number; t: number } | null {
+export function segmentAt(s: DocSession, nodeId: ID, e: ToolPointer): { sub: number; seg: number; t: number } | null {
   const g = editableGeometry(s.doc.nodes[nodeId]);
   if (!g) return null;
   const m = worldMatrix(s.doc, nodeId);
@@ -332,7 +332,8 @@ export function deleteSelectedAnchors(s: DocSession): boolean {
 
 type PState =
   | { kind: 'idle' }
-  | { kind: 'drawing'; nodeId: ID; sub: number; dragging: boolean; anchor: Vec2; last: number }
+  /** handleOnly: dragging only the out-handle of the last anchor (after clicking it); spaceFrom: Space held — the drag moves the anchor */
+  | { kind: 'drawing'; nodeId: ID; sub: number; dragging: boolean; anchor: Vec2; last: number; handleOnly?: boolean; spaceFrom?: Vec2 | null }
   | { kind: 'edit'; nodeId: ID; sub: number; index: number; orig: PathGeometry; anchor: Vec2 };
 
 let pstate: PState = { kind: 'idle' };
@@ -370,6 +371,31 @@ function finishPen(ctx: ToolCtx): void {
   ctx.engine.ui.requestRender();
 }
 
+/** Backspace while drawing: remove the last placed anchor (the whole path when it was the only one). */
+function penBackspace(ctx: ToolCtx): void {
+  const s = ctx.session;
+  if (!s || pstate.kind !== 'drawing') return;
+  const st = pstate;
+  const g = editableGeometry(s.doc.nodes[st.nodeId]);
+  const sp = g?.subpaths[st.sub];
+  if (!g || !sp) return finishPen(ctx);
+  if (sp.points.length <= 1) {
+    ctx.engine.guard(() =>
+      s.execute('history.deleteAnchor', (doc) => (g.subpaths.length === 1 ? tree.removeNodes(doc, [st.nodeId]) : setGeometry(doc, st.nodeId, { ...g, subpaths: g.subpaths.filter((_, i) => i !== st.sub) }))),
+    );
+    pstate = { kind: 'idle' };
+    s.pathEdit = null;
+    penHint = null;
+    ctx.engine.ui.requestRender();
+    return;
+  }
+  const pts = sp.points.slice(0, -1);
+  ctx.engine.guard(() => s.execute('history.deleteAnchor', (doc) => setGeometry(doc, st.nodeId, { ...g, subpaths: g.subpaths.map((x, i) => (i === st.sub ? { ...x, points: pts } : x)) })));
+  const nl = pts[pts.length - 1];
+  pstate = { ...st, last: pts.length - 1, anchor: apply(worldMatrix(s.doc, st.nodeId), nl), handleOnly: false, spaceFrom: null };
+  ctx.engine.ui.requestRender();
+}
+
 export const penTool: Tool = {
   meta: { id: 'pen', icon: 'pen', shortcut: 'P', group: 'pen', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
   cursor: () => (penHint === 'close' ? 'cell' : penHint === 'add' ? 'copy' : penHint === 'delete' ? 'not-allowed' : 'crosshair'),
@@ -383,6 +409,26 @@ export const penTool: Tool = {
       const g = editableGeometry(n);
       if (!g) return finishPen(ctx);
       const sp = g.subpaths[st.sub];
+      // Ctrl/⌘-click ends the open path without adding an anchor
+      if (e.mod) return finishPen(ctx);
+      // click (or drag) on the last anchor: retract its outgoing handle, then drag a new one independently
+      const lastPt = sp.points[sp.points.length - 1];
+      if (lastPt) {
+        const lw = apply(worldMatrix(s.doc, st.nodeId), lastPt);
+        const ls = s.worldToScreen(lw);
+        if (Math.hypot(ls.x - e.screen.x, ls.y - e.screen.y) <= TOL.anchorScreenPx) {
+          s.begin('history.pen');
+          const li = sp.points.length - 1;
+          s.update((doc) =>
+            setGeometry(doc, st.nodeId, {
+              ...g,
+              subpaths: g.subpaths.map((x, i) => (i === st.sub ? { ...x, points: x.points.map((p, j) => (j === li ? { ...p, outX: p.x, outY: p.y, kind: 'corner' as const } : p)) } : x)),
+            }),
+          );
+          pstate = { ...st, dragging: true, anchor: lw, last: li, handleOnly: true, spaceFrom: null };
+          return;
+        }
+      }
       if (e.shift && sp.points.length) w = constrain45(apply(worldMatrix(s.doc, st.nodeId), sp.points[sp.points.length - 1]), w);
       // close on first anchor
       const first = sp.points[0];
@@ -396,7 +442,7 @@ export const penTool: Tool = {
       const lp = toLocal(s, st.nodeId, w);
       s.begin('history.addAnchor');
       s.update((doc) => setGeometry(doc, st.nodeId, { ...g, subpaths: g.subpaths.map((x, i) => (i === st.sub ? { ...x, points: [...x.points, corner(lp.x, lp.y)] } : x)) }));
-      pstate = { ...st, dragging: true, anchor: w, last: sp.points.length };
+      pstate = { ...st, dragging: true, anchor: w, last: sp.points.length, handleOnly: false, spaceFrom: null };
       return;
     }
     // not drawing: continue / add / delete on the selected path
@@ -444,8 +490,20 @@ export const penTool: Tool = {
       const st = pstate;
       const g = editableGeometry(s.doc.nodes[st.nodeId]);
       if (!g) return;
-      const out = toLocal(s, st.nodeId, e.world);
+      if (st.spaceFrom) {
+        // Space held: reposition the anchor being placed (its handles move with it)
+        const d = localDelta(s, st.nodeId, { x: e.world.x - st.spaceFrom.x, y: e.world.y - st.spaceFrom.y });
+        s.update((doc) => setGeometry(doc, st.nodeId, moveAnchors(g, [{ sub: st.sub, index: st.last }], d.x, d.y)));
+        pstate = { ...st, anchor: { x: st.anchor.x + e.world.x - st.spaceFrom.x, y: st.anchor.y + e.world.y - st.spaceFrom.y }, spaceFrom: e.world };
+        return;
+      }
+      // Shift constrains the handle to 45° steps around the anchor
+      const out = toLocal(s, st.nodeId, e.shift ? constrain45(st.anchor, e.world) : e.world);
       const a = toLocal(s, st.nodeId, st.anchor);
+      if (st.handleOnly) {
+        s.update((doc) => setGeometry(doc, st.nodeId, moveHandle(g, st.sub, st.last, 'out', out.x, out.y, true)));
+        return;
+      }
       s.update((doc) =>
         setGeometry(doc, st.nodeId, {
           ...g,
@@ -516,6 +574,22 @@ export const penTool: Tool = {
       finishPen(ctx);
       return true;
     }
+    if (pstate.kind === 'drawing' && e.code === 'Space' && pstate.dragging) {
+      // Space during a handle drag moves the anchor instead (no spring-loaded hand tool)
+      if (!pstate.spaceFrom) pstate = { ...pstate, spaceFrom: penHover ?? pstate.anchor };
+      return true;
+    }
+    if (pstate.kind === 'drawing' && !pstate.dragging && (e.key === 'Backspace' || e.key === 'Delete')) {
+      penBackspace(ctx);
+      return true;
+    }
+    return false;
+  },
+  keyUp(_ctx, e) {
+    if (pstate.kind === 'drawing' && e.code === 'Space' && pstate.spaceFrom) {
+      pstate = { ...pstate, spaceFrom: null };
+      return true;
+    }
     return false;
   },
   cancel(ctx) {
@@ -525,6 +599,8 @@ export const penTool: Tool = {
   deactivate(ctx) {
     penTool.cancel!(ctx);
   },
+  // between clicks the path is committed, so Space → hand → back continues the same path
+  suspendable: (ctx) => pstate.kind === 'drawing' && !pstate.dragging && !ctx.session?.inTransaction,
   overlay(ctx, g) {
     const s = ctx.session;
     if (!s) return;

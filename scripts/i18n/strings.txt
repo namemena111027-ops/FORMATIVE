@@ -345,6 +345,11 @@ history.pathfinder.subtract|減去上層|Minus front
 history.pathfinder.intersect|交集|Intersect
 history.pathfinder.exclude|差集|Exclude
 history.pathfinder.divide|分割|Divide
+history.pathfinder.trim|修剪|Trim
+history.pathfinder.merge|合併|Merge
+history.pathfinder.crop|裁切|Crop
+history.pathfinder.outline|外框|Outline
+history.pathfinder.minusBack|減去下層|Minus back
 home.tagline|向量 × 點陣 × 文字的專業創作工作區。作品只保存在這台裝置上。|A professional vector × pixel × type workspace. Your work stays on this device.
 home.back|返回編輯器|Back to editor
 home.openFile|開啟檔案…|Open file…
@@ -665,6 +670,8 @@ tool.select|選取工具|Selection
 tool.direct|直接選取工具|Direct Selection
 tool.artboard|畫板工具|Artboard
 tool.pen|鋼筆工具|Pen
+tool.pencil|鉛筆工具|Pencil
+tool.scissors|剪刀工具|Scissors
 tool.curvature|曲率工具|Curvature
 tool.addAnchor|增加錨點工具|Add Anchor Point
 tool.deleteAnchor|刪除錨點工具|Delete Anchor Point
@@ -796,6 +803,11 @@ cmd.object.pathfinder.subtract|減去上層|Minus Front
 cmd.object.pathfinder.intersect|交集|Intersect
 cmd.object.pathfinder.exclude|差集|Exclude
 cmd.object.pathfinder.divide|分割|Divide
+cmd.object.pathfinder.trim|修剪|Trim
+cmd.object.pathfinder.merge|合併|Merge
+cmd.object.pathfinder.crop|裁切|Crop
+cmd.object.pathfinder.outline|外框|Outline
+cmd.object.pathfinder.minusBack|減去下層|Minus Back
 cmd.object.lock|鎖定|Lock
 cmd.object.unlockAll|全部解鎖|Unlock All
 cmd.object.hide|隱藏|Hide
@@ -1052,3 +1064,13 @@ label.fillOpacityShort|填滿|Fill
 label.fillOpacityHint|只淡化物件本身，不影響圖層樣式與投影|Fades only the object itself, not its layer styles or shadow
 label.passThrough|穿透|Pass through
 label.passThroughHint|群組不單獨合成：群組內的調整圖層與混合模式會作用到群組下方的所有內容|The group is not composited on its own: adjustment layers and blend modes inside it affect everything beneath the group
+tooldesc.pencil|自由拖曳繪製路徑，放開後依精確度擬合成平滑的貝茲曲線；終點靠近起點時自動封閉。|Drag to draw freehand; the stroke is fitted to smooth Bézier curves on release, and closes when it ends near its start.
+tooldesc.scissors|在路徑的線段或錨點上按一下即可剪開：封閉路徑會在該處打開，開放路徑會分成兩段。|Click a path's segment or anchor to cut it: a closed path opens there, an open path splits in two.
+history.pencil|鉛筆|Pencil
+history.scissors|剪開路徑|Cut path
+error.scissorsEnd|開放路徑的端點無法再剪開|An open path cannot be cut at its end point
+toast.scissorsNeedPath|請在路徑的線段或錨點上使用剪刀工具|Use the Scissors on a path segment or anchor point
+opt.fidelity|精確度|Fidelity
+opt.fidelityHint|數值越大越平滑、錨點越少|Higher is smoother with fewer anchors
+opt.closeNearStart|靠近起點時封閉|Close near start
+opt.fillNewPencil|為新鉛筆筆畫填色|Fill new pencil strokes

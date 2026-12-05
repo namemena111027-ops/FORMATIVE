@@ -29,6 +29,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   crop: { ratio: 'free', deletePixels: false },
   eyedropper: { sample: 'merged' },
   pen: { rubberBand: true },
+  pencil: { fidelity: 2.5, closeNearStart: true, fillNew: false },
 });
 
 export const DEFAULT_PANELS = ['properties', 'appearance', 'color', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'swatches', 'symbols'];
@@ -186,10 +187,14 @@ export class EditorEngine {
   }
 
   // ── tools ──────────────────────────────────────────────────────────────
-  setTool(id: ToolId): void {
+  /**
+   * spring: a temporary switch (Space → hand). A tool that can be suspended
+   * (e.g. the pen between clicks) keeps its in-progress state for when it returns.
+   */
+  setTool(id: ToolId, opts: { spring?: boolean } = {}): void {
     if (this.state.tool === id && this.currentTool) return;
     const ctx = this.toolContext();
-    this.currentTool?.deactivate?.(ctx);
+    if (!(opts.spring && this.currentTool?.suspendable?.(ctx))) this.currentTool?.deactivate?.(ctx);
     const t = getTool(id);
     this.currentTool = t;
     const group = t.meta.group;

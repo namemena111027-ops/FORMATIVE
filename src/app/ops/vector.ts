@@ -7,7 +7,7 @@ import { booleanOp, dividePaths, type BooleanOp } from '../../core/geometry/bool
 import { offsetPath, outlineStroke, type LineJoin } from '../../core/geometry/offset';
 import { transformGeometry, flattenGeometry, cleanGeometry, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
 import { fitPolylineToSubPath } from '../../core/geometry/fit';
-import { createGroup, createPath, makeFill, solid } from '../../core/document/factory';
+import { createGroup, createPath, makeFill, makeStroke, solid } from '../../core/document/factory';
 import { insertNode, removeNodes, updateNode, worldMatrix, parentWorldMatrix, sortByRenderOrder, moveNode, topLevelOnly, groupNodes } from '../../core/document/tree';
 import { selectionBounds } from '../../tools/common';
 import { worldBounds } from '../../engine/render/bounds';
@@ -68,6 +68,99 @@ export function dividePathsOp(engine: EditorEngine): ID[] {
   });
   s.setSelection([group.id]);
   return nodes.map((n) => n.id);
+}
+
+// ── Pathfinder: Trim, Merge, Crop, Outline, Minus Back (Illustrator definitions) ──
+
+export type PathfinderExtra = 'trim' | 'merge' | 'crop' | 'outline' | 'minusBack';
+
+const solidKey = (n: PathNode): string => JSON.stringify(n.fills.filter((f) => f.enabled).map((f) => [f.paint, f.opacity]));
+
+/**
+ * Trim: each object loses what the objects in front of it cover; strokes are
+ * removed. Merge: like Trim, then pieces with the same fill are united.
+ * Crop: the front-most object cuts everything below it (and is removed);
+ * strokes are removed. Outline: the boundaries of every visible region become
+ * stroke-only paths in the region's fill colour. Minus Back: the front-most
+ * object minus everything behind it.
+ */
+export function pathfinderExtra(engine: EditorEngine, op: PathfinderExtra): ID[] {
+  const { s, ids } = selectedPaths(engine, 2);
+  const nodes = ids.map((id) => s.doc.nodes[id] as PathNode);
+  const inputs = ids.map((id) => ({ geometry: (s.doc.nodes[id] as PathNode).geometry, matrix: worldMatrix(s.doc, id) }));
+  const parent = s.doc.nodes[ids[0]].parent ?? s.doc.rootId;
+  const pinv = invert(parentWorldMatrix(s.doc, ids[0])) ?? IDENTITY;
+  const local = (g: PathGeometry) => transformGeometry(g, pinv);
+  const nonEmpty = (g: PathGeometry) => g.subpaths.some((sp) => sp.points.length >= 3);
+  /** world geometry of input i minus everything in front of it (empty when fully covered) */
+  const visible = (i: number): PathGeometry => (i === ids.length - 1 ? transformGeometry(inputs[i].geometry, inputs[i].matrix) : booleanOp('subtract', [inputs[i], ...inputs.slice(i + 1)]));
+  const fillOnly = (src: PathNode, g: PathGeometry, name = src.name) => {
+    const n = createPath(local(g), { name, fills: structuredClone(src.fills), strokes: [] });
+    n.opacity = src.opacity;
+    n.blendMode = src.blendMode;
+    return n;
+  };
+
+  let out: PathNode[] = [];
+  if (op === 'minusBack') {
+    const front = nodes[nodes.length - 1];
+    const g = booleanOp('subtract', [inputs[inputs.length - 1], ...inputs.slice(0, -1)]);
+    if (!nonEmpty(g)) throw new Error('error.booleanEmpty');
+    const n = createPath(local(g), { name: front.name, fills: structuredClone(front.fills), strokes: structuredClone(front.strokes) });
+    n.opacity = front.opacity;
+    n.blendMode = front.blendMode;
+    out = [n];
+  } else if (op === 'trim' || op === 'merge') {
+    const pieces: Array<{ src: PathNode; g: PathGeometry }> = [];
+    for (let i = 0; i < ids.length; i++) {
+      const g = visible(i);
+      if (nonEmpty(g)) pieces.push({ src: nodes[i], g });
+    }
+    if (op === 'merge') {
+      // unite the visible pieces that share the same fill (keeps the back-most piece's place in the stack)
+      const groups = new Map<string, Array<{ src: PathNode; g: PathGeometry }>>();
+      for (const p of pieces) groups.set(solidKey(p.src), [...(groups.get(solidKey(p.src)) ?? []), p]);
+      const merged: Array<{ src: PathNode; g: PathGeometry; at: number }> = [];
+      for (const list of groups.values()) {
+        const g = list.length > 1 ? booleanOp('union', list.map((p) => ({ geometry: p.g }))) : list[0].g;
+        merged.push({ src: list[0].src, g, at: pieces.indexOf(list[0]) });
+      }
+      merged.sort((a, b) => a.at - b.at);
+      out = merged.map((p) => fillOnly(p.src, p.g));
+    } else out = pieces.map((p) => fillOnly(p.src, p.g));
+  } else if (op === 'crop') {
+    const top = inputs[inputs.length - 1];
+    for (let i = 0; i < ids.length - 1; i++) {
+      // what is visible of object i below the cropping object, inside the cropping object
+      const vis = i === ids.length - 2 ? transformGeometry(inputs[i].geometry, inputs[i].matrix) : booleanOp('subtract', [inputs[i], ...inputs.slice(i + 1, -1)]);
+      if (!nonEmpty(vis)) continue;
+      const g = booleanOp('intersect', [{ geometry: vis }, top]);
+      if (nonEmpty(g)) out.push(fillOnly(nodes[i], g));
+    }
+  } else {
+    // outline: the boundary of every face of the arrangement, stroked in the colour of its front-most source
+    for (const piece of dividePaths(inputs)) {
+      const src = nodes[piece.sources[piece.sources.length - 1]];
+      const fill = src.fills.find((f) => f.enabled);
+      const color = fill && fill.paint.type === 'solid' ? fill.paint.color : { r: 0, g: 0, b: 0, a: 1 };
+      out.push(createPath(local(piece.geometry), { name: `${src.name} outline`, fills: [], strokes: [makeStroke(solid(color), 1)] }));
+    }
+  }
+  if (!out.length) throw new Error('error.booleanEmpty');
+  const single = op === 'minusBack';
+  const group = single ? null : createGroup(op === 'trim' ? 'Trimmed' : op === 'merge' ? 'Merged' : op === 'crop' ? 'Cropped' : 'Outline');
+  s.execute(`history.pathfinder.${op}`, (doc) => {
+    const p = doc.nodes[parent] as GroupNode;
+    const at = p.children.indexOf(ids[ids.length - 1]) + 1;
+    let d = doc;
+    if (group) {
+      d = insertNode(d, group, parent, at);
+      for (const n of out) d = insertNode(d, n, group.id);
+    } else d = insertNode(d, out[0], parent, at);
+    return removeNodes(d, ids);
+  });
+  s.setSelection([group ? group.id : out[0].id]);
+  return out.map((n) => n.id);
 }
 
 function replaceGeometry(engine: EditorEngine, label: string, fn: (g: PathGeometry, n: PathNode) => PathGeometry, opts: { asFill?: boolean } = {}): void {

@@ -74,6 +74,44 @@ test.describe('Vector tools and commands (VEC-04, VEC-08, VEC-17, VEC-19)', () =
     }
   });
 
+  test('Pathfinder panel: Trim, Merge, Crop, Outline and Minus Back render the right pixels', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Pathfinder 2');
+    await tool(page, 'rect');
+    await dragWorld(page, 100, 100, 200, 200);
+    await dragWorld(page, 150, 150, 250, 250);
+    const [a, b] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, a, [200, 0, 0]);
+    await fill(page, b, [0, 0, 200]);
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, align: { collapsed: false, visible: true } } }))`);
+    const RED = [200, 0, 0];
+    const BLUE = [0, 0, 200];
+    const at = async () => [await rgb(page, 125, 125), await rgb(page, 175, 175), await rgb(page, 225, 225)];
+    const cases: Array<[string, number[][], number]> = [
+      ['trim', [RED, BLUE, BLUE], 2],
+      ['merge', [RED, BLUE, BLUE], 2],
+      ['crop', [WHITE, RED, WHITE], 1], // only the part of A inside B survives
+      ['minusBack', [WHITE, WHITE, BLUE], 1],
+    ];
+    for (const [op, expected, n] of cases) {
+      await select(page, [a, b]);
+      await page.getByTestId(`pathfinder-${op}`).click();
+      expect(await at(), op).toEqual(expected);
+      const paths = nodesOfType(await doc(page), 'path');
+      expect(paths, op).toHaveLength(n);
+      expect(paths.every((p) => op === 'minusBack' || !p.strokes?.length), op).toBe(true);
+      await page.keyboard.press('Control+z');
+      expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
+    }
+    // Outline: no fill anywhere inside, coloured edges on the face boundaries
+    await select(page, [a, b]);
+    await page.getByTestId('pathfinder-outline').click();
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(3);
+    expect(await rgb(page, 125, 125)).toEqual(WHITE);
+    expect(await rgb(page, 175, 175)).toEqual(WHITE);
+    expect(await rgb(page, 100, 125)).not.toEqual(WHITE);
+  });
+
   test('compound path (Ctrl+8) makes a hole with even-odd; release (Ctrl+Alt+Shift+8) splits it again', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 400, 300, 'Compound');

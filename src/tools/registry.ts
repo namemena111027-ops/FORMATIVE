@@ -14,11 +14,12 @@ import { quickSelectTool } from './quickSelectTool';
 import { warpTool } from './warpTool';
 import { livePaintTool } from './livePaintTool';
 import { objectSelectTool } from './objectSelectTool';
+import { pencilTool, scissorsTool } from './pencilTools';
 
 /** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
 export const TOOLS: Tool[] = [
   selectTool, directTool, artboardTool,
-  penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool,
+  penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool, pencilTool, scissorsTool,
   typeTool, typePathTool,
   rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
   shapeBuilderTool, livePaintTool,
@@ -41,6 +42,8 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
   { group: 'direct', tools: ['direct'] },
   { group: 'artboard', tools: ['artboard'] },
   { group: 'pen', tools: ['pen', 'curvature', 'addAnchor', 'deleteAnchor', 'convertAnchor'] },
+  { group: 'pencil', tools: ['pencil'] },
+  { group: 'scissors', tools: ['scissors'] },
   { group: 'type', tools: ['type', 'typePath'] },
   { group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral'] },
   { group: 'shapeBuilder', tools: ['shapeBuilder', 'livePaint'] },

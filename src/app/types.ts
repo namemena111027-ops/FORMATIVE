@@ -7,7 +7,7 @@ export type ToolId =
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
   | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
-  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect';
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'scissors';
 
 export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
 
@@ -29,6 +29,8 @@ export interface ToolOptions {
   crop: { ratio: 'free' | '1:1' | '4:3' | '3:2' | '16:9' | 'original'; deletePixels: boolean };
   eyedropper: { sample: 'merged' | 'layer' };
   pen: { rubberBand: boolean };
+  /** fidelity: curve-fit tolerance in screen px (higher = smoother, fewer anchors) */
+  pencil: { fidelity: number; closeNearStart: boolean; fillNew: boolean };
 }
 
 export interface ViewSettings {
