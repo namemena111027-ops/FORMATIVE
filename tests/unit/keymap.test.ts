@@ -90,12 +90,19 @@ describe('presets', () => {
     expectKey('Mod+Alt+Shift+K', 'cmd:edit.keyboardShortcuts');
     expectKey('Mod+Shift+P', 'cmd:file.place');
     expectKey('Mod+Alt+E', 'cmd:file.export');
+    expectKey('F7', 'cmd:window.panel.layers');
+    expectKey('F6', 'cmd:window.panel.color');
+    expectKey('Shift+F7', 'cmd:window.panel.align');
+    expectKey('Mod+Shift+F9', 'cmd:window.panel.align');
+    expectKey('Shift+F6', 'cmd:window.panel.appearance');
+    expectKey('Mod+Shift+F11', 'cmd:window.panel.symbols');
+    expectKey('Mod+T', 'cmd:window.panel.typography');
   });
 
   it('Illustrator keys of features this product lacks stay unbound (no misleading shortcuts)', () => {
     const idx = bindingIndex(presetBindings('illustrator'));
     // Rotate, Reflect, Scale, Free Transform, Mesh, Blend tool, Width, Warp, Transform Again, Outline view, New Layer, Apply Last Effect
-    for (const k of ['R', 'O', 'S', 'E', 'U', 'W', 'Shift+W', 'Shift+R', 'Mod+D', 'Mod+Y', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'Shift+F5', 'Shift+F6', 'X']) expect(idx.get(k), k).toBeUndefined();
+    for (const k of ['R', 'O', 'S', 'E', 'U', 'W', 'Shift+W', 'Shift+R', 'Mod+D', 'Mod+Y', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'Shift+F5', 'X']) expect(idx.get(k), k).toBeUndefined();
   });
 });
 

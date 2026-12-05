@@ -162,10 +162,10 @@ export function IconButton(props: { icon: string; label: string; onClick?: () =>
   );
 }
 
-export function Section(props: { title: string; children: ReactNode; actions?: ReactNode; collapsed?: boolean; onToggle?: () => void; testId?: string }) {
+export function Section(props: { title: string; children: ReactNode; actions?: ReactNode; collapsed?: boolean; onToggle?: () => void; testId?: string; /** drop-zone key for the header (panel drag and drop) */ dropKey?: string }) {
   return (
     <section className={`panel${props.collapsed ? ' collapsed' : ''}`} data-testid={props.testId}>
-      <header className="panel-head">
+      <header className="panel-head" data-drop={props.dropKey}>
         <button type="button" className="panel-toggle" onClick={props.onToggle} aria-expanded={!props.collapsed}>
           <Icon name={props.collapsed ? 'chevronRight' : 'chevronDown'} size={14} />
           <span>{props.title}</span>

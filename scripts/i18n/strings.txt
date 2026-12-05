@@ -1115,3 +1115,27 @@ error.keymapInvalidKey|無效的按鍵組合|Invalid key combination
 error.keymapInvalid|不是有效的 FORMATIVE 快捷鍵檔案|Not a valid FORMATIVE shortcut file
 error.keymapTooLarge|檔案過大|The file is too large
 history.reshapeSegment|調整線段曲線|Reshape segment
+cmd.window.panel.properties|內容|Properties
+cmd.window.panel.appearance|外觀|Appearance
+cmd.window.panel.color|顏色|Color
+cmd.window.panel.swatches|色票|Swatches
+cmd.window.panel.symbols|符號|Symbols
+cmd.window.panel.typography|字元與段落|Character & Paragraph
+cmd.window.panel.effects|效果|Effects
+cmd.window.panel.layers|圖層|Layers
+cmd.window.panel.history|歷史記錄|History
+cmd.window.panel.align|對齊與路徑管理員|Align & Pathfinder
+cmd.window.panel.brush|筆刷|Brush
+panelui.drag|拖曳 {0} 面板（放到其他面板標題成為分頁、放到面板之間調整順序、放到畫布上成為浮動視窗）|Drag the {0} panel (onto another panel's title to make a tab, between panels to reorder, onto the canvas to float)
+panelui.dragHint|拖曳以移動、組成分頁或浮動|Drag to move, group as tabs or float
+panelui.menu|{0} 面板選單|{0} panel menu
+panelui.float|浮動|Float
+panelui.dock|停駐|Dock
+panelui.asTab|成為分頁|As a tab
+panelui.moveUp|上移|Move up
+panelui.moveDown|下移|Move down
+panelui.groupWithAbove|與上方面板組成分頁|Group with the panel above
+panelui.ungroup|從分頁中分離|Separate from the tab group
+panelui.close|關閉面板|Close panel
+panelui.collapse|收合／展開|Collapse / expand
+panelui.floating|浮動面板|Floating panel

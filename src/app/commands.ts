@@ -13,6 +13,7 @@ import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
 import * as sym from './ops/symbols';
 import * as live from './ops/live';
 import { endTextEdit } from './ops/text';
+import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
 export const MENUS: MenuId[] = ['file', 'edit', 'image', 'object', 'layer', 'type', 'select', 'filter', 'effect', 'view', 'window', 'help'];
@@ -288,7 +289,8 @@ export const COMMANDS: Command[] = [
   { id: 'view.theme', menu: 'view', keywords: 'dark light theme 深色 淺色 主題', checked: (e) => e.state.theme === 'light', run: (e) => e.store.set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })) },
   // Window
   ...WORKSPACES.map<Command>((w, i) => ({ id: `window.workspace.${w}`, menu: 'window', sub: 'menu.workspace', sep: i === 0, keywords: `workspace ${w} 工作區`, checked: (e) => e.state.workspace === w, run: (e) => e.setWorkspace(w) })),
-  { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set({ panels: Object.fromEntries(Object.keys(e.state.panels).map((k) => [k, { collapsed: false, visible: true }])), dockWidth: 300 }) },
+  ...PANEL_IDS.map<Command>((p, i) => ({ id: `window.panel.${p}`, menu: 'window', sep: i === 0, keywords: `panel ${p} 面板`, checked: (e) => isPanelShown(layoutFor(e.state.layouts, e.state.workspace), e.state.panels, p), run: (e) => togglePanel(e, p) })),
+  { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set((s) => ({ panels: Object.fromEntries(Object.keys(e.state.panels).map((k) => [k, { collapsed: false, visible: true }])), dockWidth: 300, layouts: { ...s.layouts, [s.workspace]: undefined } })) },
   { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },
   // Help
   { id: 'edit.keyboardShortcuts', menu: 'edit', shortcut: 'Mod+Alt+Shift+K', sep: true, keywords: 'keyboard shortcuts customize preset illustrator 鍵盤快速鍵 自訂', run: (e) => dialog(e, { kind: 'shortcuts' }) },
@@ -315,6 +317,19 @@ export function isEnabled(e: EditorEngine, c: Command): true | string {
   } catch {
     return 'reason.unavailable';
   }
+}
+
+/** Window menu: show a panel (placing it if needed, expanded, as the active tab) or hide it. */
+export function togglePanel(e: EditorEngine, id: PanelId, show?: boolean): void {
+  const ws = e.state.workspace;
+  const layout = layoutFor(e.state.layouts, ws);
+  const shown = isPanelShown(layout, e.state.panels, id);
+  if (show ?? !shown) {
+    e.store.set((s) => ({
+      layouts: { ...s.layouts, [ws]: setActiveTab(placePanel(layout, id), id) },
+      panels: { ...s.panels, [id]: { collapsed: false, visible: true } },
+    }));
+  } else e.store.set((s) => ({ panels: { ...s.panels, [id]: { ...(s.panels[id] ?? { collapsed: false }), visible: false } } }));
 }
 
 function brushSize(e: EditorEngine, k: number): void {

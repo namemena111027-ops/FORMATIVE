@@ -1,4 +1,5 @@
 import type { KeymapState } from './keymap';
+import type { Layouts } from './panelLayout';
 import type { RGBA, GradientStop, ID } from '../core/document/types';
 import type { BrushSettings } from '../engine/raster/brush';
 import type { SelectionOp } from '../core/selections/selectionMask';
@@ -91,6 +92,8 @@ export interface EditorState {
   dockWidth: number;
   panels: Record<string, PanelState>;
   panelOrder: string[];
+  /** per-workspace panel arrangement: docked groups (tabs) and floating windows */
+  layouts: Layouts;
   view: ViewSettings;
   dialog: DialogState | null;
   toasts: Toast[];

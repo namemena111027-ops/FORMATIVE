@@ -154,6 +154,27 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .dock-bottom .panel { display: flex; flex-direction: column; min-height: 0; border-bottom: 0; }
 .dock-bottom .panel-body { overflow-y: auto; min-height: 0; }
 .dock-bottom .layer-list { max-height: none; }
+.dock-bottom > div, .dock-bottom > div > div { display: flex; flex-direction: column; min-height: 0; }
+.dock-end { min-height: 24px; }
+.dock-slot.insert-before, .dock-end.insert-before { box-shadow: inset 0 3px 0 var(--accent); }
+.drop-target > div > .panel > .panel-head, .drop-target > .panel > .panel-head { box-shadow: inset 0 0 0 2px var(--accent); }
+.panel-grip { cursor: grab; color: var(--muted); touch-action: none; }
+.panel-grip:active { cursor: grabbing; }
+.panel-menu { position: relative; }
+.panel-menu-pop { left: auto; right: 0; top: 100%; min-width: 200px; }
+.panel.tabbed .panel-head { justify-content: flex-start; gap: 2px; }
+.panel-toggle.icon-only { padding: 0 2px; }
+.panel-tabs { display: flex; gap: 2px; flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; }
+.panel-tab { background: none; border: 0; border-radius: 4px 4px 0 0; padding: 4px 8px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: grab; white-space: nowrap; touch-action: none; }
+.panel-tab.active { background: var(--panel); color: var(--text); }
+.panel-drag-ghost { position: fixed; z-index: 200; pointer-events: none; padding: 4px 10px; background: var(--accent-fill); color: #fff; border-radius: 6px; font-size: 12px; box-shadow: var(--shadow); }
+.floating-panel { position: fixed; z-index: 45; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; min-width: 200px; min-height: 120px; }
+.floating-bar { display: flex; align-items: center; gap: 2px; height: 22px; padding: 0 4px 0 8px; background: var(--panel-2); cursor: move; touch-action: none; flex: none; }
+.floating-title { flex: 1; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.floating-bar .icon-btn { height: 20px; min-width: 20px; }
+.floating-body { flex: 1 1 auto; overflow: auto; min-height: 0; }
+.floating-body .panel-head { position: static; }
+.floating-resize { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 50%, var(--border) 50%); }
 .dock-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 5; }
 .dock-scroll { flex: 1 1 auto; overflow-y: auto; scrollbar-width: thin; min-height: 80px; }
 .panel { border-bottom: 1px solid var(--border); }

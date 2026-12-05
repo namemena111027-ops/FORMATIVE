@@ -162,7 +162,7 @@
 | UI-01 | 12 個選單，依狀態啟用／停用並顯示原因 | e2e（多處經由選單／指令） | VERIFIED |
 | UI-02 | e2e:coverage（右鍵巢狀工具、提示、快捷鍵） | – | VERIFIED |
 | UI-03 | e2e:coverage（切換工作區不改變文件） | e2e（hybrid/photo 範本） | VERIFIED |
-| UI-04 | e2e:coverage（收合／展開、鍵盤、寬度調整、重新整理後保留、重設面板） | – | VERIFIED |
+| UI-04 | 面板系統：收合／展開、寬度調整；拖曳面板重新排序、拖到另一面板標題成為分頁、拖到畫布成為浮動視窗（移動、調整大小、停駐回去）、Esc 取消拖曳；面板選單（浮動／停駐／上移／下移／與上方合併／分開／關閉，可用鍵盤操作）；視窗選單逐一顯示／隱藏面板（勾選狀態）；版面依工作區保存於偏好設定（讀取時視為不受信任資料）；重設工作區 | u:panelLayout（移動、分頁、浮動、停駐、放置、保存資料淨化）, e2e:panels（拖曳成分頁、拖出浮動、移動／調整大小、重新載入後位置相同、停駐、重新排序、Esc 取消、面板選單全部項目、視窗選單、重設、Illustrator 預設的 F7／Shift+F7）, e2e:coverage（收合、鍵盤、寬度、重新整理後保留） | VERIFIED |
 | UI-05 | e2e:coverage（尺規拖出參考線、Alt+滾輪旋轉） | – | VERIFIED |
 | UI-06 | 可自訂的集中式快捷鍵：FORMATIVE／Illustrator 風格兩組預設（後者只為已實作的功能指定按鍵）、搜尋、分類、已自訂／衝突篩選、錄製新按鍵（衝突時先詢問再取代）、移除、單項與全部還原、瀏覽器保留鍵警示、匯出／匯入（檔案視為不受信任資料）、隨偏好設定保存；選單、工具提示與工具列顯示使用者目前的按鍵；Ctrl／⌘（macOS 的 Ctrl 不會觸發單鍵）、輸入欄位與 IME 安全、空白鍵手形 | u:keymap（兩組預設 × Windows／macOS，每個綁定都以 KeyboardEvent 派送確認；編輯、衝突、匯入驗證含原型污染）, e2e:shortcuts（真實鍵盤逐一按下兩組預設的全部綁定、設定對話框完整流程、重新載入後保存、匯出→匯入、拒絕格式錯誤檔案）, u:registry, e2e:IME, e2e:verification | VERIFIED |
 | UI-07 | 指令搜尋（中英文） | e2e:features | VERIFIED |
@@ -189,4 +189,4 @@
 
 完成率解讀：「VERIFIED + TESTED」= 116／117 ≈ 99%（其中 VERIFIED 114／117 ≈ 97%）（以本矩陣列出的 117 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
-瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：尚未部署到 GitHub Pages。
+瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

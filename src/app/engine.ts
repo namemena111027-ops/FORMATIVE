@@ -73,6 +73,7 @@ export class EditorEngine {
       dockWidth: 300,
       panels: Object.fromEntries(DEFAULT_PANELS.map((p) => [p, { collapsed: ['history', 'swatches', 'brush', 'symbols'].includes(p), visible: true }])),
       panelOrder: DEFAULT_PANELS,
+      layouts: {},
       view: { rulers: true, grid: false, guides: true, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
       dialog: null,
       toasts: [],

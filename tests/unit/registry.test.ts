@@ -26,7 +26,7 @@ describe('i18n completeness (§66)', () => {
   });
 
   it('every static key referenced in source exists', () => {
-    const prefixes = ['action', 'adj', 'adjkind', 'align', 'appearance', 'about', 'bg', 'blend', 'brush', 'canvasSize', 'cmd', 'color', 'confirm', 'effects', 'error', 'export', 'fillRule', 'format', 'fparam', 'fx', 'history', 'home', 'imageSize', 'job', 'label', 'layers', 'mask', 'menu', 'new', 'offset', 'opt', 'paint', 'palette', 'panel', 'props', 'reason', 'report', 'resample', 'save', 'shape', 'shortcut', 'status', 'storage', 'stroke', 'swatch', 'template', 'text', 'toast', 'tool', 'tooldesc', 'tooltip', 'typo', 'typography', 'viewport', 'workspace'];
+    const prefixes = ['action', 'adj', 'adjkind', 'align', 'appearance', 'about', 'bg', 'blend', 'brush', 'canvasSize', 'cmd', 'color', 'confirm', 'effects', 'error', 'export', 'fillRule', 'format', 'fparam', 'fx', 'history', 'home', 'imageSize', 'job', 'label', 'layers', 'mask', 'menu', 'new', 'offset', 'opt', 'paint', 'palette', 'panel', 'panelui', 'props', 'reason', 'report', 'resample', 'save', 'shape', 'shortcut', 'status', 'storage', 'stroke', 'swatch', 'template', 'text', 'toast', 'tool', 'tooldesc', 'tooltip', 'typo', 'typography', 'viewport', 'workspace'];
     const re = new RegExp(`['\`]((?:${prefixes.join('|')})\\.[A-Za-z0-9_.]+)['\`]`, 'g');
     const missing = new Set<string>();
     for (const f of walk('src')) {

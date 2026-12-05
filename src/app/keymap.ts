@@ -63,7 +63,7 @@ export function isValidCombo(c: string): boolean {
  * first). They can still be bound — they work in the installed app window —
  * but the settings show a warning.
  */
-const BROWSER_RESERVED = new Set(['Mod+N', 'Mod+T', 'Mod+W', 'Mod+Shift+N', 'Mod+Shift+T', 'Mod+Shift+W', 'Mod+Q', 'Mod+Shift+Q', 'F11', 'F12', 'Mod+Shift+J', 'Mod+Shift+I', 'Mod+Shift+Delete']);
+const BROWSER_RESERVED = new Set(['Mod+N', 'Mod+T', 'Mod+W', 'Mod+Shift+N', 'Mod+Shift+T', 'Mod+Shift+W', 'Mod+Q', 'Mod+Shift+Q', 'F1', 'F5', 'F6', 'F7', 'F10', 'F11', 'F12', 'Mod+Shift+J', 'Mod+Shift+I', 'Mod+Shift+Delete']);
 export const isBrowserReserved = (c: string): boolean => BROWSER_RESERVED.has(c);
 
 export function allActions(): ActionId[] {
@@ -114,6 +114,13 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:layer.newPixel': [], // Ctrl+Shift+N is New from Template in Illustrator
   'cmd:file.templates': ['Mod+Shift+N'],
   'cmd:edit.swapColors': ['Shift+X'], // X toggles fill/stroke focus in Illustrator (no such focus here)
+  // Window menu panels
+  'cmd:window.panel.layers': ['F7'],
+  'cmd:window.panel.color': ['F6'],
+  'cmd:window.panel.align': ['Shift+F7', 'Mod+Shift+F9'], // Align and Pathfinder share one panel here
+  'cmd:window.panel.appearance': ['Shift+F6'],
+  'cmd:window.panel.symbols': ['Mod+Shift+F11'],
+  'cmd:window.panel.typography': ['Mod+T', 'Mod+Alt+T'], // Character and Paragraph share one panel here
 };
 
 export function presetBindings(preset: PresetId): Record<ActionId, string[]> {
