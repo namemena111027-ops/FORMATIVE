@@ -9,6 +9,7 @@ import { worldBounds } from '../engine/render/bounds';
 import { worldMatrix } from '../core/document/tree';
 import { expandForExport } from '../engine/render/expand';
 import { ctx2d } from '../engine/render/canvas';
+import { displayGeometry } from '../core/document/pathEffects';
 
 /**
  * PDF 1.4 writer (§14.6): one page per artboard at its physical size
@@ -85,7 +86,7 @@ const f = (v: number) => {
 function pathOps(n: PathNode, m: Mat): string {
   const ops: string[] = [];
   const T = (x: number, y: number) => `${f(m[0] * x + m[2] * y + m[4])} ${f(m[1] * x + m[3] * y + m[5])}`;
-  for (const sp of n.geometry.subpaths) {
+  for (const sp of displayGeometry(n).subpaths) {
     if (!sp.points.length) continue;
     ops.push(`${T(sp.points[0].x, sp.points[0].y)} m`);
     const cnt = segmentCount(sp);

@@ -9,6 +9,7 @@ import { dataUrl, encodePng } from '../raster/png';
 import { expandForExport } from './expand';
 import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { cssFamily } from './resources';
+import { displayGeometry } from '../../core/document/pathEffects';
 
 export interface SvgExportOptions {
   region: Rect;
@@ -97,8 +98,9 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
 
   const pathEl = (n: PathNode): string => {
     stats.paths++;
-    const d = toSvgPathData(n.geometry, p);
-    const rule = n.geometry.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
+    const geo = displayGeometry(n);
+    const d = toSvgPathData(geo, p);
+    const rule = geo.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
     const parts: string[] = [];
     for (const f of n.fills) {
       if (!f.enabled) continue;
@@ -116,7 +118,7 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
           for (let i = 0; i < prof.length - 1; i++) if (t <= prof[i + 1].t) return (prof[i].w + ((prof[i + 1].w - prof[i].w) * (t - prof[i].t)) / Math.max(1e-9, prof[i + 1].t - prof[i].t)) * s.width;
           return prof[prof.length - 1].w * s.width;
         };
-        parts.push(`<path d="${toSvgPathData(variableWidthOutline(n.geometry, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        parts.push(`<path d="${toSvgPathData(variableWidthOutline(geo, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
         report.add('Variable-width strokes were exported as filled outlines.');
         continue;
       }

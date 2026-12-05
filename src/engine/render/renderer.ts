@@ -14,6 +14,7 @@ import { applyEffectChain } from './effects';
 import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { ancestors } from '../../core/document/tree';
 import { compositeSoftware } from '../compositing/blend';
+import { displayGeometry } from '../../core/document/pathEffects';
 
 /**
  * The single compositor used for the editor viewport, layer thumbnails and
@@ -493,14 +494,15 @@ function pathOf(rc: RC, g: PathGeometry): Path2D {
 const outlineCache = new WeakMap<object, PathGeometry>();
 
 function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
-  const path = pathOf(rc, n.geometry);
+  const geo = displayGeometry(n);
+  const path = pathOf(rc, geo);
   for (const f of n.fills) {
     if (!f.enabled) continue;
     const st = paintToStyle(ctx, f.paint, rc.res);
     if (!st) continue;
     ctx.globalAlpha = f.opacity;
     ctx.fillStyle = st;
-    ctx.fill(path, n.geometry.fillRule);
+    ctx.fill(path, geo.fillRule);
   }
   for (const s of n.strokes) {
     if (!s.enabled || s.width <= 0) continue;
@@ -509,7 +511,7 @@ function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
     ctx.globalAlpha = s.opacity;
     if (s.widthProfile && s.widthProfile.length) {
       let outline = outlineCache.get(s);
-      const key = n.geometry;
+      const key = geo;
       if (!outline || (outline as PathGeometry & { _src?: object })._src !== key) {
         const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
         const fn = (t: number) => {
@@ -521,7 +523,7 @@ function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
             }
           return prof[prof.length - 1].w * s.width;
         };
-        outline = Object.assign(variableWidthOutline(n.geometry, fn), { _src: key });
+        outline = Object.assign(variableWidthOutline(geo, fn), { _src: key });
         outlineCache.set(s, outline);
       }
       ctx.fillStyle = st;

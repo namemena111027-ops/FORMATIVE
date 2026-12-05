@@ -15,6 +15,8 @@ import { exportDocument, download, importFiles, packageBytes } from './ops/io';
 import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
 import * as sym from './ops/symbols';
 import * as live from './ops/live';
+import * as pfx from './ops/pathEffects';
+import { PATH_EFFECT_TYPES } from '../core/geometry/vectorEffects';
 import { endTextEdit } from './ops/text';
 import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
 import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
@@ -79,6 +81,12 @@ const hasSel = (e: EditorEngine) => {
   const w = writable(e);
   if (w !== true) return w;
   return e.editableSelection().length ? true : 'reason.noSelection';
+};
+const hasVectorEffects = (e: EditorEngine) => {
+  const w = writable(e);
+  if (w !== true) return w;
+  const s = e.active()!;
+  return e.editableSelection().some((id) => { const n = s.doc.nodes[id]; return n?.type === 'path' && !!n.pathEffects?.length; }) ? true : 'reason.noVectorEffect';
 };
 const nPaths = (n: number) => (e: EditorEngine) => {
   const w = writable(e);
@@ -257,6 +265,7 @@ export const COMMANDS: Command[] = [
   { id: 'object.outlineStroke', menu: 'object', sub: 'menu.path', keywords: 'outline stroke expand 外框筆畫', enabled: nPaths(1), run: (e) => run(e, () => vec.outlineStrokeOp(e)) },
   { id: 'object.simplify', menu: 'object', sub: 'menu.path', keywords: 'simplify 簡化', enabled: nPaths(1), run: (e) => run(e, () => vec.simplifyOp(e, 1)) },
   { id: 'object.reverse', menu: 'object', sub: 'menu.path', keywords: 'reverse direction 反轉方向', enabled: nPaths(1), run: (e) => run(e, () => vec.reversePathOp(e)) },
+  { id: 'object.expandAppearance', menu: 'object', keywords: 'expand appearance vector effects 擴充外觀 展開 向量效果', enabled: hasVectorEffects, run: (e) => run(e, () => pfx.expandAppearance(e)) },
   { id: 'object.expandShape', menu: 'object', sub: 'menu.path', keywords: 'expand shape convert to path 轉換為路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.convertToPath(e)) },
   { id: 'object.symbol.create', menu: 'object', sub: 'menu.symbols', shortcut: 'F8', keywords: 'symbol new create 符號 元件 建立', enabled: hasSel, run: (e) => run(e, () => sym.createSymbol(e)) },
   { id: 'object.symbol.break', menu: 'object', sub: 'menu.symbols', keywords: 'symbol break link expand 符號 解除連結', enabled: (e) => { const w = writable(e); if (w !== true) return w; return e.editableSelection().some((id) => e.active()?.doc.nodes[id]?.type === 'symbol') ? true : 'reason.needSymbol'; }, run: (e) => run(e, () => sym.breakSymbolLink(e)) },
@@ -332,6 +341,8 @@ export const COMMANDS: Command[] = [
   { id: 'filter.liquify', menu: 'filter', sep: true, keywords: 'liquify warp 液化', enabled: pixelTarget, run: (e) => e.setTool('liquify'), maturity: 'experimental' },
   // Effect (non-destructive)
   ...FX.map<Command>((t) => ({ id: `effect.${t}`, menu: 'effect', keywords: `effect live ${t} 效果 非破壞`, enabled: hasSel, run: (e) => run(e, () => lay.addEffect(e, t)) })),
+  // vector effects: added with default values, then adjusted in the Effects panel (shown for that)
+  ...PATH_EFFECT_TYPES.map<Command>((t, i) => ({ id: `effect.vector.${t}`, menu: 'effect', sub: 'menu.vectorEffects', sep: i === 0, keywords: `effect vector ${t} 向量效果 圓角 鋸齒 粗糙 收縮 膨脹`, enabled: nPaths(1), run: (e) => run(e, () => { pfx.addPathEffect(e, t); togglePanel(e, 'effects', true); }) })),
   // View
   { id: 'view.zoomIn', menu: 'view', shortcut: 'Mod+=', keywords: 'zoom in 放大', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) * 1.25) },
   { id: 'view.zoomOut', menu: 'view', shortcut: 'Mod+-', keywords: 'zoom out 縮小', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) / 1.25) },

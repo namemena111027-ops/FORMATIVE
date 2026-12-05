@@ -234,6 +234,30 @@ function live(c: Checker, v: unknown, p: string): void {
   } else c.int(v.steps, `${p}.steps`, 1, 200);
 }
 
+/** vector effects on a path (format v6) */
+function pathEffect(c: Checker, v: unknown, p: string) {
+  if (!c.obj(v, p)) return;
+  c.str(v.id, `${p}.id`, 200);
+  c.bool(v.enabled, `${p}.enabled`);
+  switch (v.type) {
+    case 'roundCorners':
+      return void c.num(v.radius, `${p}.radius`, 0, 1e5);
+    case 'zigZag':
+      c.num(v.size, `${p}.size`, -1e4, 1e4);
+      c.int(v.ridges, `${p}.ridges`, 0, 1000);
+      return void c.bool(v.smooth, `${p}.smooth`);
+    case 'roughen':
+      c.num(v.size, `${p}.size`, 0, 1e4);
+      c.num(v.detail, `${p}.detail`, 0, 1000);
+      c.bool(v.smooth, `${p}.smooth`);
+      return void c.int(v.seed, `${p}.seed`, 0, 0xffffffff);
+    case 'puckerBloat':
+      return void c.num(v.amount, `${p}.amount`, -1000, 1000);
+    default:
+      c.fail(`${p}.type`, 'unknown vector effect');
+  }
+}
+
 function effect(c: Checker, v: unknown, p: string) {
   if (!c.obj(v, p)) return;
   c.str(v.id, `${p}.id`, 200);
@@ -431,6 +455,7 @@ function node(c: Checker, v: unknown, p: string) {
       shape(c, v.shape, `${p}.shape`);
       if (c.arr(v.fills, `${p}.fills`, 1000)) v.fills.forEach((f, i) => fill(c, f, `${p}.fills[${i}]`));
       if (c.arr(v.strokes, `${p}.strokes`, 1000)) v.strokes.forEach((s, i) => stroke(c, s, `${p}.strokes[${i}]`));
+      if (v.pathEffects !== undefined && c.arr(v.pathEffects, `${p}.pathEffects`, 100)) v.pathEffects.forEach((e, i) => pathEffect(c, e, `${p}.pathEffects[${i}]`));
       return;
     case 'text':
       if (c.arr(v.runs, `${p}.runs`))

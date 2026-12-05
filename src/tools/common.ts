@@ -9,6 +9,7 @@ import { TOL } from '../core/geometry/tolerance';
 import { symbolView } from '../core/document/symbols';
 import { isolationScope } from '../app/ops/isolation';
 import { liveViewOf, localBounds, worldBounds } from '../engine/render/bounds';
+import { displayGeometry } from '../core/document/pathEffects';
 
 /** Hit test a single (leaf) node at a world point. tol is in world units. */
 export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat, doc = s.doc): boolean {
@@ -21,10 +22,11 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
     case 'path': {
       // Outline view shows no fill or stroke width: only the path line itself is hit
       if (s.outlineView) return distanceToOutline(n.geometry, lp) <= ltol;
+      const g = displayGeometry(n);
       const hasFill = n.fills.some((f) => f.enabled && f.paint.type !== 'none');
-      if (hasFill && pointInGeometry(n.geometry, lp)) return true;
+      if (hasFill && pointInGeometry(g, lp)) return true;
       const sw = Math.max(0, ...n.strokes.filter((x) => x.enabled).map((x) => x.width));
-      return distanceToOutline(n.geometry, lp) <= sw / 2 + ltol;
+      return distanceToOutline(g, lp) <= sw / 2 + ltol;
     }
     case 'text':
     case 'image': {

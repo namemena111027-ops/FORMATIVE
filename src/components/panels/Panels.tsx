@@ -5,7 +5,9 @@ import { Icon } from '../ui/Icon';
 import { PaintEditor } from './PaintEditor';
 import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
-import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
+import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathEffect, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
+import { addPathEffect, updatePathEffect, movePathEffect, expandAppearance } from '../../app/ops/pathEffects';
+import { PATH_EFFECT_TYPES, type PathEffectType } from '../../core/geometry/vectorEffects';
 import { selectionBounds } from '../../tools/common';
 import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
@@ -558,6 +560,7 @@ export function EffectsPanel() {
   const U = (e: Effect, patch: Partial<Effect>) => g(() => updateEffect(engine, n.id, e.id, patch));
   return (
     <div data-testid="effects-panel">
+      {n.type === 'path' && <VectorEffectsSection n={n} />}
       <Row>
         <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
       </Row>
@@ -691,6 +694,68 @@ export function EffectsPanel() {
       ))}
       {!n.effects.length && <div className="muted">{t('effects.none')}</div>}
     </div>
+  );
+}
+
+/** Vector effects of a path (format v6): drawn outline changes, applied top to bottom before fills and strokes. */
+function VectorEffectsSection({ n }: { n: PathNode }) {
+  const engine = useEngine();
+  const t = useTr();
+  const g = (f: () => void) => engine.guard(f);
+  const fx = n.pathEffects ?? [];
+  const U = (e: PathEffect, patch: Partial<PathEffect>) => g(() => updatePathEffect(engine, n.id, e.id, patch));
+  return (
+    <section className="vector-effects" aria-label={t('vfx.title')} data-testid="vector-effects">
+      <div className="sub-title">{t('vfx.title')}</div>
+      <Row>
+        <Select ariaLabel={t('vfx.add')} value="" onChange={(v) => v && g(() => void addPathEffect(engine, v as PathEffectType))} options={[{ value: '' as PathEffectType | '', label: t('vfx.add') }, ...PATH_EFFECT_TYPES.map((x) => ({ value: x, label: t(`cmd.effect.vector.${x}`) }))] as Array<{ value: PathEffectType; label: string }>} testId="add-vector-effect" />
+      </Row>
+      {fx.map((e, i) => (
+        <div key={e.id} className="effect-item" data-testid="vector-effect-item">
+          <Row>
+            <input type="checkbox" checked={e.enabled} aria-label={t('label.enabled')} data-testid="vfx-enabled" onChange={(ev) => U(e, { enabled: ev.target.checked })} />
+            <strong>{t(`cmd.effect.vector.${e.type}`)}</strong>
+            <IconButton icon="chevronUp" small label={t('action.moveUp')} disabled={i === 0} onClick={() => g(() => movePathEffect(engine, n.id, e.id, -1))} />
+            <IconButton icon="chevronDown" small label={t('action.moveDown')} disabled={i === fx.length - 1} onClick={() => g(() => movePathEffect(engine, n.id, e.id, 1))} />
+            <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => updatePathEffect(engine, n.id, e.id, null))} testId="vfx-delete" />
+          </Row>
+          {e.type === 'roundCorners' && <NumberField label={t('vfx.radius')} value={e.radius} min={0} max={100000} unit="px" onChange={(v) => U(e, { radius: v })} width={120} testId="vfx-radius" />}
+          {e.type === 'zigZag' && (
+            <>
+              <Row>
+                <NumberField label={t('vfx.size')} value={e.size} min={-10000} max={10000} unit="px" onChange={(v) => U(e, { size: v })} width={110} testId="vfx-size" />
+                <NumberField label={t('vfx.ridges')} value={e.ridges} min={0} max={100} precision={0} onChange={(v) => U(e, { ridges: Math.round(v) })} width={110} testId="vfx-ridges" />
+              </Row>
+              <Check label={t('vfx.smooth')} checked={e.smooth} onChange={(v) => U(e, { smooth: v })} testId="vfx-smooth" />
+            </>
+          )}
+          {e.type === 'roughen' && (
+            <>
+              <Row>
+                <NumberField label={t('vfx.size')} value={e.size} min={0} max={10000} unit="px" onChange={(v) => U(e, { size: v })} width={110} testId="vfx-size" />
+                <NumberField label={t('vfx.detail')} value={e.detail} min={0} max={100} title={t('vfx.detailHint')} onChange={(v) => U(e, { detail: v })} width={110} testId="vfx-detail" />
+              </Row>
+              <Row>
+                <Check label={t('vfx.smooth')} checked={e.smooth} onChange={(v) => U(e, { smooth: v })} testId="vfx-smooth" />
+                <button type="button" className="btn small" data-testid="vfx-reseed" onClick={() => U(e, { seed: Math.floor(Math.random() * 0xffffffff) })}>
+                  {t('vfx.reseed')}
+                </button>
+              </Row>
+            </>
+          )}
+          {e.type === 'puckerBloat' && <Slider label={t('vfx.amount')} value={e.amount} min={-200} max={200} unit="%" onChange={(v) => U(e, { amount: v })} testId="vfx-amount" />}
+        </div>
+      ))}
+      {fx.length > 0 && (
+        <Row>
+          <button type="button" className="btn small" data-testid="vfx-expand" onClick={() => g(() => void expandAppearance(engine))}>
+            {t('cmd.object.expandAppearance')}
+          </button>
+        </Row>
+      )}
+      {!fx.length && <div className="muted">{t('vfx.none')}</div>}
+      <div className="sub-title">{t('vfx.pixelTitle')}</div>
+    </section>
   );
 }
 

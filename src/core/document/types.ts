@@ -2,11 +2,12 @@ import type { Mat } from '../geometry/matrix';
 import type { PathGeometry } from '../geometry/path';
 import type { ShapeParams } from '../geometry/shapes';
 import type { LineCap, LineJoin } from '../geometry/offset';
+import type { PathEffectBody } from '../geometry/vectorEffects';
 
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -200,7 +201,15 @@ export interface PathNode extends NodeBase {
   shape: ShapeParams | null;
   fills: Fill[];
   strokes: Stroke[];
+  /**
+   * Vector effects (format v6; absent = none): Round Corners, Zig Zag,
+   * Roughen, Pucker & Bloat, applied in order to the outline that is drawn,
+   * exported and hit-tested. `geometry` keeps the editable anchors.
+   */
+  pathEffects?: PathEffect[];
 }
+
+export type PathEffect = { id: ID; enabled: boolean } & PathEffectBody;
 
 export interface TextStyle {
   fontFamily: string;

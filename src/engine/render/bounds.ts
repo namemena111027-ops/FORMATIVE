@@ -7,6 +7,7 @@ import { symbolView } from '../../core/document/symbols';
 import { layerStylePadding } from './layerStyles';
 import { liveView, type LiveView } from '../../core/document/live';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
+import { displayGeometry } from '../../core/document/pathEffects';
 
 /** Cache text layouts by node identity+revision (layout is the expensive part of text rendering). */
 const layoutCache = new WeakMap<TextNode, TextLayout>();
@@ -123,7 +124,7 @@ export function worldBounds(doc: FormativeDocument, id: ID, m: Measurer, include
   if (!lb) return null;
   if (node.type === 'path' && !includePaint) return geometryBounds(node.geometry, wm);
   const pad = includePaint ? paintPadding(node) + effectPadding(node) : 0;
-  const base = node.type === 'path' ? geometryBounds(node.geometry, wm) : transformRect(lb, wm);
+  const base = node.type === 'path' ? geometryBounds(displayGeometry(node), wm) : transformRect(lb, wm);
   if (!base) return null;
   return pad ? inflateRect(base, pad * meanScale(wm)) : base;
 }

@@ -13,11 +13,13 @@ import { shapeToGeometry } from '../../src/core/geometry/shapes';
 import type { FormativeDocument } from '../../src/core/document/types';
 import { worldBounds } from '../../src/engine/render/bounds';
 import { monoMeasurer } from '../../src/engine/text/layout';
+import { displayGeometry } from '../../src/core/document/pathEffects';
+import type { PathEffect, PathNode } from '../../src/core/document/types';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -136,6 +138,23 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createText('Trim 裁切', { transform: [1, 0, 0, 1, 520, 40] }));
       break;
     }
+    case 'vfx-v6': {
+      // vector effects (format v6) on four paths, one of them scaled (effect sizes are in the parent's units)
+      const add = (n: PathNode, fx: PathEffect[]) => {
+        doc = insertNode(doc, n);
+        doc = updateNode<PathNode>(doc, n.id, { pathEffects: fx });
+      };
+      add(createShape({ kind: 'rect', x: 20, y: 20, width: 120, height: 80, radius: 0 }, { fills: [makeFill(solid(rgba(46, 134, 222)))], strokes: [] }), [{ id: 'v1', enabled: true, type: 'roundCorners', radius: 16 }]);
+      add(createShape({ kind: 'star', cx: 240, cy: 70, outer: 50, inner: 25, points: 5, rotation: 0 }, { fills: [makeFill(solid(rgba(255, 159, 67)))], strokes: [] }), [{ id: 'v2', enabled: true, type: 'zigZag', size: 4, ridges: 3, smooth: true }]);
+      const ell = createShape({ kind: 'ellipse', cx: 0, cy: 0, rx: 30, ry: 20 }, { fills: [], strokes: [makeStroke(solid(rgba(16, 172, 132)), 2)] });
+      ell.transform = [2, 0, 0, 2, 100, 200];
+      add(ell, [{ id: 'v3', enabled: true, type: 'roughen', size: 3, detail: 15, smooth: false, seed: 20261205 }]);
+      add(createShape({ kind: 'rect', x: 260, y: 160, width: 100, height: 100, radius: 0 }, { fills: [makeFill(solid(rgba(238, 82, 83)))], strokes: [] }), [
+        { id: 'v4', enabled: true, type: 'puckerBloat', amount: -60 },
+        { id: 'v5', enabled: false, type: 'roundCorners', radius: 30 },
+      ]);
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -157,7 +176,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -176,6 +195,13 @@ function summary(doc: FormativeDocument) {
     ...(Object.keys(doc.symbols ?? {}).length ? { symbols: Object.values(doc.symbols).map((d) => [d.name, Object.keys(d.nodes).length]) } : {}),
     ...(doc.bleed && Object.values(doc.bleed).some((v) => v > 0) ? { bleed: doc.bleed } : {}),
     ...(Object.values(doc.nodes).some((n) => n.type === 'group' && n.live) ? { live: Object.values(doc.nodes).flatMap((n) => (n.type === 'group' && n.live ? [n.live] : [])) } : {}),
+    // vector effects and the anchors of the outlines they draw (Roughen's seeded randomness must not change)
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && n.pathEffects?.length)
+      ? {
+          pathEffects: Object.values(doc.nodes).flatMap((n) => (n.type === 'path' && n.pathEffects ? n.pathEffects.map((e) => `${e.type}${e.enabled ? '' : ' (off)'}`) : [])),
+          drawn: Object.values(doc.nodes).flatMap((n) => (n.type === 'path' && n.pathEffects ? [displayGeometry(n).subpaths.map((sp) => [sp.points.length, +sp.points[0].x.toFixed(3), +sp.points[0].y.toFixed(3)])] : [])),
+        }
+      : {}),
   };
 }
 

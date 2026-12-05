@@ -1274,3 +1274,29 @@ history.pathErase|擦除路徑|Erase path
 history.knife|美工刀切割|Knife cut
 error.selectPath|請先選取路徑。|Select a path first.
 toast.knifeNothing|美工刀沒有切開任何填色形狀（線條要完整穿過形狀）|The Knife did not cut any shape (the line must cross it completely)
+vfx.title|向量效果|Vector Effects
+vfx.add|＋ 新增向量效果…|+ Add vector effect…
+vfx.none|尚未套用向量效果。向量效果改變畫出的外框，錨點仍可編輯。|No vector effects. They change the outline that is drawn; the anchors stay editable.
+vfx.pixelTitle|像素效果|Pixel Effects
+vfx.radius|半徑|Radius
+vfx.size|大小|Size
+vfx.ridges|每段的鋸齒數|Ridges per segment
+vfx.smooth|平滑（曲線）|Smooth (curves)
+vfx.detail|細節|Detail
+vfx.detailHint|每 100 px 路徑長度的點數|Points per 100 px of path length
+vfx.reseed|重新隨機|New random
+vfx.amount|收縮 −／膨脹 ＋|Pucker − / Bloat +
+cmd.effect.vector.roundCorners|圓角|Round Corners
+cmd.effect.vector.zigZag|鋸齒化|Zig Zag
+cmd.effect.vector.roughen|粗糙化|Roughen
+cmd.effect.vector.puckerBloat|收縮與膨脹|Pucker & Bloat
+cmd.object.expandAppearance|擴充外觀|Expand Appearance
+menu.vectorEffects|向量效果|Vector Effects
+action.moveUp|上移|Move up
+reason.noVectorEffect|需要選取有向量效果的路徑|Requires a path with vector effects
+error.noVectorEffect|選取的路徑沒有向量效果。|The selected paths have no vector effects.
+history.addVectorEffect|新增向量效果|Add vector effect
+history.editVectorEffect|編輯向量效果|Edit vector effect
+history.removeVectorEffect|移除向量效果|Remove vector effect
+history.reorderVectorEffect|調整向量效果順序|Reorder vector effects
+history.expandAppearance|擴充外觀|Expand Appearance

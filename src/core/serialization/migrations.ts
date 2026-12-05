@@ -11,6 +11,9 @@ import { FORMAT_VERSION } from '../document/types';
  *          migration; v3 builds refuse files that use them.
  * v4 → v5: document bleed (`bleed`, four sides in document pixels), zero
  *          for older files; v4 builds refuse v5 files instead of dropping it.
+ * v5 → v6: paths may carry vector effects (`pathEffects`: Round Corners,
+ *          Zig Zag, Roughen, Pucker & Bloat). Identity migration; v5 builds
+ *          refuse v6 files instead of drawing the paths without them.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -19,6 +22,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   2: (doc) => ({ ...doc }),
   3: (doc) => ({ ...doc }),
   4: (doc) => ({ ...doc, bleed: { top: 0, right: 0, bottom: 0, left: 0 } }),
+  5: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

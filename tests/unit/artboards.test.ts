@@ -127,8 +127,8 @@ describe('document bleed (format v5)', () => {
     const v4 = { ...createDocument({ width: 10, height: 10 }), formatVersion: 4 } as Record<string, unknown>;
     delete v4.bleed;
     const m = migrate(v4, 4);
-    expect(m.applied).toEqual([4]);
-    expect(FORMAT_VERSION).toBe(5);
+    expect(m.applied).toEqual([4, 5]);
+    expect(FORMAT_VERSION).toBe(6);
     expect(m.doc.bleed).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
     const doc = createDocument({ width: 10, height: 10 });
     expect(checkDocumentSchema(doc)).toEqual([]);
