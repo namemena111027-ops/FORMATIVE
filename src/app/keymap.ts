@@ -8,8 +8,8 @@
  *
  * The Illustrator-style preset only binds features this product actually
  * implements; Illustrator keys whose feature is missing here (Rotate R, Reflect
- * O, Scale S, Free Transform E, Mesh U, Width Shift+W, Transform Again Ctrl+D,
- * Outline view Ctrl+Y, …) are left unbound instead of pointing at something else.
+ * O, Scale S, Free Transform E, Mesh U, Width Shift+W, Transform Again
+ * Ctrl+D, …) are left unbound instead of pointing at something else.
  */
 import { COMMANDS } from './commands';
 import { TOOLS } from '../tools/registry';
@@ -63,7 +63,9 @@ export function isValidCombo(c: string): boolean {
  * first). They can still be bound — they work in the installed app window —
  * but the settings show a warning.
  */
-const BROWSER_RESERVED = new Set(['Mod+N', 'Mod+T', 'Mod+W', 'Mod+Shift+N', 'Mod+Shift+T', 'Mod+Shift+W', 'Mod+Q', 'Mod+Shift+Q', 'F1', 'F5', 'F6', 'F7', 'F10', 'F11', 'F12', 'Mod+Shift+J', 'Mod+Shift+I', 'Mod+Shift+Delete']);
+const BROWSER_RESERVED = new Set(['Mod+N', 'Mod+T', 'Mod+W', 'Mod+Shift+N', 'Mod+Shift+T', 'Mod+Shift+W', 'Mod+Q', 'Mod+Shift+Q', 'F1', 'F5', 'F6', 'F7', 'F10', 'F11', 'F12', 'Mod+Shift+J', 'Mod+Shift+I', 'Mod+Shift+Delete',
+  // Chrome and Edge (Windows, Linux) and Firefox (Windows) switch tabs with Ctrl+1…9
+  'Mod+1', 'Mod+2', 'Mod+3', 'Mod+4', 'Mod+5', 'Mod+6', 'Mod+7', 'Mod+8', 'Mod+9']);
 export const isBrowserReserved = (c: string): boolean => BROWSER_RESERVED.has(c);
 
 export function allActions(): ActionId[] {

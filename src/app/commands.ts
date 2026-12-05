@@ -6,6 +6,7 @@ import * as vec from './ops/vector';
 import * as lay from './ops/layers';
 import * as docOps from './ops/document';
 import * as sel from './ops/selection';
+import { SAME_KINDS, selectSame, reselect } from './ops/selectSame';
 import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
 import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
@@ -260,6 +261,12 @@ export const COMMANDS: Command[] = [
     if (e.active()?.rasterSelection) sel.deselectPixels(e);
     if (e.state.activeTextNode) endTextEdit(e);
   } },
+  { id: 'select.reselect', menu: 'select', shortcut: 'Mod+6', keywords: 'reselect repeat select same 重新選取', enabled: (e) => (!e.active() ? 'reason.noDocument' : e.lastSelectSame ? true : 'error.nothingToReselect'), run: (e) => run(e, () => reselect(e)) },
+  ...SAME_KINDS.map<Command>((k) => ({
+    id: `select.same.${k}`, menu: 'select', sub: 'menu.selectSame', keywords: `select same ${k} 選取相同`,
+    enabled: (e) => (!e.active() ? 'reason.noDocument' : e.active()!.selection.length ? true : 'reason.noSelection'),
+    run: (e) => run(e, () => selectSame(e, k)),
+  })),
   { id: 'select.allPixels', menu: 'select', sep: true, keywords: 'select all pixels 全選像素', enabled: hasDoc, run: (e) => run(e, () => sel.selectAllPixels(e)) },
   { id: 'select.invert', menu: 'select', shortcut: 'Mod+Shift+I', keywords: 'invert selection 反轉選取', enabled: hasDoc, run: (e) => run(e, () => sel.modifySelection(e, 'invert')) },
   { id: 'select.feather', menu: 'select', shortcut: 'Shift+F6', keywords: 'feather 羽化', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.feather', 'label.radiusPx', '8', (v) => sel.modifySelection(e, 'feather', v)) },
@@ -282,6 +289,7 @@ export const COMMANDS: Command[] = [
   { id: 'view.grid', menu: 'view', shortcut: "Mod+'", keywords: 'grid 格線', checked: (e) => e.state.view.grid, run: (e) => e.store.set((s) => ({ view: { ...s.view, grid: !s.view.grid, snap: { ...s.view.snap, grid: !s.view.grid } } })) },
   { id: 'view.guides', menu: 'view', shortcut: 'Mod+;', keywords: 'guides 參考線', checked: (e) => e.state.view.guides, run: (e) => e.store.set((s) => ({ view: { ...s.view, guides: !s.view.guides } })) },
   { id: 'view.snap', menu: 'view', shortcut: 'Mod+Shift+;', keywords: 'snap smart guides 對齊 吸附 智慧參考線', checked: (e) => e.state.view.snap.enabled, run: (e) => e.store.set((s) => ({ view: { ...s.view, snap: { ...s.view.snap, enabled: !s.view.snap.enabled } } })) },
+  { id: 'view.outline', menu: 'view', shortcut: 'Mod+Y', keywords: 'outline view wireframe preview 外框檢視 線框', enabled: hasDoc, checked: (e) => !!e.active()?.outlineView, run: (e) => { const s = e.active()!; s.outlineView = !s.outlineView; s.touch(); } },
   { id: 'view.pixelGrid', menu: 'view', keywords: 'pixel grid 像素格點', checked: (e) => e.state.view.pixelGrid, run: (e) => e.store.set((s) => ({ view: { ...s.view, pixelGrid: !s.view.pixelGrid } })) },
   { id: 'view.clearGuides', menu: 'view', keywords: 'clear guides 清除參考線', enabled: writable, run: (e) => run(e, () => docOps.clearGuides(e)) },
   { id: 'view.focus', menu: 'view', shortcut: 'F', sep: true, keywords: 'focus mode hide panels 專注模式', checked: (e) => e.state.focusMode, run: (e) => e.store.set((s) => ({ focusMode: !s.focusMode })) },

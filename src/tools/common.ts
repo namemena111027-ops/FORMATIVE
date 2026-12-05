@@ -18,6 +18,8 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
   const ltol = tol / Math.max(1e-9, meanScale(m));
   switch (n.type) {
     case 'path': {
+      // Outline view shows no fill or stroke width: only the path line itself is hit
+      if (s.outlineView) return distanceToOutline(n.geometry, lp) <= ltol;
       const hasFill = n.fills.some((f) => f.enabled && f.paint.type !== 'none');
       if (hasFill && pointInGeometry(n.geometry, lp)) return true;
       const sw = Math.max(0, ...n.strokes.filter((x) => x.enabled).map((x) => x.width));
@@ -31,7 +33,7 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
     case 'raster': {
       if (lp.x < 0 || lp.y < 0 || lp.x >= n.width || lp.y >= n.height) return false;
       const surf = s.res.rasters.get(n.rasterId);
-      if (!surf) return true;
+      if (!surf || s.outlineView) return true; // Outline view draws pixel layers as boxes
       // transparent pixels pass clicks through (§42)
       const r = Math.max(1, Math.ceil(ltol));
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((surf.getPixel(Math.floor(lp.x) + dx, Math.floor(lp.y) + dy)[3] ?? 0) > 8) return true;

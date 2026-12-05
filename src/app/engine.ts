@@ -10,6 +10,7 @@ import { readPackage, PackageError } from '../core/serialization/format';
 import type { Tool } from '../tools/types';
 import { getTool } from '../tools/registry';
 import { fitView } from './viewportOps';
+import type { SameKind } from './ops/selectSame';
 
 export const DEFAULT_OPTIONS = (): ToolOptions => ({
   brush: { ...defaultBrush({ r: 0, g: 0, b: 0, a: 1 }), size: 20 },
@@ -54,6 +55,8 @@ export class EditorEngine {
   onSessionCommit: ((s: DocSession) => void) | null = null;
   /** automation hook: when set and it returns true, runCommand only reports the id (shortcut dispatch tests) */
   commandSpy: ((id: string) => boolean) | null = null;
+  /** the last Select ▸ Same command (Select ▸ Reselect repeats it) */
+  lastSelectSame: SameKind | null = null;
   onSessionOpen: ((s: DocSession) => void) | null = null;
   onSessionClose: ((s: DocSession) => void) | null = null;
 

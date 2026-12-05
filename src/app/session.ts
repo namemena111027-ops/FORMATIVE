@@ -65,6 +65,8 @@ export class DocSession {
   /** clone stamp source (world) */
   cloneSource: { x: number; y: number } | null = null;
   viewport: Viewport = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
+  /** View ▸ Outline: vectors as hairlines, no paint or effects (a view of this window, not saved in the file) */
+  outlineView = false;
   saveState: SaveState = 'saved';
   /** document revision persisted by the last successful save */
   savedRev: number;

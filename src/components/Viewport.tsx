@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useEditor, useEngine, useTr } from './context';
 import type { ToolPointer } from '../tools/types';
-import { renderScene } from '../engine/render/renderer';
+import { renderOutline, renderScene } from '../engine/render/renderer';
 import { compose, scaling, multiply, apply } from '../core/geometry/matrix';
 import { snapState } from '../tools/snap';
 import { drawSelectionFrame } from '../tools/select';
@@ -249,7 +249,7 @@ export function Viewport() {
             g.restore();
           }
           try {
-            renderScene(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap });
+            (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr });
           } catch (e) {
             // a rendering failure must never corrupt the document (§67)
             console.error(e);

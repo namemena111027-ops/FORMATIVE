@@ -32,6 +32,8 @@ export interface RenderOptions {
   hide?: Set<ID>;
   /** substitute canvases for rasters (live filter preview without touching the document) */
   rasterOverride?: Map<string, AnyCanvas>;
+  /** device pixels per CSS pixel (Outline view lines are one CSS pixel wide) */
+  pixelRatio?: number;
 }
 
 interface RC {
@@ -40,6 +42,8 @@ interface RC {
   opts: RenderOptions;
   clip: Rect;
   warnings: Set<string>;
+  /** Outline view: text in solid black */
+  mono?: boolean;
 }
 
 interface Origin {
@@ -66,6 +70,73 @@ export function renderScene(ctx: Ctx2D, doc: FormativeDocument, res: RenderResou
   renderChildren(rc, ctx, root.children, IDENTITY, { x: 0, y: 0 });
   ctx.restore();
   return { warnings: [...rc.warnings] };
+}
+
+/** colour of Outline view lines and text */
+export const OUTLINE_INK = '#000000';
+
+/**
+ * Outline view (View ▸ Outline, Illustrator's Ctrl+Y): every vector path as a
+ * one-CSS-pixel line with no fill, stroke style or effect; text as solid
+ * black glyphs; images and pixel layers as a box with a cross. Clipping is
+ * not applied, so paths hidden by a clipping group show too. Artboards are
+ * white. Only the editor viewport uses this; exports always render normally.
+ */
+export function renderOutline(ctx: Ctx2D, doc: FormativeDocument, res: RenderResources, opts: RenderOptions): void {
+  const rc: RC = { doc, res, opts, clip: { x: 0, y: 0, width: opts.width, height: opts.height }, warnings: new Set(), mono: true };
+  ctx.save();
+  setT(ctx, opts.view);
+  ctx.fillStyle = '#ffffff';
+  for (const ab of doc.artboards) ctx.fillRect(ab.x, ab.y, ab.width, ab.height);
+  outlineChildren(rc, ctx, (doc.nodes[doc.rootId] as GroupNode).children, IDENTITY);
+  ctx.restore();
+}
+
+function outlineChildren(rc0: RC, ctx: Ctx2D, children: ID[], parentWorld: Mat): void {
+  for (const id of children) {
+    const n0 = rc0.doc.nodes[id];
+    if (!n0 || !n0.visible || rc0.opts.hide?.has(id) || n0.type === 'adjustment') continue;
+    const r = resolveSymbol(rc0, n0);
+    if (!r) continue;
+    const [rc, n] = r;
+    const world = multiply(parentWorld, n.transform);
+    if (n.type === 'group') {
+      outlineChildren(rc, ctx, n.children, world);
+      continue;
+    }
+    if (!visibleOnCanvas(rc, n.id, world)) continue;
+    const m = multiply(rc.opts.view, world);
+    if (n.type === 'text') {
+      ctx.save();
+      setT(ctx, m);
+      ctx.globalAlpha = 1;
+      drawText(rc, ctx, n);
+      ctx.restore();
+      continue;
+    }
+    // build the path in world → device space, then stroke it with an identity transform: the same width at any zoom
+    ctx.save();
+    setT(ctx, m);
+    ctx.beginPath();
+    if (n.type === 'path') tracePath(ctx as CanvasRenderingContext2D, n.geometry);
+    else {
+      const w = n.type === 'image' ? (n.crop?.width ?? n.width) : n.type === 'raster' ? n.width : 0;
+      const h = n.type === 'image' ? (n.crop?.height ?? n.height) : n.type === 'raster' ? n.height : 0;
+      ctx.rect(0, 0, w, h);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, h);
+      ctx.moveTo(w, 0);
+      ctx.lineTo(0, h);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineWidth = rc.opts.pixelRatio ?? 1;
+    ctx.setLineDash([]);
+    ctx.strokeStyle = OUTLINE_INK;
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function deviceMatrix(rc: RC, world: Mat, origin: Origin): Mat {
@@ -474,7 +545,7 @@ function drawText(rc: RC, ctx: Ctx2D, n: TextNode): void {
     for (const g of line.glyphs) {
       if (g.text === '\n') continue;
       const s = g.style;
-      const color = cssColor(s.color);
+      const color = rc.mono ? OUTLINE_INK : cssColor(s.color);
       if (!g.isSpace) {
         ctx.font = cssFont(s);
         ctx.fillStyle = color;

@@ -174,19 +174,21 @@
 | UI-13 | e2e:PWA（離線啟動、所有已載入資源皆在快取；修正 Vary: Origin 造成快取失誤） | e2e:PWA | VERIFIED |
 | UI-14 | e2e:features（每個範本保存→重開內容相同）, e2e:external | e2e:F（hybrid） | VERIFIED |
 | UI-15 | 版本資訊（版本、Commit、建置日期、格式版本） | smoke, e2e:verification（關於對話框：版本、Commit、格式版本 3） | VERIFIED |
+| UI-16 | 選取 ▸ 相同（填色顏色、筆畫顏色、筆畫寬度、填色和筆畫、不透明度、混合模式、外觀、符號實體、字體系列）與「重新選取」（Ctrl／⌘+6，以目前選取重複上一個「相同」指令）：搜尋整份文件中可見且未鎖定的物件（含群組內），多個參考物件時符合任一個；漸層以色標比較、不依物件座標；「無筆畫」也是一種筆畫顏色 | u:selectSame（9 種條件、群組與隱藏／鎖定、多個參考、錯誤訊息、指令不改文件）, e2e:selectSame（選單子選單、Ctrl／⌘+6）, e2e:shortcuts | VERIFIED |
+| UI-17 | 檢視 ▸ 外框（Ctrl／⌘+Y）：向量只畫 1 CSS 像素線，不畫填色、筆畫樣式與效果；文字為黑色實心；影像與像素圖層畫成方框加叉；剪裁不套用（被遮住的路徑也看得到）；只能點路徑線選取；每個文件視窗各自切換、不存入檔案；匯出不受影響 | u:selectSame（外框模式的點選）, e2e:selectSame（畫面像素：內部變白、邊線變暗；點內部不選取、點線選取；文件像素仍為原色；選單勾選）, e2e:shortcuts | VERIFIED |
 
 ## 統計
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 114 |
+| VERIFIED | 116 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **117** |
+| **合計** | **119** |
 
-完成率解讀：「VERIFIED + TESTED」= 116／117 ≈ 99%（其中 VERIFIED 114／117 ≈ 97%）（以本矩陣列出的 117 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 118／119 ≈ 99%（其中 VERIFIED 116／119 ≈ 97%）（以本矩陣列出的 119 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

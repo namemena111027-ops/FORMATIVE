@@ -166,6 +166,9 @@ error.noText|請選取文字。|Select text.
 error.noVectorMask|沒有向量遮色片。|No vector mask.
 error.nothingSelected|尚未選取物件。|Nothing is selected.
 error.nothingToRasterize|物件沒有可見像素。|The object has no visible pixels.
+error.selectSameNeedsObject|請先選取作為比較基準的物件。|Select an object to compare with first.
+error.selectSameNoValue|選取的物件沒有這項屬性（例如沒有筆畫）。|The selected objects do not have this attribute (for example, no stroke).
+error.nothingToReselect|還沒有可重複的「選取相同」指令。|There is no Select ▸ Same command to repeat yet.
 error.pixelsMissing|像素資料未載入。|Pixel data is not loaded.
 error.projectMissing|找不到專案檔案。|Project file not found.
 error.saveFailed|保存失敗——原有檔案未被覆蓋|Save failed — the previous version was not overwritten
@@ -418,6 +421,7 @@ menu.window|視窗|Window
 menu.help|說明|Help
 menu.adjustments|調整|Adjustments
 menu.arrange|排列順序|Arrange
+menu.selectSame|相同|Same
 menu.artboards|畫板|Artboards
 menu.clippingPath|剪裁路徑|Clipping Path
 menu.compound|複合路徑|Compound Path
@@ -852,6 +856,16 @@ cmd.select.feather|羽化…|Feather…
 cmd.select.expand|擴張…|Expand…
 cmd.select.contract|縮減…|Contract…
 cmd.select.colorRange|顏色範圍（以填色為目標）…|Color Range (fill colour)…
+cmd.select.reselect|重新選取|Reselect
+cmd.select.same.fillColor|填色顏色|Fill Color
+cmd.select.same.strokeColor|筆畫顏色|Stroke Color
+cmd.select.same.strokeWeight|筆畫寬度|Stroke Weight
+cmd.select.same.fillAndStroke|填色和筆畫|Fill & Stroke
+cmd.select.same.opacity|不透明度|Opacity
+cmd.select.same.blendingMode|混合模式|Blending Mode
+cmd.select.same.appearance|外觀|Appearance
+cmd.select.same.symbolInstance|符號實體|Symbol Instance
+cmd.select.same.fontFamily|字體系列|Font Family
 cmd.select.fromLayer|載入圖層透明度為選取範圍|Load Layer Transparency
 cmd.filter.gaussianBlur|高斯模糊…|Gaussian Blur…
 cmd.filter.boxBlur|方框模糊…|Box Blur…
@@ -881,6 +895,7 @@ cmd.view.grid|格點|Grid
 cmd.view.guides|參考線|Guides
 cmd.view.snap|智慧型參考線與對齊|Smart Guides & Snapping
 cmd.view.pixelGrid|像素格點|Pixel Grid
+cmd.view.outline|外框檢視|Outline
 cmd.view.clearGuides|清除參考線|Clear Guides
 cmd.view.focus|專注模式|Focus Mode
 cmd.view.fullscreen|全螢幕|Full Screen
