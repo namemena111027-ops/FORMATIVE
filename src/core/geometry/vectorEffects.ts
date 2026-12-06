@@ -20,11 +20,20 @@ import { compose, rotation, scaling, translate } from './matrix';
  * - roughen: points every 100 / `detail` units along the path (plus every
  *   anchor) are moved by up to `size` in x and y, from a seeded random
  *   sequence (the same seed always gives the same outline).
- * - transform: scale (%), reflect, rotate (degrees) about the centre of the
- *   bounds, then move; with `copies` > 0 the original stays and that many
+ * - transform: scale (%), reflect, rotate (degrees) about the reference point
+ *   (`originX`, `originY`: fractions of the bounds, the centre when absent;
+ *   format v9), then move; with `copies` > 0 the original stays and that many
  *   copies are added, each transformed once more than the one before (as
  *   sub-paths of the same outline; reflected copies are reversed so that
  *   overlaps stay filled with the nonzero rule).
+ * - warp (format v9): Illustrator's Effect ▸ Warp styles, bending the
+ *   outline within its bounds by `bend` % with horizontal / vertical
+ *   distortion %; `vertical` turns the style 90°. The formulas are this
+ *   product's own (Illustrator does not publish its warp maths), so shapes
+ *   are alike in kind, not identical. Every segment is cut into short pieces
+ *   whose ends are mapped and whose handles follow the warp's local
+ *   stretching, so smooth joins stay smooth. A shape thinner than a
+ *   quarter of its length is warped as if it were that thick (a line bends).
  * - puckerBloat: the anchors stay; the curve handles move away from (Bloat,
  *   amount > 0) or towards (Pucker, amount < 0) the centre of the bounds by
  *   `amount` % of their distance from it. Straight segments are treated as
@@ -35,10 +44,15 @@ export type PathEffectBody =
   | { type: 'zigZag'; size: number; ridges: number; smooth: boolean }
   | { type: 'roughen'; size: number; detail: number; smooth: boolean; seed: number }
   | { type: 'puckerBloat'; amount: number }
-  /** format v8 */
-  | { type: 'transform'; scaleX: number; scaleY: number; moveX: number; moveY: number; angle: number; reflectX: boolean; reflectY: boolean; copies: number };
+  /** format v8 (`originX` / `originY` from v9) */
+  | { type: 'transform'; scaleX: number; scaleY: number; moveX: number; moveY: number; angle: number; reflectX: boolean; reflectY: boolean; copies: number; originX?: number; originY?: number }
+  /** format v9 */
+  | { type: 'warp'; style: WarpStyle; vertical: boolean; bend: number; distortH: number; distortV: number };
 
-export const PATH_EFFECT_TYPES = ['roundCorners', 'zigZag', 'roughen', 'puckerBloat', 'transform'] as const;
+export const PATH_EFFECT_TYPES = ['roundCorners', 'zigZag', 'roughen', 'puckerBloat', 'transform', 'warp'] as const;
+/** Effect ▸ Warp styles, in Illustrator's order */
+export const WARP_STYLES = ['arc', 'arcLower', 'arcUpper', 'arch', 'bulge', 'shellLower', 'shellUpper', 'flag', 'wave', 'fish', 'rise', 'fisheye', 'inflate', 'squeeze', 'twist'] as const;
+export type WarpStyle = (typeof WARP_STYLES)[number];
 /** the most copies the Transform effect makes */
 export const MAX_TRANSFORM_COPIES = 500;
 export type PathEffectType = (typeof PATH_EFFECT_TYPES)[number];
@@ -68,6 +82,8 @@ export function applyPathEffect(g: PathGeometry, e: PathEffectBody): PathGeometr
       return e.amount !== 0 ? puckerBloat(g, e.amount / 100) : g;
     case 'transform':
       return transformEffect(g, e);
+    case 'warp':
+      return warpEffect(g, e);
   }
 }
 
@@ -300,7 +316,9 @@ function transformEffect(g: PathGeometry, e: Extract<PathEffectBody, { type: 'tr
   if (!b) return g;
   const sx = (e.scaleX / 100) * (e.reflectY ? -1 : 1);
   const sy = (e.scaleY / 100) * (e.reflectX ? -1 : 1);
-  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  const ox = Number.isFinite(e.originX) ? Math.max(0, Math.min(1, e.originX!)) : 0.5;
+  const oy = Number.isFinite(e.originY) ? Math.max(0, Math.min(1, e.originY!)) : 0.5;
+  const cx = b.x + b.width * ox, cy = b.y + b.height * oy;
   const T = compose(translate(e.moveX, e.moveY), translate(cx, cy), rotation((e.angle * Math.PI) / 180), scaling(sx, sy), translate(-cx, -cy));
   if (!T.every(Number.isFinite)) return g;
   const copies = Math.max(0, Math.min(MAX_TRANSFORM_COPIES, Math.round(e.copies)));
@@ -316,4 +334,137 @@ function transformEffect(g: PathGeometry, e: Extract<PathEffectBody, { type: 'tr
     out.push(...(flips && k % 2 === 1 ? cur.subpaths.map(reverseSubPath) : cur.subpaths));
   }
   return { ...g, subpaths: out };
+}
+
+// ── Warp ───────────────────────────────────────────────────────────────────
+
+const clamp1 = (x: number) => (Number.isFinite(x) ? Math.max(-1, Math.min(1, x)) : 0);
+
+/**
+ * One warp style on normalised coordinates: u across (−1 left … 1 right),
+ * v down (−1 top … 1 bottom) of the bounds, `b` the bend (−1 … 1), `k` the
+ * height / width ratio (for the styles that need true angles and circles).
+ */
+export function warpPoint(style: WarpStyle, u: number, v: number, b: number, k: number): [number, number] {
+  switch (style) {
+    case 'arc': {
+      // the centre line becomes a circular arc turning through b × 180°; columns point at the centre
+      if (Math.abs(b) < 1e-6) return [u, v];
+      // a thick shape bends less, so that its inner edge never passes the centre of the circle (no fold)
+      const T = Math.sign(b) * Math.min(Math.abs(b) * Math.PI, 1.6 / k);
+      const R = 2 / T;
+      const r = R - v * k;
+      const phi = (u * T) / 2;
+      return [r * Math.sin(phi), (R - r * Math.cos(phi)) / k];
+    }
+    case 'arcLower':
+      return [u, v + (b * (1 - u * u) * (1 + v)) / 2];
+    case 'arcUpper':
+      return [u, v - (b * (1 - u * u) * (1 - v)) / 2];
+    case 'arch':
+      return [u, v - b * (1 - u * u)];
+    case 'bulge':
+      return [u, v * (1 + b * (1 - u * u))];
+    case 'shellLower':
+      return [u * (1 - (b * (1 - v)) / 4), v + (b * (1 - u * u) * (1 + v)) / 2];
+    case 'shellUpper':
+      return [u * (1 - (b * (1 + v)) / 4), v - (b * (1 - u * u) * (1 - v)) / 2];
+    case 'flag':
+      return [u, v + 0.5 * b * Math.sin(Math.PI * u)];
+    case 'wave':
+      return [u, v + 0.5 * b * Math.sin(Math.PI * (u + 0.5 * v))];
+    case 'fish':
+      // wide body on the left, a narrow waist, a flared tail at the right end
+      return [u, v * (1 + 0.6 * b * Math.sin(1.25 * Math.PI * (u + 1)))];
+    case 'rise':
+      return [u, v - b * ((u + 1) / 2) ** 2];
+    case 'fisheye': {
+      // the middle magnified (× 3.5 at the centre for bend 100 %), the sides bulging, the corners fixed;
+      // a negative bend shrinks the middle instead (× 0.1 at most), never folding
+      const s = Math.hypot(u, v) / Math.SQRT2;
+      if (s >= 1) return [u, v];
+      const f = 1 + (b >= 0 ? 2.5 : 0.9) * b * (1 - s) ** 2;
+      return [u * f, v * f];
+    }
+    case 'inflate':
+      return [u * (1 + 0.5 * b * (1 - v * v)), v * (1 + 0.5 * b * (1 - u * u))];
+    case 'squeeze':
+      return [u * (1 - 0.5 * b * (1 - v * v)), v * (1 + 0.5 * b * (1 - u * u))];
+    case 'twist': {
+      // turned by up to b × 90° at the centre, less towards the corners (unchanged there)
+      const x = u, y = v * k;
+      const r = Math.hypot(x, y) / Math.hypot(1, k);
+      const a = ((b * Math.PI) / 2) * Math.max(0, 1 - r);
+      const c = Math.cos(a), s = Math.sin(a);
+      return [x * c - y * s, (x * s + y * c) / k];
+    }
+  }
+}
+
+function warpEffect(g: PathGeometry, e: Extract<PathEffectBody, { type: 'warp' }>): PathGeometry {
+  const bend = clamp1(e.bend / 100), dh = clamp1(e.distortH / 100), dv = clamp1(e.distortV / 100);
+  if (!bend && !dh && !dv) return g;
+  const bb = geometryBounds(g);
+  if (!bb) return g;
+  const diag = Math.hypot(bb.width, bb.height);
+  if (!(diag > 1e-9)) return g;
+  const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  // a very thin shape (a line, one line of outlined text) warps as if it were a quarter as tall as it is
+  // wide, so it still bends visibly; the styles measure their bending in the height of the box
+  const hw = Math.max(bb.width / 2, bb.height / 8), hh = Math.max(bb.height / 2, bb.width / 8);
+  const map = (p: Vec2): Vec2 => {
+    let u = (p.x - cx) / hw, v = (p.y - cy) / hh;
+    // distortion in the object's own axes: horizontal makes one side taller, vertical one end wider
+    [u, v] = [u * (1 + 0.5 * dv * v), v * (1 + 0.5 * dh * u)];
+    let r: [number, number];
+    if (e.vertical) {
+      const [a, c] = warpPoint(e.style, v, u, bend, hw / hh);
+      r = [c, a];
+    } else r = warpPoint(e.style, u, v, bend, hh / hw);
+    return { x: cx + r[0] * hw, y: cy + r[1] * hh };
+  };
+  const eps = diag * 1e-5;
+  /** where a handle from p goes: along the warp's local stretching at p (central differences) */
+  const handle = (p: Vec2, to: Vec2, at: Vec2): Vec2 => {
+    const dx = to.x - p.x, dy = to.y - p.y;
+    if (!dx && !dy) return at;
+    const ax = map({ x: p.x + eps, y: p.y }), bx = map({ x: p.x - eps, y: p.y });
+    const ay = map({ x: p.x, y: p.y + eps }), by = map({ x: p.x, y: p.y - eps });
+    const jxx = (ax.x - bx.x) / (2 * eps), jyx = (ax.y - bx.y) / (2 * eps);
+    const jxy = (ay.x - by.x) / (2 * eps), jyy = (ay.y - by.y) / (2 * eps);
+    return { x: at.x + jxx * dx + jxy * dy, y: at.y + jyx * dx + jyy * dy };
+  };
+  // pieces short enough to follow the warp (about 1/24 of the diagonal), within the point budget
+  let step = diag / 24;
+  const total = g.subpaths.reduce((k, sp) => {
+    const n = segmentCount(sp);
+    for (let i = 0; i < n; i++) k += Math.min(64, Math.ceil(cubicLength(getSegment(sp, i)) / step));
+    return k;
+  }, 0);
+  if (total > MAX_EFFECT_POINTS) step *= total / MAX_EFFECT_POINTS;
+  return {
+    fillRule: g.fillRule,
+    subpaths: g.subpaths.map((sp) => {
+      const n = segmentCount(sp);
+      if (!n)
+        return {
+          ...sp,
+          points: sp.points.map((p) => {
+            const q = map(p);
+            return { ...p, x: q.x, y: q.y, inX: q.x, inY: q.y, outX: q.x, outY: q.y };
+          }),
+        };
+      const out: Cubic[] = [];
+      for (let i = 0; i < n; i++) {
+        const c = segmentAt(sp, i);
+        const m = Math.max(1, Math.min(64, Math.ceil(cubicLength(c) / step)));
+        for (let k = 0; k < m; k++) {
+          const piece = m === 1 ? c : subCubic(c, k / m, (k + 1) / m);
+          const a0 = map(piece.p0), a3 = map(piece.p3);
+          out.push({ p0: a0, p1: handle(piece.p0, piece.p1, a0), p2: handle(piece.p3, piece.p2, a3), p3: a3 });
+        }
+      }
+      return chainToSubPath(out, sp.closed);
+    }),
+  };
 }

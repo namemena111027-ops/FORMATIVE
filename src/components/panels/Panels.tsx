@@ -6,7 +6,7 @@ import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
 import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathEffect, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
 import { addPathEffect, updatePathEffect, movePathEffect, expandAppearance } from '../../app/ops/pathEffects';
-import { MAX_TRANSFORM_COPIES, PATH_EFFECT_TYPES, type PathEffectType } from '../../core/geometry/vectorEffects';
+import { MAX_TRANSFORM_COPIES, PATH_EFFECT_TYPES, WARP_STYLES, type PathEffectType } from '../../core/geometry/vectorEffects';
 import { selectionBounds } from '../../tools/common';
 import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
@@ -749,9 +749,21 @@ function VectorEffectsSection({ n }: { n: PathNode }) {
                 <NumberField label={t('vfx.copies')} value={e.copies} min={0} max={MAX_TRANSFORM_COPIES} precision={0} onChange={(v) => U(e, { copies: Math.round(v) })} width={120} testId="vfx-copies" />
               </Row>
               <Row>
+                <RefPointGrid compact label={t('vfx.origin')} value={{ u: e.originX ?? 0.5, v: e.originY ?? 0.5 }} onChange={(r) => U(e, { originX: r.u, originY: r.v })} pointLabel={(u, v) => t(`transform.ref.${v * 2}${u * 2}`)} testIdPrefix="vfx-origin" />
                 <Check label={t('vfx.reflectX')} checked={e.reflectX} onChange={(v) => U(e, { reflectX: v })} testId="vfx-reflect-x" />
                 <Check label={t('vfx.reflectY')} checked={e.reflectY} onChange={(v) => U(e, { reflectY: v })} testId="vfx-reflect-y" />
               </Row>
+            </>
+          )}
+          {e.type === 'warp' && (
+            <>
+              <Row>
+                <Select label={t('vfx.warpStyle')} value={e.style} onChange={(v) => U(e, { style: v })} options={WARP_STYLES.map((x) => ({ value: x, label: t(`vfx.warp.${x}`) }))} testId="vfx-warp-style" />
+                <Select label={t('vfx.orientation')} value={e.vertical ? 'v' : 'h'} onChange={(v) => U(e, { vertical: v === 'v' })} options={[{ value: 'h', label: t('vfx.horizontal') }, { value: 'v', label: t('vfx.vertical') }]} testId="vfx-warp-orientation" />
+              </Row>
+              <Slider label={t('vfx.bend')} value={e.bend} min={-100} max={100} unit="%" onChange={(v) => U(e, { bend: v })} testId="vfx-bend" />
+              <Slider label={t('vfx.distortH')} value={e.distortH} min={-100} max={100} unit="%" onChange={(v) => U(e, { distortH: v })} testId="vfx-distort-h" />
+              <Slider label={t('vfx.distortV')} value={e.distortV} min={-100} max={100} unit="%" onChange={(v) => U(e, { distortV: v })} testId="vfx-distort-v" />
             </>
           )}
         </div>

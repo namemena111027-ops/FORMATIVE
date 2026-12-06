@@ -9,7 +9,7 @@
  *
  * Returns a list of problems as `path: message` strings (empty = valid).
  */
-import { MAX_TRANSFORM_COPIES } from '../geometry/vectorEffects';
+import { MAX_TRANSFORM_COPIES, WARP_STYLES } from '../geometry/vectorEffects';
 import { BLEND_MODES } from '../document/types';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
@@ -263,7 +263,16 @@ function pathEffect(c: Checker, v: unknown, p: string) {
       c.num(v.angle, `${p}.angle`, -3600, 3600);
       c.bool(v.reflectX, `${p}.reflectX`);
       c.bool(v.reflectY, `${p}.reflectY`);
-      return void c.int(v.copies, `${p}.copies`, 0, MAX_TRANSFORM_COPIES);
+      c.int(v.copies, `${p}.copies`, 0, MAX_TRANSFORM_COPIES);
+      if (v.originX !== undefined) c.num(v.originX, `${p}.originX`, 0, 1);
+      if (v.originY !== undefined) c.num(v.originY, `${p}.originY`, 0, 1);
+      return;
+    case 'warp':
+      c.oneOf(v.style, `${p}.style`, WARP_STYLES);
+      c.bool(v.vertical, `${p}.vertical`);
+      c.num(v.bend, `${p}.bend`, -100, 100);
+      c.num(v.distortH, `${p}.distortH`, -100, 100);
+      return void c.num(v.distortV, `${p}.distortV`, -100, 100);
     default:
       c.fail(`${p}.type`, 'unknown vector effect');
   }

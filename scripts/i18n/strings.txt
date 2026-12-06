@@ -1354,3 +1354,27 @@ vfx.angle|旋轉|Rotate
 vfx.copies|複本|Copies
 vfx.reflectX|鏡射 X（上下翻轉）|Reflect X (flip vertically)
 vfx.reflectY|鏡射 Y（左右翻轉）|Reflect Y (flip horizontally)
+vfx.origin|參考點|Reference point
+cmd.effect.vector.warp|彎曲|Warp
+vfx.warpStyle|樣式|Style
+vfx.orientation|方向|Orientation
+vfx.horizontal|水平|Horizontal
+vfx.vertical|垂直|Vertical
+vfx.bend|彎曲|Bend
+vfx.distortH|水平扭曲|Horizontal distortion
+vfx.distortV|垂直扭曲|Vertical distortion
+vfx.warp.arc|弧形|Arc
+vfx.warp.arcLower|下弧形|Arc Lower
+vfx.warp.arcUpper|上弧形|Arc Upper
+vfx.warp.arch|拱形|Arch
+vfx.warp.bulge|凸形|Bulge
+vfx.warp.shellLower|下凸殼形|Shell Lower
+vfx.warp.shellUpper|上凸殼形|Shell Upper
+vfx.warp.flag|旗形|Flag
+vfx.warp.wave|波形|Wave
+vfx.warp.fish|魚形|Fish
+vfx.warp.rise|上升|Rise
+vfx.warp.fisheye|魚眼|Fisheye
+vfx.warp.inflate|膨脹|Inflate
+vfx.warp.squeeze|擠壓|Squeeze
+vfx.warp.twist|扭轉|Twist

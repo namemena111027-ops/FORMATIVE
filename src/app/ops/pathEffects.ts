@@ -20,6 +20,9 @@ export function defaultPathEffect(type: PathEffectType): PathEffectBody {
     case 'transform':
       // Illustrator's defaults: no change until a value is set
       return { type, scaleX: 100, scaleY: 100, moveX: 0, moveY: 0, angle: 0, reflectX: false, reflectY: false, copies: 0 };
+    case 'warp':
+      // Illustrator's Warp Options defaults: Arc, horizontal, bend 50 %
+      return { type, style: 'arc', vertical: false, bend: 50, distortH: 0, distortV: 0 };
   }
 }
 

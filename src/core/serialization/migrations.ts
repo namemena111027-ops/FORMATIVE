@@ -22,6 +22,9 @@ import { FORMAT_VERSION } from '../document/types';
  *          with All Caps / Small Caps (`caps`) and Superscript / Subscript
  *          (`position`). Identity migration; v7 builds refuse v8 files
  *          instead of drawing without them.
+ * v8 → v9: the Warp vector effect (`pathEffects[].type: 'warp'`) and the
+ *          Transform effect's reference point (`originX`, `originY`; the
+ *          centre when absent). Identity migration; v8 builds refuse v9 files.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -33,6 +36,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   5: (doc) => ({ ...doc }),
   6: (doc) => ({ ...doc }),
   7: (doc) => ({ ...doc }),
+  8: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

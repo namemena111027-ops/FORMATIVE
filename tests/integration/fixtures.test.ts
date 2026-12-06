@@ -19,7 +19,7 @@ import type { PathEffect, PathNode } from '../../src/core/document/types';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -202,6 +202,22 @@ async function build(name: string): Promise<Built> {
       });
       break;
     }
+    case 'warp-v9': {
+      // format v9: Warp styles on rectangles and an ellipse, and a Transform effect scaled about its top-left corner
+      const add = (n: PathNode, fx: PathEffect[]) => {
+        doc = insertNode(doc, n);
+        doc = updateNode<PathNode>(doc, n.id, { pathEffects: fx });
+      };
+      const box = (x: number, y: number, rgb: [number, number, number]) => createShape({ kind: 'rect', x, y, width: 100, height: 50, radius: 0 }, { fills: [makeFill(solid(rgba(...rgb)))], strokes: [] });
+      const w = (id: string, style: string, bend: number, extra: Partial<Record<'vertical' | 'distortH' | 'distortV', unknown>> = {}) => ({ id, enabled: true, type: 'warp', style, vertical: false, bend, distortH: 0, distortV: 0, ...extra }) as PathEffect;
+      add(box(20, 40, [225, 112, 85]), [w('w1', 'arc', 50)]);
+      add(box(150, 40, [0, 184, 148]), [w('w2', 'flag', 60)]);
+      add(box(280, 40, [9, 132, 227]), [w('w3', 'twist', 80)]);
+      add(box(20, 160, [108, 92, 231]), [w('w4', 'bulge', 50, { vertical: true })]);
+      add(createShape({ kind: 'ellipse', cx: 200, cy: 185, rx: 50, ry: 30 }, { fills: [makeFill(solid(rgba(253, 203, 110)))], strokes: [] }), [w('w5', 'fisheye', 70, { distortH: 30 })]);
+      add(box(280, 160, [214, 48, 49]), [{ id: 't1', enabled: true, type: 'transform', scaleX: 60, scaleY: 60, moveX: 0, moveY: 0, angle: 0, reflectX: false, reflectY: false, copies: 2, originX: 0, originY: 0 }]);
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -223,7 +239,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {

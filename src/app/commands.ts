@@ -368,7 +368,7 @@ export const COMMANDS: Command[] = [
   // Effect (non-destructive)
   ...FX.map<Command>((t) => ({ id: `effect.${t}`, menu: 'effect', keywords: `effect live ${t} 效果 非破壞`, enabled: hasSel, run: (e) => run(e, () => lay.addEffect(e, t)) })),
   // vector effects: added with default values, then adjusted in the Effects panel (shown for that)
-  ...PATH_EFFECT_TYPES.map<Command>((t, i) => ({ id: `effect.vector.${t}`, menu: 'effect', sub: 'menu.vectorEffects', sep: i === 0, keywords: `effect vector ${t} 向量效果 圓角 鋸齒 粗糙 收縮 膨脹`, enabled: nPaths(1), run: (e) => run(e, () => { pfx.addPathEffect(e, t); togglePanel(e, 'effects', true); }) })),
+  ...PATH_EFFECT_TYPES.map<Command>((t, i) => ({ id: `effect.vector.${t}`, menu: 'effect', sub: 'menu.vectorEffects', sep: i === 0, keywords: `effect vector ${t} 向量效果 圓角 鋸齒 粗糙 收縮 膨脹 變形 彎曲 warp arc flag`, enabled: nPaths(1), run: (e) => run(e, () => { pfx.addPathEffect(e, t); togglePanel(e, 'effects', true); }) })),
   // View
   { id: 'view.zoomIn', menu: 'view', shortcut: 'Mod+=', moreShortcuts: ['Mod+Shift+='], keywords: 'zoom in 放大', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) * 1.25) },
   { id: 'view.zoomOut', menu: 'view', shortcut: 'Mod+-', keywords: 'zoom out 縮小', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) / 1.25) },

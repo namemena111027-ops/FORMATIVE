@@ -7,7 +7,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 8;
+export const FORMAT_VERSION = 9;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
