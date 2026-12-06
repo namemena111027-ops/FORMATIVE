@@ -73,6 +73,12 @@ export class DocSession {
    * selection stays inside the group and new objects go into it.
    */
   isolated: ID | null = null;
+  /**
+   * Align ▸ key object: one of the selected objects that the others are
+   * aligned and spaced to, and that does not move (chosen by clicking a
+   * selected object again with the Selection tool). Not saved in the file.
+   */
+  keyObject: ID | null = null;
   saveState: SaveState = 'saved';
   /** document revision persisted by the last successful save */
   savedRev: number;
@@ -219,6 +225,7 @@ export class DocSession {
     if (this.textEdit && !this.doc.nodes[this.textEdit.nodeId]) this.textEdit = null;
     if (this.isolated && (this.isolated === this.doc.rootId || this.doc.nodes[this.isolated]?.type !== 'group')) this.isolated = null;
     if (this.isolated) this.selection = this.selection.filter((id) => this.isInsideIsolation(id));
+    if (this.keyObject && !this.selection.includes(this.keyObject)) this.keyObject = null;
   }
 
   /** inside the isolated group (always true when nothing is isolated) */
@@ -257,8 +264,15 @@ export class DocSession {
     while (this.history.entries().past.length < targetPastLength && this.redo());
   }
 
+  /** the key object while it is one of two or more selected objects */
+  validKeyObject(): ID | null {
+    const k = this.keyObject;
+    return k && this.selection.length > 1 && this.selection.includes(k) && this.doc.nodes[k] ? k : null;
+  }
+
   setSelection(ids: ID[]): void {
     this.selection = ids.filter((id) => this.doc.nodes[id] && id !== this.doc.rootId);
+    if (this.keyObject && !this.selection.includes(this.keyObject)) this.keyObject = null;
     // choosing something outside the isolated group (e.g. in the Layers panel) leaves isolation mode
     if (this.isolated && !this.selection.every((id) => this.isInsideIsolation(id))) this.isolated = null;
     if (this.selection.length) this.activeLayer = this.selection[this.selection.length - 1];

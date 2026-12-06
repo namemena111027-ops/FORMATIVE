@@ -18,6 +18,8 @@ import { snapPoint, snapRect } from '../../src/tools/snap';
 import { worldBounds } from '../../src/engine/render/bounds';
 import { corner, type PathGeometry } from '../../src/core/geometry/path';
 import type { FormativeDocument, PathNode } from '../../src/core/document/types';
+import { selectTool } from '../../src/tools/select';
+import type { ToolPointer } from '../../src/tools/types';
 
 function engineWith(build: (d: FormativeDocument) => FormativeDocument) {
   const e = new EditorEngine();
@@ -165,6 +167,83 @@ describe('align and distribute (VEC-19)', () => {
     distribute(e, 'x', 'spacing');
     const bs = [a.id, b.id, c.id].map(box).sort((p, q) => p.x - q.x);
     expect(bs[1].x - (bs[0].x + bs[0].width)).toBeCloseTo(bs[2].x - (bs[1].x + bs[1].width));
+  });
+});
+
+describe('key object, edge distribution and exact spacing (Align panel)', () => {
+  const at = (s: { worldToScreen(p: { x: number; y: number }): { x: number; y: number } }, x: number, y: number, mods: Partial<ToolPointer> = {}): ToolPointer => ({
+    world: { x, y }, screen: s.worldToScreen({ x, y }), button: 0, buttons: 1, shift: false, alt: false, mod: false, pressure: 0.5, tiltX: 0, tiltY: 0, pointerType: 'mouse', time: 0, ...mods,
+  });
+  const click = (e: EditorEngine, s: Parameters<typeof at>[0], x: number, y: number, mods: Partial<ToolPointer> = {}) => {
+    const ctx = e.toolContext();
+    selectTool.down!(ctx, at(s, x, y, mods));
+    selectTool.up!(ctx, { ...at(s, x, y, mods), buttons: 0 });
+  };
+
+  it('a click on a selected object of a multiple selection makes it the key object; again cancels it; it never moves', () => {
+    const a = rect(10, 10, 20, 20, 'A'), b = rect(100, 50, 40, 40, 'B'), c = rect(300, 30, 10, 10, 'C');
+    const { e, s } = engineWith((d) => insertNode(insertNode(insertNode(d, a), b), c));
+    const box = (id: string) => worldBounds(s.doc, id, monoMeasurer, false)!;
+    e.select([a.id, b.id, c.id]);
+    expect(() => align(e, 'left', 'keyObject')).toThrow('error.noKeyObject');
+    click(e, s, 120, 70); // on B, already selected
+    expect(s.selection).toEqual([a.id, b.id, c.id]); // the selection is kept
+    expect(s.validKeyObject()).toBe(b.id);
+    const before = s.history.entries().past.length;
+    align(e, 'left', 'keyObject');
+    expect([box(a.id).x, box(b.id).x, box(c.id).x]).toEqual([100, 100, 100]); // to B's left edge, B stays
+    align(e, 'bottom', 'keyObject');
+    for (const id of [a.id, b.id, c.id]) expect(box(id).y + box(id).height).toBeCloseTo(90);
+    expect(s.history.entries().past.length).toBe(before + 2);
+    // clicking the key object again cancels it; a Shift-click or a new selection without it does too
+    click(e, s, 120, 70);
+    expect(s.validKeyObject()).toBeNull();
+    click(e, s, 120, 70);
+    expect(s.validKeyObject()).toBe(b.id);
+    click(e, s, 120, 70, { shift: true }); // removes B from the selection
+    expect(s.selection).not.toContain(b.id);
+    expect(s.validKeyObject()).toBeNull();
+    // one object selected: no key object
+    e.select([a.id]);
+    click(e, s, a.transform[4] + 15, 75);
+    expect(s.keyObject).toBeNull();
+  });
+
+  it('distributes left edges, right edges, top and bottom edges between the outermost objects', () => {
+    const a = rect(0, 0, 10, 10, 'A'), b = rect(50, 40, 30, 30, 'B'), c = rect(200, 100, 20, 60, 'C');
+    const { e, s } = engineWith((d) => insertNode(insertNode(insertNode(d, a), b), c));
+    const box = (id: string) => worldBounds(s.doc, id, monoMeasurer, false)!;
+    e.select([a.id, b.id, c.id]);
+    distribute(e, 'x', 'start');
+    expect([box(a.id).x, box(b.id).x, box(c.id).x]).toEqual([0, 100, 200]);
+    distribute(e, 'x', 'end');
+    expect([a, b, c].map((n) => box(n.id).x + box(n.id).width)).toEqual([10, 115, 220]);
+    distribute(e, 'y', 'start');
+    expect([box(a.id).y, box(b.id).y, box(c.id).y]).toEqual([0, 50, 100]);
+    distribute(e, 'y', 'end');
+    expect([a, b, c].map((n) => box(n.id).y + box(n.id).height)).toEqual([10, 85, 160]);
+    expect(() => {
+      e.select([a.id, b.id]);
+      distribute(e, 'x', 'start');
+    }).toThrow('error.distributeNeedsThree');
+  });
+
+  it('Distribute Spacing with a value: exact gaps outwards from the key object, which stays; needs a key object', () => {
+    const a = rect(0, 0, 10, 10, 'A'), b = rect(100, 0, 30, 10, 'B'), c = rect(300, 0, 20, 10, 'C'), d0 = rect(500, 0, 5, 10, 'D');
+    const { e, s } = engineWith((d) => insertNode(insertNode(insertNode(insertNode(d, a), b), c), d0));
+    const box = (id: string) => worldBounds(s.doc, id, monoMeasurer, false)!;
+    e.select([a.id, b.id, c.id, d0.id]);
+    expect(() => distribute(e, 'x', 'spacing', 12)).toThrow('error.noKeyObject');
+    s.keyObject = b.id;
+    distribute(e, 'x', 'spacing', 12);
+    // B (100..130) stays; A ends 12 before it; C starts 12 after it, D 12 after C
+    expect([box(a.id).x, box(b.id).x, box(c.id).x, box(d0.id).x]).toEqual([78, 100, 142, 174]);
+    // a negative value overlaps them; two objects (one of them the key) are enough
+    e.select([b.id, c.id]);
+    s.keyObject = c.id;
+    distribute(e, 'x', 'spacing', -5);
+    expect(box(b.id).x + box(b.id).width).toBe(box(c.id).x + 5);
+    expect(box(c.id).x).toBe(142);
   });
 });
 

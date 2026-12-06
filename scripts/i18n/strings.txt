@@ -83,8 +83,6 @@ align.right|靠右對齊|Align right
 align.top|靠上對齊|Align top
 align.vcenter|垂直置中|Align vertical centers
 align.bottom|靠下對齊|Align bottom
-align.distH|水平均分中心|Distribute horizontal centers
-align.distV|垂直均分中心|Distribute vertical centers
 align.spaceH|水平等距|Equal horizontal spacing
 align.spaceV|垂直等距|Equal vertical spacing
 align.toSelection|對齊選取範圍|Align to selection
@@ -1422,3 +1420,19 @@ glyphs.noAlternates|這個字元在此字型中沒有替代字。|This character
 glyphs.default|預設字符|Default glyph
 glyphs.apply|使用{0}|Use {0}
 error.needCaret|請先在文字中放置插入點。|Place the insertion point in text first.
+align.objects|對齊物件|Align Objects
+align.distributeObjects|均分物件|Distribute Objects
+align.distributeSpacing|均分間距|Distribute Spacing
+align.distTop|垂直均分上緣|Vertical distribute top
+align.distVCenter|垂直均分中心|Vertical distribute center
+align.distBottom|垂直均分下緣|Vertical distribute bottom
+align.distLeft|水平均分左緣|Horizontal distribute left
+align.distHCenter|水平均分中心|Horizontal distribute center
+align.distRight|水平均分右緣|Horizontal distribute right
+align.gap|間距|Spacing
+align.gapAuto|自動|Auto
+align.gapNeedsKey|指定間距需要關鍵物件：以選取工具再按一下已選取的物件|A spacing value needs a key object: click a selected object again with the Selection tool
+align.to|對齊|Align To
+align.toKeyObject|對齊關鍵物件|Align to key object
+align.keyHint|以選取工具再按一下已選取的其中一個物件，它就成為關鍵物件（粗外框）|Click one of the selected objects again with the Selection tool to make it the key object (thick outline)
+error.noKeyObject|沒有關鍵物件：以選取工具再按一下已選取的其中一個物件。|No key object: click one of the selected objects again with the Selection tool.

@@ -102,6 +102,18 @@ const pickForSelect: Pick = (s, e) => {
   if (hit) {
     if (e.shift) s.setSelection(s.selection.includes(hit) ? s.selection.filter((x) => x !== hit) : [...s.selection, hit]);
     else if (!s.selection.includes(hit)) s.setSelection([hit]);
+    else if (s.selection.length > 1 && !e.alt && !e.mod) {
+      // Illustrator: a click (not a drag) on an object of a multiple selection makes it the key
+      // object for Align; clicking the key object again cancels it
+      const id = hit;
+      return {
+        hit,
+        click: () => {
+          s.keyObject = s.validKeyObject() === id ? null : id;
+          s.touch();
+        },
+      };
+    }
   } else if (!e.shift) s.setSelection([]);
   return { hit };
 };
@@ -415,15 +427,18 @@ export function drawSelectionFrame(ctx: ToolCtx, g: CanvasRenderingContext2D, wi
   const s = ctx.session;
   if (!s || !s.selection.length) return;
   // per-object outlines for multi-selection
-  if (s.selection.length > 1)
+  if (s.selection.length > 1) {
+    const key = s.validKeyObject();
     for (const id of s.selection) {
       const f = selectionFrame(s, [id]);
       if (!f) continue;
       screenPoly(g, frameScreenCorners(s, f.local, f.matrix));
-      g.strokeStyle = 'rgba(47,140,255,0.6)';
-      g.lineWidth = 1;
+      // the key object (Align) has a thick outline
+      g.strokeStyle = id === key ? ACCENT : 'rgba(47,140,255,0.6)';
+      g.lineWidth = id === key ? 3 : 1;
       g.stroke();
     }
+  }
   const f = selectionFrame(s);
   if (!f) return;
   const corners = frameScreenCorners(s, f.local, f.matrix);

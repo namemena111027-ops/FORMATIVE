@@ -8,7 +8,7 @@ import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathEffect, 
 import { addPathEffect, updatePathEffect, movePathEffect, expandAppearance } from '../../app/ops/pathEffects';
 import { MAX_TRANSFORM_COPIES, PATH_EFFECT_TYPES, WARP_STYLES, type PathEffectType } from '../../core/geometry/vectorEffects';
 import { selectionBounds } from '../../tools/common';
-import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
+import { setFrame, setFillPaint, setStrokePatch, align, distribute, type AlignTo, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
 import { updateNode, worldMatrix } from '../../core/document/tree';
 import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
@@ -812,25 +812,57 @@ export function AlignPanel() {
   const engine = useEngine();
   const t = useTr();
   const s = useSession();
-  const [to, setTo] = useState<'selection' | 'artboard'>('selection');
+  const [chosen, setChosen] = useState<'selection' | 'artboard'>('selection');
+  const [gap, setGap] = useState(0);
   if (!s) return null;
   const n = engine.editableSelection().length;
   const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
   const g = (f: () => void) => engine.guard(f);
+  // a key object (a selected object clicked again) switches Align To to it, like Illustrator
+  const key = s.validKeyObject();
+  const to: AlignTo = key ? 'keyObject' : chosen;
+  const setTo = (v: AlignTo) => {
+    if (v === 'keyObject') {
+      if (!key) engine.toast('info', 'align.keyHint');
+      return;
+    }
+    if (key) {
+      s.keyObject = null;
+      s.touch();
+    }
+    setChosen(v);
+  };
+  // the gap is typed in document units
+  const P = (v: number) => toPx(v, s.doc.units, s.doc.ppi);
+  const DIST = [
+    ['y', 'start', 'distTop'], ['y', 'center', 'distVCenter'], ['y', 'end', 'distBottom'],
+    ['x', 'start', 'distLeft'], ['x', 'center', 'distHCenter'], ['x', 'end', 'distRight'],
+  ] as const;
   return (
     <div data-testid="align-panel">
+      <div className="sub-title">{t('align.objects')}</div>
       <Row>
         {(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] as const).map((op) => (
           <IconButton key={op} icon={`align${op[0].toUpperCase()}${op.slice(1).replace('center', 'Center')}`} small label={t(`align.${op}`)} disabled={!n} onClick={() => g(() => align(engine, op, to))} testId={`align-${op}`} />
         ))}
       </Row>
+      <div className="sub-title">{t('align.distributeObjects')}</div>
       <Row>
-        <IconButton icon="distH" small label={t('align.distH')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'x', 'center'))} />
-        <IconButton icon="distV" small label={t('align.distV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'center'))} />
-        <IconButton icon="distH" small label={t('align.spaceH')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'x', 'spacing'))} />
-        <IconButton icon="distV" small label={t('align.spaceV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'spacing'))} />
-        <Select ariaLabel={t('a11y.alignTarget')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'artboard', label: t('align.toArtboard') }]} />
+        {DIST.map(([axis, mode, icon]) => (
+          <IconButton key={icon} icon={icon} small label={t(`align.${icon}`)} disabled={n < 3 ? t('error.distributeNeedsThree') : false} onClick={() => g(() => distribute(engine, axis, mode))} testId={`align-${icon}`} />
+        ))}
       </Row>
+      <div className="sub-title">{t('align.distributeSpacing')}</div>
+      <Row>
+        <IconButton icon="spaceV" small label={t('align.spaceV')} disabled={n < (key ? 2 : 3) ? t('error.distributeNeedsThree') : false} onClick={() => g(() => distribute(engine, 'y', 'spacing', key ? P(gap) : null))} testId="align-spaceV" />
+        <IconButton icon="spaceH" small label={t('align.spaceH')} disabled={n < (key ? 2 : 3) ? t('error.distributeNeedsThree') : false} onClick={() => g(() => distribute(engine, 'x', 'spacing', key ? P(gap) : null))} testId="align-spaceH" />
+        {key ? (
+          <NumberField label={t('align.gap')} value={gap} unit={s.doc.units} onChange={(v) => setGap(v)} min={-1e6} max={1e6} width={64} testId="align-gap" />
+        ) : (
+          <span className="small muted" title={t('align.gapNeedsKey')} data-testid="align-gap-auto">{t('align.gapAuto')}</span>
+        )}
+      </Row>
+      <Select label={t('align.to')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'keyObject', label: t('align.toKeyObject') }, { value: 'artboard', label: t('align.toArtboard') }]} testId="align-to" />
       <div className="sub-title">{t('panel.pathfinder')}</div>
       <Row>
         {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (

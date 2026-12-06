@@ -364,21 +364,35 @@ function translateWorld(doc: FormativeDocument, id: ID, dx: number, dy: number):
   return updateNode(doc, id, { transform: t });
 }
 
-export function align(engine: EditorEngine, op: AlignOp, to: 'selection' | 'artboard' = 'selection'): void {
+/**
+ * Align To (Illustrator's Align panel): the selection's bounds, the key
+ * object (which does not move), or the artboard. A single object is always
+ * aligned to its artboard.
+ */
+export type AlignTo = 'selection' | 'keyObject' | 'artboard';
+
+/** the artboard under the centre of a rectangle (else the first one) */
+function artboardFor(s: DocSession, r: Rect): Rect {
+  const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+  return s.doc.artboards.find((a) => cx >= a.x && cx <= a.x + a.width && cy >= a.y && cy <= a.y + a.height) ?? s.doc.artboards[0];
+}
+
+export function align(engine: EditorEngine, op: AlignOp, to: AlignTo = 'selection'): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
   if (!ids.length) throw new Error('error.nothingSelected');
+  const key = to === 'keyObject' ? s.validKeyObject() : null;
+  if (to === 'keyObject' && (!key || !ids.includes(key))) throw new Error('error.noKeyObject');
   let ref: Rect | null;
-  if (to === 'artboard' || ids.length === 1) {
-    const sb = selectionBounds(s, ids)!;
-    const cx = sb.x + sb.width / 2, cy = sb.y + sb.height / 2;
-    ref = s.doc.artboards.find((a) => cx >= a.x && cx <= a.x + a.width && cy >= a.y && cy <= a.y + a.height) ?? s.doc.artboards[0];
-  } else ref = selectionBounds(s, ids);
+  if (key) ref = worldBounds(s.doc, key, s.res.measurer, false);
+  else if (to === 'artboard' || ids.length === 1) ref = artboardFor(s, selectionBounds(s, ids)!);
+  else ref = selectionBounds(s, ids);
   if (!ref) return;
   const R = ref;
   s.execute('history.align', (doc) => {
     let d = doc;
     for (const id of ids) {
+      if (id === key) continue;
       const b = worldBounds(d, id, s.res.measurer, false);
       if (!b) continue;
       let dx = 0, dy = 0;
@@ -394,33 +408,56 @@ export function align(engine: EditorEngine, op: AlignOp, to: 'selection' | 'artb
   });
 }
 
-/** Distribute centres evenly, or equal gaps ('spacing'). */
-export function distribute(engine: EditorEngine, axis: 'x' | 'y', mode: 'center' | 'spacing' = 'center'): void {
+/**
+ * Distribute Objects: the left edges, centres or right edges (top, centre,
+ * bottom for 'y') evenly between the two outermost objects, which stay in
+ * place. 'spacing' (Distribute Spacing) makes the gaps between neighbours
+ * equal; with a key object and a gap, the gaps are exactly that and the key
+ * object stays in place.
+ */
+export type DistributeMode = 'start' | 'center' | 'end' | 'spacing';
+
+export function distribute(engine: EditorEngine, axis: 'x' | 'y', mode: DistributeMode = 'center', gap: number | null = null): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
-  if (ids.length < 3) throw new Error('error.distributeNeedsThree');
+  const key = mode === 'spacing' && gap !== null ? s.validKeyObject() : null;
+  if (mode === 'spacing' && gap !== null && (!key || !ids.includes(key))) throw new Error('error.noKeyObject');
+  if (!Number.isFinite(gap ?? 0)) throw new Error('error.invalidNumber');
+  if (ids.length < (key ? 2 : 3)) throw new Error('error.distributeNeedsThree');
   const items = ids.map((id) => ({ id, b: worldBounds(s.doc, id, s.res.measurer, false)! })).filter((x) => x.b);
   const pos = (b: Rect) => (axis === 'x' ? b.x : b.y);
   const size = (b: Rect) => (axis === 'x' ? b.width : b.height);
-  items.sort((a, b) => pos(a.b) + size(a.b) / 2 - (pos(b.b) + size(b.b) / 2));
+  const anchor = (b: Rect) => pos(b) + (mode === 'start' ? 0 : mode === 'end' ? size(b) : size(b) / 2);
+  items.sort((a, b) => anchor(a.b) - anchor(b.b));
   const first = items[0].b, last = items[items.length - 1].b;
+  const move = (d: FormativeDocument, id: ID, delta: number) => translateWorld(d, id, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
   s.execute('history.distribute', (doc) => {
     let d = doc;
-    if (mode === 'center') {
-      const c0 = pos(first) + size(first) / 2, c1 = pos(last) + size(last) / 2;
+    if (mode !== 'spacing') {
+      const c0 = anchor(first), c1 = anchor(last);
       items.forEach((it, i) => {
-        const target = c0 + ((c1 - c0) * i) / (items.length - 1);
-        const delta = target - (pos(it.b) + size(it.b) / 2);
-        d = translateWorld(d, it.id, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
+        d = move(d, it.id, c0 + ((c1 - c0) * i) / (items.length - 1) - anchor(it.b));
       });
+    } else if (key) {
+      // exact gaps, outwards from the key object
+      const k = items.findIndex((it) => it.id === key);
+      let cur = pos(items[k].b) + size(items[k].b) + gap!;
+      for (let i = k + 1; i < items.length; i++) {
+        d = move(d, items[i].id, cur - pos(items[i].b));
+        cur += size(items[i].b) + gap!;
+      }
+      cur = pos(items[k].b) - gap!;
+      for (let i = k - 1; i >= 0; i--) {
+        d = move(d, items[i].id, cur - size(items[i].b) - pos(items[i].b));
+        cur -= size(items[i].b) + gap!;
+      }
     } else {
       const total = items.reduce((sum, it) => sum + size(it.b), 0);
-      const gap = (pos(last) + size(last) - pos(first) - total) / (items.length - 1);
+      const g = (pos(last) + size(last) - pos(first) - total) / (items.length - 1);
       let cur = pos(first);
       for (const it of items) {
-        const delta = cur - pos(it.b);
-        d = translateWorld(d, it.id, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
-        cur += size(it.b) + gap;
+        d = move(d, it.id, cur - pos(it.b));
+        cur += size(it.b) + g;
       }
     }
     return d;
