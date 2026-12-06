@@ -113,7 +113,7 @@ function solidColor(p: Paint): [number, number, number, number] | null {
 /** A path is written as vectors when everything it uses maps 1:1 onto PDF operators. */
 function pdfSimplePath(n: SceneNode): n is PathNode {
   if (n.type !== 'path') return false;
-  if (n.mask || n.vectorMask || n.effects.some((e) => e.enabled) || n.clipped) return false;
+  if (n.mask || n.vectorMask || n.opacityMask?.enabled || n.effects.some((e) => e.enabled) || n.clipped) return false;
   if (n.fills.some((x) => x.enabled && x.paint.type !== 'solid' && x.paint.type !== 'none')) return false;
   if (n.strokes.some((x) => x.enabled && (x.paint.type !== 'solid' || x.align !== 'center' || x.widthProfile))) return false;
   return true;
@@ -199,7 +199,7 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[];
           if (!n || !n.visible) continue;
           const m = multiply(parentM, n.transform);
           const nextClipped = doc.nodes[ids[i + 1]]?.clipped;
-          if (n.type === 'group' && n.opacity === 1 && n.blendMode === 'normal' && !n.mask && !n.vectorMask && !n.effects.some((e) => e.enabled) && !nextClipped) {
+          if (n.type === 'group' && n.opacity === 1 && n.blendMode === 'normal' && !n.mask && !n.vectorMask && !n.opacityMask?.enabled && !n.effects.some((e) => e.enabled) && !nextClipped) {
             visit((n as GroupNode).children, m);
             continue;
           }

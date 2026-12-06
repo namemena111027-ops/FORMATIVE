@@ -20,6 +20,7 @@ import { setBleed, setDocumentProps, updateArtboard } from '../../app/ops/docume
 import { ArtboardFields } from '../ArtboardFields';
 import { fromPx, toPx } from '../../core/document/units';
 import { runCommand } from '../../app/commands';
+import { patchOpacityMask } from '../../app/ops/opacityMask';
 import { newId } from '../../core/document/ids';
 import { placeSymbol, redefineSymbol, deleteSymbol, renameSymbol } from '../../app/ops/symbols';
 import { symbolUsage } from '../../core/document/symbols';
@@ -144,7 +145,7 @@ export function PropertiesPanel() {
         </>
       )}
       {single && <NodeSpecific />}
-      {single && (single.mask || single.vectorMask) && <MaskSection />}
+      {single && (single.mask || single.vectorMask || single.opacityMask) && <MaskSection />}
     </div>
   );
 }
@@ -307,6 +308,18 @@ function MaskSection() {
           <Check label={t('mask.vectorEnabled')} checked={n.vectorMask.enabled} onChange={(v) => g(() => s.execute('history.toggleMask', (d) => updateNode(d, n.id, { vectorMask: { ...n.vectorMask!, enabled: v } })))} />
           <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.releaseClip')}>{t('cmd.object.releaseClip')}</button>
         </Row>
+      )}
+      {n.opacityMask && (
+        <>
+          <Row>
+            <Check label={t('mask.opacityEnabled')} checked={n.opacityMask.enabled} onChange={(v) => g(() => patchOpacityMask(engine, { enabled: v }))} testId="opmask-enabled" />
+            <Check label={t('mask.opacityClip')} checked={n.opacityMask.clip} onChange={(v) => g(() => patchOpacityMask(engine, { clip: v }))} testId="opmask-clip" />
+            <Check label={t('mask.opacityInvert')} checked={n.opacityMask.inverted} onChange={(v) => g(() => patchOpacityMask(engine, { inverted: v }))} testId="opmask-invert" />
+          </Row>
+          <Row>
+            <button type="button" className="btn small" data-testid="opmask-release" onClick={() => runCommand(engine, 'object.opacityMask.release')}>{t('cmd.object.opacityMask.release')}</button>
+          </Row>
+        </>
       )}
     </>
   );

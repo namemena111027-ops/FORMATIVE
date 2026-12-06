@@ -1,4 +1,4 @@
-# `.formative` 原生格式規格（Format Version 12）
+# `.formative` 原生格式規格（Format Version 13）
 
 ## 1. 封裝
 
@@ -49,6 +49,7 @@ ZIP（deflate），檔案順序與內容如下：
 - **Paint**：`none | solid{color, swatchId?} | linear{stops,x1,y1,x2,y2} | radial{stops,cx,cy,r,fx,fy} | pattern{assetId,…}`；漸層座標在物件本地空間。顏色：`{ r,g,b 0..255, a 0..1 }`（sRGB、straight alpha）。
 - **LayerMask**：`{ rasterId, x, y, width, height, enabled, inverted, outside 0|255 }`，位於節點本地座標。
 - **VectorMask**：`{ geometry, enabled, inverted }`。
+- **opacityMask**（v13 起，任何節點，可省略或 null）：`{ rootId, nodes{}, enabled, clip, inverted }`。`nodes` 是一個獨立的小場景（結構與頂層 `nodes` 相同，`rootId` 指向其中的 group），座標是被遮物件的本地座標；只能包含 path、text、group（不能是即時群組），且不能再有 `opacityMask`。繪製：遮色片作品畫在黑色（`clip` 為 true）或白色背景上，物件的 alpha 乘上該處的明度（0.2125 R + 0.7154 G + 0.0721 B，sRGB 值）；`inverted` 時用 255 − 明度。
 - **Effect**：`{ id, enabled, type, …參數 }`，依序套用於節點的原始渲染結果（非破壞）。
 - **pathEffects**（v6 起，path 上，最多 100 項）：`{ id, enabled, type, …參數 }`，依序套用於路徑的外框，結果是繪製、匯出（SVG／PDF／點陣）與點選測試使用的外框；`geometry` 保存的是可編輯的原始錨點。`roundCorners { radius 0..100000 }`、`zigZag { size -10000..10000, ridges 0..1000（整數）, smooth }`、`roughen { size 0..10000, detail 0..1000（每 100 單位的點數）, smooth, seed（0..2³²−1 的整數，同一個種子永遠得到同樣的外框） }`、`puckerBloat { amount -1000..1000（%） }`、`transform { scaleX, scaleY -10000..10000（%）, moveX, moveY, angle -3600..3600（度）, reflectX, reflectY, copies 0..500（整數）, originX?, originY? 0..1 }`（v8 起；縮放、鏡射與旋轉以參考點為基準，再移動；參考點是外框上的相對位置，v9 起可保存，省略時為中心 0.5；複本 > 0 時原外框保留並加上逐次變形的複本）、`warp { style, vertical, bend, distortH, distortV }`（v9 起；`style` 為 `arc`、`arcLower`、`arcUpper`、`arch`、`bulge`、`shellLower`、`shellUpper`、`flag`、`wave`、`fish`、`rise`、`fisheye`、`inflate`、`squeeze`、`twist` 之一；`vertical` 為布林值；其餘三項 -100..100（%）。以進入此效果時的外框為範圍；公式在 `src/core/geometry/vectorEffects.ts` 的 `warpPoint`，是本程式自己的定義，與 Illustrator 的結果不同）。尺寸以父層的單位計算（在物件自身的縮放、旋轉、傾斜之後；移動不影響）。未知的 `type` 由 schema 拒絕。
 - **swatches**：`{ id, name, color, global? }`。`global`（v7 起）為 true 時是全域色票：純色 Paint 的 `swatchId`（v7 起）指向它，編輯色票顏色時所有連結的 Paint 一起更新。Paint 的 `color` 永遠是實際繪製的顏色（連結本身不改變顯示）；`swatchId` 指向不存在或非全域的色票時視為沒有連結。
@@ -100,7 +101,8 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
   - v9 → v10：文字樣式的 OpenType 功能（`style.features`）。恆等遷移；v9 程式拒絕 v10 檔案，而不是畫出沒有連字、分數與替代字的文字。
   - v10 → v11：筆畫的箭頭（`arrowStart`、`arrowEnd`、`arrowPlacement`）。恆等遷移；v10 程式拒絕 v11 檔案，而不是畫出沒有箭頭的線條。
   - v11 → v12：路徑參考線（`guides[].axis: "path"`）。恆等遷移；v11 程式拒絕 v12 檔案，而不是丟掉這些參考線。
-- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9，`opentype-v10` 為 v10，含嵌入的字型檔，`arrowheads-v11` 為 v11，`guides-v12` 為 v12）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+  - v12 → v13：不透明度遮色片（`opacityMask`）。恆等遷移；v12 程式拒絕 v13 檔案，而不是畫出沒有遮色片的物件。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9，`opentype-v10` 為 v10，含嵌入的字型檔，`arrowheads-v11` 為 v11，`guides-v12` 為 v12，`opacity-mask-v13` 為 v13）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
 - 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）

@@ -20,6 +20,7 @@ import { PATH_EFFECT_TYPES } from '../core/geometry/vectorEffects';
 import { endTextEdit, currentTextStyle, toggleTextOption, nudgeText } from './ops/text';
 import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
 import { chosenGuide, deleteGuide, guideablePaths, isPathGuide, makeGuides, releaseGuides } from './ops/guides';
+import { canMakeOpacityMask, makeOpacityMask, releaseOpacityMask } from './ops/opacityMask';
 import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
@@ -290,8 +291,8 @@ export const COMMANDS: Command[] = [
   { id: 'object.outlineStroke', menu: 'object', sub: 'menu.path', keywords: 'outline stroke expand 外框筆畫', enabled: nPaths(1), run: (e) => run(e, () => vec.outlineStrokeOp(e)) },
   { id: 'object.simplify', menu: 'object', sub: 'menu.path', keywords: 'simplify 簡化', enabled: nPaths(1), run: (e) => run(e, () => vec.simplifyOp(e, 1)) },
   { id: 'object.reverse', menu: 'object', sub: 'menu.path', keywords: 'reverse direction 反轉方向', enabled: nPaths(1), run: (e) => run(e, () => vec.reversePathOp(e)) },
-  { id: 'object.expandAppearance', menu: 'object', keywords: 'expand appearance vector effects 擴充外觀 展開 向量效果', enabled: hasVectorEffects, run: (e) => run(e, () => pfx.expandAppearance(e)) },
   { id: 'object.expandShape', menu: 'object', sub: 'menu.path', keywords: 'expand shape convert to path 轉換為路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.convertToPath(e)) },
+  { id: 'object.expandAppearance', menu: 'object', keywords: 'expand appearance vector effects 擴充外觀 展開 向量效果', enabled: hasVectorEffects, run: (e) => run(e, () => pfx.expandAppearance(e)) },
   { id: 'object.symbol.create', menu: 'object', sub: 'menu.symbols', shortcut: 'F8', keywords: 'symbol new create 符號 元件 建立', enabled: hasSel, run: (e) => run(e, () => sym.createSymbol(e)) },
   { id: 'object.symbol.break', menu: 'object', sub: 'menu.symbols', keywords: 'symbol break link expand 符號 解除連結', enabled: (e) => { const w = writable(e); if (w !== true) return w; return e.editableSelection().some((id) => e.active()?.doc.nodes[id]?.type === 'symbol') ? true : 'reason.needSymbol'; }, run: (e) => run(e, () => sym.breakSymbolLink(e)) },
   { id: 'object.blend', menu: 'object', keywords: 'blend interpolate steps morph 漸變 混合 補間', enabled: nPaths(2), run: (e) => dialog(e, { kind: 'blend' }) },
@@ -303,6 +304,8 @@ export const COMMANDS: Command[] = [
   { id: 'object.releaseCompound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+Alt+Shift+8', keywords: 'release compound 釋放複合路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.releaseCompound(e)) },
   { id: 'object.clipPath', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+7', keywords: 'clipping path mask 剪裁路徑 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => vec.makeClippingPath(e)) },
   { id: 'object.releaseClip', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+Alt+7', keywords: 'release clipping 釋放', enabled: hasSel, run: (e) => run(e, () => vec.releaseVectorMask(e)) },
+  { id: 'object.opacityMask.make', menu: 'object', sub: 'menu.opacityMask', keywords: 'make opacity mask transparency luminance 製作不透明度遮色片 透明度', enabled: (e) => { const ok = canMakeOpacityMask(e); return ok === true ? writable(e) : ok; }, run: (e) => run(e, () => makeOpacityMask(e)) },
+  { id: 'object.opacityMask.release', menu: 'object', sub: 'menu.opacityMask', keywords: 'release opacity mask 釋放不透明度遮色片', enabled: (e) => (e.selectedNodes().some((n) => n.opacityMask) ? writable(e) : 'reason.noOpacityMask'), run: (e) => run(e, () => releaseOpacityMask(e)) },
   ...(['union', 'subtract', 'intersect', 'exclude'] as const).map<Command>((op) => ({ id: `object.pathfinder.${op}`, menu: 'object', sub: 'menu.pathfinder', keywords: `pathfinder boolean ${op} 路徑管理員 聯集 減去 交集 差集`, enabled: nPaths(2), run: (e) => run(e, () => vec.pathfinder(e, op)) })),
   { id: 'object.pathfinder.divide', menu: 'object', sub: 'menu.pathfinder', keywords: 'pathfinder divide 分割', enabled: nPaths(2), run: (e) => run(e, () => vec.dividePathsOp(e)) },
   ...([['trim', '修剪'], ['merge', '合併'], ['crop', '裁切'], ['outline', '外框'], ['minusBack', '減去下層 minus back']] as const).map<Command>(([op, zh]) => ({ id: `object.pathfinder.${op}`, menu: 'object', sub: 'menu.pathfinder', keywords: `pathfinder ${op} ${zh}`, enabled: nPaths(2), run: (e) => run(e, () => vec.pathfinderExtra(e, op)) })),

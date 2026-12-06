@@ -16,7 +16,7 @@
 | 填色 | 純色、線性、放射、圖樣（無角度／菱形／自由形式漸層、無漸層網格） |
 | 文字樣式欄位 | 字型、字重、斜體、字級、顏色、字距、字距微調、基線位移、水平／垂直縮放、底線、刪除線；段落：對齊、行距、三種縮排、段前段後、自動字距、禁則 |
 | 格式 | 匯入 PNG／JPEG／WebP／GIF／SVG／PSD（部分）／PDF·AI（部分）／.formative；匯出 PNG／JPEG／WebP／SVG／PDF（Beta）／.formative |
-| 其他 | Symbols、即時 Repeat／Blend、Live Paint、圖層遮色片、向量遮色片、剪裁、調整圖層、多畫板、多文件、自動保存、PWA |
+| 其他 | Symbols、即時 Repeat／Blend、Live Paint、圖層遮色片、向量遮色片、剪裁、不透明度遮色片（MSK-12）、調整圖層、多畫板、多文件、自動保存、PWA |
 
 ## 1. 向量（Illustrator）— 完全缺少的功能
 

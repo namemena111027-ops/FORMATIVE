@@ -35,6 +35,10 @@ import { FORMAT_VERSION } from '../document/types';
  *          `name`, `fills`, `strokes` of the path they were made from).
  *          Identity migration; v11 builds refuse v12 files instead of
  *          dropping those guides.
+ * v12 → v13: opacity masks (`opacityMask` on any node: the mask artwork as a
+ *          small scene, with `enabled`, `clip`, `inverted`). Identity
+ *          migration; v12 builds refuse v13 files instead of drawing the
+ *          objects unmasked.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -50,6 +54,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   9: (doc) => ({ ...doc }),
   10: (doc) => ({ ...doc }),
   11: (doc) => ({ ...doc }),
+  12: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

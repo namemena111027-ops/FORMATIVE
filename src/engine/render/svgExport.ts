@@ -1,4 +1,4 @@
-import type { Effect, FormativeDocument, GroupNode, ID, Paint, PathNode, RGBA, SceneNode, Stroke, TextNode, ImageNode, RasterNode } from '../../core/document/types';
+import type { Effect, FormativeDocument, GroupNode, ID, OpacityMask, Paint, PathNode, RGBA, SceneNode, Stroke, TextNode, ImageNode, RasterNode } from '../../core/document/types';
 import { type Mat, isIdentity } from '../../core/geometry/matrix';
 import { toSvgPathData, type PathGeometry } from '../../core/geometry/path';
 import type { Rect } from '../../core/geometry/rect';
@@ -46,7 +46,21 @@ const matAttr = (m: Mat) => (isIdentity(m) ? '' : ` transform="matrix(${m.map((v
 
 export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts: SvgExportOptions): Promise<SvgExportResult> {
   // symbol instances and live Repeat / Blend groups are written as ordinary objects
-  const doc = expandForExport(docIn, src.measurer);
+  let doc = expandForExport(docIn, src.measurer);
+  // opacity mask artwork: added under prefixed ids (outside the tree), so it is written like any object
+  const maskRoot = new Map<ID, ID>();
+  {
+    const extra: Record<ID, SceneNode> = {};
+    for (const n of Object.values(doc.nodes)) {
+      const om = n.opacityMask;
+      if (!om?.enabled) continue;
+      const pre = (id: ID) => `${n.id}~om~${id}`;
+      for (const [id, m] of Object.entries(om.nodes))
+        extra[pre(id)] = m.type === 'group' ? { ...m, id: pre(id), parent: m.parent && pre(m.parent), children: m.children.map(pre) } : { ...m, id: pre(id), parent: m.parent && pre(m.parent) };
+      maskRoot.set(n.id, pre(om.rootId));
+    }
+    if (maskRoot.size) doc = { ...doc, nodes: { ...doc.nodes, ...extra } };
+  }
   const p = opts.precision ?? 3;
   const defs: string[] = [];
   const report = new Set<string>();
@@ -352,7 +366,26 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
     // masks/filters apply in the node's local space → nested inner groups
     let body = fx.attr ? `<g${fx.attr}>${inner}</g>` : inner;
     for (const a of maskAttrs(n).reverse()) body = `<g${a}>${body}</g>`;
+    const omRoot = maskRoot.get(n.id);
+    if (omRoot && n.opacityMask) body = `<g mask="url(#${await opacityMaskDef(n.opacityMask, omRoot)})">${body}</g>`;
     return `<g${matAttr(n.transform)}${bare ? '' : compositing(n, n.type === 'group')}${nm}>${body}</g>`;
+  };
+
+  /** An opacity mask as an SVG luminance mask in the object's local space: artwork over black (Clip) or white; Invert inverts its colours. */
+  const opacityMaskDef = async (om: OpacityMask, rootId: ID): Promise<string> => {
+    const root = doc.nodes[rootId];
+    const content = root?.type === 'group' ? await childrenEl(root) : '';
+    const id = uid('om');
+    const big = 'x="-100000" y="-100000" width="200000" height="200000"';
+    let inner = `<rect ${big} fill="${om.clip ? '#000' : '#fff'}"/>${content}`;
+    if (om.inverted) {
+      const fid = uid('omi');
+      defs.push(`<filter id="${fid}" filterUnits="userSpaceOnUse" ${big} color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/></filter>`);
+      inner = `<g filter="url(#${fid})">${inner}</g>`;
+    }
+    defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" ${big}>${inner}</mask>`);
+    report.add('Opacity masks were exported as SVG luminance masks.');
+    return id;
   };
 
   const childrenEl = async (g: GroupNode): Promise<string> => {

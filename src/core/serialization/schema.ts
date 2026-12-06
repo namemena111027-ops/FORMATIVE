@@ -446,7 +446,9 @@ function paragraph(c: Checker, v: unknown, p: string) {
   c.bool(v.cjkLineBreak, `${p}.cjkLineBreak`);
 }
 
-function node(c: Checker, v: unknown, p: string) {
+const MASK_ART_TYPES = ['path', 'text', 'group'] as const;
+
+function node(c: Checker, v: unknown, p: string, inMask = false) {
   if (!c.obj(v, p)) return;
   c.str(v.id, `${p}.id`, 200);
   c.str(v.name, `${p}.name`, 10000);
@@ -478,6 +480,30 @@ function node(c: Checker, v: unknown, p: string) {
     geometry(c, v.vectorMask.geometry, `${p}.vectorMask.geometry`);
     c.bool(v.vectorMask.enabled, `${p}.vectorMask.enabled`);
     c.bool(v.vectorMask.inverted, `${p}.vectorMask.inverted`);
+  }
+  if (v.opacityMask !== undefined && v.opacityMask !== null) {
+    const om: unknown = v.opacityMask;
+    if (inMask) c.fail(`${p}.opacityMask`, 'opacity mask artwork cannot contain opacity masks');
+    else if (c.obj(om, `${p}.opacityMask`)) {
+      c.str(om.rootId, `${p}.opacityMask.rootId`, 200);
+      c.bool(om.enabled, `${p}.opacityMask.enabled`);
+      c.bool(om.clip, `${p}.opacityMask.clip`);
+      c.bool(om.inverted, `${p}.opacityMask.inverted`);
+      if (c.obj(om.nodes, `${p}.opacityMask.nodes`)) {
+        const entries = Object.entries(om.nodes);
+        if (entries.length > 100000) c.fail(`${p}.opacityMask.nodes`, 'too many nodes');
+        else
+          for (const [k, x] of entries) {
+            if (c.full) break;
+            node(c, x, `${p}.opacityMask.nodes.${k}`, true);
+            if (x && typeof x === 'object') {
+              const n = x as Obj;
+              if (!(MASK_ART_TYPES as readonly unknown[]).includes(n.type)) c.fail(`${p}.opacityMask.nodes.${k}.type`, 'opacity mask artwork is vector only (path, text, group)');
+              else if (n.type === 'group' && n.live) c.fail(`${p}.opacityMask.nodes.${k}.live`, 'opacity mask artwork cannot be live');
+            }
+          }
+      }
+    }
   }
   if (c.arr(v.effects, `${p}.effects`, 100)) v.effects.forEach((e, i) => effect(c, e, `${p}.effects[${i}]`));
   switch (v.type) {

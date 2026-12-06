@@ -8,7 +8,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 12;
+export const FORMAT_VERSION = 13;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -140,6 +140,23 @@ export interface VectorMask {
   inverted: boolean;
 }
 
+/**
+ * Opacity mask (format v13, Illustrator's Transparency panel): the mask
+ * artwork is a small scene of its own (`nodes`, `rootId` a group), in the
+ * masked object's local coordinates, so it follows the object. Its luminance
+ * sets the object's opacity: white shows, black hides. `clip`: outside the
+ * artwork the object is hidden (else shown); `inverted`: dark shows instead.
+ * The artwork is vector only (paths, text, groups) and has no opacity masks
+ * of its own.
+ */
+export interface OpacityMask {
+  rootId: ID;
+  nodes: Record<ID, SceneNode>;
+  enabled: boolean;
+  clip: boolean;
+  inverted: boolean;
+}
+
 export type NodeType = 'group' | 'path' | 'text' | 'image' | 'raster' | 'adjustment' | 'symbol';
 
 export interface NodeBase {
@@ -157,6 +174,8 @@ export interface NodeBase {
   clipped: boolean;
   mask: LayerMask | null;
   vectorMask: VectorMask | null;
+  /** opacity mask (format v13); absent or null for none */
+  opacityMask?: OpacityMask | null;
   effects: Effect[];
   /**
    * Fill opacity 0..1 (format v4; absent = 1): fades the object's own pixels

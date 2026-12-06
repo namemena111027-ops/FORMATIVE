@@ -200,7 +200,7 @@ describe('guides in the file and the keymap', () => {
   });
 
   it('format 12; a version 11 file migrates unchanged', () => {
-    expect(FORMAT_VERSION).toBe(12);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(12);
     const raw = { ...createDocument({ width: 10, height: 10 }), version: 11, guides: [{ id: 'a', axis: 'y', position: 4 }] };
     const out = migrate(raw as never, 11);
     expect(out.applied[0]).toBe(11);

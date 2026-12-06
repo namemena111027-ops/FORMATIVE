@@ -25,7 +25,7 @@ import { pathGuideWorld } from '../../src/app/ops/guides';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -277,6 +277,24 @@ async function build(name: string): Promise<Built> {
       };
       break;
     }
+    case 'opacity-mask-v13': {
+      // format v13: opacity masks — a group faded by a radial gradient (Clip), and a rotated object masked by text and a shape (Invert, no Clip, off-centre)
+      const a = createShape({ kind: 'rect', x: 20, y: 20, width: 160, height: 120, radius: 0 }, { fills: [makeFill(solid(rgba(220, 40, 60)))], strokes: [] });
+      const b = createShape({ kind: 'ellipse', cx: 140, cy: 110, rx: 50, ry: 40 }, { fills: [makeFill(solid(rgba(30, 90, 220)))], strokes: [] });
+      doc = insertNode(insertNode(doc, a), b);
+      const g = groupNodes(doc, [a.id, b.id], 'Faded 淡出');
+      doc = g.doc;
+      const fade = createShape({ kind: 'ellipse', cx: 100, cy: 80, rx: 90, ry: 70 }, { fills: [makeFill({ type: 'radial', cx: 100, cy: 80, r: 90, fx: 100, fy: 80, stops: [{ offset: 0, color: rgba(255, 255, 255) }, { offset: 1, color: rgba(0, 0, 0) }] })], strokes: [] });
+      const m1 = createGroup('Opacity Mask');
+      doc = updateNode(doc, g.groupId, { opacityMask: { rootId: m1.id, nodes: { [m1.id]: { ...m1, children: [fade.id] }, [fade.id]: { ...fade, parent: m1.id } }, enabled: true, clip: true, inverted: false } });
+      const c = createShape({ kind: 'rect', x: 0, y: 0, width: 120, height: 80, radius: 10 }, { fills: [makeFill(solid(rgba(20, 160, 90)))], strokes: [], transform: [Math.cos(0.2), Math.sin(0.2), -Math.sin(0.2), Math.cos(0.2), 230, 150] });
+      doc = insertNode(doc, c);
+      const m2 = createGroup('Opacity Mask');
+      const word = { ...createText('MASK 遮色', { transform: [1, 0, 0, 1, 10, 50], style: { fontSize: 36, color: rgba(255, 255, 255) } }), parent: m2.id };
+      const bar = { ...createShape({ kind: 'rect', x: 0, y: 60, width: 120, height: 10, radius: 0 }, { fills: [makeFill(solid(rgba(128, 128, 128)))], strokes: [] }), parent: m2.id };
+      doc = updateNode(doc, c.id, { opacityMask: { rootId: m2.id, nodes: { [m2.id]: { ...m2, children: [word.id, bar.id] }, [word.id]: word, [bar.id]: bar }, enabled: true, clip: false, inverted: true } });
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -298,7 +316,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -339,6 +357,16 @@ function summary(doc: FormativeDocument) {
                   const h = (a: Arrowhead | null | undefined) => (a ? `${a.shape}@${a.scale}` : '-');
                   return `${n.name}: ${h(st.arrowStart)} → ${h(st.arrowEnd)} ${st.arrowPlacement ?? 'extend'} [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(3)).join(' ')}]`;
                 })
+              : [],
+          ),
+        }
+      : {}),
+    // opacity masks (format v13): options and the mask artwork's node types
+    ...(Object.values(doc.nodes).some((n) => n.opacityMask)
+      ? {
+          opacityMasks: Object.values(doc.nodes).flatMap((n) =>
+            n.opacityMask
+              ? [`${n.name}: ${n.opacityMask.enabled ? 'on' : 'off'}${n.opacityMask.clip ? ' clip' : ''}${n.opacityMask.inverted ? ' inverted' : ''} [${Object.values(n.opacityMask.nodes).map((m) => m.type).sort().join(' ')}]`]
               : [],
           ),
         }

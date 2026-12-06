@@ -1,4 +1,5 @@
-import type { BlendMode, FormativeDocument, ID, Paint, PathNode, RGBA, SceneNode, Stroke, TextNode, AdjustmentNode, GroupNode, Artboard } from '../../core/document/types';
+import type { BlendMode, FormativeDocument, ID, OpacityMask, Paint, PathNode, RGBA, SceneNode, Stroke, TextNode, AdjustmentNode, GroupNode, Artboard } from '../../core/document/types';
+import { multiplyByLuminance } from './opacityMask';
 import { type Mat, IDENTITY, multiply, translate, scaling, meanScale, compose } from '../../core/geometry/matrix';
 import { tracePath, type PathGeometry } from '../../core/geometry/path';
 import { type Rect, intersectRect, transformRect, inflateRect } from '../../core/geometry/rect';
@@ -187,14 +188,14 @@ function renderChildren(rc: RC, target: Ctx2D, children: ID[], parentWorld: Mat,
 
 /** A Pass Through group that can really pass through (otherwise it is isolated like any group). */
 export function passesThrough(n: SceneNode): boolean {
-  return n.type === 'group' && !!n.passThrough && n.opacity >= 1 && n.blendMode === 'normal' && !n.mask?.enabled && !n.vectorMask?.enabled && !n.effects.some((e) => e.enabled);
+  return n.type === 'group' && !!n.passThrough && n.opacity >= 1 && n.blendMode === 'normal' && !n.mask?.enabled && !n.vectorMask?.enabled && !n.opacityMask?.enabled && !n.effects.some((e) => e.enabled);
 }
 
 function needsLayer(rc: RC, n: SceneNode): boolean {
   if (passesThrough(n)) return false;
   if (n.opacity < 1 || n.blendMode !== 'normal') return true;
   if ((n.fillOpacity ?? 1) < 1) return true;
-  if (n.mask?.enabled || n.vectorMask?.enabled) return true;
+  if (n.mask?.enabled || n.vectorMask?.enabled || n.opacityMask?.enabled) return true;
   if (n.effects.some((e) => e.enabled)) return true;
   if (n.type === 'group') return n.children.some((c) => rc.doc.nodes[c]?.type === 'adjustment' || rc.doc.nodes[c]?.clipped);
   return false;
@@ -405,6 +406,28 @@ function applyMasks(rc: RC, L: Layer, n: SceneNode, world: Mat): void {
     L.ctx.drawImage(M as CanvasImageSource, 0, 0);
     L.ctx.restore();
   }
+  if (n.opacityMask?.enabled) applyOpacityMask(rc, L, n.opacityMask, world);
+}
+
+/**
+ * Opacity mask: the mask artwork (in the object's local space) drawn over
+ * black (Clip) or white into a canvas the size of the layer; the layer's
+ * alpha is multiplied by its luminance (see ./opacityMask).
+ */
+function applyOpacityMask(rc: RC, L: Layer, om: OpacityMask, world: Mat): void {
+  const root = om.nodes[om.rootId];
+  const M = createCanvas(L.w, L.h);
+  const mx = ctx2d(M);
+  mx.fillStyle = om.clip ? '#000' : '#fff';
+  mx.fillRect(0, 0, L.w, L.h);
+  if (root?.type === 'group') {
+    const mrc: RC = { ...rc, doc: { ...rc.doc, nodes: om.nodes }, dimPath: undefined, undimmed: true, opts: { ...rc.opts, hide: undefined } };
+    renderChildren(mrc, mx, root.children, world, { x: L.x, y: L.y });
+  }
+  const md = mx.getImageData(0, 0, L.w, L.h);
+  const ld = L.ctx.getImageData(0, 0, L.w, L.h);
+  multiplyByLuminance(ld.data, md.data, om.inverted);
+  L.ctx.putImageData(ld, 0, 0);
 }
 
 /** Clipping mask group: clipped layers composite onto the base's pixels and inherit its alpha exactly. */

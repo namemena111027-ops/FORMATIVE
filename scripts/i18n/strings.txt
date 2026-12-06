@@ -160,6 +160,12 @@ error.liquifyMask|液化不能用於遮色片。|Liquify cannot run on a mask.
 error.maskMissing|遮色片缺少像素資料。|The mask has no pixel data.
 error.needText|請選取文字物件。|Select a text object.
 error.needPath|請選取路徑。|Select a path.
+error.opacityMaskNeedsTwo|請選取兩個以上的物件：最上層的物件會成為下方物件的不透明度遮色片。|Select two or more objects: the topmost becomes the opacity mask of the others.
+error.opacityMaskVectorOnly|不透明度遮色片只能用路徑、文字與群組製作（像素圖層、影像、符號與即時群組不行）。|Opacity masks can be made from paths, text and groups only (not pixel layers, images, symbols or live groups).
+error.opacityMaskNested|作為遮色片的物件本身已有不透明度遮色片。|The object to use as the mask already has an opacity mask.
+error.alreadyOpacityMask|這個物件已有不透明度遮色片；請先釋放。|This object already has an opacity mask; release it first.
+error.degenerateTransform|物件的變形已退化（縮放為 0），無法計算位置。|The object's transform is degenerate (scaled to zero); its position cannot be computed.
+error.noOpacityMask|選取的物件沒有不透明度遮色片。|The selected objects have no opacity mask.
 error.guidesNeedPaths|請選取要變成參考線的路徑（群組、文字與影像不會變成參考線）。|Select the paths to turn into guides (groups, text and images are not turned into guides).
 error.noPathGuides|沒有由路徑製作的參考線可以釋放（尺規參考線請用「清除參考線」移除）。|There are no guides made from paths to release (remove ruler guides with Clear Guides).
 error.needTwoPaths|請選取至少兩個路徑。|Select at least two paths.
@@ -288,6 +294,9 @@ history.flipV|垂直翻轉|Flip vertical
 history.gradient|漸層|Gradient
 history.group|群組|Group
 history.guide|參考線|Guide
+history.makeOpacityMask|製作不透明度遮色片|Make opacity mask
+history.releaseOpacityMask|釋放不透明度遮色片|Release opacity mask
+history.opacityMask|不透明度遮色片選項|Opacity mask options
 history.moveGuide|移動參考線|Move guide
 history.deleteGuide|刪除參考線|Delete guide
 history.makeGuides|製作參考線|Make guides
@@ -425,6 +434,10 @@ mask.editMask|繪製於遮色片|Paint on mask
 mask.enabled|啟用遮色片|Mask enabled
 mask.inverted|反轉|Inverted
 mask.vectorEnabled|啟用向量遮色片|Vector mask enabled
+mask.opacity|不透明度遮色片|Opacity mask
+mask.opacityEnabled|啟用不透明度遮色片|Opacity mask on
+mask.opacityClip|剪裁|Clip
+mask.opacityInvert|反轉遮色片|Invert Mask
 menu.file|檔案|File
 menu.edit|編輯|Edit
 menu.image|影像|Image
@@ -576,6 +589,8 @@ reason.clipboardEmpty|剪貼簿是空的|Clipboard is empty
 reason.lastArtboard|至少要保留一個畫板|At least one artboard is required
 reason.maskTarget|目前正在編輯遮色片|You are editing a mask
 reason.needPath|需要選取路徑|Requires a selected path
+reason.needTwoObjects|需要選取兩個以上的物件|Requires two or more selected objects
+reason.noOpacityMask|選取的物件沒有不透明度遮色片|The selection has no opacity mask
 reason.noPathGuides|沒有由路徑製作的參考線|No guides made from paths
 reason.needTwoPaths|需要選取兩個以上的路徑|Requires two or more selected paths
 reason.need.text|需要選取文字|Requires selected text
@@ -857,6 +872,9 @@ cmd.object.compound|製作複合路徑|Make Compound Path
 cmd.object.releaseCompound|釋放複合路徑|Release Compound Path
 cmd.object.clipPath|製作剪裁路徑|Make Clipping Path
 cmd.object.releaseClip|釋放剪裁路徑|Release Clipping Path
+cmd.object.opacityMask.make|製作不透明度遮色片|Make Opacity Mask
+cmd.object.opacityMask.release|釋放不透明度遮色片|Release Opacity Mask
+menu.opacityMask|不透明度遮色片|Opacity Mask
 cmd.object.pathfinder.union|聯集|Unite
 cmd.object.pathfinder.subtract|減去上層|Minus Front
 cmd.object.pathfinder.intersect|交集|Intersect

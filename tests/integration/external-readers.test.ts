@@ -16,7 +16,7 @@ import { exportSvg } from '../../src/engine/render/svgExport';
 import { DocSession } from '../../src/app/session';
 import { RenderResources } from '../../src/engine/render/resources';
 import { monoMeasurer } from '../../src/engine/text/layout';
-import { createDocument, createPath, createShape, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
+import { createDocument, createGroup, createPath, createShape, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
 import { insertNode, updateNode } from '../../src/core/document/tree';
 import { rectSubPath } from '../../src/core/geometry/shapes';
 import type { FormativeDocument } from '../../src/core/document/types';
@@ -100,5 +100,45 @@ describe('Exported SVG opened in librsvg (rsvg-convert)', () => {
     writeFileSync(file, svg);
     const png = execFileSync('rsvg-convert', ['-f', 'png', file], { maxBuffer: 64 * 1024 * 1024 });
     checkReference(parsePng(png));
+  });
+});
+
+describe('Exported opacity masks opened in librsvg (rsvg-convert)', () => {
+  /**
+   * 200×240 on white:
+   *  - red (220,30,30) rect, local (0,0)–(100,50) scaled 2× and moved down 20 → world (0,20)–(200,120);
+   *    opacity mask (Clip): a rect local (0,0)–(50,50) with a white → black gradient along x
+   *    → world x 0…100 fades from opaque to clear, x > 100 hidden
+   *  - green (30,160,60) rect world (0,140)–(200,220); opacity mask without Clip, inverted:
+   *    a black rect over the left half → left shown, right hidden
+   * Expected colours computed by hand: red · a + white · (1 − a), a = mask luminance / 255.
+   */
+  it.skipIf(!has('rsvg-convert'))('fades, clips and inverts as computed', async () => {
+    let doc = createDocument({ width: 200, height: 240, ppi: 72 });
+    const red = createPath({ fillRule: 'nonzero', subpaths: [rectSubPath(0, 0, 100, 50)] }, { fills: [makeFill(solid(rgba(220, 30, 30)))], strokes: [], transform: [2, 0, 0, 2, 0, 20] });
+    const green = createPath({ fillRule: 'nonzero', subpaths: [rectSubPath(0, 140, 200, 80)] }, { fills: [makeFill(solid(rgba(30, 160, 60)))], strokes: [] });
+    doc = insertNode(insertNode(doc, red), green);
+    const fade = createPath({ fillRule: 'nonzero', subpaths: [rectSubPath(0, 0, 50, 50)] }, { fills: [makeFill({ type: 'linear', x1: 0, y1: 0, x2: 50, y2: 0, stops: [{ offset: 0, color: rgba(255, 255, 255) }, { offset: 1, color: rgba(0, 0, 0) }] })], strokes: [] });
+    const dark = createPath({ fillRule: 'nonzero', subpaths: [rectSubPath(0, 140, 100, 80)] }, { fills: [makeFill(solid(rgba(0, 0, 0)))], strokes: [] });
+    const mask = (art: ReturnType<typeof createPath>, clip: boolean, inverted: boolean) => {
+      const root = { ...createGroup('Opacity Mask'), children: [art.id] };
+      return { rootId: root.id, nodes: { [root.id]: root, [art.id]: { ...art, parent: root.id } }, enabled: true, clip, inverted };
+    };
+    doc = updateNode(doc, red.id, { opacityMask: mask(fade, true, false) });
+    doc = updateNode(doc, green.id, { opacityMask: mask(dark, false, true) });
+    const s = new DocSession(doc, new RenderResources(monoMeasurer));
+    const { svg, report } = await exportSvg(doc, { measurer: monoMeasurer, rasters: s.res.rasters, assetBytes: () => undefined }, { region: { x: 0, y: 0, width: 200, height: 240 }, backgrounds: true, adjustments: 'omit' });
+    expect(report).toEqual(['Opacity masks were exported as SVG luminance masks.']);
+    const file = join(dir, 'opacity-mask.svg');
+    writeFileSync(file, svg);
+    const img = parsePng(execFileSync('rsvg-convert', ['-f', 'png', file], { maxBuffer: 64 * 1024 * 1024 }));
+    const over = (c: number[], a: number) => c.map((v) => v * a + 255 * (1 - a));
+    // gradient position t = x / 100 (world), luminance 255 (1 − t)
+    near(px(img, 10, 70), over([220, 30, 30], 0.9), 4);
+    near(px(img, 50, 70), over([220, 30, 30], 0.5), 4);
+    near(px(img, 90, 70), over([220, 30, 30], 0.1), 4);
+    near(px(img, 150, 70), [255, 255, 255]); // Clip: outside the mask artwork hidden
+    near(px(img, 50, 180), [30, 160, 60]); // inverted black: shown
+    near(px(img, 150, 180), [255, 255, 255]); // no Clip → white outside, inverted → hidden
   });
 });
