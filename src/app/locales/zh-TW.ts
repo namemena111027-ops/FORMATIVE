@@ -1314,5 +1314,18 @@ export const zhTW: Record<string, string> = {
  "history.swatchGlobal": "切換全域色票",
  "history.swatchColor": "色票顏色",
  "history.swatchRename": "重新命名色票",
- "history.swatchDelete": "刪除色票"
+ "history.swatchDelete": "刪除色票",
+ "tool.groupSelect": "群組選取工具",
+ "tooldesc.groupSelect": "點按群組中的物件只選取它；再點一次選取它所在的群組，每點一次往上一層；Shift 加入、拖曳移動",
+ "tool.vectorWand": "魔術棒工具（物件）",
+ "tooldesc.vectorWand": "點按物件，選取屬性相近的所有物件（勾選要比對的屬性與容許度）；Shift 加入、Alt 減去",
+ "tool.vectorLasso": "套索工具（錨點）",
+ "tooldesc.vectorLasso": "拖曳圈住錨點：同一路徑的錨點可用方向鍵或直接選取工具移動、按 Delete 刪除；圈到多個路徑時改選取這些路徑。Shift 加入、Alt 減去",
+ "opt.vwFill": "填色",
+ "opt.vwStroke": "筆畫顏色",
+ "opt.vwWeight": "筆畫寬度",
+ "opt.vwOpacity": "不透明度",
+ "opt.vwBlend": "混合模式",
+ "opt.vwTolerance": "{0}容許度",
+ "error.noObject": "找不到物件。"
 };

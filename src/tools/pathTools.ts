@@ -143,7 +143,7 @@ function editTarget(s: DocSession): ID | null {
 }
 
 export const directTool: Tool = {
-  meta: { id: 'direct', icon: 'direct', shortcut: 'A', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
+  meta: { id: 'direct', icon: 'direct', shortcut: 'A', group: 'direct', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
   cursor: () => (dstate.kind === 'anchors' || dstate.kind === 'handle' || dstate.kind === 'segment' ? 'move' : 'default'),
   down(ctx, e) {
     const s = ctx.session;

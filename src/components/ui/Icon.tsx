@@ -5,6 +5,9 @@
 const P: Record<string, string> = {
   select: 'M5 3l10 6-4.5 1.2L13 16l-2 1-2.5-5.6L5 14z',
   direct: 'M5 3l10 6-4.5 1.2L13 16l-2 1-2.5-5.6L5 14z M5 3v11',
+  groupSelect: 'M4 5l9 5.5-4 1L11 16l-2 1-2.2-5.2L4 14z M15.5 2v5 M13 4.5h5',
+  vectorLasso: 'M5 13c-3-3 0-9 6-9s8 4 5 7-7 2-9 3c-1.5.8-1 3 1 4 M14 14h3.5v3.5H14z',
+  vectorWand: 'M3 17l8-8 M12 3v3 M15 4l-2 2 M16 8h-3 M13.5 12.5h4v4h-4z',
   artboard: 'M5 2v16 M15 2v16 M2 5h16 M2 15h16',
   pen: 'M10 2l5 9-5 7-5-7z M10 2v8 M10 10a1.4 1.4 0 1 0 .01 0',
   curvature: 'M3 15c3-10 11-10 14 0 M3 15a1 1 0 1 0 .01 0 M17 15a1 1 0 1 0 .01 0 M10 7.5a1 1 0 1 0 .01 0',

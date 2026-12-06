@@ -95,17 +95,23 @@ export function hitTest(s: DocSession, wp: Vec2, opts: { deep?: boolean; scope?:
   return visit(scope, scope === s.doc.rootId ? s.doc.nodes[scope].transform : worldMatrix(s.doc, scope));
 }
 
-/** All nodes (top-level in scope) whose bounds intersect / are contained in a world rect. */
-export function nodesInRect(s: DocSession, r: Rect, mode: 'intersect' | 'contain' = 'intersect', scope?: ID): ID[] {
-  const g = s.doc.nodes[scope ?? isolationScope(s)] as GroupNode;
+/** All nodes (top-level in scope; with `deep`, the objects inside groups instead) whose bounds intersect / are contained in a world rect. */
+export function nodesInRect(s: DocSession, r: Rect, mode: 'intersect' | 'contain' = 'intersect', scope?: ID, deep = false): ID[] {
   const out: ID[] = [];
-  for (const id of g.children) {
-    const n = s.doc.nodes[id];
-    if (!n || !n.visible || isEffectivelyLocked(s.doc, id) || n.type === 'adjustment') continue;
-    const b = worldBounds(s.doc, id, s.res.measurer, false);
-    if (!b) continue;
-    if (mode === 'contain' ? rectContainsRect(r, b) : rectsIntersect(r, b)) out.push(id);
-  }
+  const visit = (gid: ID) => {
+    for (const id of (s.doc.nodes[gid] as GroupNode).children) {
+      const n = s.doc.nodes[id];
+      if (!n || !n.visible || isEffectivelyLocked(s.doc, id) || n.type === 'adjustment') continue;
+      if (deep && n.type === 'group') {
+        visit(id);
+        continue;
+      }
+      const b = worldBounds(s.doc, id, s.res.measurer, false);
+      if (!b) continue;
+      if (mode === 'contain' ? rectContainsRect(r, b) : rectsIntersect(r, b)) out.push(id);
+    }
+  };
+  visit(scope ?? isolationScope(s));
   return out;
 }
 

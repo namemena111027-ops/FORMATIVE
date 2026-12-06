@@ -18,11 +18,11 @@
 |---|---|---|
 | TypeScript strict（`npm run typecheck`） | 通過 | |
 | ESLint | 通過（0 error） | |
-| Vitest 單元 + 整合 | 372／372 通過（48 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
+| Vitest 單元 + 整合 | 380／380 通過（49 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
 | 變異測試 | 6／6 變異被捕捉 | `npm run test:mutation` |
-| Playwright E2E — Chromium（正式建置） | 166 通過、0 失敗（本機，2026-12-05，整套一次執行） | 本機與 CI；含 §77 整合文件測試 |
-| Playwright E2E — Firefox（CI） | run #50（commit cd47673）124 通過、5 跳過、0 失敗 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
-| Playwright E2E — WebKit（CI） | run #50（commit cd47673）124 通過、5 跳過、0 失敗 | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
+| Playwright E2E — Chromium（正式建置） | 167 項：整套一次執行 166 通過、1 失敗（2026-12-06，本機）；失敗的是「工作區改變可見工具」只比較工具數量的測試假設（debug-log #78），修正後單獨重跑通過 | 本機與 CI；含 §77 整合文件測試 |
+| Playwright E2E — Firefox（CI） | run #64（commit adcb8a5）161 通過、5 跳過、0 失敗 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
+| Playwright E2E — WebKit（CI） | run #64（commit adcb8a5）160 通過、5 跳過、1 失敗：快捷鍵設定測試在重新載入後太早讀取狀態（測試時序，debug-log #79，下一個 commit 修正，待 CI 確認；本機沒有 WebKit） | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
 | 無障礙（axe-core，WCAG 2.1 AA） | 通過 | 首頁、編輯器（深／淺色）、對話框、指令面板、選單 |
 | 部署後 Smoke Test | 對公開網址通過（CI #43） | 資源載入、編輯器初始化、建立文件、保存、匯出、深層連結不 404 |
 | 效能基準 | 已量測（含 1×／4×／6× CPU 節流），見 `performance.md` | 非通過／失敗門檻 |

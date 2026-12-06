@@ -1313,3 +1313,16 @@ history.swatchGlobal|切換全域色票|Toggle global swatch
 history.swatchColor|色票顏色|Swatch colour
 history.swatchRename|重新命名色票|Rename swatch
 history.swatchDelete|刪除色票|Delete swatch
+tool.groupSelect|群組選取工具|Group Selection
+tooldesc.groupSelect|點按群組中的物件只選取它；再點一次選取它所在的群組，每點一次往上一層；Shift 加入、拖曳移動|Click an object inside a group to select just it; click again to select its group, one level up per click; Shift adds, dragging moves
+tool.vectorWand|魔術棒工具（物件）|Magic Wand (objects)
+tooldesc.vectorWand|點按物件，選取屬性相近的所有物件（勾選要比對的屬性與容許度）；Shift 加入、Alt 減去|Click an object to select every object with similar attributes (tick which ones and their tolerance); Shift adds, Alt subtracts
+tool.vectorLasso|套索工具（錨點）|Lasso (anchors)
+tooldesc.vectorLasso|拖曳圈住錨點：同一路徑的錨點可用方向鍵或直接選取工具移動、按 Delete 刪除；圈到多個路徑時改選取這些路徑。Shift 加入、Alt 減去|Drag around anchor points: anchors of one path can then be moved with the arrows or Direct Selection, or deleted; when several paths are caught they are selected as objects. Shift adds, Alt subtracts
+opt.vwFill|填色|Fill Color
+opt.vwStroke|筆畫顏色|Stroke Color
+opt.vwWeight|筆畫寬度|Stroke Weight
+opt.vwOpacity|不透明度|Opacity
+opt.vwBlend|混合模式|Blending Mode
+opt.vwTolerance|{0}容許度|{0} tolerance
+error.noObject|找不到物件。|Object not found.

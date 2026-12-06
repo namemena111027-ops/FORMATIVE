@@ -50,8 +50,11 @@ describe('presets', () => {
     expectKey('L', 'tool:ellipse');
     expectKey('\\', 'tool:line');
     expectKey('T', 'tool:type');
-    expectKey('Q', 'tool:lasso');
-    expectKey('Y', 'tool:magicWand');
+    // Illustrator's Q and Y are its vector Lasso and Magic Wand, not the pixel ones
+    expectKey('Q', 'tool:vectorLasso');
+    expectKey('Y', 'tool:vectorWand');
+    expect(presetBindings('illustrator')['tool:lasso']).toBeUndefined();
+    expect(presetBindings('illustrator')['tool:magicWand']).toBeUndefined();
     expectKey('Shift+M', 'tool:shapeBuilder');
     expectKey('K', 'tool:livePaint');
     expectKey('Shift+O', 'tool:artboard');

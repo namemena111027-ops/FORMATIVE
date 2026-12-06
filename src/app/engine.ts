@@ -12,6 +12,7 @@ import { getTool } from '../tools/registry';
 import { fitView } from './viewportOps';
 import type { SameKind } from './ops/selectSame';
 import type { TransformMemory } from './ops/transform';
+import { DEFAULT_VECTOR_WAND } from './ops/vectorSelect';
 
 export const DEFAULT_OPTIONS = (): ToolOptions => ({
   brush: { ...defaultBrush({ r: 0, g: 0, b: 0, a: 1 }), size: 20 },
@@ -32,6 +33,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   eyedropper: { sample: 'merged' },
   pen: { rubberBand: true },
   pencil: { fidelity: 2.5, closeNearStart: true, fillNew: false },
+  vectorWand: { ...DEFAULT_VECTOR_WAND },
 });
 
 export const DEFAULT_PANELS = ['properties', 'appearance', 'color', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'swatches', 'symbols'];

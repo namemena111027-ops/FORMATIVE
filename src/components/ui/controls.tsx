@@ -16,6 +16,8 @@ export function NumberField(props: {
   title?: string;
   disabled?: boolean;
   testId?: string;
+  /** accessible name when the visible label is shorter than what the field is ("Tolerance" next to "Fill Color") */
+  ariaLabel?: string;
 }) {
   const { value, onChange, min = -1e9, max = 1e9, step = 1, precision = 2 } = props;
   const [text, setText] = useState('');
@@ -68,6 +70,7 @@ export function NumberField(props: {
       )}
       <input
         data-testid={props.testId}
+        aria-label={props.ariaLabel}
         type="text"
         inputMode="decimal"
         disabled={props.disabled}

@@ -256,6 +256,27 @@ export function OptionsBar() {
     case 'scissors':
       body = <span className="muted">{t(`tooldesc.${tool}`)}</span>;
       break;
+    case 'vectorWand': {
+      const w = o.vectorWand;
+      const setW = (p: Partial<typeof w>) => set({ vectorWand: { ...w, ...p } });
+      const tol = (on: boolean, label: string, value: number, key: 'fillTolerance' | 'strokeTolerance' | 'weightTolerance' | 'opacityTolerance', max: number, unit: string | undefined, testId: string) =>
+        on && <NumberField label={t('opt.tolerance')} ariaLabel={t('opt.vwTolerance', label)} value={value} min={0} max={max} precision={key === 'weightTolerance' ? 2 : 0} unit={unit} onChange={(v) => setW({ [key]: v })} width={unit ? 125 : 105} testId={testId} />;
+      body = (
+        <>
+          <Check label={t('opt.vwFill')} checked={w.fillColor} onChange={(v) => setW({ fillColor: v })} testId="vw-fill" />
+          {tol(w.fillColor, t('opt.vwFill'), w.fillTolerance, 'fillTolerance', 255, undefined, 'vw-fill-tol')}
+          <Check label={t('opt.vwStroke')} checked={w.strokeColor} onChange={(v) => setW({ strokeColor: v })} testId="vw-stroke" />
+          {tol(w.strokeColor, t('opt.vwStroke'), w.strokeTolerance, 'strokeTolerance', 255, undefined, 'vw-stroke-tol')}
+          <Check label={t('opt.vwWeight')} checked={w.strokeWeight} onChange={(v) => setW({ strokeWeight: v })} testId="vw-weight" />
+          {tol(w.strokeWeight, t('opt.vwWeight'), w.weightTolerance, 'weightTolerance', 1000, 'px', 'vw-weight-tol')}
+          <Check label={t('opt.vwOpacity')} checked={w.opacity} onChange={(v) => setW({ opacity: v })} testId="vw-opacity" />
+          {tol(w.opacity, t('opt.vwOpacity'), w.opacityTolerance, 'opacityTolerance', 100, '%', 'vw-opacity-tol')}
+          <Check label={t('opt.vwBlend')} checked={w.blendMode} onChange={(v) => setW({ blendMode: v })} testId="vw-blend" />
+          <span className="muted">{t(`tooldesc.${tool}`)}</span>
+        </>
+      );
+      break;
+    }
     case 'rotate':
     case 'reflect':
     case 'scale':

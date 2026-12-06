@@ -97,8 +97,8 @@ export function sameKey(n: SceneNode, kind: SameKind): string | null {
   }
 }
 
-/** Selectable objects: visible and unlocked (through every ancestor), not groups or adjustment layers. */
-export function selectableObjects(doc: FormativeDocument): SceneNode[] {
+/** Selectable objects: visible and unlocked (through every ancestor), not groups or adjustment layers; under `root` (default: the whole document). */
+export function selectableObjects(doc: FormativeDocument, root: ID = doc.rootId): SceneNode[] {
   const out: SceneNode[] = [];
   const visit = (id: ID) => {
     const n = doc.nodes[id];
@@ -106,7 +106,7 @@ export function selectableObjects(doc: FormativeDocument): SceneNode[] {
     if (n.type === 'group') (n as GroupNode).children.forEach(visit);
     else if (n.type !== 'adjustment') out.push(n);
   };
-  (doc.nodes[doc.rootId] as GroupNode).children.forEach(visit);
+  (doc.nodes[root] as GroupNode).children.forEach(visit);
   return out;
 }
 

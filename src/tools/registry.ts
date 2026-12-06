@@ -1,6 +1,7 @@
 import type { Tool } from './types';
 import type { ToolId } from '../app/types';
-import { selectTool } from './select';
+import { selectTool, groupSelectTool } from './select';
+import { vectorLassoTool, vectorWandTool } from './vectorSelectTools';
 import { directTool, penTool, addAnchorTool, deleteAnchorTool, convertAnchorTool, curvatureTool } from './pathTools';
 import { rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool } from './shapeTools';
 import { typeTool, typePathTool } from './typeTools';
@@ -20,7 +21,7 @@ import { rotateTool, reflectTool, scaleTool, shearTool } from './transformTools'
 
 /** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
 export const TOOLS: Tool[] = [
-  selectTool, directTool, artboardTool,
+  selectTool, directTool, groupSelectTool, vectorWandTool, vectorLassoTool, artboardTool,
   penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool, pencilTool, smoothTool, pathEraserTool, scissorsTool, knifeTool,
   typeTool, typePathTool,
   rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
@@ -42,7 +43,9 @@ export function getTool(id: ToolId): Tool {
 /** Toolbar layout: one button per group (first member shown until another is used). */
 export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
   { group: 'select', tools: ['select'] },
-  { group: 'direct', tools: ['direct'] },
+  { group: 'direct', tools: ['direct', 'groupSelect'] },
+  { group: 'vectorWand', tools: ['vectorWand'] },
+  { group: 'vectorLasso', tools: ['vectorLasso'] },
   { group: 'artboard', tools: ['artboard'] },
   { group: 'pen', tools: ['pen', 'curvature', 'addAnchor', 'deleteAnchor', 'convertAnchor'] },
   { group: 'pencil', tools: ['pencil', 'smooth', 'pathEraser'] },

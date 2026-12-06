@@ -602,13 +602,17 @@ test.describe('Workspace chrome', () => {
     const before = await doc(page);
     const toolsIn = async (w: string) => {
       await page.getByTestId('workspace-select').selectOption(w);
-      return page.locator('[data-testid="toolbar"] .tool').count();
+      return page.locator('[data-testid="toolbar"] .tool').evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
     };
+    // which tools are shown differs (not only how many: two workspaces can have the same number of slots)
     const vector = await toolsIn('vector');
     const photo = await toolsIn('photo');
-    expect(vector).toBeGreaterThan(0);
-    expect(photo).toBeGreaterThan(0);
-    expect(vector).not.toBe(photo);
+    expect(vector.length).toBeGreaterThan(0);
+    expect(photo.length).toBeGreaterThan(0);
+    expect(vector).toContain('tool-pen');
+    expect(vector).not.toContain('tool-brush');
+    expect(photo).toContain('tool-brush');
+    expect(vector).not.toEqual(photo);
     await toolsIn('essentials');
     expect(await doc(page)).toEqual(before);
   });

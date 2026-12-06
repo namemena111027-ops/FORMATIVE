@@ -101,6 +101,8 @@ test.describe('Keyboard shortcuts (takeover §shortcuts)', () => {
 
     // survives a reload (saved with the preferences)
     await page.reload();
+    // wait for the app to start again (WebKit can run the next evaluate before the app script has run)
+    await expect(page.getByTestId('home')).toBeVisible();
     await engineEval(page, '(e) => e.state.keymap.preset').then((p) => expect(p).toBe('illustrator'));
     expect((await bindings(page))['tool:pen']).toEqual(['F2', 'V']);
 

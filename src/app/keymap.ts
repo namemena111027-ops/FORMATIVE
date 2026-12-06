@@ -95,8 +95,8 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   // tools
   'tool:rect': ['M'],
   'tool:ellipse': ['L'],
-  'tool:lasso': ['Q'],
-  'tool:magicWand': ['Y'],
+  'tool:lasso': [], // L is the Ellipse tool in Illustrator; Q is the (vector) Lasso, also Q here
+  'tool:magicWand': [], // W is the Blend tool in Illustrator (not implemented); Y is the (vector) Magic Wand, also Y here
   'tool:scissors': ['C'],
   'tool:eraser': ['Shift+E'],
   'tool:marqueeRect': [], // M is the Rectangle tool in Illustrator

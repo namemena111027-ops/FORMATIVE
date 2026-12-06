@@ -1314,5 +1314,18 @@ export const en: Record<string, string> = {
  "history.swatchGlobal": "Toggle global swatch",
  "history.swatchColor": "Swatch colour",
  "history.swatchRename": "Rename swatch",
- "history.swatchDelete": "Delete swatch"
+ "history.swatchDelete": "Delete swatch",
+ "tool.groupSelect": "Group Selection",
+ "tooldesc.groupSelect": "Click an object inside a group to select just it; click again to select its group, one level up per click; Shift adds, dragging moves",
+ "tool.vectorWand": "Magic Wand (objects)",
+ "tooldesc.vectorWand": "Click an object to select every object with similar attributes (tick which ones and their tolerance); Shift adds, Alt subtracts",
+ "tool.vectorLasso": "Lasso (anchors)",
+ "tooldesc.vectorLasso": "Drag around anchor points: anchors of one path can then be moved with the arrows or Direct Selection, or deleted; when several paths are caught they are selected as objects. Shift adds, Alt subtracts",
+ "opt.vwFill": "Fill Color",
+ "opt.vwStroke": "Stroke Color",
+ "opt.vwWeight": "Stroke Weight",
+ "opt.vwOpacity": "Opacity",
+ "opt.vwBlend": "Blending Mode",
+ "opt.vwTolerance": "{0} tolerance",
+ "error.noObject": "Object not found."
 };

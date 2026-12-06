@@ -1,3 +1,4 @@
+import type { VectorWandOptions } from './ops/vectorSelect';
 import type { KeymapState } from './keymap';
 import type { Layouts } from './panelLayout';
 import type { RGBA, GradientStop, ID } from '../core/document/types';
@@ -9,7 +10,7 @@ export type ToolId =
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
   | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
-  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'scissors' | 'knife' | 'rotate' | 'reflect' | 'scale' | 'shear';
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'scissors' | 'knife' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
 
 export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
 
@@ -33,6 +34,8 @@ export interface ToolOptions {
   pen: { rubberBand: boolean };
   /** fidelity: curve-fit tolerance in screen px (higher = smoother, fewer anchors) */
   pencil: { fidelity: number; closeNearStart: boolean; fillNew: boolean };
+  /** Magic Wand for vector objects (Illustrator's Magic Wand panel) */
+  vectorWand: VectorWandOptions;
 }
 
 export interface ViewSettings {

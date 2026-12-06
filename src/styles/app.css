@@ -97,6 +97,9 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 
 /* option bar */
 .optionsbar { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; background: var(--panel-2); border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; }
+/* controls keep their size; only the tool description gives way (with an ellipsis) when the bar is short */
+.optionsbar > * { flex-shrink: 0; }
+.optionsbar > .muted { flex-shrink: 1; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
 .opt-tool { display: flex; align-items: center; gap: 6px; font-weight: 600; padding-right: 8px; border-right: 1px solid var(--border); }
 .grad-preview { width: 120px; height: 16px; border-radius: 4px; border: 1px solid var(--border); }
 

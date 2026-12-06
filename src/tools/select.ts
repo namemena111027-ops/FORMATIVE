@@ -17,8 +17,8 @@ type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rot';
 
 type State =
   | { kind: 'idle' }
-  | { kind: 'pending'; start: ToolPointer; hit: ID | null; alt: boolean }
-  | { kind: 'marquee'; a: Vec2; b: Vec2; add: boolean }
+  | { kind: 'pending'; start: ToolPointer; hit: ID | null; alt: boolean; click?: () => void; deep: boolean }
+  | { kind: 'marquee'; a: Vec2; b: Vec2; add: boolean; deep: boolean }
   | { kind: 'move'; start: Vec2; orig: Map<ID, Mat>; bounds: Rect; dup: boolean; delta?: Vec2 }
   | { kind: 'scale'; handle: Handle; frame: { local: Rect; matrix: Mat }; orig: Map<ID, Mat>; fixed: Vec2; moving: Vec2; fixedUV: [number, number]; last?: { sx: number; sy: number; centre: boolean } }
   | { kind: 'rotate'; center: Vec2; startAngle: number; orig: Map<ID, Mat>; angle: number };
@@ -86,6 +86,81 @@ function scope(s: DocSession): ID {
   return p && (p === base || isAncestor(s.doc, base, p)) && s.selection.every((id) => s.doc.nodes[id]?.parent === p) ? p : base;
 }
 
+/**
+ * What a press picks: sets the selection and returns the object under the
+ * pointer (null: none), and optionally what a click (a press without a drag)
+ * does on release.
+ */
+type Pick = (s: DocSession, e: ToolPointer) => { hit: ID | null; click?: () => void };
+
+/** Selection tool: the top-level object in the current scope (Ctrl / ⌘: the object itself); Shift adds or removes */
+const pickForSelect: Pick = (s, e) => {
+  const sc = scope(s);
+  const raw = hitTest(s, e.world, { deep: e.mod });
+  let hit = raw ? (e.mod ? raw : topLevelInScope(s.doc, raw, sc)) : null;
+  if (!hit) hit = hitTest(s, e.world, { deep: false });
+  if (hit) {
+    if (e.shift) s.setSelection(s.selection.includes(hit) ? s.selection.filter((x) => x !== hit) : [...s.selection, hit]);
+    else if (!s.selection.includes(hit)) s.setSelection([hit]);
+  } else if (!e.shift) s.setSelection([]);
+  return { hit };
+};
+
+/**
+ * Group Selection tool (Illustrator): a click picks the object itself, even
+ * inside groups; clicking it again selects its group, then that group's
+ * group, one level per click, up to the top level of the current scope.
+ * Shift-click adds an object. Dragging moves what is selected.
+ */
+export const pickForGroupSelect: Pick = (s, e) => {
+  const raw = hitTest(s, e.world, { deep: true });
+  if (!raw) {
+    if (!e.shift) s.setSelection([]);
+    return { hit: null };
+  }
+  const sc = isolationScope(s);
+  const chain: ID[] = [];
+  for (let id: ID | null = raw; id && id !== sc && id !== s.doc.rootId; id = s.doc.nodes[id]?.parent ?? null) chain.push(id);
+  let top = -1;
+  chain.forEach((id, i) => s.selection.includes(id) && (top = i));
+  if (top < 0) {
+    s.setSelection(e.shift ? [...s.selection, chain[0]] : [chain[0]]);
+    return { hit: chain[0] };
+  }
+  // already selected: a drag moves it; a click goes one group up
+  return {
+    hit: chain[top],
+    click: () => {
+      const next = chain[Math.min(top + 1, chain.length - 1)];
+      s.setSelection([...s.selection.filter((id) => !chain.includes(id)), next]);
+    },
+  };
+};
+
+function pressDown(ctx: ToolCtx, e: ToolPointer, pick?: Pick): void {
+  const s = ctx.session;
+  if (!s || e.button !== 0) return;
+  const handle = handleAt(s, e);
+  if (handle && ctx.engine.editableSelection().length) {
+    const ids = ctx.engine.editableSelection();
+    const f = selectionFrame(s, ids)!;
+    s.begin(handle === 'rot' ? 'history.rotate' : 'history.scale');
+    if (handle === 'rot') {
+      const wr = worldRectOfFrame(f);
+      const center = apply(f.matrix, localPoint(f.local, 0.5, 0.5));
+      void wr;
+      state = { kind: 'rotate', center, startAngle: Math.atan2(e.world.y - center.y, e.world.x - center.x), orig: origMatrices(s, ids), angle: 0 };
+    } else {
+      const hd = HANDLES.find((x) => x.h === handle)!;
+      const opp = HANDLES.find((x) => x.u === 1 - hd.u && x.v === 1 - hd.v)!;
+      state = { kind: 'scale', handle, frame: f, orig: origMatrices(s, ids), fixed: localPoint(f.local, opp.u, opp.v), moving: localPoint(f.local, hd.u, hd.v), fixedUV: [opp.u, opp.v] };
+    }
+    return;
+  }
+  const { hit, click } = (pick ?? pickForSelect)(s, e);
+  state = { kind: 'pending', start: e, hit: hit && s.selection.includes(hit) ? hit : null, alt: e.alt, click, deep: pick === pickForGroupSelect };
+}
+
 export const selectTool: Tool = {
   meta: { id: 'select', icon: 'select', shortcut: 'V', workspaces: 'all', maturity: 'stable' },
   cursor(_ctx, e) {
@@ -141,7 +216,7 @@ export const selectTool: Tool = {
           const f = selectionFrame(s, ids)!;
           state = { kind: 'move', start: state.start.world, orig: origMatrices(s, ids), bounds: worldRectOfFrame(f), dup: state.alt };
         } else {
-          state = { kind: 'marquee', a: state.start.world, b: e.world, add: state.start.shift };
+          state = { kind: 'marquee', a: state.start.world, b: e.world, add: state.start.shift, deep: state.deep };
         }
         ctx.engine.ui.requestRender();
         return;
@@ -202,40 +277,7 @@ export const selectTool: Tool = {
     }
   },
   down(ctx, e) {
-    const s = ctx.session;
-    if (!s || e.button !== 0) return;
-    const handle = handleAt(s, e);
-    if (handle && ctx.engine.editableSelection().length) {
-      const ids = ctx.engine.editableSelection();
-      const f = selectionFrame(s, ids)!;
-      s.begin(handle === 'rot' ? 'history.rotate' : 'history.scale');
-      if (handle === 'rot') {
-        const wr = worldRectOfFrame(f);
-        const center = apply(f.matrix, localPoint(f.local, 0.5, 0.5));
-        void wr;
-        state = { kind: 'rotate', center, startAngle: Math.atan2(e.world.y - center.y, e.world.x - center.x), orig: origMatrices(s, ids), angle: 0 };
-      } else {
-        const hd = HANDLES.find((x) => x.h === handle)!;
-        const opp = HANDLES.find((x) => x.u === 1 - hd.u && x.v === 1 - hd.v)!;
-        state = { kind: 'scale', handle, frame: f, orig: origMatrices(s, ids), fixed: localPoint(f.local, opp.u, opp.v), moving: localPoint(f.local, hd.u, hd.v), fixedUV: [opp.u, opp.v] };
-      }
-      return;
-    }
-    const sc = scope(s);
-    const raw = hitTest(s, e.world, { deep: e.mod });
-    let hit = raw ? (e.mod ? raw : topLevelInScope(s.doc, raw, sc)) : null;
-    // leaving an entered group when clicking outside it
-    if (!hit && raw === null && sc !== s.doc.rootId) hit = null;
-    if (!hit) {
-      const r = hitTest(s, e.world, { deep: false });
-      hit = r;
-    }
-    if (hit) {
-      if (e.shift) {
-        s.setSelection(s.selection.includes(hit) ? s.selection.filter((x) => x !== hit) : [...s.selection, hit]);
-      } else if (!s.selection.includes(hit)) s.setSelection([hit]);
-    } else if (!e.shift) s.setSelection([]);
-    state = { kind: 'pending', start: e, hit: hit && s.selection.includes(hit) ? hit : null, alt: e.alt };
+    pressDown(ctx, e);
   },
   up(ctx, e) {
     const s = ctx.session;
@@ -244,14 +286,15 @@ export const selectTool: Tool = {
     switch (state.kind) {
       case 'pending':
         // Alt-click on a selected object selects the object beneath it (overlap cycling)
-        if (state.alt && state.hit) {
+        if (state.click) state.click();
+        else if (state.alt && state.hit) {
           const below = hitTest(s, e.world, { below: state.hit });
           if (below) s.setSelection([below]);
         }
         break;
       case 'marquee': {
         const r = rectFromPoints(state.a, state.b);
-        const ids = nodesInRect(s, r, 'intersect');
+        const ids = nodesInRect(s, r, 'intersect', undefined, state.deep);
         s.setSelection(state.add ? Array.from(new Set([...s.selection, ...ids])) : ids);
         break;
       }
@@ -346,6 +389,25 @@ export const selectTool: Tool = {
       const p = s.worldToScreen(state.center);
       label(g, `${((state.angle * 180) / Math.PI).toFixed(1)}°`, { x: p.x + 12, y: p.y + 12 });
     }
+  },
+};
+
+/** Group Selection (Illustrator, under Direct Selection): objects inside groups, then their groups one click at a time. */
+export const groupSelectTool: Tool = {
+  ...selectTool,
+  meta: { id: 'groupSelect', icon: 'groupSelect', group: 'direct', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
+  move(ctx, e) {
+    const s = ctx.session;
+    if (s && !e.buttons) {
+      hoverHandle = handleAt(s, e);
+      hover = hitTest(s, e.world, { deep: true });
+      ctx.engine.ui.requestRender();
+      return;
+    }
+    selectTool.move!(ctx, e);
+  },
+  down(ctx, e) {
+    pressDown(ctx, e, pickForGroupSelect);
   },
 };
 
