@@ -20,9 +20,9 @@
 | ESLint | 通過（0 error） | |
 | Vitest 單元 + 整合 | 430／430 通過（55 檔） | 含模糊測試（8000 個突變輸入：.formative、SVG、PSD、PDF）、外部閱讀器（Poppler、librsvg）、ag-psd 產生的 PSD、cairo 產生的 PDF |
 | 變異測試 | 6／6 變異被捕捉 | `npm run test:mutation` |
-| Playwright E2E — Chromium（正式建置） | 171 項：整套一次執行 171 通過（2026-12-06，本機，含新的 warp.spec） | 本機與 CI；含 §77 整合文件測試 |
-| Playwright E2E — Firefox（CI） | run #67（commit d408a8b）166 通過、5 跳過、0 失敗；OpenType 的 commit 待 CI | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
-| Playwright E2E — WebKit（CI） | run #67（commit d408a8b）166 通過、5 跳過、0 失敗、0 偶發（#85 的濾鏡對話框修正後未再出現）；OpenType 的 commit 待 CI | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
+| Playwright E2E — Chromium（正式建置） | 173 項：整套連續兩次 173 通過（2026-12-06，本機，含新的 opentype.spec；修正 debug-log #97 之前整套執行 3 次都有 1 項失敗） | 本機與 CI；含 §77 整合文件測試 |
+| Playwright E2E — Firefox（CI） | run #68（commit 74eb080）通過；run #67（commit d408a8b）166 通過、5 跳過、0 失敗 | 跳過：CDP 觸控／筆（3）、手機模擬（Firefox 不支援 isMobile）、離線 fetch 檢查（Playwright 離線模擬下 fetch 失敗） |
+| Playwright E2E — WebKit（CI） | run #67（commit d408a8b）166 通過、5 跳過、0 失敗；run #68（commit 74eb080）166 通過、1 失敗（螞蟻線移動檢查，見 debug-log #98）、1 偶發（物件選取測試等待 service worker 控制頁面，重試通過；WebKit 已知的 service worker 啟動問題） | 跳過：CDP 觸控／筆（3）、離線導航兩項（Playwright WebKit 離線模擬阻擋導航）；快取內容檢查在 WebKit 執行並通過 |
 | 無障礙（axe-core，WCAG 2.1 AA） | 通過 | 首頁、編輯器（深／淺色）、對話框、指令面板、選單 |
 | 部署後 Smoke Test | 對公開網址通過（CI #43） | 資源載入、編輯器初始化、建立文件、保存、匯出、深層連結不 404 |
 | 效能基準 | 已量測（含 1×／4×／6× CPU 節流），見 `performance.md` | 非通過／失敗門檻 |

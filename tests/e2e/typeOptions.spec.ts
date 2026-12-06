@@ -55,12 +55,14 @@ test('type keys while typing, Subscript button, kerning at the caret, All Caps f
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowRight');
   await page.getByTestId('typo-subscript').click();
+  // the button did not take the keyboard (checked once, right away: focus coming back later would be a race with the next key)
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('text-input');
   await expect.poll(async () => (await runs(page)).map((r) => [r.text, r.style.position ?? ''])).toEqual([['H', ''], ['2', 'subscript'], ['O ace', '']]);
   await expect(page.getByTestId('typo-subscript')).toHaveAttribute('aria-pressed', 'true');
   // the 2 is drawn 33.3 % of 52 ≈ 17 px lower: ink now reaches well below the baseline
   await expect.poll(async () => (await inkBox(page, 30, 100, 160, 185)).maxY).toBeGreaterThan(162);
 
-  // caret after the 2 (focus returned to the text box); Alt+→ three times kerns the pair "2O" by +60/1000 em
+  // caret after the 2 (the keyboard stayed with the text while the button was clicked); Alt+→ three times kerns the pair "2O" by +60/1000 em
   await page.keyboard.press('ArrowRight');
   for (let i = 0; i < 3; i++) await page.keyboard.press('Alt+ArrowRight');
   await expect.poll(async () => (await runs(page)).find((r) => r.text === '2')?.style.kerning).toBe(60);

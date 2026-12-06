@@ -957,8 +957,13 @@ test.describe('Selection display (RAS-13)', () => {
       return xs.map((x) => Math.min(...[-1, 0, 1].map((dy) => { const o = ((y + dy) * img.width + x) * img.channels; return img.data[o] + img.data[o + 1] + img.data[o + 2]; })));
     };
     const a = await row();
-    await page.waitForTimeout(250);
-    const b = await row();
+    // the dash pattern repeats every 480 ms (8 px at 1 px per 60 ms): compare with frames taken after
+    // different waits, so that one wait landing on a whole period (slow screenshots) cannot hide the movement
+    const later: number[][] = [];
+    for (const wait of [250, 170, 110]) {
+      await page.waitForTimeout(wait);
+      later.push(await row());
+    }
     // the 1-px dashes are anti-aliased over two rows, so "dark" means clearly not white (channel sum < 600)
     const dark = (r: number[]) => r.filter((v) => v < 600).length;
     if (dark(a) <= xs.length * 0.25) {
@@ -978,7 +983,7 @@ test.describe('Selection display (RAS-13)', () => {
     expect(dark(a)).toBeGreaterThan(xs.length * 0.25);
     expect(dark(a)).toBeLessThan(xs.length * 0.75);
     // they move
-    expect(a.some((v, i) => (v < 600) !== (b[i] < 600))).toBe(true);
+    expect(later.some((b) => a.some((v, i) => (v < 600) !== (b[i] < 600)))).toBe(true);
     // the outline is an overlay: the document itself is untouched at the edge
     expect(await rgb(page, 200, top)).toEqual(WHITE);
   });

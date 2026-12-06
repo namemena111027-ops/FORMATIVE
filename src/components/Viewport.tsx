@@ -63,6 +63,19 @@ function TextInput() {
     }
     lastPlain.current = plain;
   });
+  // while typing, a click on a panel's button or check box (Subscript, an
+  // OpenType feature, a glyph) acts without taking the keyboard from the
+  // text: the next key goes to the text at once, not after a focus round trip
+  useEffect(() => {
+    if (!nodeId) return;
+    const keep = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (e.button !== 0 || !t?.closest('.panel-body') || document.activeElement !== ref.current) return;
+      if (t.closest('button, label.check, input[type="checkbox"], input[type="radio"]')) e.preventDefault();
+    };
+    document.addEventListener('mousedown', keep, true);
+    return () => document.removeEventListener('mousedown', keep, true);
+  }, [nodeId]);
   useEffect(() => {
     const ta = ref.current;
     if (!ta || !nodeId) return;
