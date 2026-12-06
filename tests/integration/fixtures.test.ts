@@ -17,12 +17,14 @@ import { displayGeometry } from '../../src/core/document/pathEffects';
 import type { AssetMeta, PathEffect, PathNode } from '../../src/core/document/types';
 import { buildTestFont, TEST_FAMILY, G } from '../helpers/otTestFont';
 import { OTFace } from '../../src/engine/text/opentype';
+import { ARROW_SHAPES, hasArrowheads, strokeWithArrowheads, type Arrowhead } from '../../src/core/geometry/arrowheads';
+import { corner, geometryBounds, type PathGeometry } from '../../src/core/geometry/path';
 import opentype from 'opentype.js';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -243,6 +245,18 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createText('1/2 10', { transform: [1, 0, 0, 1, 20, 220], style: { fontSize: 48, features: ['frac', 'tnum'] } }));
       break;
     }
+    case 'arrowheads-v11': {
+      // format v11: stroke arrowheads — every shape at the end of a line, another at its start, both placements; one curve
+      ARROW_SHAPES.forEach((shape, k) => {
+        const y = 30 + 40 * k;
+        const geo: PathGeometry = { fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(60, y), corner(300, y)] }] };
+        const stroke = makeStroke(solid(rgba(40, 40 + 30 * k, 200)), 3, { arrowStart: { shape: ARROW_SHAPES[(k + 1) % ARROW_SHAPES.length], scale: 1.5 }, arrowEnd: { shape, scale: 1 }, arrowPlacement: k % 2 ? 'atEnd' : 'extend' });
+        doc = insertNode(doc, createPath(geo, { name: `Arrow ${shape}`, fills: [], strokes: [stroke] }));
+      });
+      const curve: PathGeometry = { fillRule: 'nonzero', subpaths: [{ closed: false, points: [{ x: 330, y: 40, inX: 330, inY: 40, outX: 390, outY: 60, kind: 'corner' }, { x: 350, y: 260, inX: 400, inY: 200, outX: 350, outY: 260, kind: 'corner' }] }] };
+      doc = insertNode(doc, createPath(curve, { name: 'Curve', fills: [], strokes: [makeStroke(solid(rgba(214, 48, 49)), 2, { arrowEnd: { shape: 'triangle', scale: 2 }, arrowPlacement: 'atEnd' })] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -264,7 +278,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -293,6 +307,20 @@ function summary(doc: FormativeDocument) {
     ...(doc.swatches.some((w) => w.global)
       ? {
           globalSwatches: doc.swatches.filter((w) => w.global).map((w) => [w.name, Object.values(doc.nodes).reduce((k, n) => k + (n.type === 'path' ? [...n.fills, ...n.strokes].filter((f) => f.paint.type === 'solid' && f.paint.swatchId === w.id).length : 0), 0)]),
+        }
+      : {}),
+    // stroke arrowheads and the bounds of the heads they draw
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && n.strokes.some(hasArrowheads))
+      ? {
+          arrows: Object.values(doc.nodes).flatMap((n) =>
+            n.type === 'path'
+              ? n.strokes.filter(hasArrowheads).map((st) => {
+                  const b = geometryBounds(strokeWithArrowheads(displayGeometry(n), st).heads)!;
+                  const h = (a: Arrowhead | null | undefined) => (a ? `${a.shape}@${a.scale}` : '-');
+                  return `${n.name}: ${h(st.arrowStart)} → ${h(st.arrowEnd)} ${st.arrowPlacement ?? 'extend'} [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(3)).join(' ')}]`;
+                })
+              : [],
+          ),
         }
       : {}),
     // vector effects and the anchors of the outlines they draw (Roughen's seeded randomness must not change)

@@ -10,6 +10,7 @@
  * Returns a list of problems as `path: message` strings (empty = valid).
  */
 import { MAX_TRANSFORM_COPIES, WARP_STYLES } from '../geometry/vectorEffects';
+import { ARROW_SHAPES } from '../geometry/arrowheads';
 import { BLEND_MODES, OT_FEATURES } from '../document/types';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
@@ -407,6 +408,13 @@ function stroke(c: Checker, v: unknown, p: string) {
       c.num(w.t, `${p}.widthProfile[${i}].t`, 0, 1);
       c.num(w.w, `${p}.widthProfile[${i}].w`, 0, 1000);
     });
+  for (const k of ['arrowStart', 'arrowEnd'] as const) {
+    const h: unknown = v[k];
+    if (h === undefined || h === null || !c.obj(h, `${p}.${k}`)) continue;
+    c.oneOf(h.shape, `${p}.${k}.shape`, ARROW_SHAPES);
+    c.num(h.scale, `${p}.${k}.scale`, 0.01, 100);
+  }
+  if (v.arrowPlacement !== undefined) c.oneOf(v.arrowPlacement, `${p}.arrowPlacement`, ['extend', 'atEnd'] as const);
 }
 
 function textStyle(c: Checker, v: unknown, p: string) {

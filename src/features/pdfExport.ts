@@ -10,6 +10,8 @@ import { worldMatrix } from '../core/document/tree';
 import { expandForExport } from '../engine/render/expand';
 import { ctx2d } from '../engine/render/canvas';
 import { displayGeometry } from '../core/document/pathEffects';
+import { hasArrowheads, strokeWithArrowheads } from '../core/geometry/arrowheads';
+import type { PathGeometry } from '../core/geometry/path';
 
 /**
  * PDF 1.4 writer (§14.6): one page per artboard at its physical size
@@ -84,9 +86,13 @@ const f = (v: number) => {
 };
 
 function pathOps(n: PathNode, m: Mat): string {
+  return geometryOps(displayGeometry(n), m);
+}
+
+function geometryOps(g: PathGeometry, m: Mat): string {
   const ops: string[] = [];
   const T = (x: number, y: number) => `${f(m[0] * x + m[2] * y + m[4])} ${f(m[1] * x + m[3] * y + m[5])}`;
-  for (const sp of displayGeometry(n).subpaths) {
+  for (const sp of g.subpaths) {
     if (!sp.points.length) continue;
     ops.push(`${T(sp.points[0].x, sp.points[0].y)} m`);
     const cnt = segmentCount(sp);
@@ -216,7 +222,13 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[];
               if (a < 1 || n.blendMode !== 'normal') content.push(`/${gs(a, a, n.blendMode)} gs`);
               content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} RG ${f(st.width * sc)} w ${st.cap === 'round' ? 1 : st.cap === 'square' ? 2 : 0} J ${st.join === 'round' ? 1 : st.join === 'bevel' ? 2 : 0} j ${f(st.miterLimit)} M`);
               if (st.dash.length) content.push(`[${st.dash.map((d) => f(d * sc)).join(' ')}] ${f(st.dashOffset * sc)} d`);
-              content.push(geo, 'S', 'Q');
+              if (hasArrowheads(st)) {
+                // arrowheads: filled in the stroke colour; the line is shortened under them
+                const parts = strokeWithArrowheads(displayGeometry(n), st);
+                if (parts.heads.subpaths.length) content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`, geometryOps(parts.heads, m), 'f');
+                if (parts.line.subpaths.length) content.push(geometryOps(parts.line, m), 'S');
+                content.push('Q');
+              } else content.push(geo, 'S', 'Q');
             }
             continue;
           }

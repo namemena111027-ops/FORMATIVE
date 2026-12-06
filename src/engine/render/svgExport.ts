@@ -3,6 +3,7 @@ import { type Mat, isIdentity } from '../../core/geometry/matrix';
 import { toSvgPathData, type PathGeometry } from '../../core/geometry/path';
 import type { Rect } from '../../core/geometry/rect';
 import { variableWidthOutline } from '../../core/geometry/offset';
+import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { layoutText, type Measurer } from '../text/layout';
 import type { RasterStore } from '../raster/surface';
 import { dataUrl, encodePng } from '../raster/png';
@@ -112,26 +113,35 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
       if (!s.enabled || s.width <= 0) continue;
       const pr = paintRef(s.paint, s.opacity);
       if (!pr) continue;
+      // arrowheads: filled shapes in the stroke's paint; the line is shortened under them
+      const arrows = hasArrowheads(s) ? strokeWithArrowheads(geo, s) : null;
+      const line = arrows ? arrows.line : geo;
+      const ld = arrows ? toSvgPathData(line, p) : d;
+      if (arrows && arrows.heads.subpaths.length) {
+        parts.push(`<path d="${toSvgPathData(arrows.heads, p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        report.add('Arrowheads were exported as filled shapes.');
+      }
+      if (!line.subpaths.length) continue;
       if (s.widthProfile?.length) {
         const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
         const fn = (t: number) => {
           for (let i = 0; i < prof.length - 1; i++) if (t <= prof[i + 1].t) return (prof[i].w + ((prof[i + 1].w - prof[i].w) * (t - prof[i].t)) / Math.max(1e-9, prof[i + 1].t - prof[i].t)) * s.width;
           return prof[prof.length - 1].w * s.width;
         };
-        parts.push(`<path d="${toSvgPathData(variableWidthOutline(geo, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        parts.push(`<path d="${toSvgPathData(variableWidthOutline(line, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
         report.add('Variable-width strokes were exported as filled outlines.');
         continue;
       }
       const op = pr.opacity < 1 ? ` stroke-opacity="${num(pr.opacity, 4)}"` : '';
-      if (s.align === 'center') parts.push(`<path d="${d}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width)}/>`);
+      if (s.align === 'center') parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width)}/>`);
       else if (s.align === 'inside') {
         const cid = uid('c');
         defs.push(`<clipPath id="${cid}"><path d="${d}"${rule}/></clipPath>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} clip-path="url(#${cid})"/>`);
+        parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} clip-path="url(#${cid})"/>`);
       } else {
         const mid = uid('m');
         defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/><path d="${d}" fill="#000"${rule}/></mask>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} mask="url(#${mid})"/>`);
+        parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} mask="url(#${mid})"/>`);
       }
     }
     return parts.join('');

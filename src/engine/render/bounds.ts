@@ -8,6 +8,7 @@ import { layerStylePadding } from './layerStyles';
 import { liveView, type LiveView } from '../../core/document/live';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
 import { displayGeometry } from '../../core/document/pathEffects';
+import { arrowReach } from '../../core/geometry/arrowheads';
 
 /**
  * Cache text layouts by node identity (layout is the expensive part of text
@@ -84,7 +85,7 @@ export function paintPadding(node: SceneNode): number {
       if (s.enabled) {
         const w = s.width * (s.widthProfile ? Math.max(...s.widthProfile.map((p) => p.w), 1) : 1);
         const k = s.join === 'miter' ? Math.max(1, s.miterLimit / 2) : 1;
-        pad = Math.max(pad, (s.align === 'outside' ? w : s.align === 'center' ? w / 2 : 0) * k + 1);
+        pad = Math.max(pad, (s.align === 'outside' ? w : s.align === 'center' ? w / 2 : 0) * k + 1, arrowReach(s) + 1);
       }
   if (node.type === 'text') pad = Math.max(pad, (node.runs[0]?.style.fontSize ?? 12) * 0.3);
   return pad;

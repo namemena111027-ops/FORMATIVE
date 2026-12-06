@@ -3,6 +3,7 @@ import { type Mat, IDENTITY, multiply, translate, scaling, meanScale, compose } 
 import { tracePath, type PathGeometry } from '../../core/geometry/path';
 import { type Rect, intersectRect, transformRect, inflateRect } from '../../core/geometry/rect';
 import { variableWidthOutline } from '../../core/geometry/offset';
+import { cachedArrowParts, hasArrowheads } from '../../core/geometry/arrowheads';
 import { applyAdjustment } from '../filters/adjustments';
 import { cssColor } from '../raster/color';
 import { type AnyCanvas, type Ctx2D, createCanvas, ctx2d, MAX_LAYER_PIXELS } from './canvas';
@@ -512,9 +513,16 @@ function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
     const st = paintToStyle(ctx, s.paint, rc.res);
     if (!st) continue;
     ctx.globalAlpha = s.opacity;
+    // arrowheads: the line is shortened where a head sits on it, the heads are filled with the stroke's paint
+    const arrows = hasArrowheads(s) ? cachedArrowParts(geo, s) : null;
+    const line = arrows ? arrows.line : geo;
+    if (arrows && arrows.heads.subpaths.length) {
+      ctx.fillStyle = st;
+      ctx.fill(pathOf(rc, arrows.heads), 'nonzero');
+    }
     if (s.widthProfile && s.widthProfile.length) {
       let outline = outlineCache.get(s);
-      const key = geo;
+      const key = line;
       if (!outline || (outline as PathGeometry & { _src?: object })._src !== key) {
         const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
         const fn = (t: number) => {
@@ -526,14 +534,14 @@ function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
             }
           return prof[prof.length - 1].w * s.width;
         };
-        outline = Object.assign(variableWidthOutline(geo, fn), { _src: key });
+        outline = Object.assign(variableWidthOutline(line, fn), { _src: key });
         outlineCache.set(s, outline);
       }
       ctx.fillStyle = st;
       ctx.fill(pathOf(rc, outline), 'nonzero');
       continue;
     }
-    strokePath(ctx, path, s, st);
+    strokePath(ctx, arrows ? pathOf(rc, line) : path, s, st);
   }
   ctx.globalAlpha = 1;
 }

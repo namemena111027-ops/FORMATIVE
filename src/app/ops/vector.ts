@@ -3,7 +3,8 @@ import type { DocSession } from '../session';
 import type { GradientStop, ID, Paint, PathNode, SceneNode, Stroke, GroupNode, FormativeDocument } from '../../core/document/types';
 import { type Mat, IDENTITY, apply, invert, multiply, translate, scaling, about, rotation, compose, isIdentity, decompose, recompose } from '../../core/geometry/matrix';
 import type { Vec2 } from '../../core/geometry/vec';
-import { booleanOp, dividePaths, type BooleanOp } from '../../core/geometry/boolean';
+import { booleanOp, dividePaths, unionGeometries, type BooleanOp } from '../../core/geometry/boolean';
+import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { offsetPath, outlineStroke, type LineJoin } from '../../core/geometry/offset';
 import { transformGeometry, flattenGeometry, cleanGeometry, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
 import { fitPolylineToSubPath } from '../../core/geometry/fit';
@@ -208,7 +209,11 @@ export function outlineStrokeOp(engine: EditorEngine): void {
   replaceGeometry(engine, 'history.outlineStroke', (g, n) => {
     const st = n.strokes.find((x: Stroke) => x.enabled);
     if (!st) throw new Error('error.noStroke');
-    return outlineStroke(g, st.width, st.join, st.cap, st.miterLimit, st.align);
+    if (!hasArrowheads(st)) return outlineStroke(g, st.width, st.join, st.cap, st.miterLimit, st.align);
+    // the arrowheads become part of the outline (the line is shortened under them, as drawn)
+    const { line, heads } = strokeWithArrowheads(g, st);
+    const parts = [line.subpaths.length ? outlineStroke(line, st.width, st.join, st.cap, st.miterLimit, st.align) : null, heads].filter((x): x is PathGeometry => !!x && x.subpaths.length > 0);
+    return parts.length > 1 ? unionGeometries(parts) : parts[0] ?? heads;
   }, { asFill: true });
 }
 
@@ -580,7 +585,12 @@ export function setFillPaint(engine: EditorEngine, paintIn: Paint, index = 0): v
   }, 'fill');
 }
 
-export function setStrokePatch(engine: EditorEngine, patchIn: Partial<Stroke>, index = 0): void {
+/**
+ * Change stroke `index` of every selected path. Edits share one undo step while
+ * they follow each other quickly (`coalesce`, e.g. scrubbing a width); pass
+ * null for a discrete choice that must be its own step (an arrowhead).
+ */
+export function setStrokePatch(engine: EditorEngine, patchIn: Partial<Stroke>, index = 0, coalesce: string | null = 'stroke'): void {
   const s = engine.requireActive();
   const patch = patchIn.paint ? { ...patchIn, paint: keepLinkIfSameColor(s.doc, patchIn.paint) } : patchIn;
   const ids = engine.editableSelection().filter((id) => isPath(s.doc.nodes[id]));
@@ -596,7 +606,7 @@ export function setStrokePatch(engine: EditorEngine, patchIn: Partial<Stroke>, i
         return { strokes };
       });
     return d;
-  }, 'stroke');
+  }, coalesce ?? undefined);
 }
 
 function defaultStroke(patch: Partial<Stroke>): Stroke {

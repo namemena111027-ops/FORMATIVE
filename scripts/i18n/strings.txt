@@ -631,6 +631,21 @@ stroke.profile.taper|兩端漸細|Taper both
 stroke.profile.start|起點漸細|Taper start
 stroke.profile.end|終點漸細|Taper end
 stroke.profile.bulge|中段加粗|Bulge
+stroke.arrowStart|起點箭頭|Start arrowhead
+stroke.arrowEnd|終點箭頭|End arrowhead
+stroke.arrowStartScale|起點縮放|Start scale
+stroke.arrowEndScale|終點縮放|End scale
+stroke.arrowSwap|互換起點與終點箭頭|Swap start and end arrowheads
+stroke.arrowPlacement|箭頭位置|Arrow tip
+stroke.arrowPlacement.extend|箭頭尖端延伸超過路徑終點|Extend tip beyond end of path
+stroke.arrowPlacement.atEnd|箭頭尖端放在路徑終點|Place tip at end of path
+stroke.arrow.none|無|None
+stroke.arrow.triangle|三角形|Triangle
+stroke.arrow.open|開放箭頭|Open arrow
+stroke.arrow.circle|圓形|Circle
+stroke.arrow.square|方形|Square
+stroke.arrow.diamond|菱形|Diamond
+stroke.arrow.bar|橫條|Bar
 swatch.add|將目前填色加入色票|Add current fill as swatch
 template.poster|文字海報|Typography Poster
 template.poster.desc|大標題排版、中英混排與漸層形狀|Display type, mixed CJK/Latin, gradient shape

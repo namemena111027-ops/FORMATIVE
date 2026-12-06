@@ -10,6 +10,7 @@ import { symbolView } from '../core/document/symbols';
 import { isolationScope } from '../app/ops/isolation';
 import { liveViewOf, localBounds, worldBounds } from '../engine/render/bounds';
 import { displayGeometry } from '../core/document/pathEffects';
+import { cachedArrowParts, hasArrowheads } from '../core/geometry/arrowheads';
 
 /** Hit test a single (leaf) node at a world point. tol is in world units. */
 export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat, doc = s.doc): boolean {
@@ -26,7 +27,9 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
       const hasFill = n.fills.some((f) => f.enabled && f.paint.type !== 'none');
       if (hasFill && pointInGeometry(g, lp)) return true;
       const sw = Math.max(0, ...n.strokes.filter((x) => x.enabled).map((x) => x.width));
-      return distanceToOutline(g, lp) <= sw / 2 + ltol;
+      if (distanceToOutline(g, lp) <= sw / 2 + ltol) return true;
+      // arrowheads are painted, so they can be clicked
+      return n.strokes.some((x) => x.enabled && x.width > 0 && hasArrowheads(x) && pointInGeometry(cachedArrowParts(g, x).heads, lp));
     }
     case 'text':
     case 'image': {

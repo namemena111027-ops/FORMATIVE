@@ -2,12 +2,13 @@ import type { Mat } from '../geometry/matrix';
 import type { PathGeometry } from '../geometry/path';
 import type { ShapeParams } from '../geometry/shapes';
 import type { LineCap, LineJoin } from '../geometry/offset';
+import type { Arrowhead, ArrowPlacement } from '../geometry/arrowheads';
 import type { PathEffectBody } from '../geometry/vectorEffects';
 
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 10;
+export const FORMAT_VERSION = 11;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -67,6 +68,11 @@ export interface Stroke {
   enabled: boolean;
   /** Variable width: multipliers of `width` at normalized path length t (sorted by t). */
   widthProfile: Array<{ t: number; w: number }> | null;
+  /** Arrowheads on the ends of open subpaths (format v11); absent = none. */
+  arrowStart?: Arrowhead | null;
+  arrowEnd?: Arrowhead | null;
+  /** where the tip goes: beyond the end of the path (default) or at it */
+  arrowPlacement?: ArrowPlacement;
 }
 
 export type Adjustment =

@@ -7,6 +7,7 @@ import { ColorPicker, swatchStyle } from '../ColorPicker';
 import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathEffect, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
 import { addPathEffect, updatePathEffect, movePathEffect, expandAppearance } from '../../app/ops/pathEffects';
 import { MAX_TRANSFORM_COPIES, PATH_EFFECT_TYPES, WARP_STYLES, type PathEffectType } from '../../core/geometry/vectorEffects';
+import { ARROW_SHAPES } from '../../core/geometry/arrowheads';
 import { selectionBounds } from '../../tools/common';
 import { setFrame, setFillPaint, setStrokePatch, align, distribute, type AlignTo, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
@@ -321,6 +322,66 @@ const PROFILES: Record<string, Stroke['widthProfile']> = {
   bulge: [{ t: 0, w: 0.4 }, { t: 0.5, w: 1.6 }, { t: 1, w: 0.4 }],
 };
 
+/** Stroke ▸ Arrowheads: start and end shape, their scale, swap, and where the tip goes. */
+function ArrowheadFields({ st, onPatch, index }: { st: Stroke; onPatch: (p: Partial<Stroke>) => void; index: number }) {
+  const t = useTr();
+  const shapes = [{ value: 'none' as const, label: t('stroke.arrow.none') }, ...ARROW_SHAPES.map((v) => ({ value: v, label: t(`stroke.arrow.${v}`) }))];
+  const shapeField = (which: 'arrowStart' | 'arrowEnd') => {
+    const h = st[which];
+    return (
+      <Select
+        label={t(`stroke.${which}`)}
+        testId={`stroke-${which}-${index}`}
+        value={h?.shape ?? 'none'}
+        options={shapes}
+        onChange={(v) => onPatch({ [which]: v === 'none' ? null : { shape: v, scale: h?.scale ?? 1 } })}
+      />
+    );
+  };
+  const scaleField = (which: 'arrowStart' | 'arrowEnd') => {
+    const h = st[which];
+    return (
+      <NumberField
+        label={t(`stroke.${which}Scale`)}
+        testId={`stroke-${which}Scale-${index}`}
+        value={h ? Math.round(h.scale * 100) : null}
+        disabled={!h}
+        min={10}
+        max={1000}
+        precision={0}
+        unit="%"
+        width={100}
+        onChange={(v) => h && onPatch({ [which]: { ...h, scale: v / 100 } })}
+      />
+    );
+  };
+  const any = !!(st.arrowStart || st.arrowEnd);
+  return (
+    <div className="arrowheads" data-testid={`stroke-arrowheads-${index}`}>
+      <Row>
+        {shapeField('arrowStart')}
+        {shapeField('arrowEnd')}
+        <IconButton icon="swap" small label={t('stroke.arrowSwap')} testId={`stroke-arrowSwap-${index}`} disabled={!any} onClick={() => onPatch({ arrowStart: st.arrowEnd ?? null, arrowEnd: st.arrowStart ?? null })} />
+      </Row>
+      {any && (
+        <>
+          <Row>
+            {scaleField('arrowStart')}
+            {scaleField('arrowEnd')}
+          </Row>
+          <Select
+            label={t('stroke.arrowPlacement')}
+            testId={`stroke-arrowPlacement-${index}`}
+            value={st.arrowPlacement ?? 'extend'}
+            options={(['extend', 'atEnd'] as const).map((v) => ({ value: v, label: t(`stroke.arrowPlacement.${v}`) }))}
+            onChange={(v) => onPatch({ arrowPlacement: v })}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
 export function AppearancePanel() {
   const engine = useEngine();
   const t = useTr();
@@ -359,7 +420,7 @@ export function AppearancePanel() {
         <div key={st.id} className="appearance-item">
           <Row>
             <input type="checkbox" checked={st.enabled} aria-label={t('label.enabled')} onChange={(e) => g(() => setStrokePatch(engine, { enabled: e.target.checked }, i))} />
-            <button type="button" className="swatch-btn stroke" style={paintSw(st.paint)} aria-label={t('label.stroke')} onClick={() => setOpen(open === st.id ? null : st.id)} />
+            <button type="button" className="swatch-btn stroke" style={paintSw(st.paint)} aria-label={t('label.stroke')} onClick={() => setOpen(open === st.id ? null : st.id)} data-testid={`stroke-swatch-${i}`} />
             <NumberField value={st.width} min={0} max={10000} unit="px" width={90} onChange={(v) => g(() => setStrokePatch(engine, { width: v }, i))} testId={`stroke-width-${i}`} />
             <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => s.execute('history.stroke', (d) => updateNode<PathNode>(d, n.id, (x) => ({ strokes: x.strokes.filter((_, k) => k !== i) }))))} />
           </Row>
@@ -382,6 +443,7 @@ export function AppearancePanel() {
                 <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} />
               </Row>
               <Select label={t('stroke.profile')} value={Object.keys(PROFILES).find((k) => JSON.stringify(PROFILES[k]) === JSON.stringify(st.widthProfile)) ?? 'uniform'} onChange={(v) => g(() => setStrokePatch(engine, { widthProfile: PROFILES[v] }, i))} options={Object.keys(PROFILES).map((k) => ({ value: k, label: t(`stroke.profile.${k}`) }))} />
+              <ArrowheadFields st={st} onPatch={(patch) => g(() => setStrokePatch(engine, patch, i, null))} index={i} />
             </div>
           )}
         </div>

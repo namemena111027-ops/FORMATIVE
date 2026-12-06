@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { parseSvgPathData } from '../../src/core/geometry/svgPath';
 import {
   toSvgPathData, geometryBounds, pointInGeometry, insertPointAt, deletePoint, moveHandle, convertAnchor, distanceToOutline,
-  cleanGeometry, geometryLength, pointAtLength, getSegment, transformGeometry, flattenGeometry,
+  cleanGeometry, geometryLength, pointAtLength, getSegment, transformGeometry, flattenGeometry, corner,
 } from '../../src/core/geometry/path';
 import { shapeToGeometry, rectSubPath } from '../../src/core/geometry/shapes';
-import { cubicPoint } from '../../src/core/geometry/bezier';
+import { cubicLength, cubicPoint } from '../../src/core/geometry/bezier';
 import { translate } from '../../src/core/geometry/matrix';
 
 describe('svg path parsing', () => {
@@ -118,5 +118,20 @@ describe('path editing', () => {
     expect(geometryBounds(rr)).toEqual({ x: 0, y: 0, width: 100, height: 50 });
     const moved = geometryBounds(transformGeometry(rr, translate(5, 5)))!;
     expect(moved.x).toBeCloseTo(5);
+  });
+});
+
+describe('arc length on straight segments (handles on their anchors)', () => {
+  it('pointAtLength is exact along a line drawn with corner points (type on a path, arrowheads)', () => {
+    const sp = { closed: false, points: [corner(0, 0), corner(100, 0), corner(100, 50)] };
+    // before the fix, 10 px along the first segment landed at 2.8 px and 25 px at 15.6 px
+    expect([10, 25, 50, 75, 125].map((s) => pointAtLength(sp, s)!.point)).toEqual([
+      { x: expect.closeTo(10, 6), y: 0 },
+      { x: expect.closeTo(25, 6), y: 0 },
+      { x: expect.closeTo(50, 6), y: 0 },
+      { x: expect.closeTo(75, 6), y: 0 },
+      { x: 100, y: expect.closeTo(25, 6) },
+    ]);
+    expect(cubicLength(getSegment(sp, 0), 0.5)).toBeCloseTo(50, 9);
   });
 });
