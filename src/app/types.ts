@@ -10,7 +10,7 @@ export type ToolId =
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
   | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
-  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'scissors' | 'knife' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'scissors' | 'knife' | 'width' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
 
 export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
 

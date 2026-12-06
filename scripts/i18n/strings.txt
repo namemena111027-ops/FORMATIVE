@@ -631,6 +631,7 @@ stroke.profile.taper|兩端漸細|Taper both
 stroke.profile.start|起點漸細|Taper start
 stroke.profile.end|終點漸細|Taper end
 stroke.profile.bulge|中段加粗|Bulge
+stroke.profile.custom|自訂（寬度工具）|Custom (Width tool)
 stroke.arrowStart|起點箭頭|Start arrowhead
 stroke.arrowEnd|終點箭頭|End arrowhead
 stroke.arrowStartScale|起點縮放|Start scale
@@ -1295,12 +1296,15 @@ history.reorderArtboards|調整畫板順序|Reorder artboards
 tool.smooth|平滑工具|Smooth
 tool.pathEraser|路徑橡皮擦工具|Path Eraser
 tool.knife|美工刀工具|Knife
+tool.width|寬度工具|Width
 tooldesc.smooth|沿著選取的路徑拖曳：刷過的錨點被移除，該段重新以平滑曲線擬合（誤差不超過 6 個螢幕像素），兩端錨點不動|Drag along a selected path: anchors under the stroke are removed and that stretch is refitted as a smooth curve (within 6 screen pixels); the end anchors stay
 tooldesc.pathEraser|沿著選取的路徑拖曳，擦掉筆刷範圍內的部分；封閉路徑會打開，剩下的部分成為各自的物件|Drag along a selected path to erase the part under the stroke; a closed path opens and the remaining pieces become separate objects
 tooldesc.knife|拖曳一條線穿過填色形狀，沿線切成數塊（按住 Alt 為直線）；沒有選取時切開線條經過的所有形狀|Drag a line across filled shapes to cut them into pieces along it (hold Alt for a straight cut); with nothing selected it cuts every shape it crosses
+tooldesc.width|從筆畫往外拖曳加入寬度點（筆畫在那裡的寬度是拖曳距離的兩倍）；拖曳寬度點的端點改變寬度、拖曳中心沿路徑移動；點選後按 Delete 刪除|Drag away from a stroke to add a width point (the stroke there is twice as wide as the drag distance); drag a point's handle to change its width, its centre to move it along the path; click one and press Delete to remove it
 history.smooth|平滑路徑|Smooth path
 history.pathErase|擦除路徑|Erase path
 history.knife|美工刀切割|Knife cut
+history.widthPoint|寬度點|Width point
 error.selectPath|請先選取路徑。|Select a path first.
 toast.knifeNothing|美工刀沒有切開任何填色形狀（線條要完整穿過形狀）|The Knife did not cut any shape (the line must cross it completely)
 vfx.title|向量效果|Vector Effects

@@ -18,11 +18,12 @@ import { objectSelectTool } from './objectSelectTool';
 import { pencilTool, scissorsTool } from './pencilTools';
 import { knifeTool, pathEraserTool, smoothTool } from './pathBrushTools';
 import { rotateTool, reflectTool, scaleTool, shearTool } from './transformTools';
+import { widthTool } from './widthTool';
 
 /** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
 export const TOOLS: Tool[] = [
   selectTool, directTool, groupSelectTool, vectorWandTool, vectorLassoTool, artboardTool,
-  penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool, pencilTool, smoothTool, pathEraserTool, scissorsTool, knifeTool,
+  penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool, pencilTool, smoothTool, pathEraserTool, scissorsTool, knifeTool, widthTool,
   typeTool, typePathTool,
   rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
   shapeBuilderTool, livePaintTool,
@@ -50,6 +51,7 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
   { group: 'pen', tools: ['pen', 'curvature', 'addAnchor', 'deleteAnchor', 'convertAnchor'] },
   { group: 'pencil', tools: ['pencil', 'smooth', 'pathEraser'] },
   { group: 'scissors', tools: ['scissors', 'knife'] },
+  { group: 'width', tools: ['width'] },
   { group: 'type', tools: ['type', 'typePath'] },
   { group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral'] },
   { group: 'shapeBuilder', tools: ['shapeBuilder', 'livePaint'] },

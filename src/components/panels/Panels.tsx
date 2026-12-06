@@ -442,7 +442,12 @@ export function AppearancePanel() {
                 </label>
                 <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} />
               </Row>
-              <Select label={t('stroke.profile')} value={Object.keys(PROFILES).find((k) => JSON.stringify(PROFILES[k]) === JSON.stringify(st.widthProfile)) ?? 'uniform'} onChange={(v) => g(() => setStrokePatch(engine, { widthProfile: PROFILES[v] }, i))} options={Object.keys(PROFILES).map((k) => ({ value: k, label: t(`stroke.profile.${k}`) }))} />
+              {(() => {
+                // a profile made with the Width tool matches no preset: it shows as Custom until a preset is chosen
+                const preset = Object.keys(PROFILES).find((k) => JSON.stringify(PROFILES[k]) === JSON.stringify(st.widthProfile)) ?? 'custom';
+                const keys = preset === 'custom' ? [...Object.keys(PROFILES), 'custom'] : Object.keys(PROFILES);
+                return <Select label={t('stroke.profile')} value={preset} onChange={(v) => v !== 'custom' && g(() => setStrokePatch(engine, { widthProfile: PROFILES[v] }, i))} options={keys.map((k) => ({ value: k, label: t(`stroke.profile.${k}`) }))} />;
+              })()}
               <ArrowheadFields st={st} onPatch={(patch) => g(() => setStrokePatch(engine, patch, i, null))} index={i} />
             </div>
           )}
