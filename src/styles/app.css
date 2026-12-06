@@ -206,6 +206,9 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .field.num { width: 100px; }
 .field.disabled { opacity: 0.5; }
 .field-label { color: var(--muted); font-size: 11px; white-space: nowrap; user-select: none; }
+/* a long label (e.g. "Horizontal scale") gives way to the value: the label ends with … (full text on hover), the number stays readable */
+.field.num .field-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.field.num input { flex: 1 1 46px; width: 0; min-width: 46px; }
 .field-label.scrub { cursor: ew-resize; }
 .field-unit { color: var(--muted); font-size: 10px; }
 .slider-row { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 6px; }

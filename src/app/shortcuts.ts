@@ -1,12 +1,12 @@
 import type { EditorEngine } from './engine';
-import { runCommand } from './commands';
+import { runCommand, TEXT_EDIT_COMMANDS } from './commands';
 import { TOOLBAR } from '../tools/registry';
 import type { ToolId } from './types';
 import { exitIsolation } from './ops/isolation';
 import { type ActionId, type KeymapState, PRESETS, bindingIndex, cmdAction, effectiveBindings, keymapConflicts, normalizeCombo, presetBindings, toolAction } from './keymap';
 
 /** commands that repeat while their key is held (everything else fires once per press) */
-const REPEATABLE = new Set(['view.zoomIn', 'view.zoomOut', 'edit.brushSizeUp', 'edit.brushSizeDown', 'edit.undo', 'edit.redo']);
+const REPEATABLE = new Set(['view.zoomIn', 'view.zoomOut', 'edit.brushSizeUp', 'edit.brushSizeDown', 'edit.undo', 'edit.redo', ...[...TEXT_EDIT_COMMANDS].filter((c) => !/Caps|script/.test(c))]);
 
 /**
  * Centralised shortcut registry (§18, §58). One window-level listener; tools
@@ -95,6 +95,19 @@ function toolForKey(engine: EditorEngine, actions: ActionId[] | undefined): Tool
   const id = a.slice(5) as ToolId;
   const group = TOOLBAR.find((g) => g.tools.includes(id));
   if (group && group.tools.length > 1 && engine.state.groupTool[group.group] && group.tools[0] === id) return engine.state.groupTool[group.group];
+  return id;
+}
+
+/**
+ * While typing in a text object: the command bound to this key if it is a
+ * type adjustment (font size, tracking / kerning, leading, baseline shift,
+ * caps, superscript); the text box runs it instead of its own key handling.
+ */
+export function textEditCommand(engine: EditorEngine, e: KeyboardEvent): string | null {
+  if (e.isComposing || e.keyCode === 229) return null;
+  const actions = current(engine.state.keymap).index.get(comboOf(e)) ?? [];
+  const id = actions.find((a) => a.startsWith('cmd:') && TEXT_EDIT_COMMANDS.has(a.slice(4)))?.slice(4);
+  if (!id || (e.repeat && !REPEATABLE.has(id))) return null;
   return id;
 }
 

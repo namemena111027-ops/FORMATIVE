@@ -17,6 +17,11 @@ import { FORMAT_VERSION } from '../document/types';
  * v6 → v7: global swatches (`swatches[].global`) and solid paints linked to
  *          them (`swatchId`). Identity migration; v6 builds refuse v7 files
  *          instead of silently losing the links.
+ * v7 → v8: the Transform vector effect (`pathEffects[].type: 'transform'`),
+ *          the Feather effect (`effects[].type: 'feather'`), and text styles
+ *          with All Caps / Small Caps (`caps`) and Superscript / Subscript
+ *          (`position`). Identity migration; v7 builds refuse v8 files
+ *          instead of drawing without them.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -27,6 +32,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   4: (doc) => ({ ...doc, bleed: { top: 0, right: 0, bottom: 0, left: 0 } }),
   5: (doc) => ({ ...doc }),
   6: (doc) => ({ ...doc }),
+  7: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

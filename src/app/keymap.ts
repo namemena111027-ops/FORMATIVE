@@ -81,7 +81,7 @@ export const isKnownAction = (a: string): boolean => KNOWN().has(a);
 function formativeDefaults(): Record<ActionId, string[]> {
   const m: Record<ActionId, string[]> = {};
   for (const t of TOOLS) if (t.meta.shortcut) m[toolAction(t.meta.id)] = [normalizeCombo(t.meta.shortcut)];
-  for (const c of COMMANDS) if (c.shortcut) m[cmdAction(c.id)] = [normalizeCombo(c.shortcut)];
+  for (const c of COMMANDS) if (c.shortcut) m[cmdAction(c.id)] = [c.shortcut, ...(c.moreShortcuts ?? [])].map(normalizeCombo);
   return m;
 }
 

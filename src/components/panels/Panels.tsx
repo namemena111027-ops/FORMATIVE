@@ -6,14 +6,14 @@ import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
 import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathEffect, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
 import { addPathEffect, updatePathEffect, movePathEffect, expandAppearance } from '../../app/ops/pathEffects';
-import { PATH_EFFECT_TYPES, type PathEffectType } from '../../core/geometry/vectorEffects';
+import { MAX_TRANSFORM_COPIES, PATH_EFFECT_TYPES, type PathEffectType } from '../../core/geometry/vectorEffects';
 import { selectionBounds } from '../../tools/common';
 import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
 import { updateNode, worldMatrix } from '../../core/document/tree';
 import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
 import { decompose } from '../../core/geometry/matrix';
-import { applyTextStyle, applyParagraph, currentTextStyle } from '../../app/ops/text';
+import { applyTextStyle, applyParagraph, currentTextStyle, toggleTextOption } from '../../app/ops/text';
 import { COMMON_FAMILIES, resolveFamily } from '../../app/ops/fonts';
 import { setBleed, setDocumentProps, updateArtboard } from '../../app/ops/document';
 import { ArtboardFields } from '../ArtboardFields';
@@ -467,6 +467,7 @@ export function TypographyPanel() {
   const para = textNode?.paragraph;
   const fam = resolveFamily(st.fontFamily);
   const A = (patch: Parameters<typeof applyTextStyle>[1]) => applyTextStyle(engine, patch);
+  const g = (f: () => void) => engine.guard(f);
   return (
     <div className="typography" data-testid="typography-panel">
       <label className="field">
@@ -496,6 +497,14 @@ export function TypographyPanel() {
         <Check label={t('typo.underline')} checked={st.underline} onChange={(v) => A({ underline: v })} />
         <Check label={t('typo.strike')} checked={st.strikethrough} onChange={(v) => A({ strikethrough: v })} />
       </Row>
+      {/* Character panel options: All Caps, Small Caps, Superscript, Subscript (toggles) */}
+      <div className="seg" role="group" aria-label={t('typo.charOptions')}>
+        {([['allCaps', 'TT', st.caps === 'allCaps'], ['smallCaps', 'Tᴛ', st.caps === 'smallCaps'], ['superscript', 'T¹', st.position === 'superscript'], ['subscript', 'T₁', st.position === 'subscript']] as const).map(([o, label, on]) => (
+          <button key={o} type="button" className={on ? 'active' : ''} aria-pressed={on} aria-label={t(`cmd.type.${o}`)} title={t(`cmd.type.${o}`)} data-testid={`typo-${o}`} onClick={() => g(() => toggleTextOption(engine, o))}>
+            {label}
+          </button>
+        ))}
+      </div>
       <label className="field">
         <span className="field-label">{t('label.color')}</span>
         <input type="color" aria-label={t('label.color')} value={`#${[st.color.r, st.color.g, st.color.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; A({ color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: st.color.a } }); }} />
@@ -542,7 +551,7 @@ export function EffectsPanel() {
     <div data-testid="effects-panel">
       {n.type === 'path' && <VectorEffectsSection n={n} />}
       <Row>
-        <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
+        <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'feather', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
       </Row>
       {n.effects.map((e) => (
         <div key={e.id} className="effect-item" data-testid="effect-item">
@@ -553,6 +562,7 @@ export function EffectsPanel() {
             <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => updateEffect(engine, n.id, e.id, null))} />
           </Row>
           {e.type === 'gaussianBlur' && <Slider label={t('fx.radius')} value={e.radius} min={0} max={200} step={0.5} precision={1} onChange={(v) => U(e, { radius: v })} testId="fx-radius" />}
+          {e.type === 'feather' && <Slider label={t('fx.radius')} value={e.radius} min={0} max={500} step={0.5} precision={1} unit="px" onChange={(v) => U(e, { radius: v })} testId="fx-feather-radius" />}
           {e.type === 'motionBlur' && (
             <>
               <Slider label={t('fx.angle')} value={e.angle} min={-180} max={180} onChange={(v) => U(e, { angle: v })} />
@@ -724,6 +734,26 @@ function VectorEffectsSection({ n }: { n: PathNode }) {
             </>
           )}
           {e.type === 'puckerBloat' && <Slider label={t('vfx.amount')} value={e.amount} min={-200} max={200} unit="%" onChange={(v) => U(e, { amount: v })} testId="vfx-amount" />}
+          {e.type === 'transform' && (
+            <>
+              <Row>
+                <NumberField label={t('vfx.scaleH')} value={e.scaleX} min={-10000} max={10000} unit="%" onChange={(v) => U(e, { scaleX: v })} width={120} testId="vfx-scale-x" />
+                <NumberField label={t('vfx.scaleV')} value={e.scaleY} min={-10000} max={10000} unit="%" onChange={(v) => U(e, { scaleY: v })} width={120} testId="vfx-scale-y" />
+              </Row>
+              <Row>
+                <NumberField label={t('vfx.moveH')} value={e.moveX} min={-1e6} max={1e6} unit="px" onChange={(v) => U(e, { moveX: v })} width={120} testId="vfx-move-x" />
+                <NumberField label={t('vfx.moveV')} value={e.moveY} min={-1e6} max={1e6} unit="px" onChange={(v) => U(e, { moveY: v })} width={120} testId="vfx-move-y" />
+              </Row>
+              <Row>
+                <NumberField label={t('vfx.angle')} value={e.angle} min={-3600} max={3600} unit="°" onChange={(v) => U(e, { angle: v })} width={120} testId="vfx-angle" />
+                <NumberField label={t('vfx.copies')} value={e.copies} min={0} max={MAX_TRANSFORM_COPIES} precision={0} onChange={(v) => U(e, { copies: Math.round(v) })} width={120} testId="vfx-copies" />
+              </Row>
+              <Row>
+                <Check label={t('vfx.reflectX')} checked={e.reflectX} onChange={(v) => U(e, { reflectX: v })} testId="vfx-reflect-x" />
+                <Check label={t('vfx.reflectY')} checked={e.reflectY} onChange={(v) => U(e, { reflectY: v })} testId="vfx-reflect-y" />
+              </Row>
+            </>
+          )}
         </div>
       ))}
       {fx.length > 0 && (

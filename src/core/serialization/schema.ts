@@ -9,6 +9,7 @@
  *
  * Returns a list of problems as `path: message` strings (empty = valid).
  */
+import { MAX_TRANSFORM_COPIES } from '../geometry/vectorEffects';
 import { BLEND_MODES } from '../document/types';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
@@ -254,6 +255,15 @@ function pathEffect(c: Checker, v: unknown, p: string) {
       return void c.int(v.seed, `${p}.seed`, 0, 0xffffffff);
     case 'puckerBloat':
       return void c.num(v.amount, `${p}.amount`, -1000, 1000);
+    case 'transform':
+      c.num(v.scaleX, `${p}.scaleX`, -1e4, 1e4);
+      c.num(v.scaleY, `${p}.scaleY`, -1e4, 1e4);
+      c.num(v.moveX, `${p}.moveX`, -1e6, 1e6);
+      c.num(v.moveY, `${p}.moveY`, -1e6, 1e6);
+      c.num(v.angle, `${p}.angle`, -3600, 3600);
+      c.bool(v.reflectX, `${p}.reflectX`);
+      c.bool(v.reflectY, `${p}.reflectY`);
+      return void c.int(v.copies, `${p}.copies`, 0, MAX_TRANSFORM_COPIES);
     default:
       c.fail(`${p}.type`, 'unknown vector effect');
   }
@@ -266,6 +276,8 @@ function effect(c: Checker, v: unknown, p: string) {
   const n = (k: string, min = -1e9, max = 1e9) => c.num(v[k], `${p}.${k}`, min, max);
   switch (v.type) {
     case 'gaussianBlur':
+      return void n('radius', 0, 1000);
+    case 'feather':
       return void n('radius', 0, 1000);
     case 'motionBlur':
       n('angle');
@@ -400,6 +412,8 @@ function textStyle(c: Checker, v: unknown, p: string) {
   c.num(v.verticalScale, `${p}.verticalScale`, 0.001, 1000);
   c.bool(v.underline, `${p}.underline`);
   c.bool(v.strikethrough, `${p}.strikethrough`);
+  if (v.caps !== undefined) c.oneOf(v.caps, `${p}.caps`, ['allCaps', 'smallCaps'] as const);
+  if (v.position !== undefined) c.oneOf(v.position, `${p}.position`, ['superscript', 'subscript'] as const);
 }
 
 function paragraph(c: Checker, v: unknown, p: string) {

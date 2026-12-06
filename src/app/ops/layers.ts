@@ -266,6 +266,8 @@ export function defaultEffect(type: Effect['type']): EffectBody {
   switch (type) {
     case 'gaussianBlur':
       return { type, radius: 4 };
+    case 'feather':
+      return { type, radius: 10 };
     case 'motionBlur':
       return { type, angle: 0, distance: 12 };
     case 'dropShadow':

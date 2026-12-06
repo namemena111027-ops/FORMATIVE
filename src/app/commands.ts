@@ -17,7 +17,7 @@ import * as sym from './ops/symbols';
 import * as live from './ops/live';
 import * as pfx from './ops/pathEffects';
 import { PATH_EFFECT_TYPES } from '../core/geometry/vectorEffects';
-import { endTextEdit } from './ops/text';
+import { endTextEdit, currentTextStyle, toggleTextOption, nudgeText } from './ops/text';
 import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
 import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 
@@ -30,6 +30,8 @@ export interface Command {
   /** submenu key (i18n) */
   sub?: string;
   shortcut?: string;
+  /** further default keys for the same command (e.g. Ctrl/⌘ + + as well as Ctrl/⌘ + =) */
+  moreShortcuts?: string[];
   /** extra search terms, both languages */
   keywords?: string;
   /** separator before this item */
@@ -140,7 +142,23 @@ const single = (e: EditorEngine) => {
 const run = (e: EditorEngine, f: () => unknown) => e.guard(f);
 const dialog = (e: EditorEngine, d: Parameters<EditorEngine['dialog']>[0]) => e.dialog(d);
 const ADJ: Adjustment['kind'][] = ['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'];
-const FX: Effect['type'][] = ['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'];
+/** keyboard type adjustments: id, key, value, direction, steps (Illustrator: Ctrl+Alt+→ is 5 × the tracking step) */
+const TYPE_KEYS: Array<[string, string, 'size' | 'tracking' | 'leading' | 'baseline', 1 | -1, number]> = [
+  ['sizeUp', 'Mod+Shift+.', 'size', 1, 1],
+  ['sizeDown', 'Mod+Shift+,', 'size', -1, 1],
+  ['trackingLoose', 'Alt+ArrowRight', 'tracking', 1, 1],
+  ['trackingTight', 'Alt+ArrowLeft', 'tracking', -1, 1],
+  ['trackingLooseMore', 'Mod+Alt+ArrowRight', 'tracking', 1, 5],
+  ['trackingTightMore', 'Mod+Alt+ArrowLeft', 'tracking', -1, 5],
+  // horizontal text: ↓ moves the lines apart, ↑ closer
+  ['leadingMore', 'Alt+ArrowDown', 'leading', 1, 1],
+  ['leadingLess', 'Alt+ArrowUp', 'leading', -1, 1],
+  ['baselineUp', 'Alt+Shift+ArrowUp', 'baseline', 1, 1],
+  ['baselineDown', 'Alt+Shift+ArrowDown', 'baseline', -1, 1],
+];
+/** commands that also run from the text box while typing (the keys are type adjustments there) */
+export const TEXT_EDIT_COMMANDS = new Set([...TYPE_KEYS.map(([id]) => `type.${id}`), 'type.allCaps', 'type.smallCaps', 'type.superscript', 'type.subscript']);
+const FX: Effect['type'][] = ['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'feather', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'];
 const WORKSPACES: Workspace[] = ['essentials', 'vector', 'raster', 'hybrid', 'photo', 'typography', 'illustration'];
 
 function prompt(e: EditorEngine, title: string, label: string, value: string, fn: (v: number) => void) {
@@ -311,6 +329,14 @@ export const COMMANDS: Command[] = [
   { id: 'type.fullWidth', menu: 'type', sep: true, keywords: 'full width 全形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'full')) },
   { id: 'type.halfWidth', menu: 'type', keywords: 'half width 半形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'half')) },
   { id: 'type.vertical', menu: 'type', keywords: 'vertical text orientation 直排 橫排', enabled: hasType('text'), run: (e) => run(e, () => toggleWritingMode(e)), maturity: 'beta' },
+  // Character panel options (also buttons in the Typography panel); checked when the current text style has them
+  ...(['allCaps', 'smallCaps', 'superscript', 'subscript'] as const).map<Command>((o, i) => ({
+    id: `type.${o}`, menu: 'type', sep: i === 0, keywords: `${o} caps superscript subscript 全部大寫 小型大寫 上標 下標`, enabled: hasType('text'),
+    checked: (e) => { const st = currentTextStyle(e); return !!st && (st.caps === o || st.position === o); },
+    run: (e) => run(e, () => toggleTextOption(e, o)),
+  })),
+  // keyboard type adjustments (Illustrator's keys); they also work while typing in a text object
+  ...TYPE_KEYS.map<Command>(([id, shortcut, what, dir, times]) => ({ id: `type.${id}`, menu: 'type', hidden: true, shortcut, keywords: `type ${what} 文字 字級 字距 行距 基線`, enabled: hasType('text'), run: (e) => run(e, () => nudgeText(e, what, dir, times)) })),
   // Select
   { id: 'select.allObjects', menu: 'select', shortcut: 'Mod+A', keywords: 'select all 全選', enabled: hasDoc, run: (e) => {
     const s = e.active()!;
@@ -344,7 +370,7 @@ export const COMMANDS: Command[] = [
   // vector effects: added with default values, then adjusted in the Effects panel (shown for that)
   ...PATH_EFFECT_TYPES.map<Command>((t, i) => ({ id: `effect.vector.${t}`, menu: 'effect', sub: 'menu.vectorEffects', sep: i === 0, keywords: `effect vector ${t} 向量效果 圓角 鋸齒 粗糙 收縮 膨脹`, enabled: nPaths(1), run: (e) => run(e, () => { pfx.addPathEffect(e, t); togglePanel(e, 'effects', true); }) })),
   // View
-  { id: 'view.zoomIn', menu: 'view', shortcut: 'Mod+=', keywords: 'zoom in 放大', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) * 1.25) },
+  { id: 'view.zoomIn', menu: 'view', shortcut: 'Mod+=', moreShortcuts: ['Mod+Shift+='], keywords: 'zoom in 放大', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) * 1.25) },
   { id: 'view.zoomOut', menu: 'view', shortcut: 'Mod+-', keywords: 'zoom out 縮小', enabled: hasDoc, run: (e) => e.setZoom((e.active()?.viewport.zoom ?? 1) / 1.25) },
   { id: 'view.fit', menu: 'view', shortcut: 'Mod+0', keywords: 'fit artboard 符合視窗', enabled: hasDoc, run: (e) => e.fitToScreen() },
   { id: 'view.actual', menu: 'view', shortcut: 'Mod+1', keywords: 'actual size 100% 實際尺寸', enabled: hasDoc, run: (e) => e.setZoom(1) },

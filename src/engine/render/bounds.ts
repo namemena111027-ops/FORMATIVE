@@ -98,6 +98,23 @@ export function effectPadding(node: SceneNode): number {
   return Math.max(pad, layerStylePadding(node.effects));
 }
 
+/**
+ * How far around a region the effects read pixels from: at least the visual
+ * padding, and more for effects that look at neighbours without drawing
+ * outside the object (Feather blurs the coverage with σ = radius / 2.5;
+ * Unsharp Mask blurs with its radius). A layer rendered for a small part of
+ * the canvas must include this much context, or the edges of the part fade.
+ */
+export function effectContextPadding(node: SceneNode): number {
+  let pad = effectPadding(node);
+  for (const e of node.effects) {
+    if (!e.enabled) continue;
+    if (e.type === 'feather') pad = Math.max(pad, (e.radius / 2.5) * 3);
+    else if (e.type === 'unsharpMask') pad = Math.max(pad, e.radius * 3);
+  }
+  return pad;
+}
+
 /** World-space visual bounds (incl. stroke, effects). */
 export function worldBounds(doc: FormativeDocument, id: ID, m: Measurer, includePaint = true, worldM?: Mat): Rect | null {
   const node = doc.nodes[id];

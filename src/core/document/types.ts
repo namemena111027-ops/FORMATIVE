@@ -7,7 +7,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 7;
+export const FORMAT_VERSION = 8;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -97,6 +97,8 @@ export type EffectBody =
   | { type: 'outerGlow'; blur: number; color: RGBA; opacity: number }
   | { type: 'noise'; amount: number; monochrome: boolean; seed: number }
   | { type: 'unsharpMask'; amount: number; radius: number; threshold: number }
+  /** format v8: the edges fade from transparent at the outline to opaque `radius` inside (Illustrator: Stylize ▸ Feather) */
+  | { type: 'feather'; radius: number }
   | { type: 'adjustment'; adjustment: Adjustment }
   // ── layer styles (format v4) ──
   | { type: 'innerShadow'; dx: number; dy: number; blur: number; choke: number; color: RGBA; opacity: number }
@@ -227,6 +229,14 @@ export interface TextStyle {
   verticalScale: number;
   underline: boolean;
   strikethrough: boolean;
+  /**
+   * Character panel ▸ All Caps / Small Caps (format v9): how letters are
+   * shown; the text itself keeps its case (search, editing and export of the
+   * text are unchanged). Small caps are drawn as capitals at 70 % size.
+   */
+  caps?: 'allCaps' | 'smallCaps';
+  /** Character panel ▸ Superscript / Subscript (format v9): 58.3 % size, raised / lowered by 33.3 % of the size */
+  position?: 'superscript' | 'subscript';
 }
 
 export interface TextRun {

@@ -6,7 +6,7 @@ import { variableWidthOutline } from '../../core/geometry/offset';
 import { applyAdjustment } from '../filters/adjustments';
 import { cssColor } from '../raster/color';
 import { type AnyCanvas, type Ctx2D, createCanvas, ctx2d, MAX_LAYER_PIXELS } from './canvas';
-import { cachedLayout, effectPadding, worldBounds } from './bounds';
+import { cachedLayout, effectContextPadding, worldBounds } from './bounds';
 import { cssFont, type RenderResources } from './resources';
 import { symbolView } from '../../core/document/symbols';
 import { liveViewOf } from './bounds';
@@ -301,7 +301,7 @@ function layerBounds(rc: RC, n: SceneNode, world: Mat): Rect | null {
   const wb = worldBounds(rc.doc, n.id, rc.res.measurer, true, world);
   if (!wb) return null;
   const db = transformRect(wb, rc.opts.view);
-  const pad = effectPadding(n) * meanScale(multiply(rc.opts.view, world)) + 2;
+  const pad = effectContextPadding(n) * meanScale(multiply(rc.opts.view, world)) + 2;
   const clip = inflateRect(rc.clip, pad);
   const r = intersectRect(inflateRect(db, 1), clip);
   if (!r) return null;

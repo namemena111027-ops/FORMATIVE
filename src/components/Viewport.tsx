@@ -12,7 +12,8 @@ import { plainText, caretAt } from '../engine/text/layout';
 import { cachedLayout } from '../engine/render/bounds';
 import { worldMatrix } from '../core/document/tree';
 import type { TextNode } from '../core/document/types';
-import { isMac } from '../app/shortcuts';
+import { isMac, textEditCommand } from '../app/shortcuts';
+import { runCommand } from '../app/commands';
 import { addGuide, moveGuide } from '../app/ops/document';
 import { pasteFromSystem, copySelection } from '../app/ops/clipboard';
 import { previewMap } from '../app/preview';
@@ -115,6 +116,14 @@ function TextInput() {
       }}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        // type adjustment keys (size, tracking / kerning, leading, baseline shift, caps, superscript) act on the text being edited
+        const typeCmd = textEditCommand(engine, e.nativeEvent);
+        if (typeCmd) {
+          e.preventDefault();
+          e.stopPropagation();
+          runCommand(engine, typeCmd);
+          return;
+        }
         const mod = isMac() ? e.metaKey : e.ctrlKey;
         if (e.key === 'Escape') {
           e.preventDefault();

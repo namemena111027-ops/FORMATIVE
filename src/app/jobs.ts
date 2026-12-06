@@ -98,6 +98,13 @@ export class JobManager {
       p.handle.status = 'cancelled';
       this.pending.delete(id);
       p.reject(Object.assign(new Error('cancelled'), { cancelled: true }));
+      // A worker cannot stop a computation half way: with nothing else waiting for it, it is
+      // stopped and a fresh one starts with the next job, so a new preview never queues behind
+      // previews nobody will see (a closed dialog, every step of a slider drag).
+      if (!this.pending.size && this.worker) {
+        this.worker.terminate();
+        this.worker = null;
+      }
     }
   }
 

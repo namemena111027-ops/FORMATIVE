@@ -17,6 +17,9 @@ export function defaultPathEffect(type: PathEffectType): PathEffectBody {
       return { type, size: 5, detail: 10, smooth: false, seed: Math.floor(Math.random() * 0xffffffff) };
     case 'puckerBloat':
       return { type, amount: 30 };
+    case 'transform':
+      // Illustrator's defaults: no change until a value is set
+      return { type, scaleX: 100, scaleY: 100, moveX: 0, moveY: 0, angle: 0, reflectX: false, reflectY: false, copies: 0 };
   }
 }
 
@@ -59,7 +62,8 @@ export function updatePathEffect(engine: EditorEngine, nodeId: ID, effectId: ID,
         const fx = patch ? (p.pathEffects ?? []).map((e) => (e.id === effectId ? ({ ...e, ...patch, id: e.id, type: e.type } as PathEffect) : e)) : (p.pathEffects ?? []).filter((e) => e.id !== effectId);
         return { pathEffects: fx.length ? fx : undefined };
       }),
-    patch && !('enabled' in patch) ? `vfx:${effectId}` : undefined,
+    // a drag on one value (a slider) is one step; another value, or the on/off switch, is a new step
+    patch && !('enabled' in patch) ? `vfx:${effectId}:${Object.keys(patch).sort().join(',')}` : undefined,
   );
 }
 

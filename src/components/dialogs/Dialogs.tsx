@@ -321,6 +321,8 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
   useEffect(() => {
     if (!target || !rasterId) return;
     const src = target.surface.toBuffer();
+    // the result of the previous values is no longer what Apply would commit
+    result.current = null;
     setStatus(t('job.running'));
     const h = jobs.run(`dialog:${rasterId}`, src, f ? { filter: f.id, params } : { adjustment: adj });
     let alive = true;
@@ -349,6 +351,8 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
       });
     return () => {
       alive = false;
+      // new values or a closed dialog: this preview is not needed any more
+      h.cancel();
     };
   }, [params, adj, preview]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearPreview(), []); // eslint-disable-line react-hooks/exhaustive-deps

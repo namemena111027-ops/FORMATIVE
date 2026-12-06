@@ -160,6 +160,7 @@ error.layerHidden|圖層已隱藏，無法繪製。|The layer is hidden.
 error.layerLocked|圖層已鎖定，無法修改。|The layer is locked.
 error.liquifyMask|液化不能用於遮色片。|Liquify cannot run on a mask.
 error.maskMissing|遮色片缺少像素資料。|The mask has no pixel data.
+error.needText|請選取文字物件。|Select a text object.
 error.needPath|請選取路徑。|Select a path.
 error.needTwoPaths|請選取至少兩個路徑。|Select at least two paths.
 error.needsRasterize|此圖層不是像素圖層。要在上面繪製，請先點陣化（或繪製於遮色片）。|This is not a pixel layer. Rasterize it first to paint (or paint on its mask).
@@ -661,6 +662,7 @@ tooltip.holdForMore|長按或右鍵顯示同組工具|Hold or right-click for mo
 typo.autoKerning|字型內建字距調整|Font kerning
 typo.baseline|基線位移|Baseline shift
 typo.cjkBreak|中日韓斷行規則（禁則）|CJK line-break rules
+typo.charOptions|字元選項|Character options
 typo.hscale|水平縮放|Horizontal scale
 typo.indentFirst|首行縮排|First-line indent
 typo.indentLeft|左側縮排|Left indent
@@ -772,7 +774,7 @@ tooldesc.dodge|提亮指定的色調範圍。|Lighten a tonal range.
 tooldesc.burn|加深指定的色調範圍。|Darken a tonal range.
 tooldesc.sponge|增加或降低飽和度。|Saturate or desaturate.
 tooldesc.liquify|推移像素變形（實驗性）。|Push pixels to warp (experimental).
-tooldesc.gradient|在向量物件上拖曳設定漸層方向；在像素圖層上拖曳繪製漸層。|Drag on a vector object to set its gradient; on a pixel layer to paint one.
+tooldesc.gradient|在向量物件上拖曳設定漸層方向；選取的漸層在畫布上可拖曳起點、終點與色標，點按漸層列新增色標，把色標拖離漸層列或按 Delete 刪除；在像素圖層上拖曳繪製漸層。|Drag on a vector object to set its gradient; on the selected gradient drag the start, the end and the colour stops, click the bar to add a stop, drag a stop off the bar or press Delete to remove it; on a pixel layer, drag to paint a gradient.
 tooldesc.eyedropper|點按取樣顏色為填色；Alt 點按為筆畫色。|Click to sample the fill colour; Alt-click for stroke.
 tooldesc.hand|拖曳平移畫面（按住空白鍵可暫時切換）。|Drag to pan (hold Space anywhere).
 tooldesc.zoom|點按放大、Alt 點按縮小、拖曳框選放大。|Click to zoom in, Alt-click out, drag to zoom to area.
@@ -882,6 +884,20 @@ cmd.type.importFont|匯入字型…|Import Font…
 cmd.type.fullWidth|轉為全形|Convert to Full-width
 cmd.type.halfWidth|轉為半形|Convert to Half-width
 cmd.type.vertical|切換直排／橫排|Toggle Vertical/Horizontal
+cmd.type.allCaps|全部大寫|All Caps
+cmd.type.smallCaps|小型大寫字母|Small Caps
+cmd.type.superscript|上標|Superscript
+cmd.type.subscript|下標|Subscript
+cmd.type.sizeUp|放大字級|Increase Font Size
+cmd.type.sizeDown|縮小字級|Decrease Font Size
+cmd.type.trackingLoose|加大字距（字距微調）|Increase Tracking / Kerning
+cmd.type.trackingTight|縮小字距（字距微調）|Decrease Tracking / Kerning
+cmd.type.trackingLooseMore|加大字距 ×5|Increase Tracking / Kerning ×5
+cmd.type.trackingTightMore|縮小字距 ×5|Decrease Tracking / Kerning ×5
+cmd.type.leadingMore|加大行距|Increase Leading
+cmd.type.leadingLess|縮小行距|Decrease Leading
+cmd.type.baselineUp|基線上移|Baseline Shift Up
+cmd.type.baselineDown|基線下移|Baseline Shift Down
 cmd.select.allObjects|全部選取|Select All
 cmd.select.deselect|取消選取|Deselect
 cmd.select.allPixels|全選像素|Select All Pixels
@@ -1326,3 +1342,15 @@ opt.vwOpacity|不透明度|Opacity
 opt.vwBlend|混合模式|Blending Mode
 opt.vwTolerance|{0}容許度|{0} tolerance
 error.noObject|找不到物件。|Object not found.
+history.gradientStop|漸層色標|Gradient stop
+effect.feather|羽化|Feather
+cmd.effect.feather|羽化（非破壞）|Feather (live)
+cmd.effect.vector.transform|變形|Transform
+vfx.scaleH|水平縮放|Scale H
+vfx.scaleV|垂直縮放|Scale V
+vfx.moveH|水平移動|Move H
+vfx.moveV|垂直移動|Move V
+vfx.angle|旋轉|Rotate
+vfx.copies|複本|Copies
+vfx.reflectX|鏡射 X（上下翻轉）|Reflect X (flip vertically)
+vfx.reflectY|鏡射 Y（左右翻轉）|Reflect Y (flip horizontally)

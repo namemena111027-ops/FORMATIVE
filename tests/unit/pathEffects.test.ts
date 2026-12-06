@@ -77,6 +77,19 @@ describe('vector effects in the document', () => {
     expect(() => addPathEffect(e, 'roughen')).toThrow('error.needPath');
   });
 
+  it('edits of one value in a row merge (a slider drag); another value is a new undo step', () => {
+    const { e, s, id, node } = scene();
+    const [fx] = addPathEffect(e, 'transform');
+    const past = s.history.entries().past.length;
+    updatePathEffect(e, id, fx, { moveX: 10 });
+    updatePathEffect(e, id, fx, { moveX: 40 });
+    expect(s.history.entries().past.length).toBe(past + 1);
+    updatePathEffect(e, id, fx, { copies: 2 });
+    expect(s.history.entries().past.length).toBe(past + 2);
+    s.undo();
+    expect(node().pathEffects![0]).toMatchObject({ moveX: 40, copies: 0 });
+  });
+
   it('effect sizes are in the parent units: a 50-unit square scaled 2× gets corners of the given radius, not twice it', () => {
     let doc = createDocument({ width: 300, height: 200 });
     const q = createShape({ kind: 'rect', x: 0, y: 0, width: 50, height: 50, radius: 0 }, { fills: [makeFill(solid(rgba(0, 0, 0)))] });

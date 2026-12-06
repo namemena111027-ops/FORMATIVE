@@ -50,6 +50,7 @@ export function NumberField(props: {
       {props.label && (
         <span
           className="field-label scrub"
+          title={props.label}
           onPointerDown={(e) => {
             if (props.disabled || value === null) return;
             scrub.current = { x: e.clientX, v: value };

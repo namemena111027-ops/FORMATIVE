@@ -105,34 +105,70 @@ interface Cluster {
 }
 
 
+/**
+ * Character panel options, with Illustrator's default sizes (Document Setup ▸
+ * Type): superscript and subscript are 58.3 % of the size, raised or lowered
+ * by 33.3 % of the size; small caps are capitals at 70 %.
+ */
+export const SCRIPT_SIZE = 0.583;
+export const SCRIPT_POSITION = 0.333;
+export const SMALL_CAPS_SIZE = 0.7;
+
+/** the style a run's characters are drawn with: superscript / subscript applied */
+export function drawnStyle(s: TextStyle): TextStyle {
+  if (!s.position) return s;
+  const up = s.position === 'superscript' ? 1 : -1;
+  return { ...s, fontSize: s.fontSize * SCRIPT_SIZE, baselineShift: s.baselineShift + up * s.fontSize * SCRIPT_POSITION };
+}
+
+/**
+ * What each character of a run shows: All Caps shows capitals; Small Caps
+ * shows lower-case letters as smaller capitals. The text keeps its case, so
+ * offsets, editing and search work on the typed text.
+ */
+function shownCharacters(run: TextRun, gs: Array<{ text: string }>): Array<{ text: string; style: TextStyle }> {
+  const base = drawnStyle(run.style);
+  const caps = run.style.caps;
+  if (!caps) return gs.map((g) => ({ text: g.text, style: base }));
+  const small = caps === 'smallCaps' ? { ...base, fontSize: base.fontSize * SMALL_CAPS_SIZE } : base;
+  return gs.map((g) => {
+    const up = g.text.toUpperCase();
+    return { text: up, style: up === g.text ? base : small };
+  });
+}
+
 /** Build clusters with advances (prefix-measured within same-style words so font kerning applies). */
 function buildClusters(runs: TextRun[], para: ParagraphStyle, m: Measurer): Cluster[] {
   const clusters: Cluster[] = [];
   let offset = 0;
   runs.forEach((run, runIndex) => {
     const gs = graphemes(run.text);
+    const shown = shownCharacters(run, gs);
     // split run into "words" for prefix measurement
     let wordStart = 0;
     const flushWord = (endIdx: number) => {
       if (endIdx <= wordStart) return;
       const word = gs.slice(wordStart, endIdx);
-      const s = run.style;
+      const s = shown[wordStart].style;
       const extra = ((s.tracking + s.kerning) / 1000) * s.fontSize;
       let prev = 0;
       let acc = '';
-      for (const g of word) {
-        acc += g.text;
-        const w = para.autoKerning && word.length <= 48 ? m.width(acc, s, true) : prev + m.width(g.text, s, false);
+      word.forEach((g, k) => {
+        const text = shown[wordStart + k].text;
+        acc += text;
+        const w = para.autoKerning && word.length <= 48 ? m.width(acc, s, true) : prev + m.width(text, s, false);
         const adv = (w - prev) * s.horizontalScale + extra;
         prev = w;
         clusters.push({
-          text: g.text, start: offset + g.index, end: offset + g.index + g.text.length, runIndex, style: s, advance: adv,
+          text, start: offset + g.index, end: offset + g.index + g.text.length, runIndex, style: s, advance: adv,
           breakAfter: false, isSpace: isSpaceChar(g.text), hard: g.text === '\n',
         });
-      }
+      });
       wordStart = endIdx;
     };
     gs.forEach((g, i) => {
+      // a word is measured in one style: small caps split it where the size changes
+      if (i > 0 && shown[i].style !== shown[i - 1].style) flushWord(i);
       if (g.text === '\n' || isSpaceChar(g.text) || isCJK(g.text)) {
         flushWord(i);
         flushWord(i + 1);
@@ -161,8 +197,9 @@ function lineMetrics(cl: Cluster[], m: Measurer, fallback: TextStyle) {
   const list = cl.length ? cl : [{ style: fallback } as Cluster];
   for (const c of list) {
     const mt = m.metrics(c.style);
-    asc = Math.max(asc, mt.ascent * c.style.fontSize * c.style.verticalScale - c.style.baselineShift);
-    desc = Math.max(desc, mt.descent * c.style.fontSize * c.style.verticalScale + c.style.baselineShift);
+    // a raised character (positive shift) reaches higher above the baseline, a lowered one further below
+    asc = Math.max(asc, mt.ascent * c.style.fontSize * c.style.verticalScale + c.style.baselineShift);
+    desc = Math.max(desc, mt.descent * c.style.fontSize * c.style.verticalScale - c.style.baselineShift);
     maxSize = Math.max(maxSize, c.style.fontSize * c.style.verticalScale);
   }
   return { asc, desc, maxSize };

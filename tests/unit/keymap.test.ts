@@ -109,6 +109,19 @@ describe('presets', () => {
     expectKey('Mod+Shift+M', 'cmd:object.transform.move');
     expectKey('Mod+Alt+Shift+D', 'cmd:object.transformEach');
     expectKey('Mod+Alt+W', 'cmd:file.closeAll');
+    // zoom in with Ctrl/⌘ and the + key (Shift+= on US keyboards) as well as Ctrl/⌘ + =
+    expectKey('Mod+=', 'cmd:view.zoomIn');
+    expectKey('Mod+Shift+=', 'cmd:view.zoomIn');
+    // type keys (spec table §7)
+    expectKey('Mod+Shift+.', 'cmd:type.sizeUp');
+    expectKey('Mod+Shift+,', 'cmd:type.sizeDown');
+    expectKey('Alt+ArrowRight', 'cmd:type.trackingLoose');
+    expectKey('Alt+ArrowLeft', 'cmd:type.trackingTight');
+    expectKey('Alt+ArrowUp', 'cmd:type.leadingLess');
+    expectKey('Alt+ArrowDown', 'cmd:type.leadingMore');
+    expectKey('Alt+Shift+ArrowUp', 'cmd:type.baselineUp');
+    expectKey('Alt+Shift+ArrowDown', 'cmd:type.baselineDown');
+    expectKey('Mod+Shift+O', 'cmd:type.outlines');
   });
 
   it('Revert has no key: Illustrator uses F12, which browsers keep for their developer tools', () => {

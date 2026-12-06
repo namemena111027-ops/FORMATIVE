@@ -1,3 +1,4 @@
+import { annotatorCancel, annotatorDown, annotatorHover, annotatorKey, annotatorMove, annotatorUp, drawAnnotator } from './gradientAnnotator';
 import type { Tool, ToolCtx, ToolPointer } from './types';
 import type { ToolId } from '../app/types';
 import type { Vec2 } from '../core/geometry/vec';
@@ -443,19 +444,32 @@ export const eyedropperTool: Tool = {
 };
 
 let grad: { a: Vec2; b: Vec2 } | null = null;
+let gradHover = false;
 export const gradientTool: Tool = {
   meta: { id: 'gradient', icon: 'gradient', shortcut: 'G', workspaces: 'all', maturity: 'stable' },
-  cursor: () => 'crosshair',
-  down(_ctx, e) {
+  cursor: () => (gradHover ? 'pointer' : 'crosshair'),
+  down(ctx, e) {
+    // the selected path's gradient: its handles and stops (gradient annotator)
+    if (annotatorDown(ctx, e)) return;
     if (e.button === 0) grad = { a: e.world, b: e.world };
   },
   move(ctx, e) {
+    if (!e.buttons) {
+      const h = annotatorHover(ctx.session, e.screen);
+      if (h !== gradHover) {
+        gradHover = h;
+        ctx.engine.ui.requestRender();
+      }
+      return;
+    }
+    if (annotatorMove(ctx, e)) return;
     if (grad && e.buttons) {
       grad.b = e.world;
       ctx.engine.ui.requestRender();
     }
   },
   up(ctx) {
+    if (annotatorUp(ctx)) return;
     const s = ctx.session;
     const gr = grad;
     grad = null;
@@ -500,12 +514,23 @@ export const gradientTool: Tool = {
       reportPaintError(ctx.engine, err);
     }
   },
-  cancel() {
+  key: (ctx, e) => annotatorKey(ctx, e),
+  cancel(ctx) {
+    annotatorCancel(ctx);
     grad = null;
+  },
+  deactivate(ctx) {
+    annotatorCancel(ctx);
+    grad = null;
+    gradHover = false;
   },
   overlay(ctx, g) {
     const s = ctx.session;
-    if (!s || !grad) return;
+    if (!s) return;
+    if (!grad) {
+      drawAnnotator(ctx, g);
+      return;
+    }
     const a = s.worldToScreen(grad.a), b = s.worldToScreen(grad.b);
     g.beginPath();
     g.moveTo(a.x, a.y);

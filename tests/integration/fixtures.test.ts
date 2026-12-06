@@ -19,7 +19,7 @@ import type { PathEffect, PathNode } from '../../src/core/document/types';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -172,6 +172,36 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createShape({ kind: 'rect', x: 280, y: 20, width: 100, height: 80, radius: 0 }, { fills: [makeFill(solid(accent))], strokes: [makeStroke(linked, 6)] }));
       break;
     }
+    case 'effects-v8': {
+      // format v8: the Transform vector effect (copies, rotation, reflection) and the Feather effect
+      const add = (n: PathNode, fx: PathEffect[]) => {
+        doc = insertNode(doc, n);
+        doc = updateNode<PathNode>(doc, n.id, { pathEffects: fx });
+      };
+      add(createShape({ kind: 'star', cx: 90, cy: 90, outer: 40, inner: 18, points: 5, rotation: 0 }, { fills: [makeFill(solid(rgba(108, 92, 231)))], strokes: [] }), [
+        { id: 't1', enabled: true, type: 'transform', scaleX: 80, scaleY: 80, moveX: 30, moveY: 0, angle: 30, reflectX: false, reflectY: false, copies: 3 },
+      ]);
+      add(createShape({ kind: 'polygon', cx: 300, cy: 80, radius: 40, sides: 3, rotation: 0 }, { fills: [makeFill(solid(rgba(0, 184, 148)))], strokes: [] }), [
+        { id: 't2', enabled: true, type: 'transform', scaleX: 100, scaleY: 100, moveX: 0, moveY: 70, angle: 0, reflectX: true, reflectY: false, copies: 1 },
+      ]);
+      const r = createShape({ kind: 'rect', x: 40, y: 190, width: 160, height: 80, radius: 0 }, { fills: [makeFill(solid(rgba(253, 121, 168)))], strokes: [] });
+      doc = insertNode(doc, { ...r, effects: [{ id: 'f1', enabled: true, type: 'feather', radius: 12 }] });
+      // text with All Caps, Small Caps, Superscript and Subscript (Character panel options)
+      const tx = createText('', { transform: [1, 0, 0, 1, 240, 220], style: { fontSize: 24 } });
+      const st = tx.runs[0].style;
+      doc = insertNode(doc, {
+        ...tx,
+        runs: [
+          { text: 'H', style: st },
+          { text: '2', style: { ...st, position: 'subscript' } },
+          { text: 'O e=mc', style: st },
+          { text: '2', style: { ...st, position: 'superscript' } },
+          { text: ' caps', style: { ...st, caps: 'allCaps' } },
+          { text: ' Small', style: { ...st, caps: 'smallCaps' } },
+        ],
+      });
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -193,7 +223,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -205,6 +235,9 @@ function summary(doc: FormativeDocument) {
     types,
     anchors: Object.values(doc.nodes).reduce((s, n) => s + (n.type === 'path' ? n.geometry.subpaths.reduce((a, sp) => a + sp.points.length, 0) : 0), 0),
     text: Object.values(doc.nodes).filter((n) => n.type === 'text').map((n) => (n.type === 'text' ? n.runs.map((r) => r.text).join('') : '')).sort(),
+    ...(Object.values(doc.nodes).some((n) => n.type === 'text' && n.runs.some((r) => r.style.caps || r.style.position))
+      ? { textOptions: Object.values(doc.nodes).flatMap((n) => (n.type === 'text' ? n.runs.filter((r) => r.style.caps || r.style.position).map((r) => `${r.text}:${r.style.caps ?? ''}${r.style.position ?? ''}`) : [])) }
+      : {}),
     masks: Object.values(doc.nodes).filter((n) => n.mask || n.vectorMask).length,
     effects: Object.values(doc.nodes).reduce((s, n) => s + n.effects.length, 0),
     blend: Object.values(doc.nodes).map((n) => n.blendMode).filter((b) => b !== 'normal').sort(),

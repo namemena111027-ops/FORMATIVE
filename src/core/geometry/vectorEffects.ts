@@ -1,7 +1,8 @@
 import type { Vec2 } from './vec';
 import type { Cubic } from './bezier';
 import { cubicLength, cubicPoint, cubicTAtLength, cubicTangent, isLineLike, subCubic } from './bezier';
-import { geometryBounds, getSegment, segmentCount, type PathGeometry, type PathPoint, type SubPath } from './path';
+import { geometryBounds, getSegment, reverseSubPath, segmentCount, transformGeometry, type PathGeometry, type PathPoint, type SubPath } from './path';
+import { compose, rotation, scaling, translate } from './matrix';
 
 /**
  * Vector effects (format v6): live changes to a path's outline, drawn in
@@ -19,6 +20,11 @@ import { geometryBounds, getSegment, segmentCount, type PathGeometry, type PathP
  * - roughen: points every 100 / `detail` units along the path (plus every
  *   anchor) are moved by up to `size` in x and y, from a seeded random
  *   sequence (the same seed always gives the same outline).
+ * - transform: scale (%), reflect, rotate (degrees) about the centre of the
+ *   bounds, then move; with `copies` > 0 the original stays and that many
+ *   copies are added, each transformed once more than the one before (as
+ *   sub-paths of the same outline; reflected copies are reversed so that
+ *   overlaps stay filled with the nonzero rule).
  * - puckerBloat: the anchors stay; the curve handles move away from (Bloat,
  *   amount > 0) or towards (Pucker, amount < 0) the centre of the bounds by
  *   `amount` % of their distance from it. Straight segments are treated as
@@ -28,9 +34,13 @@ export type PathEffectBody =
   | { type: 'roundCorners'; radius: number }
   | { type: 'zigZag'; size: number; ridges: number; smooth: boolean }
   | { type: 'roughen'; size: number; detail: number; smooth: boolean; seed: number }
-  | { type: 'puckerBloat'; amount: number };
+  | { type: 'puckerBloat'; amount: number }
+  /** format v8 */
+  | { type: 'transform'; scaleX: number; scaleY: number; moveX: number; moveY: number; angle: number; reflectX: boolean; reflectY: boolean; copies: number };
 
-export const PATH_EFFECT_TYPES = ['roundCorners', 'zigZag', 'roughen', 'puckerBloat'] as const;
+export const PATH_EFFECT_TYPES = ['roundCorners', 'zigZag', 'roughen', 'puckerBloat', 'transform'] as const;
+/** the most copies the Transform effect makes */
+export const MAX_TRANSFORM_COPIES = 500;
 export type PathEffectType = (typeof PATH_EFFECT_TYPES)[number];
 
 /** upper bound on the points one effect may produce for one sub-path */
@@ -56,6 +66,8 @@ export function applyPathEffect(g: PathGeometry, e: PathEffectBody): PathGeometr
       }
     case 'puckerBloat':
       return e.amount !== 0 ? puckerBloat(g, e.amount / 100) : g;
+    case 'transform':
+      return transformEffect(g, e);
   }
 }
 
@@ -281,4 +293,27 @@ function puckerBloat(g: PathGeometry, k: number): PathGeometry {
     }
     return chainToSubPath(out, sp.closed);
   });
+}
+
+function transformEffect(g: PathGeometry, e: Extract<PathEffectBody, { type: 'transform' }>): PathGeometry {
+  const b = geometryBounds(g);
+  if (!b) return g;
+  const sx = (e.scaleX / 100) * (e.reflectY ? -1 : 1);
+  const sy = (e.scaleY / 100) * (e.reflectX ? -1 : 1);
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  const T = compose(translate(e.moveX, e.moveY), translate(cx, cy), rotation((e.angle * Math.PI) / 180), scaling(sx, sy), translate(-cx, -cy));
+  if (!T.every(Number.isFinite)) return g;
+  const copies = Math.max(0, Math.min(MAX_TRANSFORM_COPIES, Math.round(e.copies)));
+  if (!copies) return transformGeometry(g, T);
+  // keep within the point budget
+  const pts = g.subpaths.reduce((k, sp) => k + sp.points.length, 0) || 1;
+  const n = Math.max(1, Math.min(copies, Math.floor(MAX_EFFECT_POINTS / pts) - 1));
+  const flips = sx * sy < 0;
+  const out = [...g.subpaths];
+  let cur = g;
+  for (let k = 1; k <= n; k++) {
+    cur = transformGeometry(cur, T);
+    out.push(...(flips && k % 2 === 1 ? cur.subpaths.map(reverseSubPath) : cur.subpaths));
+  }
+  return { ...g, subpaths: out };
 }
