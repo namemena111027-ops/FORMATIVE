@@ -1,6 +1,6 @@
 import type { Tool, ToolCtx, ToolPointer } from './types';
 import type { DocSession } from '../app/session';
-import type { ID } from '../core/document/types';
+import type { Guide, ID } from '../core/document/types';
 import { type Mat, apply, compose, invert, multiply, translate, rotation, scaling, about } from '../core/geometry/matrix';
 import { rectCorners, rectFromPoints, type Rect } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
@@ -12,6 +12,8 @@ import { TOL } from '../core/geometry/tolerance';
 import { cloneRasterResources } from '../app/ops/resources';
 import { enterIsolation, exitIsolation, isolationScope } from '../app/ops/isolation';
 import { beginTextEdit } from '../app/ops/text';
+import { chosenGuide, deleteGuide, guidesEditable, movedGuide, nudgeGuide, replaceGuide } from '../app/ops/guides';
+import { guideAt } from './guides';
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rot';
 
@@ -21,7 +23,9 @@ type State =
   | { kind: 'marquee'; a: Vec2; b: Vec2; add: boolean; deep: boolean }
   | { kind: 'move'; start: Vec2; orig: Map<ID, Mat>; bounds: Rect; dup: boolean; delta?: Vec2 }
   | { kind: 'scale'; handle: Handle; frame: { local: Rect; matrix: Mat }; orig: Map<ID, Mat>; fixed: Vec2; moving: Vec2; fixedUV: [number, number]; last?: { sx: number; sy: number; centre: boolean } }
-  | { kind: 'rotate'; center: Vec2; startAngle: number; orig: Map<ID, Mat>; angle: number };
+  | { kind: 'rotate'; center: Vec2; startAngle: number; orig: Map<ID, Mat>; angle: number }
+  /** a guide chosen on the canvas: a drag moves it, dropping it on a ruler deletes it */
+  | { kind: 'guide'; orig: Guide; start: ToolPointer; started: boolean };
 
 const HANDLES: Array<{ h: Handle; u: number; v: number }> = [
   { h: 'nw', u: 0, v: 0 }, { h: 'n', u: 0.5, v: 0 }, { h: 'ne', u: 1, v: 0 }, { h: 'e', u: 1, v: 0.5 },
@@ -33,6 +37,15 @@ const CURSORS: Record<Handle, string> = { nw: 'nwse-resize', se: 'nwse-resize', 
 let state: State = { kind: 'idle' };
 let hover: ID | null = null;
 let hoverHandle: Handle | null = null;
+let hoverGuide: ID | null = null;
+/** the guide under the pointer (drawn highlighted by the viewport) */
+export const selectHoverGuide = (): ID | null => hoverGuide;
+
+/** a guide under the pointer where there is no object (guides shown and not locked) */
+function guideUnder(ctx: ToolCtx, s: DocSession, e: ToolPointer): Guide | null {
+  if (!guidesEditable(ctx.engine) || hitTest(s, e.world, { deep: true })) return null;
+  return guideAt(s, e.screen);
+}
 
 function localPoint(r: Rect, u: number, v: number): Vec2 {
   return { x: r.x + r.width * u, y: r.y + r.height * v };
@@ -169,6 +182,16 @@ function pressDown(ctx: ToolCtx, e: ToolPointer, pick?: Pick): void {
     }
     return;
   }
+  // a guide (where no object is): choose it; a drag moves it
+  const guide = guideUnder(ctx, s, e);
+  if (guide) {
+    s.setSelection([]);
+    s.selectedGuide = guide.id;
+    s.touch();
+    state = { kind: 'guide', orig: guide, start: e, started: false };
+    ctx.engine.ui.requestRender();
+    return;
+  }
   const { hit, click } = (pick ?? pickForSelect)(s, e);
   state = { kind: 'pending', start: e, hit: hit && s.selection.includes(hit) ? hit : null, alt: e.alt, click, deep: pick === pickForGroupSelect };
 }
@@ -179,6 +202,7 @@ export const selectTool: Tool = {
     if (state.kind === 'move') return 'move';
     if (state.kind === 'rotate') return 'grabbing';
     if (hoverHandle) return CURSORS[hoverHandle];
+    if (state.kind === 'guide' || (hoverGuide && !hover)) return 'move';
     if (e?.alt && hover) return 'copy';
     return 'default';
   },
@@ -189,10 +213,28 @@ export const selectTool: Tool = {
       hoverHandle = handleAt(s, e);
       const h = hitTest(s, e.world, { deep: e.mod });
       hover = h ? (e.mod ? h : topLevelInScope(s.doc, h, scope(s))) : null;
+      hoverGuide = !hoverHandle && !h ? guideUnder(ctx, s, e)?.id ?? null : null;
       ctx.engine.ui.requestRender();
       return;
     }
     switch (state.kind) {
+      case 'guide': {
+        const st = state;
+        if (!st.started) {
+          if (Math.hypot(e.screen.x - st.start.screen.x, e.screen.y - st.start.screen.y) < 3) return;
+          st.started = true;
+          s.begin('history.moveGuide');
+        }
+        let dx = e.world.x - st.start.world.x;
+        let dy = e.world.y - st.start.world.y;
+        if (e.shift) {
+          if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+          else dx = 0;
+        }
+        s.update((doc) => replaceGuide(doc, movedGuide(st.orig, dx, dy)));
+        ctx.engine.ui.requestRender();
+        return;
+      }
       case 'pending': {
         const d = Math.hypot(e.screen.x - state.start.screen.x, e.screen.y - state.start.screen.y);
         if (d < 3) return;
@@ -296,6 +338,18 @@ export const selectTool: Tool = {
     clearSnap();
     if (!s) return;
     switch (state.kind) {
+      case 'guide': {
+        const st = state;
+        // dropped on a ruler (or anywhere left of / above the canvas): the guide is deleted
+        if (st.started)
+          ctx.engine.guard(() => {
+            if (e.screen.x < 0 || e.screen.y < 0) {
+              s.cancel();
+              deleteGuide(ctx.engine, st.orig.id);
+            } else s.commit();
+          });
+        break;
+      }
       case 'pending':
         // Alt-click on a selected object selects the object beneath it (overlap cycling)
         if (state.click) state.click();
@@ -354,10 +408,16 @@ export const selectTool: Tool = {
   },
   key(ctx, e) {
     const s = ctx.session;
-    if (!s || !s.selection.length) return false;
+    if (!s) return false;
     const step = e.shiftKey ? 10 : 1;
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (!d) return false;
+    // arrow keys move a chosen guide (when no object is selected)
+    const guide = !s.selection.length && d ? chosenGuide(ctx.engine, s) : null;
+    if (guide && d) {
+      ctx.engine.guard(() => nudgeGuide(ctx.engine, guide.id, d[0], d[1]));
+      return true;
+    }
+    if (!s.selection.length || !d) return false;
     const ids = ctx.engine.editableSelection();
     if (!ids.length) return true;
     ctx.engine.guard(() => {
@@ -370,7 +430,7 @@ export const selectTool: Tool = {
   },
   cancel(ctx) {
     const s = ctx.session;
-    if (s && s.inTransaction && (state.kind === 'move' || state.kind === 'scale' || state.kind === 'rotate')) s.cancel();
+    if (s && s.inTransaction && (state.kind === 'move' || state.kind === 'scale' || state.kind === 'rotate' || (state.kind === 'guide' && state.started))) s.cancel();
     state = { kind: 'idle' };
     clearSnap();
   },
@@ -378,6 +438,7 @@ export const selectTool: Tool = {
     selectTool.cancel!(ctx);
     hover = null;
     hoverHandle = null;
+    hoverGuide = null;
   },
   overlay(ctx, g) {
     const s = ctx.session;

@@ -287,7 +287,7 @@ export function clearGuides(engine: EditorEngine): void {
 
 export function moveGuide(engine: EditorEngine, id: ID, position: number | null): void {
   const s = engine.requireActive();
-  s.execute('history.guide', (doc) => ({ ...doc, guides: position === null ? doc.guides.filter((g) => g.id !== id) : doc.guides.map((g) => (g.id === id ? { ...g, position } : g)) }), `guide:${id}`);
+  s.execute('history.guide', (doc) => ({ ...doc, guides: position === null ? doc.guides.filter((g) => g.id !== id) : doc.guides.map((g) => (g.id === id && g.axis !== 'path' ? { ...g, position } : g)) }), `guide:${id}`);
 }
 
 export type { ImageNode };

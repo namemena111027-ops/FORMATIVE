@@ -20,11 +20,12 @@ import { OTFace } from '../../src/engine/text/opentype';
 import { ARROW_SHAPES, hasArrowheads, strokeWithArrowheads, type Arrowhead } from '../../src/core/geometry/arrowheads';
 import { corner, geometryBounds, type PathGeometry } from '../../src/core/geometry/path';
 import opentype from 'opentype.js';
+import { pathGuideWorld } from '../../src/app/ops/guides';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -257,6 +258,25 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createPath(curve, { name: 'Curve', fills: [], strokes: [makeStroke(solid(rgba(214, 48, 49)), 2, { arrowEnd: { shape: 'triangle', scale: 2 }, arrowPlacement: 'atEnd' })] }));
       break;
     }
+    case 'guides-v12': {
+      // format v12: path guides (made from a rotated, scaled rectangle with a gradient and a stroke, and from an open curve), with ruler guides
+      const box = createPath(
+        { fillRule: 'nonzero', subpaths: [{ closed: true, points: [corner(0, 0), corner(80, 0), corner(80, 40), corner(0, 40)] }] },
+        { name: 'Panel 面板', fills: [makeFill({ type: 'linear', stops: [{ offset: 0, color: rgba(255, 200, 0) }, { offset: 1, color: rgba(0, 120, 255) }], x1: 0, y1: 0, x2: 80, y2: 0 })], strokes: [makeStroke(solid(rgba(20, 20, 20)), 2)] },
+      );
+      const curve: PathGeometry = { fillRule: 'nonzero', subpaths: [{ closed: false, points: [{ x: 40, y: 260, inX: 40, inY: 260, outX: 120, outY: 180, kind: 'corner' }, { x: 360, y: 250, inX: 280, inY: 320, outX: 360, outY: 250, kind: 'corner' }] }] };
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 20, width: 60, height: 60, radius: 0 }, { fills: [makeFill(solid(rgba(230, 230, 230)))], strokes: [] }));
+      doc = {
+        ...doc,
+        guides: [
+          { id: 'gx', axis: 'x', position: 200 },
+          { id: 'gy', axis: 'y', position: 150 },
+          { id: 'gp1', axis: 'path', geometry: box.geometry, transform: [1.5 * Math.cos(0.3), 1.5 * Math.sin(0.3), -1.5 * Math.sin(0.3), 1.5 * Math.cos(0.3), 150, 40], name: box.name, fills: box.fills, strokes: box.strokes },
+          { id: 'gp2', axis: 'path', geometry: curve, transform: [1, 0, 0, 1, 0, 0], name: 'Curve', fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 1)] },
+        ],
+      };
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -278,7 +298,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -321,6 +341,16 @@ function summary(doc: FormativeDocument) {
                 })
               : [],
           ),
+        }
+      : {}),
+    // path guides (format v12): name, anchors and world bounds; ruler guides with them
+    ...(doc.guides.some((g) => g.axis === 'path')
+      ? {
+          guides: doc.guides.map((g) => {
+            if (g.axis !== 'path') return `${g.axis} ${g.position}`;
+            const b = geometryBounds(pathGuideWorld(g))!;
+            return `${g.name}: ${g.geometry.subpaths.reduce((a, sp) => a + sp.points.length, 0)} anchors, ${g.fills?.length ?? 0} fills, ${g.strokes?.length ?? 0} strokes [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(3)).join(' ')}]`;
+          }),
         }
       : {}),
     // vector effects and the anchors of the outlines they draw (Roughen's seeded randomness must not change)

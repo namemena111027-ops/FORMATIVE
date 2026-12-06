@@ -1,4 +1,5 @@
 import type { EditorEngine } from '../app/engine';
+import { pathGuideWorld } from '../app/ops/guides';
 import type { DocSession } from '../app/session';
 import type { GroupNode, ID } from '../core/document/types';
 import type { Rect } from '../core/geometry/rect';
@@ -35,7 +36,14 @@ function collect(engine: EditorEngine, s: DocSession, exclude: Set<ID>, near: Re
       for (const y of [ab.y, ab.y + ab.height / 2, ab.y + ab.height]) ys.push({ v: y, span: [ab.x, ab.x + ab.width] });
     }
   if (snap.guides && engine.state.view.guides)
-    for (const g of s.doc.guides) (g.axis === 'x' ? xs : ys).push({ v: g.position, span: [-1e6, 1e6] });
+    for (const g of s.doc.guides) {
+      if (g.axis === 'path') {
+        // a path guide: its anchor points
+        for (const sp of pathGuideWorld(g).subpaths) for (const p of sp.points) points.push({ x: p.x, y: p.y });
+        continue;
+      }
+      (g.axis === 'x' ? xs : ys).push({ v: g.position, span: [-1e6, 1e6] });
+    }
   if (snap.objects) {
     const root = s.doc.nodes[s.doc.rootId] as GroupNode;
     let count = 0;

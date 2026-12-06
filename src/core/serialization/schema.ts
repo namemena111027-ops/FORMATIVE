@@ -573,8 +573,19 @@ export function checkDocumentSchema(doc: unknown): string[] {
     d.guides.forEach((g, i) => {
       if (!c.obj(g, `guides[${i}]`)) return;
       c.str(g.id, `guides[${i}].id`, 200);
-      c.oneOf(g.axis, `guides[${i}].axis`, ['x', 'y'] as const);
-      c.num(g.position, `guides[${i}].position`);
+      c.oneOf(g.axis, `guides[${i}].axis`, ['x', 'y', 'path'] as const);
+      if (g.axis !== 'path') {
+        c.num(g.position, `guides[${i}].position`);
+        return;
+      }
+      geometry(c, g.geometry, `guides[${i}].geometry`);
+      if (c.arr(g.transform, `guides[${i}].transform`, 6)) {
+        if (g.transform.length !== 6) c.fail(`guides[${i}].transform`, 'expected 6 numbers');
+        else g.transform.forEach((x, j) => c.num(x, `guides[${i}].transform[${j}]`, -1e12, 1e12));
+      }
+      if (g.name !== undefined) c.str(g.name, `guides[${i}].name`, 10000);
+      if (g.fills !== undefined && c.arr(g.fills, `guides[${i}].fills`, 1000)) g.fills.forEach((f, j) => fill(c, f, `guides[${i}].fills[${j}]`));
+      if (g.strokes !== undefined && c.arr(g.strokes, `guides[${i}].strokes`, 1000)) g.strokes.forEach((f, j) => stroke(c, f, `guides[${i}].strokes[${j}]`));
     });
   if (c.arr(d.swatches, 'swatches', 100000))
     d.swatches.forEach((s, i) => {

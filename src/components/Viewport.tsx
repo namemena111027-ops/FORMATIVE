@@ -4,7 +4,7 @@ import type { ToolPointer } from '../tools/types';
 import { renderOutline, renderScene } from '../engine/render/renderer';
 import { compose, scaling, multiply, apply } from '../core/geometry/matrix';
 import { snapState } from '../tools/snap';
-import { drawSelectionFrame } from '../tools/select';
+import { drawSelectionFrame, selectHoverGuide } from '../tools/select';
 import { drawTextEditOverlay } from '../tools/typeTools';
 import { importFiles } from '../app/ops/io';
 import { applyTextInput, endTextEdit, setComposition, setTextSelection, verticalCaret } from '../app/ops/text';
@@ -14,6 +14,7 @@ import { worldMatrix } from '../core/document/tree';
 import type { TextNode } from '../core/document/types';
 import { isMac, textEditCommand } from '../app/shortcuts';
 import { runCommand } from '../app/commands';
+import { drawGuides } from '../tools/guides';
 import { addGuide, moveGuide } from '../app/ops/document';
 import { pasteFromSystem, copySelection } from '../app/ops/clipboard';
 import { previewMap } from '../app/preview';
@@ -376,21 +377,10 @@ export function Viewport() {
         g.stroke();
       }
       // guides
-      if (st.view.guides)
-        for (const gd of s.doc.guides) {
-          g.strokeStyle = 'rgba(0,200,255,0.85)';
-          g.beginPath();
-          if (gd.axis === 'x') {
-            const a = apply(vm, { x: gd.position, y: 0 });
-            g.moveTo(Math.round(a.x) + 0.5, 0);
-            g.lineTo(Math.round(a.x) + 0.5, o2().height);
-          } else {
-            const a = apply(vm, { x: 0, y: gd.position });
-            g.moveTo(0, Math.round(a.y) + 0.5);
-            g.lineTo(o2().width, Math.round(a.y) + 0.5);
-          }
-          g.stroke();
-        }
+      if (st.view.guides) {
+        const editable = !st.view.guidesLocked;
+        drawGuides(g, s, o2().width, o2().height, editable ? s.selectedGuide : null, editable && (st.tool === 'select' || st.tool === 'groupSelect') ? selectHoverGuide() : null);
+      }
       // pixel selection: marching ants
       if (s.rasterSelection) {
         const loops = selectionContours(s);

@@ -19,6 +19,7 @@ import * as pfx from './ops/pathEffects';
 import { PATH_EFFECT_TYPES } from '../core/geometry/vectorEffects';
 import { endTextEdit, currentTextStyle, toggleTextOption, nudgeText } from './ops/text';
 import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
+import { chosenGuide, deleteGuide, guideablePaths, isPathGuide, makeGuides, releaseGuides } from './ops/guides';
 import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
@@ -235,7 +236,13 @@ export const COMMANDS: Command[] = [
   { id: 'edit.pasteInFront', menu: 'edit', shortcut: 'Mod+F', keywords: 'paste in front 貼至上層 原位', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true, 'front')) },
   { id: 'edit.pasteInBack', menu: 'edit', shortcut: 'Mod+B', keywords: 'paste in back 貼至下層 原位', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true, 'back')) },
   { id: 'edit.duplicate', menu: 'edit', shortcut: 'Mod+D', keywords: 'duplicate 再製 拷貝', enabled: hasSel, run: (e) => run(e, () => lay.duplicateSelection(e)) },
-  { id: 'edit.delete', menu: 'edit', shortcut: 'Delete', keywords: 'delete remove clear 刪除 清除', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection || e.active()?.pathEdit?.points.length ? writable(e) : 'reason.noSelection'), run: (e) => run(e, () => lay.deleteSelection(e)) },
+  { id: 'edit.delete', menu: 'edit', shortcut: 'Delete', keywords: 'delete remove clear 刪除 清除', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection || e.active()?.pathEdit?.points.length || (e.active() && chosenGuide(e, e.active()!)) ? writable(e) : 'reason.noSelection'), run: (e) => run(e, () => {
+    // a guide chosen with the Selection tool (nothing else selected): delete the guide
+    const s = e.active();
+    const g = s && !s.selection.length && !s.rasterSelection && !s.pathEdit?.points.length ? chosenGuide(e, s) : null;
+    if (g) deleteGuide(e, g.id);
+    else lay.deleteSelection(e);
+  }) },
   { id: 'edit.fillPixels', menu: 'edit', shortcut: 'Shift+F5', sep: true, keywords: 'fill 填滿', enabled: anyPixelTarget, run: (e) => run(e, () => lay.fillPixels(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 })) },
   { id: 'edit.palette', menu: 'edit', shortcut: 'Mod+K', sep: true, keywords: 'command search 指令 搜尋', run: (e) => e.store.set({ palette: true }) },
   // Image
@@ -382,6 +389,9 @@ export const COMMANDS: Command[] = [
   { id: 'view.outline', menu: 'view', shortcut: 'Mod+Y', keywords: 'outline view wireframe preview 外框檢視 線框', enabled: hasDoc, checked: (e) => !!e.active()?.outlineView, run: (e) => { const s = e.active()!; s.outlineView = !s.outlineView; s.touch(); } },
   { id: 'view.pixelGrid', menu: 'view', keywords: 'pixel grid 像素格點', checked: (e) => e.state.view.pixelGrid, run: (e) => e.store.set((s) => ({ view: { ...s.view, pixelGrid: !s.view.pixelGrid } })) },
   { id: 'view.clearGuides', menu: 'view', keywords: 'clear guides 清除參考線', enabled: writable, run: (e) => run(e, () => docOps.clearGuides(e)) },
+  { id: 'view.lockGuides', menu: 'view', shortcut: 'Mod+Alt+;', keywords: 'lock guides 鎖定參考線', checked: (e) => e.state.view.guidesLocked, run: (e) => { e.store.set((s) => ({ view: { ...s.view, guidesLocked: !s.view.guidesLocked } })); const s = e.active(); if (s?.selectedGuide) { s.selectedGuide = null; s.touch(); } } },
+  { id: 'view.makeGuides', menu: 'view', keywords: 'make guides path to guide 製作參考線 路徑轉參考線', enabled: (e) => (guideablePaths(e).length ? writable(e) : 'reason.needPath'), run: (e) => run(e, () => makeGuides(e)) },
+  { id: 'view.releaseGuides', menu: 'view', keywords: 'release guides guide to path 釋放參考線', enabled: (e) => (e.active()?.doc.guides.some(isPathGuide) ? writable(e) : 'reason.noPathGuides'), run: (e) => run(e, () => releaseGuides(e)) },
   { id: 'view.focus', menu: 'view', shortcut: 'F', sep: true, keywords: 'focus mode hide panels 專注模式', checked: (e) => e.state.focusMode, run: (e) => e.store.set((s) => ({ focusMode: !s.focusMode })) },
   { id: 'view.fullscreen', menu: 'view', shortcut: 'Mod+Shift+F', keywords: 'full screen 全螢幕', run: () => (document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.()) },
   { id: 'view.theme', menu: 'view', keywords: 'dark light theme 深色 淺色 主題', checked: (e) => e.state.theme === 'light', run: (e) => e.store.set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })) },

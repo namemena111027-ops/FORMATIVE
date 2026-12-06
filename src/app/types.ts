@@ -42,6 +42,8 @@ export interface ViewSettings {
   rulers: boolean;
   grid: boolean;
   guides: boolean;
+  /** View ▸ Lock Guides: guides cannot be chosen, moved or deleted on the canvas */
+  guidesLocked: boolean;
   pixelGrid: boolean;
   snap: { enabled: boolean; grid: boolean; guides: boolean; objects: boolean; artboards: boolean; points: boolean };
 }

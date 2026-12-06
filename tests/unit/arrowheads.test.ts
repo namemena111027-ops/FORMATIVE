@@ -149,7 +149,7 @@ describe('format v11', () => {
     expect(checkDocumentSchema(doc({ arrowPlacement: 'middle' })).length).toBeGreaterThan(0);
     const v10 = { ...createDocument({ width: 10, height: 10 }), formatVersion: 10 } as Record<string, unknown>;
     const m = migrate(v10, 10);
-    expect(m.applied).toEqual([10]);
+    expect(m.applied[0]).toBe(10); // later migrations follow as the format grows
     expect({ ...m.doc, formatVersion: 10 }).toEqual(v10);
   });
 });

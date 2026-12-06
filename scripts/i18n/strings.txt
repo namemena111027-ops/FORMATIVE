@@ -160,6 +160,8 @@ error.liquifyMask|液化不能用於遮色片。|Liquify cannot run on a mask.
 error.maskMissing|遮色片缺少像素資料。|The mask has no pixel data.
 error.needText|請選取文字物件。|Select a text object.
 error.needPath|請選取路徑。|Select a path.
+error.guidesNeedPaths|請選取要變成參考線的路徑（群組、文字與影像不會變成參考線）。|Select the paths to turn into guides (groups, text and images are not turned into guides).
+error.noPathGuides|沒有由路徑製作的參考線可以釋放（尺規參考線請用「清除參考線」移除）。|There are no guides made from paths to release (remove ruler guides with Clear Guides).
 error.needTwoPaths|請選取至少兩個路徑。|Select at least two paths.
 error.needsRasterize|此圖層不是像素圖層。要在上面繪製，請先點陣化（或繪製於遮色片）。|This is not a pixel layer. Rasterize it first to paint (or paint on its mask).
 error.noArtboard|沒有畫板。|No artboard.
@@ -286,6 +288,10 @@ history.flipV|垂直翻轉|Flip vertical
 history.gradient|漸層|Gradient
 history.group|群組|Group
 history.guide|參考線|Guide
+history.moveGuide|移動參考線|Move guide
+history.deleteGuide|刪除參考線|Delete guide
+history.makeGuides|製作參考線|Make guides
+history.releaseGuides|釋放參考線|Release guides
 history.imageSize|影像尺寸|Image size
 history.importFont|匯入字型|Import font
 history.importSvg|匯入 SVG|Import SVG
@@ -570,6 +576,7 @@ reason.clipboardEmpty|剪貼簿是空的|Clipboard is empty
 reason.lastArtboard|至少要保留一個畫板|At least one artboard is required
 reason.maskTarget|目前正在編輯遮色片|You are editing a mask
 reason.needPath|需要選取路徑|Requires a selected path
+reason.noPathGuides|沒有由路徑製作的參考線|No guides made from paths
 reason.needTwoPaths|需要選取兩個以上的路徑|Requires two or more selected paths
 reason.need.text|需要選取文字|Requires selected text
 reason.need.group|需要選取群組|Requires a selected group
@@ -961,6 +968,9 @@ cmd.view.snap|智慧型參考線與對齊|Smart Guides & Snapping
 cmd.view.pixelGrid|像素格點|Pixel Grid
 cmd.view.outline|外框檢視|Outline
 cmd.view.clearGuides|清除參考線|Clear Guides
+cmd.view.lockGuides|鎖定參考線|Lock Guides
+cmd.view.makeGuides|製作參考線|Make Guides
+cmd.view.releaseGuides|釋放參考線|Release Guides
 cmd.view.focus|專注模式|Focus Mode
 cmd.view.fullscreen|全螢幕|Full Screen
 cmd.view.theme|淺色主題|Light Theme

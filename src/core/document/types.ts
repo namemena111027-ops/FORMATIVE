@@ -8,7 +8,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 11;
+export const FORMAT_VERSION = 12;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -374,10 +374,27 @@ export interface RasterMeta {
   channels: 1 | 4;
 }
 
-export interface Guide {
+/**
+ * A ruler guide (a line across the canvas at `position` on the other axis),
+ * or (format v12) a path guide made from a path with View ▸ Guides ▸ Make
+ * Guides: the path's geometry and world transform (the guide is drawn at
+ * transform · geometry), with its name, fills and strokes kept so Release
+ * Guides gives the same path back.
+ */
+export type Guide = AxisGuide | PathGuide;
+export interface AxisGuide {
   id: ID;
   axis: 'x' | 'y';
   position: number;
+}
+export interface PathGuide {
+  id: ID;
+  axis: 'path';
+  geometry: PathGeometry;
+  transform: Mat;
+  name?: string;
+  fills?: Fill[];
+  strokes?: Stroke[];
 }
 
 export interface Swatch {

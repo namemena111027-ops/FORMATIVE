@@ -112,6 +112,8 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:edit.duplicate': [], // Ctrl+D is Transform Again in Illustrator
   'cmd:object.transformAgain': ['Mod+D'],
   'cmd:view.snap': ['Mod+U'], // Smart Guides
+  'cmd:view.makeGuides': ['Mod+5'], // a browser tab switch in most browsers (the editor warns); the View menu always works
+  'cmd:view.releaseGuides': ['Mod+Alt+5'],
   'cmd:image.adjust.hueSaturation': [], // Ctrl+U is Smart Guides in Illustrator
   'cmd:image.adjust.levels': [], // Ctrl+L is New Layer in Illustrator
   'cmd:file.export': ['Mod+Alt+E'], // Export for Screens

@@ -31,6 +31,10 @@ import { FORMAT_VERSION } from '../document/types';
  * v10 → v11: stroke arrowheads (`arrowStart`, `arrowEnd`: shape and scale;
  *          `arrowPlacement`). Identity migration; v10 builds refuse v11 files
  *          instead of drawing the lines without their heads.
+ * v11 → v12: path guides (`guides[].axis: 'path'` with `geometry`, and the
+ *          `name`, `fills`, `strokes` of the path they were made from).
+ *          Identity migration; v11 builds refuse v12 files instead of
+ *          dropping those guides.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -45,6 +49,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   8: (doc) => ({ ...doc }),
   9: (doc) => ({ ...doc }),
   10: (doc) => ({ ...doc }),
+  11: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {
