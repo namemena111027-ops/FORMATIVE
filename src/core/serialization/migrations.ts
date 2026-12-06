@@ -25,6 +25,9 @@ import { FORMAT_VERSION } from '../document/types';
  * v8 → v9: the Warp vector effect (`pathEffects[].type: 'warp'`) and the
  *          Transform effect's reference point (`originX`, `originY`; the
  *          centre when absent). Identity migration; v8 builds refuse v9 files.
+ * v9 → v10: OpenType features on text styles (`features`: liga, frac, ss01 …).
+ *          Identity migration; v9 builds refuse v10 files instead of drawing
+ *          the text without them.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -37,6 +40,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   6: (doc) => ({ ...doc }),
   7: (doc) => ({ ...doc }),
   8: (doc) => ({ ...doc }),
+  9: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

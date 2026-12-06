@@ -10,7 +10,7 @@
  * Returns a list of problems as `path: message` strings (empty = valid).
  */
 import { MAX_TRANSFORM_COPIES, WARP_STYLES } from '../geometry/vectorEffects';
-import { BLEND_MODES } from '../document/types';
+import { BLEND_MODES, OT_FEATURES } from '../document/types';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
 export const MAX_PIXEL_AREA = 16384 * 16384;
@@ -423,6 +423,10 @@ function textStyle(c: Checker, v: unknown, p: string) {
   c.bool(v.strikethrough, `${p}.strikethrough`);
   if (v.caps !== undefined) c.oneOf(v.caps, `${p}.caps`, ['allCaps', 'smallCaps'] as const);
   if (v.position !== undefined) c.oneOf(v.position, `${p}.position`, ['superscript', 'subscript'] as const);
+  if (v.features !== undefined && c.arr(v.features, `${p}.features`, OT_FEATURES.length)) {
+    v.features.forEach((f, i) => c.oneOf(f, `${p}.features[${i}]`, OT_FEATURES));
+    if (new Set(v.features).size !== v.features.length) c.fail(`${p}.features`, 'repeated feature');
+  }
 }
 
 function paragraph(c: Checker, v: unknown, p: string) {

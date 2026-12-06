@@ -235,6 +235,18 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .seg button { background: var(--input); border: 0; padding: 3px 8px; border-right: 1px solid var(--border); }
 .seg button:last-child { border-right: 0; }
 .seg button.active { background: var(--accent-fill); color: #fff; }
+/* OpenType and Glyphs panels */
+.opentype, .glyphs { display: flex; flex-direction: column; gap: 6px; }
+.ot-toggles { display: flex; flex-wrap: wrap; }
+.ot-toggles button { flex: 1 1 0; min-width: 30px; }
+.ot-toggles button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ot-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 2px 8px; }
+.glyph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 2px; max-height: 320px; overflow-y: auto; }
+.glyph-cell { aspect-ratio: 1; padding: 3px; background: var(--input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); }
+.glyph-cell:hover:not(:disabled) { background: var(--hover); }
+.glyph-cell.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.glyph-cell:disabled { cursor: default; }
+.glyph-cell svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 .badge { font-size: 9px; padding: 0 4px; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
 .badge.beta { background: rgba(245, 165, 36, 0.2); color: var(--warn-text); }
 .badge.experimental { background: rgba(229, 72, 77, 0.2); color: var(--danger-text); }

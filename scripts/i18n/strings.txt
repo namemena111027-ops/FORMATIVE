@@ -1378,3 +1378,47 @@ vfx.warp.fisheye|魚眼|Fisheye
 vfx.warp.inflate|膨脹|Inflate
 vfx.warp.squeeze|擠壓|Squeeze
 vfx.warp.twist|扭轉|Twist
+panel.opentype|OpenType|OpenType
+panel.glyphs|字符|Glyphs
+cmd.window.panel.opentype|OpenType|OpenType
+cmd.window.panel.glyphs|字符|Glyphs
+ot.features|OpenType 功能|OpenType features
+ot.liga|標準連字|Standard Ligatures
+ot.calt|上下文替代字|Contextual Alternates
+ot.dlig|自由連字|Discretionary Ligatures
+ot.swsh|花飾字|Swash
+ot.salt|風格替代字|Stylistic Alternates
+ot.titl|標題替代字|Titling Alternates
+ot.ordn|序數字|Ordinals
+ot.frac|分數字|Fractions
+ot.figure|數字|Figure
+ot.figure.default|預設數字|Default Figure
+ot.figure.tabularLining|表格等高數字|Tabular Lining
+ot.figure.proportionalOldstyle|等比舊式數字|Proportional Oldstyle
+ot.figure.proportionalLining|等比等高數字|Proportional Lining
+ot.figure.tabularOldstyle|表格舊式數字|Tabular Oldstyle
+ot.position|位置|Position
+ot.position.default|預設位置|Default Position
+ot.position.superior|上標字|Superior / Superscript
+ot.position.inferior|下標字|Inferior / Subscript
+ot.position.numerator|分子|Numerator
+ot.position.denominator|分母|Denominator
+ot.sets|樣式組合|Stylistic Sets
+ot.set|樣式組合 {0}|Set {0}
+ot.notInFont|此字型沒有這個功能|this font does not have this feature
+ot.unreadable|「{0}」的字型檔無法讀取（瀏覽器不提供系統字型的檔案）：OpenType 功能與字符面板只對內建的 Inter 與匯入的字型有效。|The file of “{0}” cannot be read (browsers do not give access to system font files): OpenType features and the Glyphs panel work with the bundled Inter and with imported fonts.
+ot.loading|正在讀取「{0}」的字型檔…|Reading the font file of “{0}”…
+ot.font|字型檔：{0}|Font file: {0}
+glyphs.show|顯示|Show
+glyphs.entireFont|整個字型|Entire Font
+glyphs.alternates|目前選取的替代字|Alternates for Current Selection
+glyphs.searchLabel|搜尋|Search
+glyphs.search|字元或 Unicode（例如 A、U+00BD）|Character or Unicode (e.g. A, U+00BD)
+glyphs.count|顯示 {0}／{1} 個字符|Showing {0} of {1} glyphs
+glyphs.insert|插入 {0}|Insert {0}
+glyphs.insertHint|在文字中放置插入點，再按一下字符插入。|Place the insertion point in text, then click a glyph to insert it.
+glyphs.selectOne|在文字中選取一個字元，以查看它在此字型中的替代字。|Select one character in text to see its alternates in this font.
+glyphs.noAlternates|這個字元在此字型中沒有替代字。|This character has no alternates in this font.
+glyphs.default|預設字符|Default glyph
+glyphs.apply|使用{0}|Use {0}
+error.needCaret|請先在文字中放置插入點。|Place the insertion point in text first.

@@ -4,6 +4,7 @@ import { Section } from './ui/controls';
 import { Icon } from './ui/Icon';
 import { LayersPanel } from './panels/LayersPanel';
 import { ArtboardsPanel } from './panels/ArtboardsPanel';
+import { GlyphsPanel, OpenTypePanel } from './panels/TypePanels';
 import { PropertiesPanel, AppearancePanel, ColorPanel, SwatchesPanel, SymbolsPanel, TypographyPanel, EffectsPanel, HistoryPanel, AlignPanel, BrushPanel } from './panels/Panels';
 import {
   type DropTarget, type FloatingGroup, type GroupRef, type PanelGroup, type PanelId, type WorkspaceLayout,
@@ -25,6 +26,8 @@ const PANELS: Record<PanelId, React.ComponentType> = {
   align: AlignPanel,
   brush: BrushPanel,
   artboards: ArtboardsPanel,
+  opentype: OpenTypePanel,
+  glyphs: GlyphsPanel,
 };
 
 /** a panel tab being dragged (pointer-based, so pen and touch work too) */

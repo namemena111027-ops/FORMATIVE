@@ -1,5 +1,5 @@
 import type { EditorEngine } from '../engine';
-import type { ID, TextNode, TextStyle, ParagraphStyle } from '../../core/document/types';
+import type { ID, TextNode, TextStyle, ParagraphStyle, OTFeature } from '../../core/document/types';
 import type { Vec2 } from '../../core/geometry/vec';
 import { apply, invert } from '../../core/geometry/matrix';
 import { worldMatrix, updateNode, removeNodes } from '../../core/document/tree';
@@ -67,7 +67,7 @@ function nameFor(runs: TextNode['runs']): string {
 
 export function setTextSelection(engine: EditorEngine, start: number, end: number): void {
   const s = engine.active();
-  if (!s?.textEdit) return;
+  if (!s?.textEdit || (s.textEdit.start === start && s.textEdit.end === end)) return;
   s.textEdit = { ...s.textEdit, start, end };
   s.touch();
 }
@@ -135,6 +135,79 @@ export function toggleTextOption(engine: EditorEngine, option: 'allCaps' | 'smal
   if (!st) throw new Error('error.needText');
   if (option === 'allCaps' || option === 'smallCaps') applyTextStyle(engine, { caps: st.caps === option ? undefined : option });
   else applyTextStyle(engine, { position: st.position === option ? undefined : option });
+}
+
+/** OpenType panel ▸ Figure: the features of each choice (Default: none of them) */
+export const OT_FIGURES = {
+  tabularLining: ['tnum', 'lnum'],
+  proportionalOldstyle: ['pnum', 'onum'],
+  proportionalLining: ['pnum', 'lnum'],
+  tabularOldstyle: ['tnum', 'onum'],
+} as const satisfies Record<string, readonly OTFeature[]>;
+/** OpenType panel ▸ Position */
+export const OT_POSITIONS = { superior: 'sups', inferior: 'subs', numerator: 'numr', denominator: 'dnom' } as const satisfies Record<string, OTFeature>;
+export type OTFigure = keyof typeof OT_FIGURES | 'default';
+export type OTPosition = keyof typeof OT_POSITIONS | 'default';
+const FIGURE_TAGS: readonly string[] = ['tnum', 'pnum', 'lnum', 'onum'];
+const POSITION_TAGS: readonly string[] = Object.values(OT_POSITIONS);
+
+const featureList = (l: readonly string[]): string[] | undefined => (l.length ? [...new Set(l)].sort() : undefined);
+
+/** the Figure choice a style shows (a combination the panel cannot make reads as Default) */
+export function otFigure(st: TextStyle): OTFigure {
+  const on = (st.features ?? []).filter((f) => FIGURE_TAGS.includes(f)).sort().join();
+  for (const [k, v] of Object.entries(OT_FIGURES)) if ([...v].sort().join() === on) return k as OTFigure;
+  return 'default';
+}
+
+export function otPosition(st: TextStyle): OTPosition {
+  for (const [k, v] of Object.entries(OT_POSITIONS)) if (st.features?.includes(v)) return k as OTPosition;
+  return 'default';
+}
+
+/**
+ * OpenType panel toggles (Standard / Discretionary Ligatures, Contextual
+ * Alternates, Swash, Stylistic Alternates, Titling Alternates, Ordinals,
+ * Fractions, Stylistic Sets): on, or off when the current style has it.
+ * Applied to the selected characters while editing, else to whole objects.
+ */
+export function toggleOTFeature(engine: EditorEngine, tag: OTFeature): void {
+  const st = currentTextStyle(engine);
+  if (!st) throw new Error('error.needText');
+  const on = !st.features?.includes(tag);
+  applyTextStyle(engine, (x) => ({ features: featureList(on ? [...(x.features ?? []), tag] : (x.features ?? []).filter((f) => f !== tag)) }));
+}
+
+export function setOTFigure(engine: EditorEngine, v: OTFigure): void {
+  if (!currentTextStyle(engine)) throw new Error('error.needText');
+  applyTextStyle(engine, (x) => ({ features: featureList([...(x.features ?? []).filter((f) => !FIGURE_TAGS.includes(f)), ...(v === 'default' ? [] : OT_FIGURES[v])]) }));
+}
+
+export function setOTPosition(engine: EditorEngine, v: OTPosition): void {
+  if (!currentTextStyle(engine)) throw new Error('error.needText');
+  applyTextStyle(engine, (x) => ({ features: featureList([...(x.features ?? []).filter((f) => !POSITION_TAGS.includes(f)), ...(v === 'default' ? [] : [OT_POSITIONS[v]])]) }));
+}
+
+/** features that replace a character with an alternate form (Glyphs panel ▸ alternates) */
+export const OT_ALTERNATES: readonly OTFeature[] = ['salt', 'swsh', 'titl', 'ordn', ...(['ss01', 'ss02', 'ss03', 'ss04', 'ss05', 'ss06', 'ss07', 'ss08', 'ss09', 'ss10', 'ss11', 'ss12', 'ss13', 'ss14', 'ss15', 'ss16', 'ss17', 'ss18', 'ss19', 'ss20'] as const)];
+
+/**
+ * Glyphs panel: the chosen alternate for the selected characters — the
+ * feature that makes it, replacing any other alternate feature (null: the
+ * default glyph).
+ */
+export function applyAlternate(engine: EditorEngine, tag: OTFeature | null): void {
+  const te = engine.active()?.textEdit;
+  if (!te || te.start === te.end) throw new Error('error.needText');
+  applyTextStyle(engine, (x) => ({ features: featureList([...(x.features ?? []).filter((f) => !(OT_ALTERNATES as readonly string[]).includes(f)), ...(tag ? [tag] : [])]) }));
+}
+
+/** Glyphs panel: insert a character at the insertion point (replacing selected text), as typing does */
+export function insertGlyph(engine: EditorEngine, ch: string): void {
+  const te = engine.active()?.textEdit;
+  if (!te) throw new Error('error.needCaret');
+  const [a, b] = te.start < te.end ? [te.start, te.end] : [te.end, te.start];
+  applyTextInput(engine, a, b, ch, a + ch.length);
 }
 
 /** Illustrator's default increments (Preferences ▸ Type): size, leading and baseline shift 2 pt, tracking 20/1000 em */

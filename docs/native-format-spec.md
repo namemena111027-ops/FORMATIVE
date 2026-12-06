@@ -41,7 +41,7 @@ ZIP（deflate），檔案順序與內容如下：
 - **type**：
   - `group`：`children[]`；`live`（v3 起，可省略或為 null）：即時產生器，見下方
   - `path`：`geometry { subpaths[{ closed, points[{ x, y, inX, inY, outX, outY, kind }] }], fillRule }`、`shape`（即時形狀參數或 null）、`fills[]`、`strokes[]`；`pathEffects[]`（v6 起，可省略）：向量效果，見下方
-  - `text`：`runs[{ text, style }]`、`paragraph`、`mode (point|area|path)`、`boxWidth/boxHeight`、`path`、`pathStartOffset`、`writingMode`。`style` 可選的 `caps`（`allCaps`｜`smallCaps`）與 `position`（`superscript`｜`subscript`）（v8 起）只改變顯示：`text` 保存輸入的大小寫；上下標以 58.3% 字級、升降字級的 33.3% 排版，小型大寫以 70% 大寫字母排版
+  - `text`：`runs[{ text, style }]`、`paragraph`、`mode (point|area|path)`、`boxWidth/boxHeight`、`path`、`pathStartOffset`、`writingMode`。`style` 可選的 `caps`（`allCaps`｜`smallCaps`）與 `position`（`superscript`｜`subscript`）（v8 起）只改變顯示：`text` 保存輸入的大小寫；上下標以 58.3% 字級、升降字級的 33.3% 排版，小型大寫以 70% 大寫字母排版。`style.features`（v10 起，可省略）：OpenType 功能標籤的陣列，每個是 `liga`、`calt`、`dlig`、`swsh`、`salt`、`titl`、`ordn`、`frac`、`tnum`、`pnum`、`lnum`、`onum`、`sups`、`subs`、`numr`、`dnom`、`ss01`～`ss20` 之一，不可重複；保存時排序、空陣列省略。只對能讀取字型檔的字型（內建 Inter、`assets` 中的字型）生效，其他字型保存設定但照常顯示
   - `image`：`assetId, width, height, crop, smoothing`（非破壞：原始位元組保存在 assets）
   - `raster`：`rasterId, width, height, lockAlpha`
   - `adjustment`：`adjustment`（11 種之一及其參數）
@@ -87,7 +87,7 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
 
 - `FORMAT_VERSION` 定義於 `src/core/document/types.ts`。
 - 遷移鏈：`src/core/serialization/migrations.ts` 的 `migrations[n]` 把 v`n` 轉成 v`n+1`；讀檔時依序套用，並回報「已從舊版格式升級」。
-- 目前版本：**9**。
+- 目前版本：**10**。
   - v1 → v2：新增頂層 `symbols`（舊檔沒有此欄位，遷移時補上 `{}`；沒有其他變更）。
   - v3 → v4：節點可有 `fillOpacity`（0..1，省略＝1）；group 可有 `passThrough`；`blendMode` 增加 11 種 Photoshop 模式；`effects` 可含圖層樣式 `innerShadow`、`innerGlow`、`bevel`、`layerStroke`、`colorOverlay`、`gradientOverlay`、`satin`（參數與範圍見 `src/core/serialization/schema.ts`）。恆等遷移，讓 v3 程式拒絕而不是丟失樣式。
   - v2 → v3：group 可帶 `live`。舊資料不需要改變（遷移為恆等），升版是為了讓只認得 v2 的程式**拒絕**含即時群組的檔案，而不是默默只顯示原始物件。
@@ -96,7 +96,8 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
   - v6 → v7：全域色票（`swatches[].global`）與連結到色票的純色 Paint（`swatchId`）。恆等遷移；v6 程式拒絕 v7 檔案，而不是默默失去連結。
   - v7 → v8：變形向量效果（`pathEffects[].type: "transform"`）、羽化效果（`effects[].type: "feather"`）、文字樣式的 `caps` 與 `position`。恆等遷移。
   - v8 → v9：彎曲向量效果（`pathEffects[].type: "warp"`）與變形效果的參考點（`originX`、`originY`）。恆等遷移；v8 程式拒絕 v9 檔案。
-- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+  - v9 → v10：文字樣式的 OpenType 功能（`style.features`）。恆等遷移；v9 程式拒絕 v10 檔案，而不是畫出沒有連字、分數與替代字的文字。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9，`opentype-v10` 為 v10，含嵌入的字型檔）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
 - 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）

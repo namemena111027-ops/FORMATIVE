@@ -14,12 +14,15 @@ import type { FormativeDocument } from '../../src/core/document/types';
 import { worldBounds } from '../../src/engine/render/bounds';
 import { monoMeasurer } from '../../src/engine/text/layout';
 import { displayGeometry } from '../../src/core/document/pathEffects';
-import type { PathEffect, PathNode } from '../../src/core/document/types';
+import type { AssetMeta, PathEffect, PathNode } from '../../src/core/document/types';
+import { buildTestFont, TEST_FAMILY, G } from '../helpers/otTestFont';
+import { OTFace } from '../../src/engine/text/opentype';
+import opentype from 'opentype.js';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -218,6 +221,28 @@ async function build(name: string): Promise<Built> {
       add(box(280, 160, [214, 48, 49]), [{ id: 't1', enabled: true, type: 'transform', scaleX: 60, scaleY: 60, moveX: 0, moveY: 0, angle: 0, reflectX: false, reflectY: false, copies: 2, originX: 0, originY: 0 }]);
       break;
     }
+    case 'opentype-v10': {
+      // format v10: OpenType features on text runs, set in an embedded font (the rectangle test font) and in the bundled Inter
+      const bytes = new Uint8Array(buildTestFont());
+      const sha = await sha256Hex(bytes);
+      const meta: AssetMeta = { id: 'otfont', kind: 'font', mime: 'font/otf', sha256: sha, byteLength: bytes.length, name: `${TEST_FAMILY}.otf`, fontFamily: TEST_FAMILY, fontWeight: 400, fontStyle: 'normal' };
+      assets.set('otfont', bytes);
+      doc = { ...doc, assets: { ...doc.assets, otfont: meta } };
+      const tx = createText('', { transform: [1, 0, 0, 1, 20, 100], style: { fontFamily: TEST_FAMILY, fontSize: 60 } });
+      const st = tx.runs[0].style;
+      doc = insertNode(doc, {
+        ...tx,
+        runs: [
+          { text: 'fi', style: { ...st, features: ['liga'] } },
+          { text: ' Th', style: { ...st, features: ['dlig'] } },
+          { text: ' a', style: { ...st, features: ['ss02'] } },
+          { text: 'a', style: { ...st, features: ['salt'] } },
+          { text: 'o', style: { ...st, features: ['ordn'] } },
+        ],
+      });
+      doc = insertNode(doc, createText('1/2 10', { transform: [1, 0, 0, 1, 20, 220], style: { fontSize: 48, features: ['frac', 'tnum'] } }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -239,7 +264,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -251,6 +276,9 @@ function summary(doc: FormativeDocument) {
     types,
     anchors: Object.values(doc.nodes).reduce((s, n) => s + (n.type === 'path' ? n.geometry.subpaths.reduce((a, sp) => a + sp.points.length, 0) : 0), 0),
     text: Object.values(doc.nodes).filter((n) => n.type === 'text').map((n) => (n.type === 'text' ? n.runs.map((r) => r.text).join('') : '')).sort(),
+    ...(Object.values(doc.nodes).some((n) => n.type === 'text' && n.runs.some((r) => r.style.features?.length))
+      ? { features: Object.values(doc.nodes).flatMap((n) => (n.type === 'text' ? n.runs.filter((r) => r.style.features?.length).map((r) => `${r.text}:${r.style.features!.join('+')}`) : [])) }
+      : {}),
     ...(Object.values(doc.nodes).some((n) => n.type === 'text' && n.runs.some((r) => r.style.caps || r.style.position))
       ? { textOptions: Object.values(doc.nodes).flatMap((n) => (n.type === 'text' ? n.runs.filter((r) => r.style.caps || r.style.position).map((r) => `${r.text}:${r.style.caps ?? ''}${r.style.position ?? ''}`) : [])) }
       : {}),
@@ -325,6 +353,19 @@ describe('fixtures & golden files (§68, §82.3)', () => {
       ['Badge 2', 120, 40, 120, 120],
       ['Badge 3', 300, 200, 60, 60],
     ]);
+  });
+
+  it('opentype-v10: the embedded font file is kept, and the saved features choose the same glyphs from it', async () => {
+    const pkg = await readPackage(new Uint8Array(readFileSync(`${DIR}/opentype-v10.formative`)));
+    const meta = pkg.doc.assets.otfont;
+    expect([meta.kind, meta.fontFamily]).toEqual(['font', TEST_FAMILY]);
+    const bytes = pkg.assets.get('otfont')!;
+    expect(await sha256Hex(bytes)).toBe(meta.sha256);
+    const face = new OTFace('otfont', opentype.parse(bytes.slice().buffer as ArrayBuffer));
+    const text = Object.values(pkg.doc.nodes).find((n) => n.type === 'text' && n.runs[0].style.fontFamily === TEST_FAMILY)!;
+    if (text.type !== 'text') throw new Error('no text');
+    const ids = text.runs.map((r) => face.shape(r.text, r.style.features ?? [], false)!.map((g) => g.id));
+    expect(ids).toEqual([[G.f_i], [G.space, G.T_h], [G.space, G.a_ss02], [G.a_salt], [G.o_ordn]]);
   });
 
   it('live-v3: the committed file draws every copy and step (bounds of each live group)', async () => {

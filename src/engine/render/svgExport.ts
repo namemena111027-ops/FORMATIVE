@@ -163,6 +163,22 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
         const deco = s.underline || s.strikethrough ? ` text-decoration="${[s.underline && 'underline', s.strikethrough && 'line-through'].filter(Boolean).join(' ')}"` : '';
         const fill = ` fill="${rgb(s.color)}"${s.color.a < 1 ? ` fill-opacity="${num(s.color.a, 4)}"` : ''}`;
         const needsT = g.rotation || s.horizontalScale !== 1 || s.verticalScale !== 1;
+        if (g.ot && !g.isSpace) {
+          // OpenType features choose glyphs that have no character of their own: the outlines from the font file
+          flush();
+          report.add('Text with OpenType features was exported as outlines (the glyphs the features choose have no characters of their own).');
+          const k = s.fontSize / g.ot.face.upm;
+          const place = `translate(${num(g.x, p)} ${num(g.y, p)})${g.rotation ? ` rotate(${num((g.rotation * 180) / Math.PI, 4)})` : ''}`;
+          const scale = s.horizontalScale !== 1 || s.verticalScale !== 1 ? ` scale(${num(s.horizontalScale, 4)} ${num(s.verticalScale, 4)})` : '';
+          const glyphs = g.ot.glyphs.map((gl) => {
+            const d = g.ot!.face.pathData(gl.id);
+            return d ? `<path transform="translate(${num(gl.x, p)} 0) scale(${num(k, 6)})" d="${d}"/>` : '';
+          });
+          const th = Math.max(0.5, s.fontSize / 15);
+          const deco = g.vertical ? '' : `${s.underline ? `<rect y="${num(s.fontSize * 0.12, p)}" width="${num(g.advance, p)}" height="${num(th, p)}"/>` : ''}${s.strikethrough ? `<rect y="${num(-s.fontSize * 0.3, p)}" width="${num(g.advance, p)}" height="${num(th, p)}"/>` : ''}`;
+          out.push(`<g transform="${place}"${fill} aria-label="${esc(g.text)}"><g${scale ? ` transform="${scale.trim()}"` : ''}>${glyphs.join('')}</g>${deco}</g>`);
+          continue;
+        }
         // SVG 1.1 and 2 count multi-unit clusters differently: keep those (and transformed glyphs) separate
         if (!needsT && g.text.length === 1) {
           const attrs = `${font}${fill}${deco}`;

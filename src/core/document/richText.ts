@@ -12,7 +12,7 @@ export function styleEqual(a: TextStyle, b: TextStyle): boolean {
     a.color.r === b.color.r && a.color.g === b.color.g && a.color.b === b.color.b && a.color.a === b.color.a &&
     a.tracking === b.tracking && a.kerning === b.kerning && a.baselineShift === b.baselineShift &&
     a.horizontalScale === b.horizontalScale && a.verticalScale === b.verticalScale && a.underline === b.underline && a.strikethrough === b.strikethrough &&
-    a.caps === b.caps && a.position === b.position
+    a.caps === b.caps && a.position === b.position && (a.features ?? []).join() === (b.features ?? []).join()
   );
 }
 
@@ -21,6 +21,8 @@ function cleanStyle(s: TextStyle): TextStyle {
   const out = { ...s, color: { ...s.color } };
   if (out.caps === undefined) delete out.caps;
   if (out.position === undefined) delete out.position;
+  if (!out.features?.length) delete out.features;
+  else out.features = [...new Set(out.features)].sort();
   return out;
 }
 

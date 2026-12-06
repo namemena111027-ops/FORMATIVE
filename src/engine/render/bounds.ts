@@ -9,15 +9,19 @@ import { liveView, type LiveView } from '../../core/document/live';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
 import { displayGeometry } from '../../core/document/pathEffects';
 
-/** Cache text layouts by node identity+revision (layout is the expensive part of text rendering). */
-const layoutCache = new WeakMap<TextNode, TextLayout>();
+/**
+ * Cache text layouts by node identity (layout is the expensive part of text
+ * rendering) and the measurer's epoch: a font that finished loading changes
+ * the layout of the same node.
+ */
+const layoutCache = new WeakMap<TextNode, { layout: TextLayout; epoch: number; m: Measurer }>();
 export function cachedLayout(node: TextNode, m: Measurer): TextLayout {
-  let l = layoutCache.get(node);
-  if (!l) {
-    l = layoutText(node, m);
-    layoutCache.set(node, l);
-  }
-  return l;
+  const epoch = m.epoch ?? 0;
+  const hit = layoutCache.get(node);
+  if (hit && hit.epoch === epoch && hit.m === m) return hit.layout;
+  const layout = layoutText(node, m);
+  layoutCache.set(node, { layout, epoch, m });
+  return layout;
 }
 
 /** Geometric bounds of a group's real children in the group's local space (the "tile" of a live Repeat). */

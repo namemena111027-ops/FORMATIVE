@@ -1,6 +1,8 @@
 import type { TextStyle } from '../../core/document/types';
 import { RasterStore, Surface, TILE } from '../raster/surface';
 import type { Measurer } from '../text/layout';
+import { FontFiles } from '../text/fontFiles';
+import type { OTFace } from '../text/opentype';
 import { type AnyCanvas, type Ctx2D, createCanvas, ctx2d } from './canvas';
 
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'emoji', 'math']);
@@ -22,6 +24,15 @@ export function cssFont(s: TextStyle): string {
 /** Canvas measureText-based measurer with a bounded cache. */
 export class CanvasMeasurer implements Measurer {
   private _ctx: Ctx2D | null = null;
+  private version = 0;
+  /** readable font files (OpenType features); set by the owning resources */
+  fonts: FontFiles | null = null;
+  get epoch(): number {
+    return this.version + (this.fonts?.epoch ?? 0);
+  }
+  face(style: TextStyle): OTFace | null {
+    return this.fonts?.face(style) ?? null;
+  }
   private cache = new Map<string, number>();
   private mcache = new Map<string, { ascent: number; descent: number }>();
   /** created lazily so documents can be built where no canvas exists (workers, tests) */
@@ -56,6 +67,7 @@ export class CanvasMeasurer implements Measurer {
   invalidate(): void {
     this.cache.clear();
     this.mcache.clear();
+    this.version++;
   }
 }
 
@@ -121,9 +133,12 @@ export class RenderResources {
   readonly effectCache = new Map<string, { key: string; canvas: AnyCanvas; x: number; y: number }>();
   readonly path2d = new WeakMap<object, Path2D>();
   readonly fontFaces = new Map<string, FontFace>();
+  /** font files whose tables can be read (OpenType features, Glyphs panel) */
+  readonly fontFiles = new FontFiles(() => this.emit());
 
   constructor(measurer?: Measurer) {
     this.measurer = measurer ?? new CanvasMeasurer();
+    if (this.measurer instanceof CanvasMeasurer) this.measurer.fonts = this.fontFiles;
   }
 
   onChange(fn: () => void): () => void {
@@ -182,6 +197,7 @@ export class RenderResources {
   }
 
   async registerFont(id: string, family: string, bytes: Uint8Array, descriptors: FontFaceDescriptors = {}): Promise<void> {
+    this.fontFiles.addDocumentFont({ key: id, family, weight: Number(descriptors.weight ?? 400) || 400, style: descriptors.style === 'italic' ? 'italic' : 'normal', load: async () => bytes });
     if (typeof FontFace === 'undefined') return;
     const face = new FontFace(family, bytes.slice().buffer as ArrayBuffer, descriptors);
     await face.load();

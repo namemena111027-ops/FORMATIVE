@@ -2,6 +2,7 @@ import type { ParagraphStyle, TextNode, TextRun, TextStyle } from '../../core/do
 import type { PathGeometry } from '../../core/geometry/path';
 import { pointAtLength, subPathLength } from '../../core/geometry/path';
 import type { Rect } from '../../core/geometry/rect';
+import type { OTFace, ShapedGlyph } from './opentype';
 
 /**
  * Text layout engine (§10, §44). Independent of the DOM: a `Measurer`
@@ -14,6 +15,21 @@ export interface Measurer {
   width(text: string, style: TextStyle, autoKerning: boolean): number;
   /** ascent/descent as fractions of font size */
   metrics(style: TextStyle): { ascent: number; descent: number };
+  /**
+   * The font file a style is drawn with, when it can be read (bundled or
+   * imported fonts): runs with OpenType features are shaped with it. Null
+   * while it loads or when the browser draws the style with another font.
+   */
+  face?(style: TextStyle): OTFace | null;
+  /** changes when fonts finish loading: layouts made before are stale */
+  readonly epoch?: number;
+}
+
+/** glyphs of a cluster shaped with OpenType features, drawn as outlines */
+export interface ShapedCluster {
+  face: OTFace;
+  /** glyph ids with their pen offsets from the cluster origin (before horizontal scale) */
+  glyphs: Array<{ id: number; x: number }>;
 }
 
 export interface Glyph {
@@ -32,6 +48,8 @@ export interface Glyph {
   /** vertical text: upright CJK cluster centred in the column */
   vertical: boolean;
   isSpace: boolean;
+  /** OpenType features applied: draw these glyphs instead of `text` */
+  ot?: ShapedCluster;
 }
 
 export interface Line {
@@ -102,6 +120,7 @@ interface Cluster {
   breakAfter: boolean;
   isSpace: boolean;
   hard: boolean;
+  ot?: ShapedCluster;
 }
 
 
@@ -151,6 +170,10 @@ function buildClusters(runs: TextRun[], para: ParagraphStyle, m: Measurer): Clus
       const word = gs.slice(wordStart, endIdx);
       const s = shown[wordStart].style;
       const extra = ((s.tracking + s.kerning) / 1000) * s.fontSize;
+      if (s.features?.length && shapeWord(word, wordStart, s, extra)) {
+        wordStart = endIdx;
+        return;
+      }
       let prev = 0;
       let acc = '';
       word.forEach((g, k) => {
@@ -165,6 +188,47 @@ function buildClusters(runs: TextRun[], para: ParagraphStyle, m: Measurer): Clus
         });
       });
       wordStart = endIdx;
+    };
+    /**
+     * OpenType features: the word's glyphs come from the font's substitution
+     * tables. Glyphs that came from the same characters form one cluster (a
+     * ligature covers all its characters). False when the font file cannot
+     * be read or lacks a character: the word is set as usual.
+     */
+    const shapeWord = (word: Array<{ text: string; index: number }>, from: number, s: TextStyle, extra: number): boolean => {
+      const face = m.face?.(s);
+      if (!face || word.some((g) => g.text === '\n' || isSpaceChar(g.text))) return false;
+      const parts = word.map((_, k) => shown[from + k].text);
+      const owner: number[] = [];
+      parts.forEach((p, k) => {
+        for (let u = 0; u < p.length; u++) owner.push(k);
+      });
+      const out = face.shape(parts.join(''), s.features!, para.autoKerning);
+      if (!out?.length) return false;
+      const groups: Array<{ k: number; glyphs: ShapedGlyph[] }> = [];
+      for (const g of out) {
+        const k = owner[g.cluster] ?? 0;
+        const last = groups[groups.length - 1];
+        if (last && k <= last.k) last.glyphs.push(g);
+        else groups.push({ k, glyphs: [g] });
+      }
+      groups[0].k = 0;
+      const unit = s.fontSize / face.upm;
+      groups.forEach((grp, j) => {
+        const kEnd = j + 1 < groups.length ? groups[j + 1].k : word.length;
+        let x = 0;
+        const glyphs = grp.glyphs.map((g) => {
+          const o = { id: g.id, x };
+          x += g.advance * unit;
+          return o;
+        });
+        const a = word[grp.k], b = word[kEnd - 1];
+        clusters.push({
+          text: parts.slice(grp.k, kEnd).join(''), start: offset + a.index, end: offset + b.index + b.text.length, runIndex, style: s,
+          advance: x * s.horizontalScale + extra, breakAfter: false, isSpace: false, hard: false, ot: { face, glyphs },
+        });
+      });
+      return true;
     };
     gs.forEach((g, i) => {
       // a word is measured in one style: small caps split it where the size changes
@@ -291,7 +355,7 @@ export function layoutText(node: Pick<TextNode, 'runs' | 'paragraph' | 'mode' | 
       const c = rl.cl[i];
       glyphs.push({
         text: c.text, start: c.start, end: c.end, runIndex: c.runIndex, style: c.style, x, y: baseline - c.style.baselineShift,
-        advance: c.advance, rotation: 0, vertical: false, isSpace: c.isSpace,
+        advance: c.advance, rotation: 0, vertical: false, isSpace: c.isSpace, ot: c.ot,
       });
       x += c.advance;
       if (extraPerGap && i < end - 1 && (gapCount === 0 || c.breakAfter || c.isSpace)) x += extraPerGap;
@@ -369,7 +433,8 @@ function layoutVertical(node: Pick<TextNode, 'runs' | 'paragraph' | 'mode' | 'bo
         text: c.text, start: c.start, end: c.end, runIndex: c.runIndex, style: c.style,
         x: full ? cx - c.advance / 2 : cx - (c.style.fontSize * 0.35),
         y: full ? y + c.style.fontSize * 0.88 : y,
-        advance: adv, rotation: full ? 0 : Math.PI / 2, vertical: true, isSpace: c.isSpace,
+        // upright CJK is centred from its measured width: drawn as text; rotated Latin keeps its shaped glyphs
+        advance: adv, rotation: full ? 0 : Math.PI / 2, vertical: true, isSpace: c.isSpace, ot: full ? undefined : c.ot,
       });
       y += adv + (c.hard ? 0 : (c.style.tracking / 1000) * c.style.fontSize);
     }
@@ -411,7 +476,7 @@ function layoutOnPath(node: Pick<TextNode, 'runs' | 'paragraph' | 'path' | 'path
       text: c.text, start: c.start, end: c.end, runIndex: c.runIndex, style: c.style,
       x: at.point.x - (at.tangent.x * c.advance) / 2 - nx * c.style.baselineShift,
       y: at.point.y - (at.tangent.y * c.advance) / 2 - ny * c.style.baselineShift,
-      advance: c.advance, rotation: ang, vertical: false, isSpace: c.isSpace,
+      advance: c.advance, rotation: ang, vertical: false, isSpace: c.isSpace, ot: c.ot,
     });
     s += c.advance;
   }
@@ -435,6 +500,8 @@ export function caretAt(layout: TextLayout, offset: number): { x: number; top: n
     const isLast = li === layout.lines.length - 1;
     for (const g of l.glyphs) {
       if (offset <= g.start && g.text !== '\n') return { x: g.x, top: l.top, bottom: l.baseline + l.descent, line: li };
+      // inside a ligature (one cluster for several characters): in proportion along it
+      if (g.ot && offset < g.end && !g.rotation) return { x: g.x + (g.advance * (offset - g.start)) / (g.end - g.start), top: l.top, bottom: l.baseline + l.descent, line: li };
       if (g.text === '\n' && offset <= g.start) return { x: g.x, top: l.top, bottom: l.baseline + l.descent, line: li };
     }
     if (offset <= l.end || isLast) {

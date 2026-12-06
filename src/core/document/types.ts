@@ -7,7 +7,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 9;
+export const FORMAT_VERSION = 10;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -214,6 +214,15 @@ export interface PathNode extends NodeBase {
 
 export type PathEffect = { id: ID; enabled: boolean } & PathEffectBody;
 
+/** OpenType features a text style may switch on (OpenType panel; format v10) */
+export const OT_FEATURES = [
+  'liga', 'calt', 'dlig', 'swsh', 'salt', 'titl', 'ordn', 'frac',
+  'tnum', 'pnum', 'lnum', 'onum', 'sups', 'subs', 'numr', 'dnom',
+  'ss01', 'ss02', 'ss03', 'ss04', 'ss05', 'ss06', 'ss07', 'ss08', 'ss09', 'ss10',
+  'ss11', 'ss12', 'ss13', 'ss14', 'ss15', 'ss16', 'ss17', 'ss18', 'ss19', 'ss20',
+] as const;
+export type OTFeature = (typeof OT_FEATURES)[number];
+
 export interface TextStyle {
   fontFamily: string;
   fontWeight: number;
@@ -230,13 +239,20 @@ export interface TextStyle {
   underline: boolean;
   strikethrough: boolean;
   /**
-   * Character panel ▸ All Caps / Small Caps (format v9): how letters are
+   * Character panel ▸ All Caps / Small Caps (format v8): how letters are
    * shown; the text itself keeps its case (search, editing and export of the
    * text are unchanged). Small caps are drawn as capitals at 70 % size.
    */
   caps?: 'allCaps' | 'smallCaps';
-  /** Character panel ▸ Superscript / Subscript (format v9): 58.3 % size, raised / lowered by 33.3 % of the size */
+  /** Character panel ▸ Superscript / Subscript (format v8): 58.3 % size, raised / lowered by 33.3 % of the size */
   position?: 'superscript' | 'subscript';
+  /**
+   * OpenType panel (format v10): feature tags switched on (sorted, from
+   * `OT_FEATURES`), e.g. "liga", "frac", "ss02". Applied from the font file
+   * when it can be read (bundled or imported fonts); otherwise the text is
+   * drawn without them.
+   */
+  features?: string[];
 }
 
 export interface TextRun {

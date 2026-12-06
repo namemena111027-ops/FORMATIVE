@@ -128,6 +128,7 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:window.panel.appearance': ['Shift+F6'],
   'cmd:window.panel.symbols': ['Mod+Shift+F11'],
   'cmd:window.panel.typography': ['Mod+T', 'Mod+Alt+T'], // Character and Paragraph share one panel here
+  'cmd:window.panel.opentype': ['Mod+Alt+Shift+T'],
 };
 
 export function presetBindings(preset: PresetId): Record<ActionId, string[]> {

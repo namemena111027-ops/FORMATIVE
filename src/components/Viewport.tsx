@@ -45,14 +45,21 @@ function TextInput() {
   const plain = node ? plainText(node.runs) : '';
   const composing = useRef(false);
   const lastPlain = useRef(plain);
+  /** the selection the textarea and the document last agreed on */
+  const agreed = useRef<{ start: number; end: number } | null>(null);
   // keep textarea in sync with the document (undo/redo, style changes)
   useEffect(() => {
     const ta = ref.current;
     if (!ta || !node || composing.current) return;
-    if (ta.value !== plain) {
-      ta.value = plain;
-      const te = s?.textEdit;
-      if (te) ta.setSelectionRange(Math.min(te.start, te.end), Math.max(te.start, te.end));
+    const te = s?.textEdit;
+    const valueChanged = ta.value !== plain;
+    if (valueChanged) ta.value = plain;
+    // the caret or selection moved without the textarea (a click in the text,
+    // the Glyphs panel, undo): arrow keys must continue from there. A change
+    // the textarea made itself and has not reported yet is left alone.
+    if (te && (valueChanged || te.start !== agreed.current?.start || te.end !== agreed.current?.end)) {
+      ta.setSelectionRange(Math.min(te.start, te.end), Math.max(te.start, te.end), te.start > te.end ? 'backward' : 'forward');
+      agreed.current = { start: te.start, end: te.end };
     }
     lastPlain.current = plain;
   });
@@ -75,11 +82,16 @@ function TextInput() {
     let b = 0;
     while (b < old.length - a && b < nv.length - a && old[old.length - 1 - b] === nv[nv.length - 1 - b]) b++;
     lastPlain.current = nv;
+    agreed.current = { start: ta.selectionEnd, end: ta.selectionEnd }; // the caret applyTextInput leaves
     applyTextInput(engine, a, old.length - b, nv.slice(a, nv.length - b), ta.selectionEnd);
   };
   const sync = () => {
     const ta = ref.current;
-    if (ta && !composing.current) setTextSelection(engine, ta.selectionStart, ta.selectionEnd);
+    if (!ta || composing.current) return;
+    // start is the anchor, end the caret: a selection made leftwards keeps its caret on the left
+    const [start, end] = ta.selectionDirection === 'backward' ? [ta.selectionEnd, ta.selectionStart] : [ta.selectionStart, ta.selectionEnd];
+    agreed.current = { start, end };
+    setTextSelection(engine, start, end);
   };
   // place the textarea at the caret so the IME candidate window appears there
   const layout = cachedLayout(node, s.res.measurer);
@@ -146,8 +158,10 @@ function TextInput() {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           const ta = ref.current!;
-          const off = verticalCaret(engine, e.key === 'ArrowUp' ? -1 : 1, ta.selectionEnd);
-          if (e.shiftKey) ta.setSelectionRange(Math.min(ta.selectionStart, off), Math.max(ta.selectionStart, off), off < ta.selectionStart ? 'backward' : 'forward');
+          const back = ta.selectionDirection === 'backward';
+          const caret = back ? ta.selectionStart : ta.selectionEnd, anchor = back ? ta.selectionEnd : ta.selectionStart;
+          const off = verticalCaret(engine, e.key === 'ArrowUp' ? -1 : 1, caret);
+          if (e.shiftKey) ta.setSelectionRange(Math.min(anchor, off), Math.max(anchor, off), off < anchor ? 'backward' : 'forward');
           else ta.setSelectionRange(off, off);
           sync();
         }
@@ -582,6 +596,8 @@ export function Viewport() {
     }
     if (e.button === 2) return;
     engine.tool().up?.(engine.toolContext(), toPointer(e));
+    // clicking into the text being edited after using a panel: the keyboard goes back to the text
+    if (engine.state.activeTextNode) wrap.current?.querySelector<HTMLTextAreaElement>('textarea.text-input')?.focus({ preventScroll: true });
     requestRender();
   };
 

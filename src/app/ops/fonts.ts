@@ -14,7 +14,8 @@ import { toFullWidth, toHalfWidth } from '../../core/document/richText';
 import { normalizeRuns } from '../../core/document/richText';
 import interRegular from '@fontsource/inter/files/inter-latin-400-normal.woff?url';
 import interBold from '@fontsource/inter/files/inter-latin-700-normal.woff?url';
-import type { Font } from 'opentype.js';
+import type { Font, Path as OTPath } from 'opentype.js';
+import { setBuiltinFontFiles } from '../../engine/text/fontFiles';
 
 /**
  * Font management (§45). Browsers cannot read arbitrary system font files, so
@@ -36,6 +37,9 @@ const builtin: FontSource[] = [
   { family: 'Inter', weight: 400, style: 'normal', load: () => fetch(interRegular).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)) },
   { family: 'Inter', weight: 700, style: 'normal', load: () => fetch(interBold).then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b)) },
 ];
+
+// the bundled files can be read: OpenType features and the Glyphs panel work with them
+setBuiltinFontFiles(builtin.map((b) => ({ key: `builtin:${b.family}:${b.weight}:${b.style}`, family: b.family, weight: b.weight, style: b.style, load: b.load })));
 
 let builtinLoaded: Promise<void> | null = null;
 
@@ -133,7 +137,10 @@ async function fontFor(s: DocSession, style: TextStyle): Promise<Font | null> {
 }
 
 function glyphGeometry(font: Font, text: string, size: number, m: Mat): SubPath[] {
-  const path = font.getPath(text, 0, 0, size, { kerning: false });
+  return pathGeometry(font.getPath(text, 0, 0, size, { kerning: false }), m);
+}
+
+function pathGeometry(path: OTPath, m: Mat): SubPath[] {
   const subs: SubPath[] = [];
   let cur: SubPath | null = null;
   let last = { x: 0, y: 0 };
@@ -188,6 +195,17 @@ export async function textToOutlines(engine: EditorEngine, confirmed = false): P
     const fontCache = new Map<string, Font | null>();
     for (const g of layout.glyphs) {
       if (g.isSpace || g.text === '\n') continue;
+      if (g.ot) {
+        // OpenType features: the glyphs the features chose, from the same font file
+        const m = compose(translate(g.x, g.y), rotation(g.rotation), scaling(g.style.horizontalScale, g.style.verticalScale));
+        const ck = `${g.style.color.r},${g.style.color.g},${g.style.color.b},${g.style.color.a}`;
+        if (!byColor.has(ck)) byColor.set(ck, { color: g.style.color, subs: [] });
+        for (const gl of g.ot.glyphs) {
+          const glyph = g.ot.face.font.glyphs.get(gl.id);
+          if (glyph) byColor.get(ck)!.subs.push(...pathGeometry(glyph.getPath(gl.x, 0, g.style.fontSize), m));
+        }
+        continue;
+      }
       const key = `${g.style.fontFamily}|${g.style.fontWeight}|${g.style.fontStyle}`;
       if (!fontCache.has(key)) fontCache.set(key, await fontFor(s, g.style));
       const font = fontCache.get(key);

@@ -15,6 +15,8 @@ import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { ancestors } from '../../core/document/tree';
 import { compositeSoftware } from '../compositing/blend';
 import { displayGeometry } from '../../core/document/pathEffects';
+import type { Glyph } from '../text/layout';
+import type { OTFace } from '../text/opentype';
 
 /**
  * The single compositor used for the editor viewport, layer thumbnails and
@@ -326,6 +328,7 @@ function contentKey(rc: RC, n: SceneNode): string {
   if (n.type === 'raster') k += `:${rc.res.rasters.get(n.rasterId)?.version ?? 0}`;
   if (n.mask) k += `:m${rc.res.rasters.get(n.mask.rasterId)?.version ?? 0}`;
   if (n.type === 'image') k += `:${rc.res.images.get(n.assetId)?.status}`;
+  if (n.type === 'text') k += `:f${rc.res.measurer.epoch ?? 0}`; // a font that finished loading sets the text again
   return k;
 }
 
@@ -560,6 +563,38 @@ function strokePath(ctx: Ctx2D, path: Path2D, s: Stroke, style: string | CanvasG
   ctx.restore();
 }
 
+const glyphPaths = new WeakMap<OTFace, Map<number, Path2D>>();
+
+/** a glyph outline of a font file (font units, y downwards) */
+export function glyphPath(face: OTFace, id: number): Path2D {
+  let m = glyphPaths.get(face);
+  if (!m) glyphPaths.set(face, (m = new Map()));
+  let p = m.get(id);
+  if (!p) {
+    p = new Path2D(face.pathData(id));
+    if (m.size > 5000) m.clear();
+    m.set(id, p);
+  }
+  return p;
+}
+
+/** a cluster shaped with OpenType features: its glyphs' outlines from the font file */
+function drawShaped(ctx: Ctx2D, g: Glyph): void {
+  const ot = g.ot!, s = g.style, k = s.fontSize / ot.face.upm;
+  ctx.save();
+  ctx.translate(g.x, g.y);
+  if (g.rotation) ctx.rotate(g.rotation);
+  ctx.scale(s.horizontalScale, s.verticalScale);
+  for (const gl of ot.glyphs) {
+    ctx.save();
+    ctx.translate(gl.x, 0);
+    ctx.scale(k, k);
+    ctx.fill(glyphPath(ot.face, gl.id), 'nonzero');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawText(rc: RC, ctx: Ctx2D, n: TextNode): void {
   const layout = cachedLayout(n, rc.res.measurer);
   if ('fontKerning' in ctx) (ctx as CanvasRenderingContext2D).fontKerning = 'none';
@@ -570,7 +605,10 @@ function drawText(rc: RC, ctx: Ctx2D, n: TextNode): void {
       if (g.text === '\n') continue;
       const s = g.style;
       const color = rc.mono ? OUTLINE_INK : cssColor(s.color);
-      if (!g.isSpace) {
+      if (g.ot && !g.isSpace) {
+        ctx.fillStyle = color;
+        drawShaped(ctx, g);
+      } else if (!g.isSpace) {
         ctx.font = cssFont(s);
         ctx.fillStyle = color;
         if (g.rotation || s.horizontalScale !== 1 || s.verticalScale !== 1) {
