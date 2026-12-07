@@ -1,13 +1,13 @@
 /**
- * Smooth, Path Eraser (drag along selected paths) and Knife (drag across
- * filled shapes). The stroke is collected in world space while the button is
+ * Smooth, Path Eraser (drag along selected paths), Join (scrub over open
+ * ends) and Knife (drag across filled shapes). The stroke is collected in world space while the button is
  * down and applied on release as one undo step.
  */
 import type { Tool, ToolCtx, ToolPointer } from './types';
 import type { ToolId } from '../app/types';
 import type { Vec2 } from '../core/geometry/vec';
 import { ACCENT } from './draw';
-import { erasePathsAlong, knifeAlong, smoothPathsAlong } from '../app/ops/pathEdit';
+import { erasePathsAlong, joinAlong, knifeAlong, smoothPathsAlong } from '../app/ops/pathEdit';
 import { simplifyPolyline } from '../core/geometry/knife';
 
 /** brush radius in screen px: what counts as "under" the stroke */
@@ -15,6 +15,8 @@ export const SMOOTH_RADIUS_PX = 10;
 export const PATH_ERASER_RADIUS_PX = 5;
 /** how far the smoothed curve may stray from the original, screen px */
 export const SMOOTH_ERROR_PX = 6;
+/** Join tool: how near the stroke an open end must be to be joined across a gap, screen px */
+export const JOIN_REACH_PX = 8;
 
 let stroke: Vec2[] | null = null;
 let lastScreen: Vec2 | null = null;
@@ -123,4 +125,34 @@ export const knifeTool: Tool = {
   cancel: reset,
   deactivate: reset,
   overlay: (ctx, g) => drawStroke(ctx, g, 1.5, ACCENT),
+};
+
+/**
+ * Join tool (takeover §5.9): scrub over the overhanging ends of crossing open
+ * paths to trim them and join the paths where they cross, or across the gap
+ * between two open ends to join them (extended to where their lines meet,
+ * or with a straight segment). The selected paths, or with nothing selected
+ * every path under the stroke. One undo step.
+ */
+export const joinTool: Tool = {
+  meta: { id: 'join', icon: 'join', group: 'pencil', workspaces: ['vector', 'hybrid', 'illustration'], maturity: 'beta', requires: 'vector' },
+  cursor: () => 'crosshair',
+  down(ctx, e) {
+    if (!ctx.session || e.button !== 0) return;
+    begin(ctx, e);
+  },
+  move: (ctx, e) => extend(ctx, e, false),
+  up(ctx, e) {
+    const line = finish(e);
+    const s = ctx.session;
+    if (line && s) {
+      const z = s.viewport.zoom;
+      const r = ctx.engine.guard(() => joinAlong(ctx.engine, simplifyPolyline(line, 0.5 / z), JOIN_REACH_PX / z));
+      if (r === null) ctx.engine.toast('info', 'toast.joinNothing');
+    }
+    ctx.engine.ui.requestRender();
+  },
+  cancel: reset,
+  deactivate: reset,
+  overlay: (ctx, g) => drawStroke(ctx, g, 2, 'rgba(47, 140, 255, 0.7)'),
 };

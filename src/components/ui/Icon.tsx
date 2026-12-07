@@ -16,6 +16,7 @@ const P: Record<string, string> = {
   smooth: 'M3 15c2-3 4-3 6 0s4 3 8-6 M3 9l1-1 1 1 1-1 1 1',
   pathEraser: 'M3 16c3-1 5-3 7-6 M12 3l5 5-5 5-5-5z M7 8l5 5',
   knife: 'M3 17L15 5l2 2L8 15z M3 17l3-1',
+  join: 'M4 17V8a4 4 0 0 1 4-4h9 M9 16l2-3 2 3 2-3',
   width: 'M2 10c4-1 5-5 8-5s4 4 8 5c-4 1-5 5-8 5s-4-4-8-5z M10 2v4 M10 14v4',
   addAnchor: 'M8 3l5 9-5 6-5-6z M15 5v6 M12 8h6',
   deleteAnchor: 'M8 3l5 9-5 6-5-6z M12 8h6',

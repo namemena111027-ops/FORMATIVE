@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, clickWorld, dragWorld, doc, nodesOfType, engineEval, toScreen, mod } from './helpers';
+import { freshApp, newDocument, tool, clickWorld, dragWorld, doc, nodesOfType, engineEval, toScreen, sample, mod } from './helpers';
 
-/** Smooth, Path Eraser and Knife with the real mouse, chosen from the toolbar flyouts (takeover §5.7–5.9). */
+/** Smooth, Path Eraser, Join and Knife with the real mouse, chosen from the toolbar flyouts (takeover §5.7–5.9). */
 
 async function fromFlyout(page: Page, group: string, id: string) {
   await page.getByTestId(`tool-${group}`).click({ button: 'right' });
@@ -33,7 +33,7 @@ async function stroke(page: Page, pts: Array<[number, number]>, alt = false) {
   if (alt) await page.keyboard.up('Alt');
 }
 
-test.describe('Smooth, Path Eraser, Knife', () => {
+test.describe('Smooth, Path Eraser, Join, Knife', () => {
   test.beforeEach(async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 400, 300);
@@ -93,5 +93,60 @@ test.describe('Smooth, Path Eraser, Knife', () => {
     await stroke(page, [[300, 200], [380, 260]]);
     await expect(page.locator('[data-testid^="toast-"]').filter({ hasText: /did not cut|沒有切開/ })).toBeVisible();
     expect(nodesOfType(await doc(page), 'path')).toHaveLength(4);
+  });
+
+  test('Join: scrub over overhangs → one path cornered at the crossing; across a gap → joined at the corner; a miss says so; undo', async ({ page }) => {
+    const pen = async (pts: Array<[number, number]>) => {
+      await tool(page, 'pen');
+      for (const [x, y] of pts) await clickWorld(page, x, y);
+      await page.keyboard.press('Enter');
+    };
+    /** every path's anchors in world coordinates, rounded */
+    const world = () =>
+      engineEval<number[][][]>(
+        page,
+        `(e) => { const d = e.active().doc; return Object.values(d.nodes).filter((n) => n.type === 'path').map((n) => n.geometry.subpaths[0].points.map((p) => [Math.round(p.x), Math.round(p.y)])); }`,
+      );
+    const thick = () => engineEval(page, `(e) => { const s = e.active(); s.execute('w', (d) => ({ ...d, nodes: Object.fromEntries(Object.entries(d.nodes).map(([k, n]) => [k, n.type === 'path' ? { ...n, fills: [], strokes: [{ ...n.strokes[0], width: 6, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } } }], rev: n.rev + 1 } : n])) })); }`);
+    const dark = async (x: number, y: number) => (await sample(page, x, y))[0] < 90;
+    const steps = () => engineEval<number>(page, '(e) => e.active().history.entries().past.length');
+
+    // a cross: a horizontal and a vertical line
+    await pen([[50, 150], [250, 150]]);
+    await pen([[150, 50], [150, 250]]);
+    await thick();
+    await tool(page, 'select');
+    await page.keyboard.press(`${mod}+Shift+a`);
+    expect(await world()).toEqual([[[50, 150], [250, 150]], [[150, 50], [150, 250]]]);
+    await fromFlyout(page, 'pencil', 'join');
+    const n0 = await steps();
+    // over the right end of one and the bottom end of the other
+    await stroke(page, [[230, 140], [185, 185], [140, 230]]);
+    expect(await world()).toEqual([[[50, 150], [150, 150], [150, 50]]]);
+    expect(await steps()).toBe(n0 + 1);
+    await expect.poll(() => dark(100, 150)).toBe(true);
+    expect(await dark(150, 100)).toBe(true);
+    expect(await dark(200, 150)).toBe(false);
+    expect(await dark(150, 200)).toBe(false);
+    await page.keyboard.press(`${mod}+z`);
+    expect(await world()).toHaveLength(2);
+
+    // a corner drawn short: the ends 10 apart, scrubbed across
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press('Delete');
+    await pen([[50, 100], [140, 100]]);
+    await pen([[150, 110], [150, 250]]);
+    await thick();
+    await page.keyboard.press(`${mod}+Shift+a`);
+    // the Pencil group's button now shows the Join tool
+    await tool(page, 'join');
+    expect(await engineEval<string>(page, '(e) => e.state.tool')).toBe('join');
+    await stroke(page, [[133, 117], [157, 93]]);
+    expect(await world()).toEqual([[[50, 100], [150, 100], [150, 250]]]);
+    await expect.poll(() => dark(148, 100)).toBe(true);
+
+    // a scrub over nothing
+    await stroke(page, [[300, 200], [380, 260]]);
+    await expect(page.locator('[data-testid^="toast-"]').filter({ hasText: /nothing to join|沒有可連接/ })).toBeVisible();
   });
 });

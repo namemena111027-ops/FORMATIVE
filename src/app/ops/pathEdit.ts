@@ -3,17 +3,18 @@ import type { DocSession } from '../session';
 import type { FormativeDocument, ID, PathNode } from '../../core/document/types';
 import type { Vec2 } from '../../core/geometry/vec';
 import { apply, invert } from '../../core/geometry/matrix';
-import type { PathGeometry } from '../../core/geometry/path';
+import { transformGeometry, type PathGeometry } from '../../core/geometry/path';
+import { MAX_GAP_REACHES, joinAlongStroke, type JoinInput, type JoinResult } from '../../core/geometry/join';
 import { erasePath, nearPolyline } from '../../core/geometry/erase';
 import { smoothGeometry } from '../../core/geometry/smooth';
 import { knifePieces } from '../../core/geometry/knife';
-import { cloneSubtrees, descendants, insertNode, isEffectivelyLocked, isEffectivelyVisible, removeNodes, updateNode, worldMatrix } from '../../core/document/tree';
+import { cloneSubtrees, descendants, insertNode, isEffectivelyLocked, isEffectivelyVisible, removeNodes, sortByRenderOrder, updateNode, worldMatrix } from '../../core/document/tree';
 import { worldBounds } from '../../engine/render/bounds';
 import { rectsIntersect } from '../../core/geometry/rect';
 import { isolationScope } from './isolation';
 
 /**
- * Path Eraser, Smooth and Knife (takeover §5.7–5.9): edits along a stroke the
+ * Path Eraser, Smooth, Knife and Join tool (takeover §5.7–5.9): edits along a stroke the
  * user drags, given in world space. Each runs as one undo step. Live shapes
  * that are edited become plain paths.
  */
@@ -133,4 +134,68 @@ export function knifeAlong(engine: EditorEngine, line: ReadonlyArray<Vec2>): ID[
   }
   if (!edits.length) return [];
   return applyPieces(s, 'history.knife', edits);
+}
+
+/** the paths a stroke tool works on: the selected ones, or (nothing selected) every visible, unlocked one near the stroke */
+function pathsNear(engine: EditorEngine, s: DocSession, line: ReadonlyArray<Vec2>, pad: number): ID[] {
+  const sel = selectedPaths(engine, s);
+  if (sel.length) return sel;
+  const xs = line.map((p) => p.x), ys = line.map((p) => p.y);
+  const box = { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, width: Math.max(...xs) - Math.min(...xs) + 2 * pad, height: Math.max(...ys) - Math.min(...ys) + 2 * pad };
+  return descendants(s.doc, isolationScope(s)).filter((id) => {
+    const n = s.doc.nodes[id];
+    if (n?.type !== 'path' || !isEffectivelyVisible(s.doc, id) || isEffectivelyLocked(s.doc, id)) return false;
+    const b = worldBounds(s.doc, id, s.res.measurer, false);
+    return !!b && rectsIntersect(b, box);
+  });
+}
+
+/**
+ * Join tool: join open paths along a scrubbed stroke (world space) — trim
+ * overhangs and join at the crossing, or bridge a gap between two ends (see
+ * core/geometry/join). `tol` (world units): the reach — how near the stroke
+ * an end must be (a gap the stroke crosses may be six reaches long). The
+ * selected paths, or with nothing selected every path near the stroke.
+ * Two objects joined become the upper one (its paint and effects);
+ * the other is deleted, unless it is a compound path with more sub-paths.
+ * One undo step; null when there was nothing to join.
+ */
+export function joinAlong(engine: EditorEngine, line: ReadonlyArray<Vec2>, tol: number): JoinResult | null {
+  const s = engine.requireActive();
+  if (!line.length) return null;
+  const inputs: JoinInput[] = [];
+  for (const id of pathsNear(engine, s, line, tol * MAX_GAP_REACHES)) {
+    const n = s.doc.nodes[id] as PathNode;
+    const g = transformGeometry(n.geometry, worldMatrix(s.doc, id));
+    g.subpaths.forEach((sp, k) => {
+      if (!sp.closed && sp.points.length >= 2) inputs.push({ key: `${id}#${k}`, sp });
+    });
+  }
+  const r = joinAlongStroke(inputs, line, tol, Math.max(1e-4, (0.02 / s.viewport.zoom)));
+  if (!r) return null;
+  const split = (key: string) => {
+    const i = key.lastIndexOf('#');
+    return { id: key.slice(0, i), k: Number(key.slice(i + 1)) };
+  };
+  const A = split(r.a), B = split(r.b);
+  const target = A.id === B.id ? A.id : sortByRenderOrder(s.doc, [A.id, B.id])[1];
+  const other = target === A.id ? B : A;
+  const mine = target === A.id ? A : B;
+  s.execute('history.join', (doc) => {
+    const tn = doc.nodes[target] as PathNode;
+    const inv = invert(worldMatrix(doc, target));
+    if (!inv) return doc;
+    const joined = transformGeometry({ subpaths: [r.sub], fillRule: tn.geometry.fillRule }, inv).subpaths[0];
+    const drop = new Set<number>(other.id === target ? [other.k] : []);
+    const subpaths = tn.geometry.subpaths.flatMap((sp, k) => (k === mine.k ? [joined] : drop.has(k) ? [] : [sp]));
+    let d = updateNode<PathNode>(doc, target, { geometry: { ...tn.geometry, subpaths }, shape: null });
+    if (other.id !== target) {
+      const on = d.nodes[other.id] as PathNode;
+      const rest = on.geometry.subpaths.filter((_, k) => k !== other.k);
+      d = rest.length ? updateNode<PathNode>(d, other.id, { geometry: { ...on.geometry, subpaths: rest }, shape: null }) : removeNodes(d, [other.id]);
+    }
+    return d;
+  });
+  s.setSelection([target]);
+  return r;
 }

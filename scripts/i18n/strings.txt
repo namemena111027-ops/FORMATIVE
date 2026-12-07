@@ -1337,10 +1337,12 @@ artboards.delete|刪除使用中的畫板|Delete the active artboard
 history.reorderArtboards|調整畫板順序|Reorder artboards
 tool.smooth|平滑工具|Smooth
 tool.pathEraser|路徑橡皮擦工具|Path Eraser
+tool.join|連接工具|Join
 tool.knife|美工刀工具|Knife
 tool.width|寬度工具|Width
 tooldesc.smooth|沿著選取的路徑拖曳：刷過的錨點被移除，該段重新以平滑曲線擬合（誤差不超過 6 個螢幕像素），兩端錨點不動|Drag along a selected path: anchors under the stroke are removed and that stretch is refitted as a smooth curve (within 6 screen pixels); the end anchors stay
 tooldesc.pathEraser|沿著選取的路徑拖曳，擦掉筆刷範圍內的部分；封閉路徑會打開，剩下的部分成為各自的物件|Drag along a selected path to erase the part under the stroke; a closed path opens and the remaining pieces become separate objects
+tooldesc.join|在交叉的開放路徑多出來的端點上拖過，裁掉多餘部分並在交叉處連接；或拖過兩個開放端點之間的空隙把它們連起來（兩端的延長線在附近相交時延伸到交點，否則以直線連接）；同一條路徑的兩端會封閉；沒有選取時處理筆劃經過的所有路徑|Scrub over the overhanging ends of crossing open paths to trim them and join the paths where they cross, or across the gap between two open ends to join them (extended to where their lines meet when that is close, otherwise with a straight segment); the two ends of one path close it; with nothing selected it works on every path under the stroke
 tooldesc.knife|拖曳一條線穿過填色形狀，沿線切成數塊（按住 Alt 為直線）；沒有選取時切開線條經過的所有形狀|Drag a line across filled shapes to cut them into pieces along it (hold Alt for a straight cut); with nothing selected it cuts every shape it crosses
 tool.freeTransform|任意變形工具|Free Transform
 tooldesc.freeTransform|拖曳外框：角落縮放（Shift 等比、Alt 從中心）、邊縮放單一方向（拖曳時按 Ctrl／⌘ 傾斜）、框內移動、框外旋轉；拖曳角落時按 Ctrl／⌘ 任意扭曲、Ctrl／⌘+Alt+Shift 透視扭曲（只用於路徑）|Drag the box: a corner scales (Shift: in proportion, Alt: from the centre), a side scales one way (hold Ctrl/⌘ to shear), inside moves, outside rotates; Ctrl/⌘ on a corner distorts freely, Ctrl/⌘+Alt+Shift in perspective (paths only)
@@ -1373,6 +1375,7 @@ history.knife|美工刀切割|Knife cut
 history.widthPoint|寬度點|Width point
 error.selectPath|請先選取路徑。|Select a path first.
 toast.knifeNothing|美工刀沒有切開任何填色形狀（線條要完整穿過形狀）|The Knife did not cut any shape (the line must cross it completely)
+toast.joinNothing|連接工具沒有可連接的路徑（在交叉路徑多出來的端點上拖過，或拖過兩個開放端點之間的空隙）|The Join tool found nothing to join (scrub over the overhanging ends of crossing paths, or across the gap between two open ends)
 vfx.title|向量效果|Vector Effects
 vfx.add|＋ 新增向量效果…|+ Add vector effect…
 vfx.none|尚未套用向量效果。向量效果改變畫出的外框，錨點仍可編輯。|No vector effects. They change the outline that is drawn; the anchors stay editable.
