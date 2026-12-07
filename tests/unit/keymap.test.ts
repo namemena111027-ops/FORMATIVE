@@ -135,8 +135,8 @@ describe('presets', () => {
 
   it('Illustrator keys of features this product lacks stay unbound (no misleading shortcuts)', () => {
     const idx = bindingIndex(presetBindings('illustrator'));
-    // Free Transform, Mesh, Blend tool, Warp, New Layer, Apply Last Effect, …
-    for (const k of ['E', 'U', 'W', 'Shift+R', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'Shift+F5', 'X']) expect(idx.get(k), k).toBeUndefined();
+    // Mesh, Blend tool, Warp, New Layer, Apply Last Effect, …
+    for (const k of ['U', 'W', 'Shift+R', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'Shift+F5', 'X']) expect(idx.get(k), k).toBeUndefined();
   });
 
   it('Shift+W is the Width tool in both presets (implemented: manual width points)', () => {

@@ -19,15 +19,17 @@ import { pencilTool, scissorsTool } from './pencilTools';
 import { knifeTool, pathEraserTool, smoothTool } from './pathBrushTools';
 import { rotateTool, reflectTool, scaleTool, shearTool } from './transformTools';
 import { widthTool } from './widthTool';
+import { rectGridTool, polarGridTool } from './gridTools';
+import { freeTransformTool } from './freeTransformTool';
 
 /** Tool Registry (§63): every tool declares id, icon, shortcut, workspaces, maturity and handlers. */
 export const TOOLS: Tool[] = [
   selectTool, directTool, groupSelectTool, vectorWandTool, vectorLassoTool, artboardTool,
   penTool, curvatureTool, addAnchorTool, deleteAnchorTool, convertAnchorTool, pencilTool, smoothTool, pathEraserTool, scissorsTool, knifeTool, widthTool,
   typeTool, typePathTool,
-  rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool,
+  rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, arcTool, spiralTool, rectGridTool, polarGridTool,
   shapeBuilderTool, livePaintTool,
-  rotateTool, reflectTool, scaleTool, shearTool,
+  rotateTool, reflectTool, scaleTool, shearTool, freeTransformTool,
   marqueeRectTool, marqueeEllipseTool, lassoTool, polyLassoTool, magicWandTool, cropTool,
   brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, liquifyTool, distortTool, quickSelectTool, objectSelectTool, warpTool,
   gradientTool, eyedropperTool, handTool, zoomTool,
@@ -53,10 +55,11 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[] }> = [
   { group: 'scissors', tools: ['scissors', 'knife'] },
   { group: 'width', tools: ['width'] },
   { group: 'type', tools: ['type', 'typePath'] },
-  { group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral'] },
+  { group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral', 'rectGrid', 'polarGrid'] },
   { group: 'shapeBuilder', tools: ['shapeBuilder', 'livePaint'] },
   { group: 'rotate', tools: ['rotate', 'reflect'] },
   { group: 'scale', tools: ['scale', 'shear'] },
+  { group: 'freeTransform', tools: ['freeTransform'] },
   { group: 'marquee', tools: ['marqueeRect', 'marqueeEllipse'] },
   { group: 'lasso', tools: ['lasso', 'polyLasso'] },
   { group: 'magicWand', tools: ['magicWand', 'quickSelect', 'objectSelect'] },

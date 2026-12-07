@@ -10,7 +10,7 @@ export type ToolId =
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
   | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
-  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'scissors' | 'knife' | 'width' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'scissors' | 'knife' | 'width' | 'rectGrid' | 'polarGrid' | 'freeTransform' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
 
 export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
 
@@ -23,6 +23,12 @@ export interface ToolOptions {
   distort: { mode: 'distort' | 'perspective' };
   warp: { grid: 2 | 3 | 4 | 5 };
   shape: { cornerRadius: number; sides: number; starPoints: number; starInner: number; spiralTurns: number; spiralDecay: number; arcSweep: number; arcClosed: boolean };
+  /** Rectangular Grid tool (skews in %, −100…100) */
+  rectGrid: { hDividers: number; vDividers: number; hSkew: number; vSkew: number; frame: boolean; fill: boolean };
+  /** Polar Grid tool (skews in %, −100…100) */
+  /** Free Transform tool: what dragging a corner does (Ctrl/⌘ and Ctrl/⌘+Alt+Shift choose the distorts for one drag) */
+  freeTransform: { mode: 'free' | 'perspective' | 'distort' };
+  polarGrid: { concentric: number; radial: number; concentricSkew: number; radialSkew: number; compound: boolean; fill: boolean };
   selection: { mode: SelectionOp; feather: number; antialias: boolean };
   wand: { tolerance: number; contiguous: boolean; sampleMerged: boolean };
   quick: { size: number; tolerance: number; sampleMerged: boolean };

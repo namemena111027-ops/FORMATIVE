@@ -1193,7 +1193,7 @@ shortcut.preset|快捷鍵組合|Set
 shortcut.preset.formative|FORMATIVE 預設|FORMATIVE defaults
 shortcut.preset.illustrator|Illustrator 風格|Illustrator style
 shortcut.presetNote.formative|FORMATIVE 預設：向量工具採 Illustrator 慣例，點陣工具與影像調整採 Photoshop 慣例（例如 U 矩形、M 選取框、C 裁切、Ctrl+J 拷貝圖層）。|FORMATIVE defaults: vector tools follow Illustrator conventions, pixel tools and adjustments follow Photoshop (e.g. U Rectangle, M Marquee, C Crop, Ctrl+J Layer via Copy).
-shortcut.presetNote.illustrator|Illustrator 風格：採用 Illustrator 的預設按鍵（M 矩形、L 橢圓、Q 套索、Y 魔術棒、C 剪刀、Ctrl+J 連接、Ctrl+U 智慧型參考線、Shift+X 交換顏色）。本產品尚未實作的 Illustrator 功能（例如 R 旋轉、O 鏡射、S 縮放、E 任意變形、Ctrl+D 再次變形、Ctrl+Y 外框檢視）不指定按鍵，以免誤導。|Illustrator style: Illustrator's default keys (M Rectangle, L Ellipse, Q Lasso, Y Magic Wand, C Scissors, Ctrl+J Join, Ctrl+U Smart Guides, Shift+X swap colours). Illustrator features this product does not have yet (e.g. R Rotate, O Reflect, S Scale, E Free Transform, Ctrl+D Transform Again, Ctrl+Y Outline view) are left unbound rather than pointing elsewhere.
+shortcut.presetNote.illustrator|Illustrator 風格：採用 Illustrator 的預設按鍵（例如 M 矩形、L 橢圓、Q 套索、Y 魔術棒、C 剪刀、R 旋轉、O 鏡射、S 縮放、E 任意變形、Shift+W 寬度、Ctrl+D 再次變形、Ctrl+J 連接、Ctrl+U 智慧型參考線、Ctrl+Y 外框檢視、Shift+X 交換顏色）。本產品尚未實作的 Illustrator 功能（例如 U 網格、W 漸變工具、Shift+R 彎曲工具、Ctrl+L 新增圖層、Shift+F5 繪圖樣式）不指定按鍵，以免誤導。|Illustrator style: Illustrator's default keys (e.g. M Rectangle, L Ellipse, Q Lasso, Y Magic Wand, C Scissors, R Rotate, O Reflect, S Scale, E Free Transform, Shift+W Width, Ctrl+D Transform Again, Ctrl+J Join, Ctrl+U Smart Guides, Ctrl+Y Outline view, Shift+X swap colours). Illustrator features this product does not have yet (e.g. U Mesh, W Blend tool, Shift+R Warp tool, Ctrl+L New Layer, Shift+F5 Graphic Styles) are left unbound rather than pointing elsewhere.
 shortcut.search|搜尋|Search
 shortcut.searchHint|名稱或按鍵|Name or key
 shortcut.category|分類|Category
@@ -1328,6 +1328,30 @@ tool.width|寬度工具|Width
 tooldesc.smooth|沿著選取的路徑拖曳：刷過的錨點被移除，該段重新以平滑曲線擬合（誤差不超過 6 個螢幕像素），兩端錨點不動|Drag along a selected path: anchors under the stroke are removed and that stretch is refitted as a smooth curve (within 6 screen pixels); the end anchors stay
 tooldesc.pathEraser|沿著選取的路徑拖曳，擦掉筆刷範圍內的部分；封閉路徑會打開，剩下的部分成為各自的物件|Drag along a selected path to erase the part under the stroke; a closed path opens and the remaining pieces become separate objects
 tooldesc.knife|拖曳一條線穿過填色形狀，沿線切成數塊（按住 Alt 為直線）；沒有選取時切開線條經過的所有形狀|Drag a line across filled shapes to cut them into pieces along it (hold Alt for a straight cut); with nothing selected it cuts every shape it crosses
+tool.freeTransform|任意變形工具|Free Transform
+tooldesc.freeTransform|拖曳外框：角落縮放（Shift 等比、Alt 從中心）、邊縮放單一方向（拖曳時按 Ctrl／⌘ 傾斜）、框內移動、框外旋轉；拖曳角落時按 Ctrl／⌘ 任意扭曲、Ctrl／⌘+Alt+Shift 透視扭曲（只用於路徑）|Drag the box: a corner scales (Shift: in proportion, Alt: from the centre), a side scales one way (hold Ctrl/⌘ to shear), inside moves, outside rotates; Ctrl/⌘ on a corner distorts freely, Ctrl/⌘+Alt+Shift in perspective (paths only)
+history.freeTransform|任意變形|Free transform
+error.distortPathsOnly|任意扭曲與透視扭曲只用於路徑與路徑的群組（文字請先建立外框）。|Free Distort and Perspective Distort work on paths and groups of paths only (outline text first).
+opt.ftMode|拖曳角落|Corner drag
+opt.ftFree|任意變形|Free Transform
+opt.ftPerspective|透視扭曲|Perspective Distort
+opt.ftDistort|任意扭曲|Free Distort
+tool.rectGrid|矩形格線工具|Rectangular Grid
+tool.polarGrid|放射網格工具|Polar Grid
+tooldesc.rectGrid|拖曳繪製矩形格線（Shift 為正方形、Alt 從中心）；拖曳時按 ↑／↓ 增減水平分隔線、→／← 增減垂直分隔線|Drag to draw a rectangular grid (Shift: square, Alt: from the centre); while dragging, ↑ / ↓ add or remove horizontal dividers and → / ← vertical ones
+tooldesc.polarGrid|拖曳繪製放射網格（Shift 為正圓、Alt 從中心）；拖曳時按 ↑／↓ 增減同心圓、→／← 增減放射線|Drag to draw a polar grid (Shift: circle, Alt: from the centre); while dragging, ↑ / ↓ add or remove concentric dividers and → / ← radial ones
+history.grid|格線|Grid
+opt.hDividers|水平分隔線|Horizontal dividers
+opt.vDividers|垂直分隔線|Vertical dividers
+opt.hSkew|水平傾斜|Horizontal skew
+opt.vSkew|垂直傾斜|Vertical skew
+opt.gridFrame|使用外框矩形|Outside rectangle as frame
+opt.fillGrid|填色格線|Fill grid
+opt.concentric|同心圓分隔線|Concentric dividers
+opt.radial|放射分隔線|Radial dividers
+opt.concentricSkew|同心圓傾斜|Concentric skew
+opt.radialSkew|放射傾斜|Radial skew
+opt.compoundRings|橢圓建立複合路徑|Compound path from ellipses
 tooldesc.width|從筆畫往外拖曳加入寬度點（筆畫在那裡的寬度是拖曳距離的兩倍）；拖曳寬度點的端點改變寬度、拖曳中心沿路徑移動；點選後按 Delete 刪除|Drag away from a stroke to add a width point (the stroke there is twice as wide as the drag distance); drag a point's handle to change its width, its centre to move it along the path; click one and press Delete to remove it
 history.smooth|平滑路徑|Smooth path
 history.pathErase|擦除路徑|Erase path

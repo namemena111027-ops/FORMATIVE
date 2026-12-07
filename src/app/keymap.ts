@@ -8,7 +8,7 @@
  *
  * The Illustrator-style preset only binds features this product actually
  * implements; Illustrator keys whose feature is missing here (Free Transform
- * E, Mesh U, Blend W, …) are left unbound instead of pointing at
+ * Mesh U, Blend W, …) are left unbound instead of pointing at
  * something else. Illustrator keys that browsers keep for themselves (Revert
  * F12 opens the developer tools) are not bound either.
  */
@@ -106,6 +106,7 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'tool:rotate': ['R'],
   'tool:reflect': ['O'],
   'tool:scale': ['S'],
+  'tool:freeTransform': ['E'], // FORMATIVE's E is the Eraser (Shift+E here, as in Illustrator)
   // commands
   'cmd:object.join': ['Mod+J'],
   'cmd:layer.viaCopy': [], // Ctrl+J is Join in Illustrator

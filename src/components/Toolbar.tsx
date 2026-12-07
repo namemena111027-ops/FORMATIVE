@@ -202,6 +202,14 @@ export function OptionsBar() {
         </>
       );
       break;
+    case 'freeTransform':
+      body = (
+        <>
+          <Select testId="opt-ftMode" label={t('opt.ftMode')} value={o.freeTransform.mode} onChange={(v) => set({ freeTransform: { mode: v } })} options={[{ value: 'free', label: t('opt.ftFree') }, { value: 'perspective', label: t('opt.ftPerspective') }, { value: 'distort', label: t('opt.ftDistort') }]} />
+          <span className="muted">{t('tooldesc.freeTransform')}</span>
+        </>
+      );
+      break;
     case 'rect':
     case 'roundRect':
     case 'ellipse':
@@ -210,6 +218,8 @@ export function OptionsBar() {
     case 'star':
     case 'arc':
     case 'spiral':
+    case 'rectGrid':
+    case 'polarGrid':
     case 'pen':
     case 'curvature':
       body = (
@@ -233,6 +243,26 @@ export function OptionsBar() {
             <>
               <NumberField label={t('opt.sweep')} value={o.shape.arcSweep} min={1} max={360} precision={0} unit="°" onChange={(v) => set({ shape: { ...o.shape, arcSweep: v } })} width={100} />
               <Check label={t('opt.closed')} checked={o.shape.arcClosed} onChange={(v) => set({ shape: { ...o.shape, arcClosed: v } })} />
+            </>
+          )}
+          {tool === 'rectGrid' && (
+            <>
+              <NumberField testId="opt-hDividers" label={t('opt.hDividers')} value={o.rectGrid.hDividers} min={0} max={200} precision={0} onChange={(v) => set({ rectGrid: { ...o.rectGrid, hDividers: v } })} width={170} />
+              <NumberField label={t('opt.hSkew')} value={o.rectGrid.hSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ rectGrid: { ...o.rectGrid, hSkew: v } })} width={145} />
+              <NumberField testId="opt-vDividers" label={t('opt.vDividers')} value={o.rectGrid.vDividers} min={0} max={200} precision={0} onChange={(v) => set({ rectGrid: { ...o.rectGrid, vDividers: v } })} width={155} />
+              <NumberField label={t('opt.vSkew')} value={o.rectGrid.vSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ rectGrid: { ...o.rectGrid, vSkew: v } })} width={135} />
+              <Check label={t('opt.gridFrame')} checked={o.rectGrid.frame} onChange={(v) => set({ rectGrid: { ...o.rectGrid, frame: v } })} />
+              <Check label={t('opt.fillGrid')} checked={o.rectGrid.fill} onChange={(v) => set({ rectGrid: { ...o.rectGrid, fill: v } })} />
+            </>
+          )}
+          {tool === 'polarGrid' && (
+            <>
+              <NumberField testId="opt-concentric" label={t('opt.concentric')} value={o.polarGrid.concentric} min={0} max={200} precision={0} onChange={(v) => set({ polarGrid: { ...o.polarGrid, concentric: v } })} width={180} />
+              <NumberField label={t('opt.concentricSkew')} value={o.polarGrid.concentricSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ polarGrid: { ...o.polarGrid, concentricSkew: v } })} width={160} />
+              <NumberField testId="opt-radial" label={t('opt.radial')} value={o.polarGrid.radial} min={0} max={200} precision={0} onChange={(v) => set({ polarGrid: { ...o.polarGrid, radial: v } })} width={150} />
+              <NumberField label={t('opt.radialSkew')} value={o.polarGrid.radialSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ polarGrid: { ...o.polarGrid, radialSkew: v } })} width={135} />
+              <Check label={t('opt.compoundRings')} checked={o.polarGrid.compound} onChange={(v) => set({ polarGrid: { ...o.polarGrid, compound: v } })} />
+              <Check label={t('opt.fillGrid')} checked={o.polarGrid.fill} onChange={(v) => set({ polarGrid: { ...o.polarGrid, fill: v } })} />
             </>
           )}
           {tool === 'pen' && <Check label={t('opt.rubberBand')} checked={o.pen.rubberBand} onChange={(v) => set({ pen: { rubberBand: v } })} />}
