@@ -1193,7 +1193,7 @@ shortcut.preset|快捷鍵組合|Set
 shortcut.preset.formative|FORMATIVE 預設|FORMATIVE defaults
 shortcut.preset.illustrator|Illustrator 風格|Illustrator style
 shortcut.presetNote.formative|FORMATIVE 預設：向量工具採 Illustrator 慣例，點陣工具與影像調整採 Photoshop 慣例（例如 U 矩形、M 選取框、C 裁切、Ctrl+J 拷貝圖層）。|FORMATIVE defaults: vector tools follow Illustrator conventions, pixel tools and adjustments follow Photoshop (e.g. U Rectangle, M Marquee, C Crop, Ctrl+J Layer via Copy).
-shortcut.presetNote.illustrator|Illustrator 風格：採用 Illustrator 的預設按鍵（例如 M 矩形、L 橢圓、Q 套索、Y 魔術棒、C 剪刀、R 旋轉、O 鏡射、S 縮放、E 任意變形、Shift+W 寬度、Ctrl+D 再次變形、Ctrl+J 連接、Ctrl+U 智慧型參考線、Ctrl+Y 外框檢視、Shift+X 交換顏色）。本產品尚未實作的 Illustrator 功能（例如 U 網格、W 漸變工具、Shift+R 彎曲工具、Ctrl+L 新增圖層、Shift+F5 繪圖樣式）不指定按鍵，以免誤導。|Illustrator style: Illustrator's default keys (e.g. M Rectangle, L Ellipse, Q Lasso, Y Magic Wand, C Scissors, R Rotate, O Reflect, S Scale, E Free Transform, Shift+W Width, Ctrl+D Transform Again, Ctrl+J Join, Ctrl+U Smart Guides, Ctrl+Y Outline view, Shift+X swap colours). Illustrator features this product does not have yet (e.g. U Mesh, W Blend tool, Shift+R Warp tool, Ctrl+L New Layer, Shift+F5 Graphic Styles) are left unbound rather than pointing elsewhere.
+shortcut.presetNote.illustrator|Illustrator 風格：採用 Illustrator 的預設按鍵（例如 M 矩形、L 橢圓、Q 套索、Y 魔術棒、C 剪刀、R 旋轉、O 鏡射、S 縮放、E 任意變形、Shift+W 寬度、Shift+F5 繪圖樣式、Ctrl+D 再次變形、Ctrl+J 連接、Ctrl+U 智慧型參考線、Ctrl+Y 外框檢視、Shift+X 交換顏色）。本產品尚未實作的 Illustrator 功能（例如 U 網格、W 漸變工具、Shift+R 彎曲工具、Ctrl+L 新增圖層、Ctrl+Shift+E 套用上次效果）不指定按鍵，以免誤導。|Illustrator style: Illustrator's default keys (e.g. M Rectangle, L Ellipse, Q Lasso, Y Magic Wand, C Scissors, R Rotate, O Reflect, S Scale, E Free Transform, Shift+W Width, Shift+F5 Graphic Styles, Ctrl+D Transform Again, Ctrl+J Join, Ctrl+U Smart Guides, Ctrl+Y Outline view, Shift+X swap colours). Illustrator features this product does not have yet (e.g. U Mesh, W Blend tool, Shift+R Warp tool, Ctrl+L New Layer, Ctrl+Shift+E Apply Last Effect) are left unbound rather than pointing elsewhere.
 shortcut.search|搜尋|Search
 shortcut.searchHint|名稱或按鍵|Name or key
 shortcut.category|分類|Category
@@ -1451,6 +1451,27 @@ panel.opentype|OpenType|OpenType
 panel.glyphs|字符|Glyphs
 cmd.window.panel.opentype|OpenType|OpenType
 cmd.window.panel.glyphs|字符|Glyphs
+panel.graphicStyles|繪圖樣式|Graphic Styles
+cmd.window.panel.graphicStyles|繪圖樣式|Graphic Styles
+gstyle.new|新增繪圖樣式|New Graphic Style
+gstyle.defaultName|繪圖樣式 {0}|Graphic Style {0}
+gstyle.redefine|重新定義|Redefine
+gstyle.redefineHint|以選取物件的外觀重新定義此樣式；仍是舊樣式外觀的物件一起更新|Redefine the style from the selected object's appearance; objects that still look like the old style change with it
+gstyle.duplicate|複製|Duplicate
+gstyle.copySuffix|拷貝|copy
+gstyle.breakLink|中斷連結|Break Link
+gstyle.breakLinkHint|選取的物件保留外觀，不再連結樣式|The selected objects keep their look and forget the style
+gstyle.delete|刪除樣式|Delete style
+gstyle.hint|選取物件後按「新增繪圖樣式」把它的外觀存成樣式；點按樣式套用到選取的物件（群組套用到其中每個物件）。|Select an object and press New Graphic Style to save its appearance; click a style to apply it to the selection (a group: to every object in it).
+history.newGraphicStyle|新增繪圖樣式|New graphic style
+history.applyGraphicStyle|套用繪圖樣式|Apply graphic style
+history.redefineGraphicStyle|重新定義繪圖樣式|Redefine graphic style
+history.breakGraphicStyle|中斷繪圖樣式連結|Break graphic style link
+history.renameGraphicStyle|重新命名繪圖樣式|Rename graphic style
+history.duplicateGraphicStyle|複製繪圖樣式|Duplicate graphic style
+history.deleteGraphicStyle|刪除繪圖樣式|Delete graphic style
+error.noGraphicStyle|找不到這個繪圖樣式。|That graphic style no longer exists.
+error.selectObjectForStyle|請先選取物件。|Select an object first.
 ot.features|OpenType 功能|OpenType features
 ot.liga|標準連字|Standard Ligatures
 ot.calt|上下文替代字|Contextual Alternates

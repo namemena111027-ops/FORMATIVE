@@ -270,6 +270,11 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .swatch.global::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 0; height: 0; border-style: solid; border-width: 0 0 9px 9px; border-color: transparent transparent #fff transparent; filter: drop-shadow(-1px -1px 0 rgba(0, 0, 0, 0.7)); }
 .swatch.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
 .swatches-panel { display: flex; flex-direction: column; gap: 8px; }
+.gstyles { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-bottom: 6px; }
+.gstyle { height: 40px; border: 1px solid var(--border); border-radius: 4px; padding: 0; display: grid; place-items: center; background: #fff; }
+.gstyle.current { box-shadow: inset 0 0 0 2px var(--accent); }
+.gstyle.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gstyle-thumb { width: 36px; height: 36px; }
 .swatch-editor { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .paint-editor { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: 6px; }
 .grad-bar { position: relative; height: 18px; border-radius: 4px; border: 1px solid var(--border); cursor: copy; margin: 4px 6px 10px; }

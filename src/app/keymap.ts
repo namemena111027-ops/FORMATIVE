@@ -64,7 +64,7 @@ export function isValidCombo(c: string): boolean {
  * first). They can still be bound — they work in the installed app window —
  * but the settings show a warning.
  */
-const BROWSER_RESERVED = new Set(['Mod+N', 'Mod+T', 'Mod+W', 'Mod+Shift+N', 'Mod+Shift+T', 'Mod+Shift+W', 'Mod+Q', 'Mod+Shift+Q', 'F1', 'F5', 'F6', 'F7', 'F10', 'F11', 'F12', 'Mod+Shift+J', 'Mod+Shift+I', 'Mod+Shift+Delete',
+const BROWSER_RESERVED = new Set(['Shift+F5', 'Mod+F5', 'Mod+N', 'Mod+T', 'Mod+W', 'Mod+Shift+N', 'Mod+Shift+T', 'Mod+Shift+W', 'Mod+Q', 'Mod+Shift+Q', 'F1', 'F5', 'F6', 'F7', 'F10', 'F11', 'F12', 'Mod+Shift+J', 'Mod+Shift+I', 'Mod+Shift+Delete',
   // Chrome and Edge (Windows, Linux) and Firefox (Windows) switch tabs with Ctrl+1…9
   'Mod+1', 'Mod+2', 'Mod+3', 'Mod+4', 'Mod+5', 'Mod+6', 'Mod+7', 'Mod+8', 'Mod+9']);
 export const isBrowserReserved = (c: string): boolean => BROWSER_RESERVED.has(c);
@@ -119,7 +119,7 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:image.adjust.levels': [], // Ctrl+L is New Layer in Illustrator
   'cmd:file.export': ['Mod+Alt+E'], // Export for Screens
   'cmd:file.quickPng': [], // Ctrl+Alt+Shift+E is Apply Last Effect… in Illustrator (not implemented)
-  'cmd:edit.fillPixels': [], // Shift+F5 is the Graphic Styles panel in Illustrator
+  'cmd:edit.fillPixels': [], // Shift+F5 is the Graphic Styles panel in Illustrator (bound below)
   'cmd:select.feather': [], // Shift+F6 is the Appearance panel in Illustrator
   'cmd:layer.newPixel': [], // Ctrl+Shift+N is New from Template in Illustrator
   'cmd:file.templates': ['Mod+Shift+N'],
@@ -129,6 +129,7 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:window.panel.color': ['F6'],
   'cmd:window.panel.align': ['Shift+F7', 'Mod+Shift+F9'], // Align and Pathfinder share one panel here
   'cmd:window.panel.appearance': ['Shift+F6'],
+  'cmd:window.panel.graphicStyles': ['Shift+F5'],
   'cmd:window.panel.symbols': ['Mod+Shift+F11'],
   'cmd:window.panel.typography': ['Mod+T', 'Mod+Alt+T'], // Character and Paragraph share one panel here
   'cmd:window.panel.opentype': ['Mod+Alt+Shift+T'],

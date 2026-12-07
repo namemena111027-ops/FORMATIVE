@@ -39,6 +39,9 @@ import { FORMAT_VERSION } from '../document/types';
  *          small scene, with `enabled`, `clip`, `inverted`). Identity
  *          migration; v12 builds refuse v13 files instead of drawing the
  *          objects unmasked.
+ * v13 → v14: graphic styles (`graphicStyles` on the document, `graphicStyle`
+ *          on any node). Identity migration (absent means none); v13 builds
+ *          refuse v14 files instead of dropping the styles on save.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -55,6 +58,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   10: (doc) => ({ ...doc }),
   11: (doc) => ({ ...doc }),
   12: (doc) => ({ ...doc }),
+  13: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

@@ -136,7 +136,7 @@ describe('presets', () => {
   it('Illustrator keys of features this product lacks stay unbound (no misleading shortcuts)', () => {
     const idx = bindingIndex(presetBindings('illustrator'));
     // Mesh, Blend tool, Warp, New Layer, Apply Last Effect, …
-    for (const k of ['U', 'W', 'Shift+R', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'Shift+F5', 'X']) expect(idx.get(k), k).toBeUndefined();
+    for (const k of ['U', 'W', 'Shift+R', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'X']) expect(idx.get(k), k).toBeUndefined();
   });
 
   it('Shift+W is the Width tool in both presets (implemented: manual width points)', () => {
@@ -183,6 +183,8 @@ describe('edits', () => {
     for (const good of ['A', 'Mod+Alt+Shift+K', 'F1', 'F24', '[', 'Mod+=', 'Shift+`', 'Delete', 'Alt+ArrowLeft']) expect(isValidCombo(good), good).toBe(true);
     expect(isBrowserReserved('Mod+W')).toBe(true);
     expect(isBrowserReserved('Mod+S')).toBe(false);
+    // Shift+F5 (Graphic Styles in the Illustrator preset) is a hard reload in Chromium: bound, but flagged
+    expect(isBrowserReserved('Shift+F5')).toBe(true);
   });
 });
 

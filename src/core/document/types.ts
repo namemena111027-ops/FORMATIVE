@@ -8,7 +8,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 13;
+export const FORMAT_VERSION = 14;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -176,6 +176,12 @@ export interface NodeBase {
   vectorMask: VectorMask | null;
   /** opacity mask (format v13); absent or null for none */
   opacityMask?: OpacityMask | null;
+  /**
+   * The graphic style last applied to the object (format v14; absent or null
+   * for none). Redefine Graphic Style updates the objects that still have this
+   * style's appearance; once the appearance is edited the link has no effect.
+   */
+  graphicStyle?: ID | null;
   effects: Effect[];
   /**
    * Fill opacity 0..1 (format v4; absent = 1): fades the object's own pixels
@@ -424,6 +430,22 @@ export interface Swatch {
   global?: boolean;
 }
 
+/**
+ * A saved appearance (Graphic Styles panel, format v14): fills, strokes and
+ * vector effects (paths only), effects, opacity, blend mode and fill opacity.
+ */
+export interface GraphicStyle {
+  id: ID;
+  name: string;
+  fills: Fill[];
+  strokes: Stroke[];
+  pathEffects: PathEffect[];
+  effects: Effect[];
+  opacity: number;
+  blendMode: BlendMode;
+  fillOpacity: number;
+}
+
 export interface Bleed {
   top: number;
   right: number;
@@ -451,6 +473,8 @@ export interface FormativeDocument {
   symbols: Record<ID, SymbolDef>;
   guides: Guide[];
   swatches: Swatch[];
+  /** Graphic Styles panel (format v14; absent = none) */
+  graphicStyles?: GraphicStyle[];
   grid: { size: number; subdivisions: number };
   /** print bleed around every artboard, in document pixels (format v5+); written to PDF as the bleed box */
   bleed: Bleed;

@@ -21,11 +21,13 @@ import { ARROW_SHAPES, hasArrowheads, strokeWithArrowheads, type Arrowhead } fro
 import { corner, geometryBounds, type PathGeometry } from '../../src/core/geometry/path';
 import opentype from 'opentype.js';
 import { pathGuideWorld } from '../../src/app/ops/guides';
+import { hasAppearance } from '../../src/app/ops/graphicStyles';
+import type { GraphicStyle } from '../../src/core/document/types';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -295,6 +297,27 @@ async function build(name: string): Promise<Built> {
       doc = updateNode(doc, c.id, { opacityMask: { rootId: m2.id, nodes: { [m2.id]: { ...m2, children: [word.id, bar.id] }, [word.id]: word, [bar.id]: bar }, enabled: true, clip: false, inverted: true } });
       break;
     }
+    case 'graphic-styles-v14': {
+      // format v14: graphic styles — two styles; a rectangle and a star still showing the first, an ellipse given it and then edited, a text object given the second
+      const badge: GraphicStyle = {
+        id: 'gsBadge', name: 'Badge 徽章',
+        fills: [makeFill({ type: 'linear', x1: 0, y1: 0, x2: 100, y2: 0, stops: [{ offset: 0, color: rgba(255, 200, 40) }, { offset: 1, color: rgba(230, 60, 40) }] }), makeFill(solid(rgba(255, 255, 255)), 0.2)],
+        strokes: [makeStroke(solid(rgba(40, 30, 90)), 3, { cap: 'round', dash: [6, 3] })],
+        pathEffects: [{ id: 'gv1', enabled: true, type: 'roundCorners', radius: 8 }],
+        effects: [{ id: 'gfx1', enabled: true, type: 'dropShadow', dx: 3, dy: 4, blur: 5, color: rgba(0, 0, 0), opacity: 0.4 }],
+        opacity: 0.9, blendMode: 'multiply', fillOpacity: 0.8,
+      };
+      const soft: GraphicStyle = { id: 'gsSoft', name: 'Soft', fills: [], strokes: [], pathEffects: [], effects: [{ id: 'gfx2', enabled: true, type: 'outerGlow', blur: 6, color: rgba(80, 160, 255), opacity: 0.7 }], opacity: 0.75, blendMode: 'normal', fillOpacity: 1 };
+      doc = { ...doc, graphicStyles: [badge, soft] };
+      const as = (n: PathNode, st: GraphicStyle): PathNode => ({ ...n, fills: st.fills, strokes: st.strokes, pathEffects: st.pathEffects, effects: st.effects, opacity: st.opacity, blendMode: st.blendMode, fillOpacity: st.fillOpacity, graphicStyle: st.id });
+      doc = insertNode(doc, as(createShape({ kind: 'rect', x: 20, y: 20, width: 140, height: 90, radius: 0 }, { name: 'Card' }), badge));
+      doc = insertNode(doc, as(createShape({ kind: 'star', cx: 260, cy: 70, outer: 50, inner: 22, points: 5, rotation: 0 }, { name: 'Star 星' }), badge));
+      const edited = as(createShape({ kind: 'ellipse', cx: 90, cy: 190, rx: 60, ry: 35 }, { name: 'Edited' }), badge);
+      doc = insertNode(doc, { ...edited, fills: [makeFill(solid(rgba(20, 140, 90)))] });
+      const word = createText('Style 樣式', { transform: [1, 0, 0, 1, 200, 200], style: { fontSize: 32, color: rgba(30, 30, 30) } });
+      doc = insertNode(doc, { ...word, effects: soft.effects, opacity: soft.opacity, graphicStyle: soft.id });
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -316,7 +339,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -359,6 +382,18 @@ function summary(doc: FormativeDocument) {
                 })
               : [],
           ),
+        }
+      : {}),
+    // graphic styles (format v14): each style's parts, and each linked object with whether it still shows its style
+    ...(doc.graphicStyles?.length
+      ? {
+          graphicStyles: [
+            ...doc.graphicStyles.map((st) => `${st.name}: ${st.fills.length} fills, ${st.strokes.length} strokes, ${st.pathEffects.length} vfx, ${st.effects.map((e) => e.type).join('+') || 'no effects'}, ${st.opacity} ${st.blendMode} ${st.fillOpacity}`),
+            ...Object.values(doc.nodes)
+              .filter((n) => n.graphicStyle)
+              .map((n) => `${n.name} → ${doc.graphicStyles!.find((st) => st.id === n.graphicStyle)?.name}: ${hasAppearance(n, doc.graphicStyles!.find((st) => st.id === n.graphicStyle)!) ? 'matches' : 'edited'}`)
+              .sort(),
+          ],
         }
       : {}),
     // opacity masks (format v13): options and the mask artwork's node types

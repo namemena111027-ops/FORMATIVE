@@ -1,0 +1,61 @@
+{
+  "formatVersion": 14,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 3,
+    "text": 1
+  },
+  "anchors": 18,
+  "text": [
+    "Style 樣式"
+  ],
+  "masks": 0,
+  "effects": 4,
+  "blend": [
+    "multiply",
+    "multiply",
+    "multiply"
+  ],
+  "graphicStyles": [
+    "Badge 徽章: 2 fills, 1 strokes, 1 vfx, dropShadow, 0.9 multiply 0.8",
+    "Soft: 0 fills, 0 strokes, 0 vfx, outerGlow, 0.75 normal 1",
+    "Card → Badge 徽章: matches",
+    "Edited → Badge 徽章: edited",
+    "Star 星 → Badge 徽章: matches",
+    "Style 樣式 → Soft: matches"
+  ],
+  "pathEffects": [
+    "roundCorners",
+    "roundCorners",
+    "roundCorners"
+  ],
+  "drawn": [
+    [
+      [
+        8,
+        28,
+        20
+      ]
+    ],
+    [
+      [
+        20,
+        266.466,
+        36.101
+      ]
+    ],
+    [
+      [
+        4,
+        150,
+        190
+      ]
+    ]
+  ]
+}

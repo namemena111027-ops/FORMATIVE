@@ -462,6 +462,7 @@ function node(c: Checker, v: unknown, p: string, inMask = false) {
   c.num(v.opacity, `${p}.opacity`, 0, 1);
   c.oneOf(v.blendMode, `${p}.blendMode`, BLEND_MODES);
   if (v.fillOpacity !== undefined) c.num(v.fillOpacity, `${p}.fillOpacity`, 0, 1);
+  if (v.graphicStyle !== undefined && v.graphicStyle !== null) c.str(v.graphicStyle, `${p}.graphicStyle`, 200);
   c.bool(v.clipped, `${p}.clipped`);
   c.num(v.rev, `${p}.rev`, 0, Number.MAX_SAFE_INTEGER);
   if (v.mask !== null && c.obj(v.mask, `${p}.mask`)) {
@@ -620,6 +621,20 @@ export function checkDocumentSchema(doc: unknown): string[] {
       c.str(s.name, `swatches[${i}].name`, 10000);
       rgba(c, s.color, `swatches[${i}].color`);
       if (s.global !== undefined) c.bool(s.global, `swatches[${i}].global`);
+    });
+  if (d.graphicStyles !== undefined && c.arr(d.graphicStyles, 'graphicStyles', 100000))
+    d.graphicStyles.forEach((s, i) => {
+      const p = `graphicStyles[${i}]`;
+      if (!c.obj(s, p)) return;
+      c.str(s.id, `${p}.id`, 200);
+      c.str(s.name, `${p}.name`, 10000);
+      if (c.arr(s.fills, `${p}.fills`, 1000)) s.fills.forEach((f, j) => fill(c, f, `${p}.fills[${j}]`));
+      if (c.arr(s.strokes, `${p}.strokes`, 1000)) s.strokes.forEach((f, j) => stroke(c, f, `${p}.strokes[${j}]`));
+      if (c.arr(s.pathEffects, `${p}.pathEffects`, 100)) s.pathEffects.forEach((f, j) => pathEffect(c, f, `${p}.pathEffects[${j}]`));
+      if (c.arr(s.effects, `${p}.effects`, 100)) s.effects.forEach((f, j) => effect(c, f, `${p}.effects[${j}]`));
+      c.num(s.opacity, `${p}.opacity`, 0, 1);
+      c.oneOf(s.blendMode, `${p}.blendMode`, BLEND_MODES);
+      c.num(s.fillOpacity, `${p}.fillOpacity`, 0, 1);
     });
   const record = (v: unknown, p: string, each: (x: unknown, key: string) => void) => {
     if (!c.obj(v, p)) return;

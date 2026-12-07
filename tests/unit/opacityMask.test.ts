@@ -177,7 +177,7 @@ describe('opacity masks in SVG and in the file', () => {
     expect(checkDocumentSchema(withMask({ ...om, clip: 'yes' })).join()).toContain('opacityMask.clip');
     expect(checkDocumentSchema(withMask({ ...om, nodes: { ...om.nodes, [mask.id]: { ...om.nodes[mask.id], opacityMask: om } } })).join()).toContain('cannot contain opacity masks');
     expect(validateDocument(withMask({ ...om, rootId: 'nope' }) as FormativeDocument).map((i) => i.code)).toContain('root');
-    expect(FORMAT_VERSION).toBe(13);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(13);
     const raw = { ...createDocument({ width: 10, height: 10 }), formatVersion: 12 };
     const m = migrate(raw as never, 12);
     expect(m.applied[0]).toBe(12);
