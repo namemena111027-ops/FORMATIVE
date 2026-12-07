@@ -11,6 +11,7 @@
  */
 import { MAX_TRANSFORM_COPIES, WARP_STYLES } from '../geometry/vectorEffects';
 import { ARROW_SHAPES } from '../geometry/arrowheads';
+import { CORNER_TYPES } from '../geometry/shapes';
 import { BLEND_MODES, OT_FEATURES } from '../document/types';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
@@ -139,6 +140,17 @@ function shape(c: Checker, v: unknown, p: string) {
   if (v.kind === 'star') c.int(v.points, `${p}.points`, 2, 1000);
   if (v.kind === 'spiral') c.num(v.turns, `${p}.turns`, 0, 1000);
   if (v.kind === 'arc') c.bool(v.closed, `${p}.closed`);
+  if (v.kind === 'rect') {
+    // v15: each corner's radius and type (top-left, top-right, bottom-right, bottom-left)
+    if (v.radii != null && c.arr(v.radii, `${p}.radii`, 4)) {
+      if (v.radii.length !== 4) c.fail(`${p}.radii`, 'four corners');
+      v.radii.forEach((r, i) => c.num(r, `${p}.radii[${i}]`, 0, 1e9));
+    }
+    if (v.cornerTypes != null && c.arr(v.cornerTypes, `${p}.cornerTypes`, 4)) {
+      if (v.cornerTypes.length !== 4) c.fail(`${p}.cornerTypes`, 'four corners');
+      v.cornerTypes.forEach((t, i) => c.oneOf(t, `${p}.cornerTypes[${i}]`, CORNER_TYPES));
+    }
+  }
 }
 
 function adjustment(c: Checker, v: unknown, p: string) {

@@ -27,7 +27,7 @@ import type { GraphicStyle } from '../../src/core/document/types';
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -318,6 +318,15 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, { ...word, effects: soft.effects, opacity: soft.opacity, graphicStyle: soft.id });
       break;
     }
+    case 'live-corners-v15': {
+      // format v15: live rectangle corners — mixed radii, the three corner types, radii too big for the sides, a rotated rectangle of chamfers
+      const red = { fills: [makeFill(solid(rgba(214, 48, 49)))], strokes: [makeStroke(solid(rgba(30, 30, 60)), 2)] };
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 20, width: 160, height: 100, radius: 0, radii: [0, 12, 30, 6] }, { ...red, name: 'Mixed 混合' }));
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 220, y: 20, width: 160, height: 100, radius: 24, cornerTypes: ['round', 'inverted', 'chamfer', 'round'] }, { ...red, name: 'Types' }));
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 160, width: 100, height: 60, radius: 0, radii: [80, 80, 10, 10] }, { ...red, name: 'Clamped' }));
+      doc = insertNode(doc, createShape({ kind: 'rect', x: -50, y: -30, width: 100, height: 60, radius: 15, cornerTypes: ['chamfer', 'chamfer', 'chamfer', 'chamfer'] }, { ...red, name: 'Rotated', transform: [Math.cos(0.4), Math.sin(0.4), -Math.sin(0.4), Math.cos(0.4), 290, 200] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -339,7 +348,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -382,6 +391,17 @@ function summary(doc: FormativeDocument) {
                 })
               : [],
           ),
+        }
+      : {}),
+    // live corners (format v15): each rectangle's corners, its anchors and bounds, and whether the saved outline is the one its corners build
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && n.shape?.kind === 'rect' && (n.shape.radii || n.shape.cornerTypes))
+      ? {
+          corners: Object.values(doc.nodes).flatMap((n) => {
+            if (n.type !== 'path' || n.shape?.kind !== 'rect' || !(n.shape.radii || n.shape.cornerTypes)) return [];
+            const b = geometryBounds(n.geometry)!;
+            const same = JSON.stringify(shapeToGeometry(n.shape)) === JSON.stringify(n.geometry);
+            return [`${n.name}: r ${(n.shape.radii ?? [n.shape.radius]).join('/')} ${(n.shape.cornerTypes ?? ['round']).join('/')}, ${n.geometry.subpaths[0].points.length} anchors [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(3)).join(' ')}] ${same ? 'rebuilds' : 'differs'}`];
+          }),
         }
       : {}),
     // graphic styles (format v14): each style's parts, and each linked object with whether it still shows its style

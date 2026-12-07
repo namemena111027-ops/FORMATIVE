@@ -1,0 +1,24 @@
+{
+  "formatVersion": 15,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 4
+  },
+  "anchors": 31,
+  "text": [],
+  "masks": 0,
+  "effects": 0,
+  "blend": [],
+  "corners": [
+    "Mixed 混合: r 0/12/30/6 round, 7 anchors [20 20 160 100] rebuilds",
+    "Types: r 24 round/inverted/chamfer/round, 8 anchors [220 20 160 100] rebuilds",
+    "Clamped: r 80/80/10/10 round, 8 anchors [20 160 100 60] rebuilds",
+    "Rotated: r 15 chamfer/chamfer/chamfer/chamfer, 8 anchors [-50 -30 100 60] rebuilds"
+  ]
+}

@@ -72,7 +72,7 @@ test('Graphic Styles: save an appearance, apply it with a click, redefine, delet
   await page.reload();
   await page.getByTestId('project-card').first().locator('.project-thumb').click();
   await expect(page.getByTestId('home')).toBeHidden();
-  await expect.poll(() => engineEval<number>(page, '(e) => e.active().doc.formatVersion')).toBe(14);
+  await expect.poll(() => engineEval<number>(page, '(e) => e.active().doc.formatVersion')).toBeGreaterThanOrEqual(14);
   const reopened = await engineEval<{ names: string[]; links: (string | null)[] }>(page, `(e) => { const d = e.active().doc; return { names: (d.graphicStyles ?? []).map((x) => x.name), links: ['${srcId}', '${otherId}'].map((id) => d.nodes[id].graphicStyle ?? null) }; }`);
   expect(reopened).toEqual(saved);
   await expect.poll(async () => near(await rgb(page, 270, 90), [250, 140, 0])).toBe(true);

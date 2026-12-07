@@ -42,6 +42,11 @@ import { FORMAT_VERSION } from '../document/types';
  * v13 → v14: graphic styles (`graphicStyles` on the document, `graphicStyle`
  *          on any node). Identity migration (absent means none); v13 builds
  *          refuse v14 files instead of dropping the styles on save.
+ * v14 → v15: live rectangle corners (`radii` and `cornerTypes` on rect
+ *          shapes: each corner's radius and round / inverted / chamfer type).
+ *          Identity migration (absent means `radius` on all four, round);
+ *          v14 builds refuse v15 files instead of evening out the corners
+ *          on the next edit.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -59,6 +64,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   11: (doc) => ({ ...doc }),
   12: (doc) => ({ ...doc }),
   13: (doc) => ({ ...doc }),
+  14: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

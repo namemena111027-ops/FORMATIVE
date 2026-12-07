@@ -14,6 +14,7 @@ import { enterIsolation, exitIsolation, isolationScope } from '../app/ops/isolat
 import { beginTextEdit } from '../app/ops/text';
 import { chosenGuide, deleteGuide, guidesEditable, movedGuide, nudgeGuide, replaceGuide } from '../app/ops/guides';
 import { guideAt } from './guides';
+import { cornerWidgetAt, cycleCornerType, dragRadius, drawCornerWidgets, radiusAt } from './liveCorners';
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rot';
 
@@ -25,7 +26,9 @@ type State =
   | { kind: 'scale'; handle: Handle; frame: { local: Rect; matrix: Mat }; orig: Map<ID, Mat>; fixed: Vec2; moving: Vec2; fixedUV: [number, number]; last?: { sx: number; sy: number; centre: boolean } }
   | { kind: 'rotate'; center: Vec2; startAngle: number; orig: Map<ID, Mat>; angle: number }
   /** a guide chosen on the canvas: a drag moves it, dropping it on a ruler deletes it */
-  | { kind: 'guide'; orig: Guide; start: ToolPointer; started: boolean };
+  | { kind: 'guide'; orig: Guide; start: ToolPointer; started: boolean }
+  /** a live corner widget of a selected rectangle: a drag sets the radius, Alt-click the corner type */
+  | { kind: 'corner'; id: ID; index: number; start: ToolPointer; started: boolean; alt: boolean };
 
 const HANDLES: Array<{ h: Handle; u: number; v: number }> = [
   { h: 'nw', u: 0, v: 0 }, { h: 'n', u: 0.5, v: 0 }, { h: 'ne', u: 1, v: 0 }, { h: 'e', u: 1, v: 0.5 },
@@ -38,6 +41,7 @@ let state: State = { kind: 'idle' };
 let hover: ID | null = null;
 let hoverHandle: Handle | null = null;
 let hoverGuide: ID | null = null;
+let hoverCorner = -1;
 /** the guide under the pointer (drawn highlighted by the viewport) */
 export const selectHoverGuide = (): ID | null => hoverGuide;
 
@@ -165,6 +169,12 @@ export const pickForGroupSelect: Pick = (s, e) => {
 function pressDown(ctx: ToolCtx, e: ToolPointer, pick?: Pick): void {
   const s = ctx.session;
   if (!s || e.button !== 0) return;
+  // a live corner widget of the selected rectangle comes before the frame's handles
+  const corner = ctx.engine.state.tool === 'select' ? cornerWidgetAt(ctx, s, e) : -1;
+  if (corner >= 0) {
+    state = { kind: 'corner', id: ctx.engine.editableSelection()[0], index: corner, start: e, started: false, alt: e.alt };
+    return;
+  }
   const handle = handleAt(s, e);
   if (handle && ctx.engine.editableSelection().length) {
     const ids = ctx.engine.editableSelection();
@@ -201,6 +211,7 @@ export const selectTool: Tool = {
   cursor(_ctx, e) {
     if (state.kind === 'move') return 'move';
     if (state.kind === 'rotate') return 'grabbing';
+    if (state.kind === 'corner' || hoverCorner >= 0) return 'pointer';
     if (hoverHandle) return CURSORS[hoverHandle];
     if (state.kind === 'guide' || (hoverGuide && !hover)) return 'move';
     if (e?.alt && hover) return 'copy';
@@ -210,7 +221,8 @@ export const selectTool: Tool = {
     const s = ctx.session;
     if (!s) return;
     if (!e.buttons) {
-      hoverHandle = handleAt(s, e);
+      hoverCorner = ctx.engine.state.tool === 'select' ? cornerWidgetAt(ctx, s, e) : -1;
+      hoverHandle = hoverCorner >= 0 ? null : handleAt(s, e);
       const h = hitTest(s, e.world, { deep: e.mod });
       hover = h ? (e.mod ? h : topLevelInScope(s.doc, h, scope(s))) : null;
       hoverGuide = !hoverHandle && !h ? guideUnder(ctx, s, e)?.id ?? null : null;
@@ -218,6 +230,17 @@ export const selectTool: Tool = {
       return;
     }
     switch (state.kind) {
+      case 'corner': {
+        const st = state;
+        if (!st.started) {
+          if (st.alt || Math.hypot(e.screen.x - st.start.screen.x, e.screen.y - st.start.screen.y) < 3) return;
+          st.started = true;
+          s.begin('history.cornerRadius');
+        }
+        dragRadius(s, st.id, radiusAt(s, st.id, st.index, e.world));
+        ctx.engine.ui.requestRender();
+        return;
+      }
       case 'guide': {
         const st = state;
         if (!st.started) {
@@ -338,6 +361,14 @@ export const selectTool: Tool = {
     clearSnap();
     if (!s) return;
     switch (state.kind) {
+      case 'corner': {
+        const st = state;
+        ctx.engine.guard(() => {
+          if (st.started) s.commit();
+          else if (st.alt) cycleCornerType(s, st.id, st.index);
+        });
+        break;
+      }
       case 'guide': {
         const st = state;
         // dropped on a ruler (or anywhere left of / above the canvas): the guide is deleted
@@ -430,7 +461,7 @@ export const selectTool: Tool = {
   },
   cancel(ctx) {
     const s = ctx.session;
-    if (s && s.inTransaction && (state.kind === 'move' || state.kind === 'scale' || state.kind === 'rotate' || (state.kind === 'guide' && state.started))) s.cancel();
+    if (s && s.inTransaction && (state.kind === 'move' || state.kind === 'scale' || state.kind === 'rotate' || (state.kind === 'guide' && state.started) || (state.kind === 'corner' && state.started))) s.cancel();
     state = { kind: 'idle' };
     clearSnap();
   },
@@ -439,6 +470,7 @@ export const selectTool: Tool = {
     hover = null;
     hoverHandle = null;
     hoverGuide = null;
+    hoverCorner = -1;
   },
   overlay(ctx, g) {
     const s = ctx.session;
@@ -458,6 +490,7 @@ export const selectTool: Tool = {
     }
     if (state.kind === 'marquee') drawDashedRect(g, s.worldToScreen(state.a), s.worldToScreen(state.b));
     drawSelectionFrame(ctx, g);
+    if ((state.kind === 'idle' || state.kind === 'corner') && ctx.engine.state.tool === 'select') drawCornerWidgets(ctx, s, g, state.kind === 'corner' ? state.index : -1, hoverCorner);
     if (state.kind === 'rotate') {
       const p = s.worldToScreen(state.center);
       label(g, `${((state.angle * 180) / Math.PI).toFixed(1)}°`, { x: p.x + 12, y: p.y + 12 });

@@ -12,7 +12,8 @@ import { selectionBounds } from '../../tools/common';
 import { setFrame, setFillPaint, setStrokePatch, align, distribute, type AlignTo, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
 import { updateNode, worldMatrix } from '../../core/document/tree';
-import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
+import { CORNER_TYPES, rectCornerTypes, rectRadii, shapeToGeometry, type CornerType, type ShapeParams } from '../../core/geometry/shapes';
+import { setRectCorner, type RectShape } from '../../app/ops/corners';
 import { decompose } from '../../core/geometry/matrix';
 import { applyTextStyle, applyParagraph, currentTextStyle, toggleTextOption } from '../../app/ops/text';
 import { COMMON_FAMILIES, resolveFamily } from '../../app/ops/fonts';
@@ -150,6 +151,37 @@ export function PropertiesPanel() {
   );
 }
 
+/**
+ * A live rectangle's corners (Illustrator: Properties ▸ Rectangle): a radius
+ * and a type for each corner, laid out as the corners are. Linked (the
+ * default when the corners are alike), a change goes to all four.
+ */
+function RectCorners({ id, sh }: { id: ID; sh: RectShape }) {
+  const engine = useEngine();
+  const t = useTr();
+  const radii = rectRadii(sh);
+  const types = rectCornerTypes(sh);
+  const [linked, setLinked] = useState(() => radii.every((r) => r === radii[0]) && types.every((x) => x === types[0]));
+  const set = (i: number, patch: { radius?: number; type?: CornerType }) => engine.guard(() => setRectCorner(engine, id, linked ? null : i, patch));
+  const typeOpts = CORNER_TYPES.map((v) => ({ value: v, label: t(`corner.${v}`) }));
+  return (
+    <>
+      <Row>
+        <span className="field-label">{t('props.corners')}</span>
+        <IconButton icon="link" small active={linked} label={t('props.linkCorners')} testId="prop-corners-link" onClick={() => setLinked(!linked)} />
+      </Row>
+      <div className="corner-grid">
+        {[0, 1, 3, 2].map((i) => (
+          <div key={i} className="corner-cell">
+            <Select ariaLabel={`${t(`corner.at${i}`)}: ${t('props.cornerType')}`} value={types[i]} options={typeOpts} onChange={(v) => set(i, { type: v })} testId={`prop-ctype-${i}`} />
+            <NumberField value={radii[i]} min={0} onChange={(v) => set(i, { radius: v })} width={46} testId={`prop-radius-${i}`} title={t(`corner.at${i}`)} ariaLabel={`${t(`corner.at${i}`)}: ${t('opt.radius')}`} />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function NodeSpecific() {
   const engine = useEngine();
   const t = useTr();
@@ -166,7 +198,7 @@ function NodeSpecific() {
     return (
       <>
         <div className="sub-title">{t('props.liveShape')}: {t(`shape.${sh.kind}`)}</div>
-        {sh.kind === 'rect' && <NumberField label={t('opt.radius')} value={sh.radius} min={0} onChange={(v) => setShape({ radius: v })} width={140} testId="prop-radius" />}
+        {sh.kind === 'rect' && <RectCorners key={n.id} id={n.id} sh={sh} />}
         {sh.kind === 'polygon' && <NumberField label={t('opt.sides')} value={sh.sides} min={3} max={100} precision={0} onChange={(v) => setShape({ sides: v })} width={140} />}
         {sh.kind === 'star' && (
           <Row>

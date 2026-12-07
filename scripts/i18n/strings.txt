@@ -347,6 +347,8 @@ history.shape|形狀|Shape
 history.shapeBuilderDelete|形狀建立程式：刪除|Shape Builder: delete
 history.shapeBuilderMerge|形狀建立程式：合併|Shape Builder: merge
 history.shapeParams|形狀參數|Shape parameters
+history.cornerRadius|圓角半徑|Corner radius
+history.cornerType|圓角類型|Corner type
 history.simplify|簡化|Simplify
 history.stroke|筆畫|Stroke
 history.swatch|色票|Swatch
@@ -559,6 +561,16 @@ props.background|背景|Background
 props.document|文件|Document
 props.image|嵌入影像（非破壞）|Embedded image (non-destructive)
 props.liveShape|即時形狀|Live shape
+props.corners|圓角|Corners
+props.linkCorners|連結四個角（一起變更）|Link corners (change all four)
+props.cornerType|類型|Type
+corner.round|圓角|Round
+corner.inverted|反轉圓角|Inverted
+corner.chamfer|斜切|Chamfer
+corner.at0|左上角|Top-left corner
+corner.at1|右上角|Top-right corner
+corner.at2|右下角|Bottom-right corner
+corner.at3|左下角|Bottom-left corner
 props.lockAspect|鎖定長寬比|Lock aspect ratio
 props.masks|遮色片|Masks
 props.pixelLayer|像素圖層|Pixel layer
@@ -777,7 +789,7 @@ tool.gradient|漸層工具|Gradient
 tool.eyedropper|滴管工具|Eyedropper
 tool.hand|手形工具|Hand
 tool.zoom|縮放顯示工具|Zoom
-tooldesc.select|點按或框選物件；拖曳移動、控制點縮放、角落外旋轉；Alt 拖曳再製；Shift 等比例。|Click or marquee objects; drag to move, handles to scale, outside corners to rotate; Alt-drag duplicates; Shift constrains.
+tooldesc.select|點按或框選物件；拖曳移動、控制點縮放、角落外旋轉；Alt 拖曳再製；Shift 等比例；矩形角落內的圓點拖曳改圓角，Alt+點按換圓角類型。|Click or marquee objects; drag to move, handles to scale, outside corners to rotate; Alt-drag duplicates; Shift constrains; on a rectangle, drag a corner dot to round the corners, Alt-click it for the next corner type.
 tooldesc.direct|選取與移動錨點、控制把手；Alt 拖曳把手可分離成轉角。|Select and move anchors and handles; Alt-drag a handle to break it.
 tooldesc.artboard|點選、移動或調整畫板；在空白處拖曳建立新畫板。|Select, move or resize artboards; drag on empty space to create one.
 tooldesc.pen|點按建立直線錨點、拖曳拉出曲線；點按起點封閉；Enter／Esc 結束。在已選路徑上可增刪錨點。|Click for corners, drag for curves; click the start to close; Enter/Esc to finish. Add/delete anchors on a selected path.
@@ -1471,6 +1483,7 @@ history.renameGraphicStyle|重新命名繪圖樣式|Rename graphic style
 history.duplicateGraphicStyle|複製繪圖樣式|Duplicate graphic style
 history.deleteGraphicStyle|刪除繪圖樣式|Delete graphic style
 error.noGraphicStyle|找不到這個繪圖樣式。|That graphic style no longer exists.
+error.notLiveRect|只有即時矩形可以設定個別圓角。|Only live rectangles have corners to set.
 error.selectObjectForStyle|請先選取物件。|Select an object first.
 ot.features|OpenType 功能|OpenType features
 ot.liga|標準連字|Standard Ligatures
