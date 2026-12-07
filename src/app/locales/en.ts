@@ -1430,6 +1430,7 @@ export const en: Record<string, string> = {
  "opt.vwTolerance": "{0} tolerance",
  "error.noObject": "Object not found.",
  "history.gradientStop": "Gradient stop",
+ "history.gradientMidpoint": "Gradient midpoint",
  "effect.feather": "Feather",
  "cmd.effect.feather": "Feather (live)",
  "cmd.effect.vector.transform": "Transform",

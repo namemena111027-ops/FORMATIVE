@@ -1430,6 +1430,7 @@ export const zhTW: Record<string, string> = {
  "opt.vwTolerance": "{0}容許度",
  "error.noObject": "找不到物件。",
  "history.gradientStop": "漸層色標",
+ "history.gradientMidpoint": "漸層中點",
  "effect.feather": "羽化",
  "cmd.effect.feather": "羽化（非破壞）",
  "cmd.effect.vector.transform": "變形",

@@ -1428,6 +1428,7 @@ opt.vwBlend|混合模式|Blending Mode
 opt.vwTolerance|{0}容許度|{0} tolerance
 error.noObject|找不到物件。|Object not found.
 history.gradientStop|漸層色標|Gradient stop
+history.gradientMidpoint|漸層中點|Gradient midpoint
 effect.feather|羽化|Feather
 cmd.effect.feather|羽化（非破壞）|Feather (live)
 cmd.effect.vector.transform|變形|Transform

@@ -8,7 +8,7 @@ import { createDocument, createShape, makeFill, rgba } from '../../src/core/docu
 import { insertNode } from '../../src/core/document/tree';
 import { colorAt, gradientEnds, insertStop, moveStop, removeStop, withEnds, type GradientPaint } from '../../src/app/ops/gradientEdit';
 import { gradientTool } from '../../src/tools/rasterTools';
-import { chosenStop } from '../../src/tools/gradientAnnotator';
+import { annotatorHover, chosenStop } from '../../src/tools/gradientAnnotator';
 import type { ToolPointer } from '../../src/tools/types';
 import type { PathNode } from '../../src/core/document/types';
 import type { Vec2 } from '../../src/core/geometry/vec';
@@ -140,5 +140,39 @@ describe('Gradient tool annotator', () => {
     s.setSelection([]);
     expect(chosenStop(s)).toBeNull();
     void r;
+  });
+
+  it('a midpoint diamond above the bar drags along it (13%–87% of the stretch), one undo step; hidden when the stops are close on screen', () => {
+    const { s, ctx, paint, at, scr, zoom, dragScreen } = scene();
+    /** the screen point of a diamond: on the bar, 9 px above it */
+    const midAt = (t: number) => {
+      const p = scr(100 + 200 * t, 100);
+      return { x: p.x, y: p.y - 9 };
+    };
+    expect(annotatorHover(s, midAt(0.5))).toBe(true);
+    const steps = s.history.entries().past.length;
+    dragScreen(midAt(0.5), midAt(0.3));
+    expect(paint().stops[0].midpoint).toBeCloseTo(0.3, 6);
+    expect(paint().stops).toHaveLength(2);
+    expect(s.history.entries().past.length).toBe(steps + 1);
+    // the colour half way is now at 0.3
+    expect(colorAt(paint().stops, 0.3)).toEqual({ r: 128, g: 0, b: 128, a: 1 });
+    // clamped: dragged almost onto the first stop it stops at 13%
+    dragScreen(midAt(0.3), midAt(0.02));
+    expect(paint().stops[0].midpoint).toBeCloseTo(0.13, 6);
+    s.undo();
+    expect(paint().stops[0].midpoint).toBeCloseTo(0.3, 6);
+    s.undo();
+    expect(paint().stops[0].midpoint).toBeUndefined();
+    // a stop close to the first one: that stretch has no diamond (a press there is on the bar), the other one still has
+    const near = 12 / (200 * zoom); // 12 screen px from the start (past the start handle)
+    gradientTool.down!(ctx, at(scr(100 + 200 * near, 100)));
+    gradientTool.up!(ctx, at(scr(100 + 200 * near, 100), { buttons: 0 }));
+    expect(paint().stops).toHaveLength(3);
+    expect(annotatorHover(s, midAt(near / 2))).toBe(false);
+    expect(annotatorHover(s, midAt((near + 1) / 2))).toBe(true);
+    dragScreen(midAt((near + 1) / 2), midAt(near + (1 - near) * 0.75));
+    expect(paint().stops[1].midpoint).toBeCloseTo(0.75, 6);
+    expect(paint().stops[0].midpoint).toBeUndefined();
   });
 });

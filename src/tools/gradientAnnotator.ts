@@ -9,6 +9,9 @@
  *   and release: it is removed (a gradient keeps two stops)
  * - click on the bar: a new stop with the colour the gradient has there
  * - a clicked stop is the chosen one: Delete / Backspace removes it
+ * - between two stops, a diamond just above the bar is the midpoint (where
+ *   the two colours mix half and half): drag it along the bar (13%–87% of
+ *   the way between the stops); hidden when the stops are close on screen
  *
  * Each of these is one undo step.
  */
@@ -17,16 +20,21 @@ import type { DocSession } from '../app/session';
 import type { ID } from '../core/document/types';
 import type { Vec2 } from '../core/geometry/vec';
 import { apply, invert } from '../core/geometry/matrix';
-import { ACCENT } from './draw';
+import { ACCENT, label } from './draw';
+import { midpointOf, setMidpoint } from '../core/document/gradients';
 import { type GradientPaint, gradientEnds, gradientTarget, insertStop, moveStop, removeStop, setFirstFill, withEnds } from '../app/ops/gradientEdit';
 
 const STOP_GAP = 14; // stops sit this far below the bar (screen px)
 const HIT = 7;
 const REMOVE_DIST = 40; // a stop dragged this far from the bar is removed on release
+const MID_GAP = 9; // midpoint diamonds sit this far above the bar (screen px)
+const MID_MIN_PX = 22; // a midpoint is shown only when its two stops are this far apart on screen
 
 type Drag =
   | { kind: 'start' | 'end'; id: ID; orig: GradientPaint; from: Vec2 }
-  | { kind: 'stop'; id: ID; orig: GradientPaint; index: number; removing: boolean };
+  | { kind: 'stop'; id: ID; orig: GradientPaint; index: number; removing: boolean }
+  /** `index`: the stretch's first stop, in offset order */
+  | { kind: 'mid'; id: ID; orig: GradientPaint; index: number };
 
 let drag: Drag | null = null;
 /** the stop last clicked (Delete removes it) */
@@ -42,9 +50,25 @@ function bar(s: DocSession) {
   const u = len > 1e-6 ? { x: (B.x - A.x) / len, y: (B.y - A.y) / len } : { x: 1, y: 0 };
   const nrm = { x: -u.y, y: u.x };
   const at = (k: number): Vec2 => ({ x: A.x + (B.x - A.x) * k + nrm.x * STOP_GAP, y: A.y + (B.y - A.y) * k + nrm.y * STOP_GAP });
+  const above = (k: number): Vec2 => ({ x: A.x + (B.x - A.x) * k - nrm.x * MID_GAP, y: A.y + (B.y - A.y) * k - nrm.y * MID_GAP });
   /** location along the bar (0–1, not clamped) and distance from its line, for a screen point */
   const project = (p: Vec2) => ({ t: len > 1e-6 ? ((p.x - A.x) * u.x + (p.y - A.y) * u.y) / len : 0, d: Math.abs((p.x - A.x) * nrm.x + (p.y - A.y) * nrm.y) });
-  return { ...t, A, B, len, at, project };
+  return { ...t, A, B, len, at, above, project };
+}
+
+type Bar = NonNullable<ReturnType<typeof bar>>;
+
+/** the midpoint diamonds shown: the stretch (its first stop, in offset order), the location on the bar and the screen point */
+function midpoints(b: Bar): Array<{ index: number; t: number; p: Vec2 }> {
+  const st = b.paint.stops.slice().sort((x, y) => x.offset - y.offset);
+  const out: Array<{ index: number; t: number; p: Vec2 }> = [];
+  for (let k = 0; k < st.length - 1; k++) {
+    const a = st[k].offset, c = st[k + 1].offset;
+    if ((c - a) * b.len < MID_MIN_PX) continue;
+    const t = a + midpointOf(st[k]) * (c - a);
+    out.push({ index: k, t, p: b.above(t) });
+  }
+  return out;
 }
 
 const near = (p: Vec2, q: Vec2, r = HIT) => Math.hypot(p.x - q.x, p.y - q.y) <= r;
@@ -65,6 +89,13 @@ export function annotatorDown(ctx: ToolCtx, e: ToolPointer): boolean {
     chosen = { id: g.id, index: stopIdx };
     s.begin('history.gradientStop');
     drag = { kind: 'stop', id: g.id, orig: g.paint, index: stopIdx, removing: false };
+    ctx.engine.ui.requestRender();
+    return true;
+  }
+  const mid = midpoints(g).find((m) => near(e.screen, m.p, 6));
+  if (mid) {
+    s.begin('history.gradientMidpoint');
+    drag = { kind: 'mid', id: g.id, orig: g.paint, index: mid.index };
     ctx.engine.ui.requestRender();
     return true;
   }
@@ -107,6 +138,16 @@ export function annotatorMove(ctx: ToolCtx, e: ToolPointer): boolean {
       s.update((doc) => setFirstFill(doc, d.id, { ...d.orig, stops }));
       chosen = { id: d.id, index };
     }
+    return true;
+  }
+  if (d.kind === 'mid') {
+    const g = bar(s);
+    if (!g) return true;
+    const st = d.orig.stops.slice().sort((x, y) => x.offset - y.offset);
+    const a = st[d.index].offset, c = st[d.index + 1].offset;
+    if (c - a < 1e-9) return true;
+    const stops = setMidpoint(d.orig.stops, d.index, (g.project(e.screen).t - a) / (c - a));
+    s.update((doc) => setFirstFill(doc, d.id, { ...d.orig, stops }));
     return true;
   }
   const p = toLocal(s, d.id, e.world);
@@ -219,6 +260,25 @@ export function drawAnnotator(ctx: ToolCtx, g: CanvasRenderingContext2D): void {
     g.lineWidth = i === ch ? 2 : 1;
     g.stroke();
   });
+  // midpoints: small diamonds above the bar
+  const active = drag?.kind === 'mid' && drag.id === b.id ? drag.index : -1;
+  for (const m of midpoints(b)) {
+    g.beginPath();
+    g.moveTo(m.p.x, m.p.y - 4.5);
+    g.lineTo(m.p.x + 4.5, m.p.y);
+    g.lineTo(m.p.x, m.p.y + 4.5);
+    g.lineTo(m.p.x - 4.5, m.p.y);
+    g.closePath();
+    g.fillStyle = m.index === active ? ACCENT : '#fff';
+    g.fill();
+    g.strokeStyle = m.index === active ? ACCENT : 'rgba(0,0,0,0.7)';
+    g.lineWidth = 1;
+    g.stroke();
+    if (m.index === active) {
+      const st = b.paint.stops.slice().sort((x, y) => x.offset - y.offset);
+      label(g, `${Math.round(midpointOf(st[m.index]) * 100)}%`, { x: m.p.x + 8, y: m.p.y - 18 });
+    }
+  }
   g.restore();
 }
 
@@ -227,7 +287,7 @@ export function annotatorHover(s: DocSession | null, screen: Vec2): boolean {
   if (!s) return false;
   const b = bar(s);
   if (!b) return false;
-  if (b.paint.stops.some((st) => near(screen, b.at(st.offset))) || near(screen, b.A, 8) || near(screen, b.B, 8)) return true;
+  if (b.paint.stops.some((st) => near(screen, b.at(st.offset))) || midpoints(b).some((m) => near(screen, m.p, 6)) || near(screen, b.A, 8) || near(screen, b.B, 8)) return true;
   const pr = b.project(screen);
   return pr.t >= 0 && pr.t <= 1 && pr.d <= 5;
 }

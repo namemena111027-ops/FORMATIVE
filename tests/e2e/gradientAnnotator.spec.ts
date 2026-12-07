@@ -65,3 +65,29 @@ test('gradient annotator: drag the end, add a stop on the bar, drag it, drag it 
   expect((await grad(page)).stops).toHaveLength(2);
   expect(await engineEval<number>(page, '(e) => e.active().selection.length')).toBe(1);
 });
+
+test('gradient annotator midpoint: drag the diamond above the bar; pixels follow; one undo step', async ({ page }) => {
+  await freshApp(page);
+  await newDocument(page, 400, 300);
+  await page.getByTestId('workspace-select').selectOption('vector');
+  await tool(page, 'rect');
+  await dragWorld(page, 50, 50, 350, 250);
+  await tool(page, 'gradient');
+  await engineEval(page, `(e) => e.setOptions({ gradient: { kind: 'linear', stops: [{ offset: 0, color: { r: 0, g: 0, b: 0, a: 1 } }, { offset: 1, color: { r: 255, g: 255, b: 255, a: 1 } }] } })`);
+  await dragWorld(page, 50, 150, 350, 150);
+  await expect.poll(async () => (await grad(page)).type).toBe('linear');
+  const steps = () => engineEval<number>(page, '(e) => e.active().history.entries().past.length');
+  const n0 = await steps();
+  // the diamond sits half way, 9 px above the bar; drag it to a quarter (x 125)
+  const from = await toScreen(page, 200, 150);
+  const to = await toScreen(page, 125, 150);
+  await dragScreen(page, { x: from.x, y: from.y - 9 }, { x: to.x, y: to.y - 9 });
+  await expect.poll(async () => ((await grad(page)).stops[0] as { midpoint?: number }).midpoint ?? 0.5).toBeCloseTo(0.25, 1);
+  expect(await steps()).toBe(n0 + 1);
+  // half grey at a quarter, lighter than a straight blend at the middle
+  await expect.poll(async () => Math.abs((await sample(page, 125, 150))[0] - 128)).toBeLessThanOrEqual(12);
+  expect((await sample(page, 200, 150))[0]).toBeGreaterThan(170);
+  await page.keyboard.press(`${mod}+z`);
+  await expect.poll(async () => ((await grad(page)).stops[0] as { midpoint?: number }).midpoint).toBeUndefined();
+  await expect.poll(async () => Math.abs((await sample(page, 200, 150))[0] - 128)).toBeLessThanOrEqual(6);
+});
