@@ -47,6 +47,7 @@ ZIP（deflate），檔案順序與內容如下：
   - `adjustment`：`adjustment`（11 種之一及其參數）
   - `symbol`（v2 起）：`symbolId`——符號實體；以自己的 transform／opacity／blendMode／effects 繪製 `symbols[symbolId]` 的內容
 - **Paint**：`none | solid{color, swatchId?} | linear{stops,x1,y1,x2,y2} | radial{stops,cx,cy,r,fx,fy} | pattern{assetId,…}`；漸層座標在物件本地空間。顏色：`{ r,g,b 0..255, a 0..1 }`（sRGB、straight alpha）。
+- **GradientStop**：`{ offset 0..1, color, midpoint? }`。`midpoint`（v16 起，0.01..0.99，省略為 0.5）：這個色標與下一個色標之間兩色各半的位置（佔兩者距離的比例）；最後一個色標的值不使用。混合曲線為 t ÷ (t + c·(1 − t))，c = midpoint ÷ (1 − midpoint)——本產品自訂的曲線（Illustrator 未公開其曲線），選它是因為曲線的一段或反轉後仍是同一種曲線，所以加入色標、反轉漸層都不會改變外觀。SVG 匯出把曲線寫成中間色標（SVG 沒有中點）。
 - **LayerMask**：`{ rasterId, x, y, width, height, enabled, inverted, outside 0|255 }`，位於節點本地座標。
 - **VectorMask**：`{ geometry, enabled, inverted }`。
 - **opacityMask**（v13 起，任何節點，可省略或 null）：`{ rootId, nodes{}, enabled, clip, inverted }`。`nodes` 是一個獨立的小場景（結構與頂層 `nodes` 相同，`rootId` 指向其中的 group），座標是被遮物件的本地座標；只能包含 path、text、group（不能是即時群組），且不能再有 `opacityMask`。繪製：遮色片作品畫在黑色（`clip` 為 true）或白色背景上，物件的 alpha 乘上該處的明度（0.2125 R + 0.7154 G + 0.0721 B，sRGB 值）；`inverted` 時用 255 − 明度。
@@ -105,7 +106,8 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
   - v12 → v13：不透明度遮色片（`opacityMask`）。恆等遷移；v12 程式拒絕 v13 檔案，而不是畫出沒有遮色片的物件。
   - v13 → v14：繪圖樣式（頂層 `graphicStyles`）與節點的樣式連結（`graphicStyle`）。恆等遷移；v13 程式拒絕 v14 檔案，而不是在再次保存時丟掉樣式。
   - v14 → v15：矩形的個別圓角（`shape.radii`、`shape.cornerTypes`）。恆等遷移；v14 程式拒絕 v15 檔案，而不是在下次編輯圓角時把四個角改成相同。
-- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9，`opentype-v10` 為 v10，含嵌入的字型檔，`arrowheads-v11` 為 v11，`guides-v12` 為 v12，`opacity-mask-v13` 為 v13，`graphic-styles-v14` 為 v14，`live-corners-v15` 為 v15）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+  - v15 → v16：漸層中點（色標的 `midpoint`）。恆等遷移；v15 程式拒絕 v16 檔案，而不是畫成直線混合。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9，`opentype-v10` 為 v10，含嵌入的字型檔，`arrowheads-v11` 為 v11，`guides-v12` 為 v12，`opacity-mask-v13` 為 v13，`graphic-styles-v14` 為 v14，`live-corners-v15` 為 v15，`gradient-midpoints-v16` 為 v16）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
 - 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）

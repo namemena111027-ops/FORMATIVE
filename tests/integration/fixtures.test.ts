@@ -22,12 +22,13 @@ import { corner, geometryBounds, type PathGeometry } from '../../src/core/geomet
 import opentype from 'opentype.js';
 import { pathGuideWorld } from '../../src/app/ops/guides';
 import { hasAppearance } from '../../src/app/ops/graphicStyles';
-import type { GraphicStyle } from '../../src/core/document/types';
+import type { GraphicStyle, Paint } from '../../src/core/document/types';
+import { gradientColorAt, hasMidpoints } from '../../src/core/document/gradients';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -327,6 +328,17 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createShape({ kind: 'rect', x: -50, y: -30, width: 100, height: 60, radius: 15, cornerTypes: ['chamfer', 'chamfer', 'chamfer', 'chamfer'] }, { ...red, name: 'Rotated', transform: [Math.cos(0.4), Math.sin(0.4), -Math.sin(0.4), Math.cos(0.4), 290, 200] }));
       break;
     }
+    case 'gradient-midpoints-v16': {
+      // format v16: gradient midpoints — a linear fill with two off-centre midpoints, a radial one, and a stroke
+      const black = rgba(0, 0, 0), white = rgba(255, 255, 255);
+      const lin: Paint = { type: 'linear', x1: 20, y1: 0, x2: 380, y2: 0, stops: [{ offset: 0, color: black, midpoint: 0.2 }, { offset: 0.5, color: rgba(230, 40, 40), midpoint: 0.8 }, { offset: 1, color: white }] };
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 20, width: 360, height: 80, radius: 0 }, { name: 'Linear 線性', fills: [makeFill(lin)], strokes: [] }));
+      const rad: Paint = { type: 'radial', cx: 100, cy: 200, r: 70, fx: 100, fy: 200, stops: [{ offset: 0, color: rgba(255, 220, 0), midpoint: 0.13 }, { offset: 1, color: rgba(20, 40, 160) }] };
+      doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 100, cy: 200, rx: 70, ry: 70 }, { name: 'Radial', fills: [makeFill(rad)], strokes: [] }));
+      const strokePaint: Paint = { type: 'linear', x1: 220, y1: 0, x2: 380, y2: 0, stops: [{ offset: 0, color: rgba(0, 150, 140), midpoint: 0.87 }, { offset: 1, color: rgba(250, 140, 0) }] };
+      doc = insertNode(doc, createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(220, 200), corner(380, 200)] }] }, { name: 'Stroke', fills: [], strokes: [makeStroke(strokePaint, 12)] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -348,7 +360,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -389,6 +401,20 @@ function summary(doc: FormativeDocument) {
                   const h = (a: Arrowhead | null | undefined) => (a ? `${a.shape}@${a.scale}` : '-');
                   return `${n.name}: ${h(st.arrowStart)} → ${h(st.arrowEnd)} ${st.arrowPlacement ?? 'extend'} [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(3)).join(' ')}]`;
                 })
+              : [],
+          ),
+        }
+      : {}),
+    // gradient midpoints (format v16): each gradient with a midpoint, its stops, and its colour (red channel) at a quarter, half and three quarters
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && [...n.fills, ...n.strokes].some((f) => (f.paint.type === 'linear' || f.paint.type === 'radial') && hasMidpoints(f.paint.stops)))
+      ? {
+          midpoints: Object.values(doc.nodes).flatMap((n) =>
+            n.type === 'path'
+              ? [...n.fills, ...n.strokes].flatMap((f) =>
+                  (f.paint.type === 'linear' || f.paint.type === 'radial') && hasMidpoints(f.paint.stops)
+                    ? [`${n.name}: ${f.paint.stops.map((s) => `${s.offset}${s.midpoint !== undefined ? `~${s.midpoint}` : ''}`).join(' ')} → ${[0.25, 0.5, 0.75].map((t) => +gradientColorAt((f.paint as Extract<Paint, { stops: unknown }>).stops, t).r.toFixed(3)).join(' ')}`]
+                    : [],
+                )
               : [],
           ),
         }

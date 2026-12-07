@@ -11,6 +11,7 @@ import { expandForExport } from './expand';
 import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { cssFamily } from './resources';
 import { displayGeometry } from '../../core/document/pathEffects';
+import { renderStops } from '../../core/document/gradients';
 
 export interface SvgExportOptions {
   region: Rect;
@@ -77,7 +78,8 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
       case 'linear':
       case 'radial': {
         const id = uid('g');
-        const stops = paint.stops
+        // midpoints become in-between stops along the same curve the canvas draws
+        const stops = renderStops(paint.stops)
           .map((s) => `<stop offset="${num(s.offset, 4)}" stop-color="${rgb(s.color)}"${s.color.a < 1 ? ` stop-opacity="${num(s.color.a, 4)}"` : ''}/>`)
           .join('');
         defs.push(

@@ -8,6 +8,7 @@
 import type { EditorEngine } from '../engine';
 import type { FormativeDocument, GroupNode, ID, Paint, RGBA, SceneNode } from '../../core/document/types';
 import { descendants } from '../../core/document/tree';
+import { midpointOf } from '../../core/document/gradients';
 
 export const SAME_KINDS = ['fillColor', 'strokeColor', 'strokeWeight', 'fillAndStroke', 'opacity', 'blendingMode', 'appearance', 'symbolInstance', 'fontFamily'] as const;
 export type SameKind = (typeof SAME_KINDS)[number];
@@ -24,7 +25,7 @@ export function paintKey(p: Paint): string {
       return `solid:${colorKey(p.color)}`;
     case 'linear':
     case 'radial':
-      return `${p.type}:${p.stops.map((s) => `${r3(s.offset)}@${colorKey(s.color)}`).join(';')}`;
+      return `${p.type}:${p.stops.map((s, i) => `${r3(s.offset)}@${colorKey(s.color)}${i < p.stops.length - 1 && midpointOf(s) !== 0.5 ? `~${r3(midpointOf(s))}` : ''}`).join(';')}`;
     case 'pattern':
       return `pattern:${p.assetId}`;
   }

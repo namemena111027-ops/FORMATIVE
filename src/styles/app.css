@@ -277,7 +277,10 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .gstyle-thumb { width: 36px; height: 36px; }
 .swatch-editor { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .paint-editor { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: 6px; }
-.grad-bar { position: relative; height: 18px; border-radius: 4px; border: 1px solid var(--border); cursor: copy; margin: 4px 6px 10px; }
+.grad-bar { position: relative; height: 18px; border-radius: 4px; border: 1px solid var(--border); cursor: copy; margin: 14px 6px 10px; }
+/* midpoint diamonds above the bar, between two stops */
+.grad-mid { position: absolute; top: -12px; width: 9px; height: 9px; margin-left: -4.5px; padding: 0; transform: rotate(45deg); background: var(--panel); border: 1px solid var(--muted); cursor: ew-resize; touch-action: none; }
+.grad-mid.active { background: var(--accent); border-color: var(--accent); }
 .grad-stop { position: absolute; top: 12px; width: 12px; height: 12px; margin-left: -6px; border: 2px solid #fff; outline: 1px solid #000; border-radius: 2px; padding: 0; }
 .grad-stop.active { outline: 2px solid var(--accent); }
 .appearance-item, .effect-item { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--border); }

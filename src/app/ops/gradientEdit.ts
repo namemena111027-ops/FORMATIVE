@@ -9,6 +9,7 @@ import type { FormativeDocument, GradientStop, ID, Paint, PathNode, RGBA } from 
 import type { Vec2 } from '../../core/geometry/vec';
 import { type Mat } from '../../core/geometry/matrix';
 import { isEffectivelyLocked, updateNode, worldMatrix } from '../../core/document/tree';
+import { gradientColorAt, removeStopAt, splitAt } from '../../core/document/gradients';
 
 export type GradientPaint = Extract<Paint, { type: 'linear' | 'radial' }>;
 
@@ -38,27 +39,15 @@ export function withEnds(p: GradientPaint, a: Vec2, b: Vec2): GradientPaint {
 const byOffset = (a: GradientStop, b: GradientStop) => a.offset - b.offset;
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
-/** the gradient's colour at `t` (0–1) */
+/** the gradient's colour at `t` (0–1), midpoints included */
 export function colorAt(stops: GradientStop[], t: number): RGBA {
-  const st = stops.slice().sort(byOffset);
-  if (!st.length) return { r: 0, g: 0, b: 0, a: 1 };
-  if (t <= st[0].offset) return { ...st[0].color };
-  for (let i = 0; i < st.length - 1; i++) {
-    const s0 = st[i], s1 = st[i + 1];
-    if (t <= s1.offset) {
-      const k = s1.offset - s0.offset > 1e-9 ? (t - s0.offset) / (s1.offset - s0.offset) : 0;
-      const l = (x: number, y: number) => x + (y - x) * k;
-      return { r: Math.round(l(s0.color.r, s1.color.r)), g: Math.round(l(s0.color.g, s1.color.g)), b: Math.round(l(s0.color.b, s1.color.b)), a: Math.round(l(s0.color.a, s1.color.a) * 1000) / 1000 };
-    }
-  }
-  return { ...st[st.length - 1].color };
+  const c = gradientColorAt(stops, t);
+  return { r: Math.round(c.r), g: Math.round(c.g), b: Math.round(c.b), a: Math.round(c.a * 1000) / 1000 };
 }
 
-/** a new stop at `t` with the colour the gradient has there (so the look does not change) */
+/** a new stop at `t` with the colour the gradient has there (so the look does not change, midpoints included) */
 export function insertStop(stops: GradientStop[], t: number): { stops: GradientStop[]; index: number } {
-  const stop = { offset: clamp01(t), color: colorAt(stops, t) };
-  const out = [...stops, stop].sort(byOffset);
-  return { stops: out, index: out.indexOf(stop) };
+  return splitAt(stops, t);
 }
 
 /** stop `index` moved to `t`; the stops stay in order, `index` is where the moved stop ends up */
@@ -68,9 +57,9 @@ export function moveStop(stops: GradientStop[], index: number, t: number): { sto
   return { stops: out, index: out.indexOf(moved) };
 }
 
-/** stop `index` removed; a gradient keeps at least two stops (null: not removed) */
+/** stop `index` removed; a gradient keeps at least two stops (null: not removed); the joined stretch blends straight */
 export function removeStop(stops: GradientStop[], index: number): GradientStop[] | null {
-  return stops.length > 2 && index >= 0 && index < stops.length ? stops.filter((_, i) => i !== index) : null;
+  return removeStopAt(stops, index);
 }
 
 /** the document with node `id`'s first fill set to `paint` */

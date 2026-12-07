@@ -47,6 +47,10 @@ import { FORMAT_VERSION } from '../document/types';
  *          Identity migration (absent means `radius` on all four, round);
  *          v14 builds refuse v15 files instead of evening out the corners
  *          on the next edit.
+ * v15 → v16: gradient midpoints (`midpoint` on a gradient stop: where the
+ *          blend to the next stop is half way). Identity migration (absent
+ *          means a straight blend); v15 builds refuse v16 files instead of
+ *          drawing straight blends.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -65,6 +69,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   12: (doc) => ({ ...doc }),
   13: (doc) => ({ ...doc }),
   14: (doc) => ({ ...doc }),
+  15: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

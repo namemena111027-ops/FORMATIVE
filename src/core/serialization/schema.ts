@@ -73,6 +73,8 @@ function stops(c: Checker, v: unknown, p: string) {
     if (!c.obj(s, `${p}[${i}]`)) return;
     c.num(s.offset, `${p}[${i}].offset`, 0, 1);
     rgba(c, s.color, `${p}[${i}].color`);
+    // v16: the midpoint of the blend to the next stop
+    if (s.midpoint !== undefined) c.num(s.midpoint, `${p}[${i}].midpoint`, 0.01, 0.99);
   });
 }
 

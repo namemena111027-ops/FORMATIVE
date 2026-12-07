@@ -19,6 +19,7 @@ import { compositeSoftware } from '../compositing/blend';
 import { displayGeometry } from '../../core/document/pathEffects';
 import type { Glyph } from '../text/layout';
 import type { OTFace } from '../text/opentype';
+import { renderStops } from '../../core/document/gradients';
 
 /**
  * The single compositor used for the editor viewport, layer thumbnails and
@@ -488,12 +489,12 @@ export function paintToStyle(ctx: Ctx2D, paint: Paint, res: RenderResources): st
       return cssColor(paint.color);
     case 'linear': {
       const g = ctx.createLinearGradient(paint.x1, paint.y1, paint.x2, paint.y2);
-      for (const s of paint.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), cssColor(s.color));
+      for (const s of renderStops(paint.stops)) g.addColorStop(Math.max(0, Math.min(1, s.offset)), cssColor(s.color));
       return g;
     }
     case 'radial': {
       const g = ctx.createRadialGradient(paint.fx, paint.fy, 0, paint.cx, paint.cy, Math.max(0.0001, paint.r));
-      for (const s of paint.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), cssColor(s.color));
+      for (const s of renderStops(paint.stops)) g.addColorStop(Math.max(0, Math.min(1, s.offset)), cssColor(s.color));
       return g;
     }
     case 'pattern': {

@@ -566,7 +566,13 @@ export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; 
 
 // ── paint (§6.8-6.9) ───────────────────────────────────────────────────────
 
-export function setFillPaint(engine: EditorEngine, paintIn: Paint, index = 0): void {
+/**
+ * Change fill `index` of every selected path. Edits share one undo step while
+ * they follow each other quickly (`coalesce`, e.g. dragging in the colour
+ * picker); pass null for a discrete action that must be its own step
+ * (reversing a gradient, adding or removing a stop).
+ */
+export function setFillPaint(engine: EditorEngine, paintIn: Paint, index = 0, coalesce: string | null = 'fill'): void {
   const s = engine.requireActive();
   const paint = keepLinkIfSameColor(s.doc, paintIn);
   const ids = engine.editableSelection().filter((id) => isPath(s.doc.nodes[id]));
@@ -582,7 +588,7 @@ export function setFillPaint(engine: EditorEngine, paintIn: Paint, index = 0): v
         return { fills };
       });
     return d;
-  }, 'fill');
+  }, coalesce ?? undefined);
 }
 
 /**

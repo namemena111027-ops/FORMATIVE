@@ -8,7 +8,7 @@ import type { PathEffectBody } from '../geometry/vectorEffects';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 15;
+export const FORMAT_VERSION = 16;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -34,6 +34,12 @@ export interface RGBA {
 export interface GradientStop {
   offset: number;
   color: RGBA;
+  /**
+   * v16: where, between this stop and the next, the two colours are mixed
+   * half and half, as a fraction of the distance (0.01–0.99; absent: 0.5, a
+   * straight blend). Ignored on the last stop. See core/document/gradients.
+   */
+  midpoint?: number;
 }
 
 /** Gradient coordinates are in the object's local user space. */

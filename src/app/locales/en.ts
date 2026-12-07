@@ -540,6 +540,8 @@ export const en: Record<string, string> = {
  "paint.addStopHint": "Click the bar to add a stop",
  "paint.angle": "Angle",
  "paint.location": "Location",
+ "paint.midpoint": "Midpoint",
+ "paint.midpointHint": "Drag the midpoint: where the two colours are mixed half and half (13%–87%)",
  "paint.radius": "Radius",
  "paint.removeStop": "Remove stop",
  "paint.reverse": "Reverse gradient",

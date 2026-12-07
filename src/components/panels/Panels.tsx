@@ -454,7 +454,7 @@ export function AppearancePanel() {
             <NumberField value={Math.round(f.opacity * 100)} min={0} max={100} precision={0} unit="%" width={70} onChange={(v) => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: x.fills.map((y, k) => (k === i ? { ...y, opacity: v / 100 } : y)) })), 'fillop'))} />
             <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: x.fills.filter((_, k) => k !== i) }))))} />
           </Row>
-          {open === f.id && <PaintEditor paint={f.paint} bounds={lb} onChange={(p) => g(() => setFillPaint(engine, p, i))} />}
+          {open === f.id && <PaintEditor paint={f.paint} bounds={lb} onChange={(p, discrete) => g(() => setFillPaint(engine, p, i, discrete ? null : 'fill'))} />}
         </div>
       ))}
       <div className="sub-title">
@@ -471,7 +471,7 @@ export function AppearancePanel() {
           </Row>
           {open === st.id && (
             <div className="stroke-editor">
-              <PaintEditor paint={st.paint} bounds={lb} onChange={(p) => g(() => setStrokePatch(engine, { paint: p }, i))} />
+              <PaintEditor paint={st.paint} bounds={lb} onChange={(p, discrete) => g(() => setStrokePatch(engine, { paint: p }, i, discrete ? null : 'stroke'))} />
               <Row>
                 <Select label={t('stroke.cap')} value={st.cap} onChange={(v) => g(() => setStrokePatch(engine, { cap: v }, i))} options={(['butt', 'round', 'square'] as const).map((v) => ({ value: v, label: t(`stroke.cap.${v}`) }))} />
                 <Select label={t('stroke.join')} value={st.join} onChange={(v) => g(() => setStrokePatch(engine, { join: v }, i))} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />

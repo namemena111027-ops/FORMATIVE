@@ -540,6 +540,8 @@ export const zhTW: Record<string, string> = {
  "paint.addStopHint": "點按漸層列新增色標",
  "paint.angle": "角度",
  "paint.location": "位置",
+ "paint.midpoint": "中點",
+ "paint.midpointHint": "拖曳中點：兩個顏色各半的位置（13%–87%）",
  "paint.radius": "半徑",
  "paint.removeStop": "移除色標",
  "paint.reverse": "反轉漸層",

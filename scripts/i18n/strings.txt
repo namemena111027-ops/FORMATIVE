@@ -538,6 +538,8 @@ paint.pattern|圖樣|Pattern
 paint.addStopHint|點按漸層列新增色標|Click the bar to add a stop
 paint.angle|角度|Angle
 paint.location|位置|Location
+paint.midpoint|中點|Midpoint
+paint.midpointHint|拖曳中點：兩個顏色各半的位置（13%–87%）|Drag the midpoint: where the two colours are mixed half and half (13%–87%)
 paint.radius|半徑|Radius
 paint.removeStop|移除色標|Remove stop
 paint.reverse|反轉漸層|Reverse gradient
