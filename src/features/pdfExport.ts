@@ -12,6 +12,7 @@ import { ctx2d } from '../engine/render/canvas';
 import { displayGeometry } from '../core/document/pathEffects';
 import { hasArrowheads, strokeWithArrowheads } from '../core/geometry/arrowheads';
 import type { PathGeometry } from '../core/geometry/path';
+import { cachedCalligraphicOutline } from '../core/geometry/calligraphic';
 
 /**
  * PDF 1.4 writer (§14.6): one page per artboard at its physical size
@@ -220,6 +221,16 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[];
               content.push('q');
               const a = c[3] * st.opacity * n.opacity;
               if (a < 1 || n.blendMode !== 'normal') content.push(`/${gs(a, a, n.blendMode)} gs`);
+              if (st.brush) {
+                // a calligraphic brush: the area its nib sweeps, filled with the stroke colour (as drawn)
+                const parts = hasArrowheads(st) ? strokeWithArrowheads(displayGeometry(n), st) : null;
+                const outline = cachedCalligraphicOutline(parts ? parts.line : displayGeometry(n), st);
+                content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`);
+                if (parts?.heads.subpaths.length) content.push(geometryOps(parts.heads, m), 'f');
+                if (outline.subpaths.length) content.push(geometryOps(outline, m), 'f');
+                content.push('Q');
+                continue;
+              }
               content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} RG ${f(st.width * sc)} w ${st.cap === 'round' ? 1 : st.cap === 'square' ? 2 : 0} J ${st.join === 'round' ? 1 : st.join === 'bevel' ? 2 : 0} j ${f(st.miterLimit)} M`);
               if (st.dash.length) content.push(`[${st.dash.map((d) => f(d * sc)).join(' ')}] ${f(st.dashOffset * sc)} d`);
               if (hasArrowheads(st)) {

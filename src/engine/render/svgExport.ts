@@ -3,6 +3,7 @@ import { type Mat, isIdentity } from '../../core/geometry/matrix';
 import { toSvgPathData, type PathGeometry } from '../../core/geometry/path';
 import type { Rect } from '../../core/geometry/rect';
 import { variableWidthOutline } from '../../core/geometry/offset';
+import { calligraphicOutline } from '../../core/geometry/calligraphic';
 import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { layoutText, type Measurer } from '../text/layout';
 import type { RasterStore } from '../raster/surface';
@@ -138,6 +139,11 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
         report.add('Arrowheads were exported as filled shapes.');
       }
       if (!line.subpaths.length) continue;
+      if (s.brush) {
+        parts.push(`<path d="${toSvgPathData(calligraphicOutline(line, s.width, s.brush), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        report.add('Calligraphic brush strokes were exported as filled outlines.');
+        continue;
+      }
       if (s.widthProfile?.length) {
         const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
         const fn = (t: number) => {

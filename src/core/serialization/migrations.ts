@@ -51,6 +51,10 @@ import { FORMAT_VERSION } from '../document/types';
  *          blend to the next stop is half way). Identity migration (absent
  *          means a straight blend); v15 builds refuse v16 files instead of
  *          drawing straight blends.
+ * v16 → v17: calligraphic brushes (`brush` on a stroke: an elliptical nib's
+ *          angle and roundness). Identity migration (absent means an
+ *          ordinary stroke); v16 builds refuse v17 files instead of drawing
+ *          brushed strokes as plain ones.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -70,6 +74,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   13: (doc) => ({ ...doc }),
   14: (doc) => ({ ...doc }),
   15: (doc) => ({ ...doc }),
+  16: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

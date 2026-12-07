@@ -40,7 +40,7 @@ ZIP（deflate），檔案順序與內容如下：
 - **SceneNode 共通欄位**：`id, type, name, parent, transform [a b c d e f], visible, locked, opacity 0..1, blendMode (16 種), clipped, mask, vectorMask, effects[], rev`。`effects[]` 的 `feather { radius 0..1000 }`（v8 起）：邊緣從外框處透明漸變到半徑內不透明。
 - **type**：
   - `group`：`children[]`；`live`（v3 起，可省略或為 null）：即時產生器，見下方
-  - `path`：`geometry { subpaths[{ closed, points[{ x, y, inX, inY, outX, outY, kind }] }], fillRule }`、`shape`（即時形狀參數或 null；矩形為 `{ kind: "rect", x, y, width, height, radius }`，v15 起可加 `radii`：四個角的半徑 [左上, 右上, 右下, 左下]，各 ≥ 0，null 或省略表示四角都用 `radius`；`cornerTypes`：同順序的 `round`（圓角）｜`inverted`（反轉圓角：以角點為圓心的四分之一圓）｜`chamfer`（斜切），null 或省略表示全部圓角。兩個相鄰角的半徑和超過該邊長時，四個半徑以同一比例縮小（與 CSS border-radius 相同）；`geometry` 是由這些參數產生並一起保存的路徑）、`fills[]`、`strokes[]`（每個筆畫可有 v11 起的 `arrowStart`／`arrowEnd`：`{ shape: triangle|open|circle|square|diamond|bar, scale 0.01..100（1＝100%，以筆畫寬度為單位） }` 或 null，與 `arrowPlacement`：`extend`（預設，箭頭尖端延伸超過路徑終點）｜`atEnd`（尖端在終點，線條在箭頭下方縮短）；只畫在開放子路徑的兩端）；`pathEffects[]`（v6 起，可省略）：向量效果，見下方
+  - `path`：`geometry { subpaths[{ closed, points[{ x, y, inX, inY, outX, outY, kind }] }], fillRule }`、`shape`（即時形狀參數或 null；矩形為 `{ kind: "rect", x, y, width, height, radius }`，v15 起可加 `radii`：四個角的半徑 [左上, 右上, 右下, 左下]，各 ≥ 0，null 或省略表示四角都用 `radius`；`cornerTypes`：同順序的 `round`（圓角）｜`inverted`（反轉圓角：以角點為圓心的四分之一圓）｜`chamfer`（斜切），null 或省略表示全部圓角。兩個相鄰角的半徑和超過該邊長時，四個半徑以同一比例縮小（與 CSS border-radius 相同）；`geometry` 是由這些參數產生並一起保存的路徑）、`fills[]`、`strokes[]`（每個筆畫可有 v11 起的 `arrowStart`／`arrowEnd`：`{ shape: triangle|open|circle|square|diamond|bar, scale 0.01..100（1＝100%，以筆畫寬度為單位） }` 或 null，與 `arrowPlacement`：`extend`（預設，箭頭尖端延伸超過路徑終點）｜`atEnd`（尖端在終點，線條在箭頭下方縮短）；只畫在開放子路徑的兩端；v17 起可有 `brush`：`{ type: "calligraphic", angle −180..180（度，逆時針）, roundness 0.01..1 }` 或 null——長度等於 `width` 的橢圓筆尖，筆畫畫成筆尖沿路徑拖過的範圍（填色），此時 `dash`、`align`、`widthProfile`、`cap`、`join` 不使用）；`pathEffects[]`（v6 起，可省略）：向量效果，見下方
   - `text`：`runs[{ text, style }]`、`paragraph`、`mode (point|area|path)`、`boxWidth/boxHeight`、`path`、`pathStartOffset`、`writingMode`。`style` 可選的 `caps`（`allCaps`｜`smallCaps`）與 `position`（`superscript`｜`subscript`）（v8 起）只改變顯示：`text` 保存輸入的大小寫；上下標以 58.3% 字級、升降字級的 33.3% 排版，小型大寫以 70% 大寫字母排版。`style.features`（v10 起，可省略）：OpenType 功能標籤的陣列，每個是 `liga`、`calt`、`dlig`、`swsh`、`salt`、`titl`、`ordn`、`frac`、`tnum`、`pnum`、`lnum`、`onum`、`sups`、`subs`、`numr`、`dnom`、`ss01`～`ss20` 之一，不可重複；保存時排序、空陣列省略。只對能讀取字型檔的字型（內建 Inter、`assets` 中的字型）生效，其他字型保存設定但照常顯示
   - `image`：`assetId, width, height, crop, smoothing`（非破壞：原始位元組保存在 assets）
   - `raster`：`rasterId, width, height, lockAlpha`
@@ -91,7 +91,7 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
 
 - `FORMAT_VERSION` 定義於 `src/core/document/types.ts`。
 - 遷移鏈：`src/core/serialization/migrations.ts` 的 `migrations[n]` 把 v`n` 轉成 v`n+1`；讀檔時依序套用，並回報「已從舊版格式升級」。
-- 目前版本：**11**。
+- 目前版本：**17**。
   - v1 → v2：新增頂層 `symbols`（舊檔沒有此欄位，遷移時補上 `{}`；沒有其他變更）。
   - v3 → v4：節點可有 `fillOpacity`（0..1，省略＝1）；group 可有 `passThrough`；`blendMode` 增加 11 種 Photoshop 模式；`effects` 可含圖層樣式 `innerShadow`、`innerGlow`、`bevel`、`layerStroke`、`colorOverlay`、`gradientOverlay`、`satin`（參數與範圍見 `src/core/serialization/schema.ts`）。恆等遷移，讓 v3 程式拒絕而不是丟失樣式。
   - v2 → v3：group 可帶 `live`。舊資料不需要改變（遷移為恆等），升版是為了讓只認得 v2 的程式**拒絕**含即時群組的檔案，而不是默默只顯示原始物件。
@@ -107,7 +107,8 @@ tileCount × [ tileIndex u32 | 256*256*channels bytes ]
   - v13 → v14：繪圖樣式（頂層 `graphicStyles`）與節點的樣式連結（`graphicStyle`）。恆等遷移；v13 程式拒絕 v14 檔案，而不是在再次保存時丟掉樣式。
   - v14 → v15：矩形的個別圓角（`shape.radii`、`shape.cornerTypes`）。恆等遷移；v14 程式拒絕 v15 檔案，而不是在下次編輯圓角時把四個角改成相同。
   - v15 → v16：漸層中點（色標的 `midpoint`）。恆等遷移；v15 程式拒絕 v16 檔案，而不是畫成直線混合。
-- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9，`opentype-v10` 為 v10，含嵌入的字型檔，`arrowheads-v11` 為 v11，`guides-v12` 為 v12，`opacity-mask-v13` 為 v13，`graphic-styles-v14` 為 v14，`live-corners-v15` 為 v15，`gradient-midpoints-v16` 為 v16）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
+  - v16 → v17：書法筆刷（筆畫的 `brush`）。恆等遷移；v16 程式拒絕 v17 檔案，而不是把書法筆畫畫成一般筆畫。
+- 回溯相容測試：`tests/fixtures/*.formative`（前五個為 v1，`symbols-v2` 為 v2，`live-v3` 為 v3，`styles-v4` 為 v4，`print-v5` 為 v5，`vfx-v6` 為 v6，`swatches-v7` 為 v7，`effects-v8` 為 v8，`warp-v9` 為 v9，`opentype-v10` 為 v10，含嵌入的字型檔，`arrowheads-v11` 為 v11，`guides-v12` 為 v12，`opacity-mask-v13` 為 v13，`graphic-styles-v14` 為 v14，`live-corners-v15` 為 v15，`gradient-midpoints-v16` 為 v16，`calligraphic-v17` 為 v17）必須永遠可讀：讀取後回報 `migratedFrom: 1`，並與 `*.golden.json` 的語意摘要一致（`tests/integration/fixtures.test.ts`）。`UPDATE_FIXTURES=1` 只會重新產生目前版本的 fixture，舊版 fixture 永遠不會被覆寫。
 - 舊版程式開啟較新版本的檔案時會拒絕並且不覆寫（見第 5 節）。
 
 ## 7. Round-trip 語意（§82.2）

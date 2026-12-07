@@ -83,6 +83,11 @@ export function paintPadding(node: SceneNode): number {
   if (node.type === 'path')
     for (const s of node.strokes)
       if (s.enabled) {
+        if (s.brush) {
+          // a calligraphic nib reaches at most half the width from the line, whatever the alignment
+          pad = Math.max(pad, s.width / 2 + 1, arrowReach(s) + 1);
+          continue;
+        }
         const w = s.width * (s.widthProfile ? Math.max(...s.widthProfile.map((p) => p.w), 1) : 1);
         const k = s.join === 'miter' ? Math.max(1, s.miterLimit / 2) : 1;
         pad = Math.max(pad, (s.align === 'outside' ? w : s.align === 'center' ? w / 2 : 0) * k + 1, arrowReach(s) + 1);

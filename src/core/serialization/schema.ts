@@ -13,6 +13,7 @@ import { MAX_TRANSFORM_COPIES, WARP_STYLES } from '../geometry/vectorEffects';
 import { ARROW_SHAPES } from '../geometry/arrowheads';
 import { CORNER_TYPES } from '../geometry/shapes';
 import { BLEND_MODES, OT_FEATURES } from '../document/types';
+import { ROUNDNESS_MIN } from '../geometry/calligraphic';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
 export const MAX_PIXEL_AREA = 16384 * 16384;
@@ -427,6 +428,13 @@ function stroke(c: Checker, v: unknown, p: string) {
     if (h === undefined || h === null || !c.obj(h, `${p}.${k}`)) continue;
     c.oneOf(h.shape, `${p}.${k}.shape`, ARROW_SHAPES);
     c.num(h.scale, `${p}.${k}.scale`, 0.01, 100);
+  }
+  // v17: a calligraphic brush
+  const b: unknown = v.brush;
+  if (b !== undefined && b !== null && c.obj(b, `${p}.brush`)) {
+    c.oneOf(b.type, `${p}.brush.type`, ['calligraphic'] as const);
+    c.num(b.angle, `${p}.brush.angle`, -180, 180);
+    c.num(b.roundness, `${p}.brush.roundness`, ROUNDNESS_MIN, 1);
   }
   if (v.arrowPlacement !== undefined) c.oneOf(v.arrowPlacement, `${p}.arrowPlacement`, ['extend', 'atEnd'] as const);
 }

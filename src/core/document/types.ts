@@ -4,11 +4,12 @@ import type { ShapeParams } from '../geometry/shapes';
 import type { LineCap, LineJoin } from '../geometry/offset';
 import type { Arrowhead, ArrowPlacement } from '../geometry/arrowheads';
 import type { PathEffectBody } from '../geometry/vectorEffects';
+import type { CalligraphicBrush } from '../geometry/calligraphic';
 
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 16;
+export const FORMAT_VERSION = 17;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -79,6 +80,12 @@ export interface Stroke {
   arrowEnd?: Arrowhead | null;
   /** where the tip goes: beyond the end of the path (default) or at it */
   arrowPlacement?: ArrowPlacement;
+  /**
+   * v17: a calligraphic brush — the stroke is what an elliptical nib (as long
+   * as `width`) leaves along the path; absent: an ordinary stroke. Dashes,
+   * alignment and the width profile do not apply to a brushed stroke.
+   */
+  brush?: CalligraphicBrush | null;
 }
 
 export type Adjustment =

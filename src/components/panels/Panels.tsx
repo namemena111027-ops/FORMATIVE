@@ -427,6 +427,32 @@ function ArrowheadFields({ st, onPatch, index }: { st: Stroke; onPatch: (p: Part
   );
 }
 
+/** Stroke ▸ Brush: Basic (an ordinary stroke) or Calligraphic, with the nib's angle and roundness. */
+function BrushFields({ st, onPatch, index }: { st: Stroke; onPatch: (p: Partial<Stroke>, coalesce: string | null) => void; index: number }) {
+  const t = useTr();
+  const b = st.brush;
+  return (
+    <div className="brush-fields" data-testid={`stroke-brush-${index}`}>
+      <Select
+        label={t('stroke.brush')}
+        testId={`stroke-brushType-${index}`}
+        value={b ? 'calligraphic' : 'basic'}
+        options={(['basic', 'calligraphic'] as const).map((v) => ({ value: v, label: t(`stroke.brush.${v}`) }))}
+        onChange={(v) => onPatch({ brush: v === 'calligraphic' ? { type: 'calligraphic', angle: b?.angle ?? 45, roundness: b?.roundness ?? 0.3 } : null }, null)}
+      />
+      {b && (
+        <>
+          <Row>
+            <NumberField label={t('stroke.brushAngle')} testId={`stroke-brushAngle-${index}`} value={b.angle} min={-180} max={180} precision={1} unit="°" width={100} onChange={(v) => onPatch({ brush: { ...b, angle: v } }, 'brush')} />
+            <NumberField label={t('stroke.brushRoundness')} testId={`stroke-brushRoundness-${index}`} value={Math.round(b.roundness * 100)} min={1} max={100} precision={0} unit="%" width={100} onChange={(v) => onPatch({ brush: { ...b, roundness: v / 100 } }, 'brush')} />
+          </Row>
+          <div className="muted small">{t('stroke.brushNote')}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function AppearancePanel() {
   const engine = useEngine();
   const t = useTr();
@@ -493,6 +519,7 @@ export function AppearancePanel() {
                 const keys = preset === 'custom' ? [...Object.keys(PROFILES), 'custom'] : Object.keys(PROFILES);
                 return <Select label={t('stroke.profile')} value={preset} onChange={(v) => v !== 'custom' && g(() => setStrokePatch(engine, { widthProfile: PROFILES[v] }, i))} options={keys.map((k) => ({ value: k, label: t(`stroke.profile.${k}`) }))} />;
               })()}
+              <BrushFields st={st} onPatch={(patch, coalesce) => g(() => setStrokePatch(engine, patch, i, coalesce))} index={i} />
               <ArrowheadFields st={st} onPatch={(patch) => g(() => setStrokePatch(engine, patch, i, null))} index={i} />
             </div>
           )}

@@ -1,0 +1,26 @@
+{
+  "formatVersion": 17,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 3
+  },
+  "anchors": 9,
+  "text": [],
+  "masks": 0,
+  "effects": 0,
+  "blend": [],
+  "arrows": [
+    "Arrow: - → triangle@1 extend [280.841 203.278 74.508 69.186]"
+  ],
+  "brushes": [
+    "Wave 波浪: 24px 45° 0.1 [21.47 11.47 217.01 77.05]",
+    "Oval: 16px -30° 0.5 [262.79 24.71 114.42 90.58]",
+    "Arrow: 14px 90° 0.25 [38.24 193 263.52 53.99]"
+  ]
+}

@@ -677,6 +677,12 @@ stroke.arrowPlacement|箭頭位置|Arrow tip
 stroke.arrowPlacement.extend|箭頭尖端延伸超過路徑終點|Extend tip beyond end of path
 stroke.arrowPlacement.atEnd|箭頭尖端放在路徑終點|Place tip at end of path
 stroke.arrow.none|無|None
+stroke.brush|筆刷|Brush
+stroke.brush.basic|基本|Basic
+stroke.brush.calligraphic|書法筆刷|Calligraphic
+stroke.brushAngle|筆尖角度|Angle
+stroke.brushRoundness|筆尖圓度|Roundness
+stroke.brushNote|使用書法筆刷時，虛線、對齊筆畫與寬度描述檔不適用；端點與轉角由橢圓筆尖決定。|Dashes, stroke alignment and the width profile do not apply to a calligraphic stroke; its ends and corners are the elliptical nib's.
 stroke.arrow.triangle|三角形|Triangle
 stroke.arrow.open|開放箭頭|Open arrow
 stroke.arrow.circle|圓形|Circle

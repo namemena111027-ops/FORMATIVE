@@ -2,7 +2,7 @@ import type { Vec2 } from './vec';
 import type { PathGeometry } from './path';
 import { flattenGeometry } from './path';
 import { geometryRegion, regionToGeometry } from './boolean';
-import { type MultiPolygon, type Polygon, type Ring, pcDifference, pcUnion } from './polyclip';
+import { type MultiPolygon, type Polygon, type Ring, pcDifference, pcUnion, ringArea } from './polyclip';
 
 export type LineJoin = 'miter' | 'round' | 'bevel';
 export type LineCap = 'butt' | 'round' | 'square';
@@ -29,6 +29,17 @@ export function strokeRegion(
   cap: LineCap,
   miterLimit = 4,
 ): MultiPolygon {
+  return unionPieces(strokePieces(polylines, h, join, cap, miterLimit));
+}
+
+/** the pieces strokeRegion unites: edge quads, join pieces and caps (single rings, either winding) */
+export function strokePieces(
+  polylines: Array<{ points: Vec2[]; closed: boolean }>,
+  h: number,
+  join: LineJoin,
+  cap: LineCap,
+  miterLimit = 4,
+): Polygon[] {
   const pieces: Polygon[] = [];
   for (const pl of polylines) {
     const pts = pl.points;
@@ -92,8 +103,12 @@ export function strokeRegion(
       pieces.push([circlePoly(pts[n - 1], h)]);
     }
   }
+  return pieces;
+}
+
+/** the union of many polygons, in batches for robustness/perf */
+function unionPieces(pieces: Polygon[]): MultiPolygon {
   if (!pieces.length) return [];
-  // union in batches for robustness/perf
   let acc: MultiPolygon = [];
   const BATCH = 200;
   for (let i = 0; i < pieces.length; i += BATCH) {
@@ -102,6 +117,27 @@ export function strokeRegion(
     acc = acc.length ? pcUnion(acc, u) : u;
   }
   return acc;
+}
+
+/**
+ * The union of pieces that must not fail: the polygon clipper can throw on
+ * nearly degenerate input (long thin slivers), so it is retried with the
+ * coordinates snapped to a 1/1024 grid, and as a last resort the pieces are
+ * returned as they are, all wound the same way, so that a nonzero fill (and
+ * nonzero hit testing) still covers exactly their union.
+ */
+export function robustUnion(pieces: Polygon[]): MultiPolygon {
+  try {
+    return unionPieces(pieces);
+  } catch {
+    /* retried below */
+  }
+  const q = (v: number) => Math.round(v * 1024) / 1024;
+  try {
+    return unionPieces(pieces.map((poly) => poly.map((ring) => ring.map(([x, y]) => [q(x), q(y)] as [number, number]))));
+  } catch {
+    return pieces.map((poly) => poly.map((ring) => (ringArea(ring) < 0 ? ring.slice().reverse() : ring)));
+  }
 }
 
 /** Outline Stroke: convert a stroked path into a filled outline. */

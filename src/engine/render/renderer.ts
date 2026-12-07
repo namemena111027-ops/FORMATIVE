@@ -4,6 +4,7 @@ import { type Mat, IDENTITY, multiply, translate, scaling, meanScale, compose } 
 import { tracePath, type PathGeometry } from '../../core/geometry/path';
 import { type Rect, intersectRect, transformRect, inflateRect } from '../../core/geometry/rect';
 import { variableWidthOutline } from '../../core/geometry/offset';
+import { cachedCalligraphicOutline } from '../../core/geometry/calligraphic';
 import { cachedArrowParts, hasArrowheads } from '../../core/geometry/arrowheads';
 import { applyAdjustment } from '../filters/adjustments';
 import { cssColor } from '../raster/color';
@@ -543,6 +544,12 @@ function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
     if (arrows && arrows.heads.subpaths.length) {
       ctx.fillStyle = st;
       ctx.fill(pathOf(rc, arrows.heads), 'nonzero');
+    }
+    if (s.brush) {
+      // a calligraphic brush: the area an elliptical nib sweeps along the line, filled
+      ctx.fillStyle = st;
+      ctx.fill(pathOf(rc, cachedCalligraphicOutline(line, s)), 'nonzero');
+      continue;
     }
     if (s.widthProfile && s.widthProfile.length) {
       let outline = outlineCache.get(s);

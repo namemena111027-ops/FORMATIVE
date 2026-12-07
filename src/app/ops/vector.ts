@@ -6,6 +6,7 @@ import type { Vec2 } from '../../core/geometry/vec';
 import { booleanOp, dividePaths, unionGeometries, type BooleanOp } from '../../core/geometry/boolean';
 import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { offsetPath, outlineStroke, type LineJoin } from '../../core/geometry/offset';
+import { calligraphicOutline } from '../../core/geometry/calligraphic';
 import { transformGeometry, flattenGeometry, cleanGeometry, geometryBounds, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
 import { displayGeometry } from '../../core/document/pathEffects';
 import { fitPolylineToSubPath } from '../../core/geometry/fit';
@@ -210,10 +211,12 @@ export function outlineStrokeOp(engine: EditorEngine): void {
   replaceGeometry(engine, 'history.outlineStroke', (g, n) => {
     const st = n.strokes.find((x: Stroke) => x.enabled);
     if (!st) throw new Error('error.noStroke');
-    if (!hasArrowheads(st)) return outlineStroke(g, st.width, st.join, st.cap, st.miterLimit, st.align);
+    // a calligraphic brush: the area its nib sweeps, as drawn
+    const outline = (line: PathGeometry) => (st.brush ? calligraphicOutline(line, st.width, st.brush) : outlineStroke(line, st.width, st.join, st.cap, st.miterLimit, st.align));
+    if (!hasArrowheads(st)) return outline(g);
     // the arrowheads become part of the outline (the line is shortened under them, as drawn)
     const { line, heads } = strokeWithArrowheads(g, st);
-    const parts = [line.subpaths.length ? outlineStroke(line, st.width, st.join, st.cap, st.miterLimit, st.align) : null, heads].filter((x): x is PathGeometry => !!x && x.subpaths.length > 0);
+    const parts = [line.subpaths.length ? outline(line) : null, heads].filter((x): x is PathGeometry => !!x && x.subpaths.length > 0);
     return parts.length > 1 ? unionGeometries(parts) : parts[0] ?? heads;
   }, { asFill: true });
 }
@@ -407,6 +410,10 @@ export function paintedBounds(s: DocSession, doc: FormativeDocument, id: ID): Re
   bb.addRect(geometryBounds(g, W));
   for (const st of n.strokes) {
     if (!st.enabled || !(st.width > 0)) continue;
+    if (st.brush) {
+      bb.addRect(geometryBounds(calligraphicOutline(g, st.width, st.brush), W));
+      continue;
+    }
     const k = st.widthProfile?.length ? Math.max(1, ...st.widthProfile.map((p) => p.w)) : 1;
     bb.addRect(geometryBounds(outlineStroke(g, st.width * k, st.join, st.cap, st.miterLimit, st.align), W));
   }

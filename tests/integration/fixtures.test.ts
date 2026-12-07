@@ -24,11 +24,12 @@ import { pathGuideWorld } from '../../src/app/ops/guides';
 import { hasAppearance } from '../../src/app/ops/graphicStyles';
 import type { GraphicStyle, Paint } from '../../src/core/document/types';
 import { gradientColorAt, hasMidpoints } from '../../src/core/document/gradients';
+import { calligraphicOutline } from '../../src/core/geometry/calligraphic';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16, `calligraphic-v17` by v17); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -339,6 +340,15 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(220, 200), corner(380, 200)] }] }, { name: 'Stroke', fills: [], strokes: [makeStroke(strokePaint, 12)] }));
       break;
     }
+    case 'calligraphic-v17': {
+      // format v17: calligraphic brushes — a flat nib on a wave, a round-ish nib on a closed shape, an upright nib with an arrowhead
+      const ink = solid(rgba(20, 30, 90));
+      const brushed = (angle: number, roundness: number, width: number) => ({ ...makeStroke(ink, width), brush: { type: 'calligraphic' as const, angle, roundness } });
+      doc = insertNode(doc, createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(30, 80), { x: 130, y: 20, inX: 90, inY: 20, outX: 170, outY: 20, kind: 'smooth' }, corner(230, 80)] }] }, { name: 'Wave 波浪', fills: [], strokes: [brushed(45, 0.1, 24)] }));
+      doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 320, cy: 70, rx: 50, ry: 40 }, { name: 'Oval', fills: [makeFill(solid(rgba(250, 220, 120)))], strokes: [brushed(-30, 0.5, 16)] }));
+      doc = insertNode(doc, createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(40, 200), corner(300, 240)] }] }, { name: 'Arrow', fills: [], strokes: [{ ...brushed(90, 0.25, 14), arrowEnd: { shape: 'triangle', scale: 1 } }] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -360,7 +370,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16', 'calligraphic-v17'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -400,6 +410,19 @@ function summary(doc: FormativeDocument) {
                   const b = geometryBounds(strokeWithArrowheads(displayGeometry(n), st).heads)!;
                   const h = (a: Arrowhead | null | undefined) => (a ? `${a.shape}@${a.scale}` : '-');
                   return `${n.name}: ${h(st.arrowStart)} → ${h(st.arrowEnd)} ${st.arrowPlacement ?? 'extend'} [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(3)).join(' ')}]`;
+                })
+              : [],
+          ),
+        }
+      : {}),
+    // calligraphic brushes (format v17): each brushed stroke's nib and the bounds of the outline it paints
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && n.strokes.some((st) => st.brush))
+      ? {
+          brushes: Object.values(doc.nodes).flatMap((n) =>
+            n.type === 'path'
+              ? n.strokes.filter((st) => st.brush).map((st) => {
+                  const b = geometryBounds(calligraphicOutline(displayGeometry(n), st.width, st.brush!))!;
+                  return `${n.name}: ${st.width}px ${st.brush!.angle}° ${st.brush!.roundness} [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(2)).join(' ')}]`;
                 })
               : [],
           ),
