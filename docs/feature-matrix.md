@@ -31,7 +31,7 @@
 | DOC-07 | 多畫板：新增／複製／刪除／命名／尺寸／排列 | AI | ops/document, tools/artboard | ✓ | ✓ | ✓ | e2e:features（批次匯出） | 畫板不擁有物件（與 AI 相同） | VERIFIED |
 | DOC-08 | 單位 px／mm／cm／pt／in 與 PPI | AI/PS | core/document/units | ✓ | ✓ | ✓ | u:vector-ops（單位換算來回）, e2e, e2e:verification（新文件對話框 mm→in→mm 精確來回、建立後 px／單位／PPI 正確） | – | VERIFIED |
 | DOC-09 | 尺寸預設（A4／A3／B4／A5／Letter／Legal／Tabloid／海報／社群／桌布） | – | units | – | – | – | u:vector-ops（A4／A3／B4 實際尺寸）, u:artboards（A5／Letter／Tabloid 換算）, e2e:verification（A4 @300 ppi = 2480×3508 px、海報 18×24 in @150 ppi = 2700×3600 px） | – | VERIFIED |
-| DOC-10 | 畫板選項與出血：屬性面板與畫板工具列的名稱、X／Y、尺寸預設（保留目前方向）、直向／橫向、寬高；物件 ▸ 畫板 ▸ 符合作品範圍／符合選取的作品；文件出血（四邊，可連結）以紅框顯示於畫布，匯出 PDF 時頁面加上出血並寫入 BleedBox／TrimBox（可取消）；格式 v5 | AI | ops/document, components/ArtboardFields, features/pdfExport | ✓ | ✓ | PDF：出血與裁切框；PNG／JPEG／WebP／SVG：只輸出畫板 | u:artboards（預設換算與比對、方向、Undo 步驟、符合範圍的取整與排除隱藏／其他畫板的物件、出血驗證與 Image Size 縮放、v4→v5 遷移與 schema、PDF 方框與座標）, i:fixtures（print-v5）, e2e:artboards（面板選預設與方向、Undo、輸入名稱與位置、出血紅框像素、PDF 下載檢查 MediaBox／TrimBox、選單符合範圍、畫板工具列） | 尺寸變更以左上角為基準（Illustrator 可選參考點）；沒有獨立的「畫板」面板與畫板順序；出血四邊共用於所有畫板（與 Illustrator 相同，但沒有每個畫板個別設定）；PDF 沒有裁切標記與 PDF/X | VERIFIED |
+| DOC-10 | 畫板選項與出血：屬性面板與畫板工具列的名稱、X／Y、尺寸預設（保留目前方向）、直向／橫向、寬高；物件 ▸ 畫板 ▸ 符合作品範圍／符合選取的作品；文件出血（四邊，可連結）以紅框顯示於畫布，匯出 PDF 時頁面加上出血並寫入 BleedBox／TrimBox（可取消）；格式 v5 | AI | ops/document, components/ArtboardFields, features/pdfExport | ✓ | ✓ | PDF：出血與裁切框；PNG／JPEG／WebP／SVG：只輸出畫板 | u:artboards（預設換算與比對、方向、Undo 步驟、符合範圍的取整與排除隱藏／其他畫板的物件、出血驗證與 Image Size 縮放、v4→v5 遷移與 schema、PDF 方框與座標）, i:fixtures（print-v5）, e2e:artboards（面板選預設與方向、Undo、輸入名稱與位置、出血紅框像素、PDF 下載檢查 MediaBox／TrimBox、選單符合範圍、畫板工具列） | 尺寸變更以左上角為基準（Illustrator 可選參考點）；沒有獨立的「畫板」面板與畫板順序；出血四邊共用於所有畫板（與 Illustrator 相同，但沒有每個畫板個別設定）；PDF 匯出不自動加印表機標記（作品中的剪裁標記見 VEC-52），沒有 PDF/X | VERIFIED |
 | DOC-11 | 畫板面板（視窗 ▸ 畫板）：依編號列出所有畫板與尺寸；按一下設為使用中的畫板、放大鏡按鈕顯示該畫板（符合視窗）、按兩下或 F2 重新命名（Esc 取消）；上移／下移改變編號（＝PDF 頁序與「匯出全部畫板」的順序）、新增（使用中畫板的尺寸，放在所有畫板右方，名稱不重複）、刪除使用中的畫板；每個變更一個 Undo 步驟，切換使用中的畫板不是 Undo 步驟 | AI | app/ops/document, components/panels/ArtboardsPanel | – | – | – | u:artboards（新增的位置與名稱、上移／下移與 PDF 頁序、兩端不動作、重新命名、使用中的畫板與視窗）, e2e:artboardsPanel（視窗選單開啟、新增、重新命名與 Esc、上移與 Undo、顯示、刪除與 Undo、axe-core） | 沒有預設快捷鍵（Illustrator 也沒有）；沒有「重新排列全部畫板」對話框（物件 ▸ 畫板 ▸ 重新排列使用固定的 3 欄與 80 px 間距）；不在任何預設工作區中，需由視窗選單開啟；清單不能拖曳排序 | VERIFIED |
 
 ## 2. 向量引擎
@@ -89,6 +89,7 @@
 | VEC-49 | 繪圖樣式面板（視窗 ▸ 繪圖樣式；Illustrator 預設 Shift+F5）：「新增繪圖樣式」把選取物件（群組內則是最上層的物件）的外觀——填色、筆畫、向量效果、效果、不透明度、混合模式、填色不透明度——存成樣式，面板以該樣式畫出的圓角方塊作為縮圖；點按樣式套用到選取的物件（群組：套用到群組內每個物件；文字、影像等只取效果、不透明度與混合模式）；「重新定義」以選取物件的外觀取代樣式，仍顯示舊樣式的物件跟著更新，套用後又被改過的物件保持原樣；「中斷連結」、「複製」、改名（連續輸入合併為一個步驟）、刪除（物件保持外觀、失去連結）；每個動作一個 Undo 步驟；樣式與連結存入檔案（格式 v14） | AI | app/ops/graphicStyles, components/panels/GraphicStylesPanel | ✓ | ✓（v14） | –（匯出的是物件的外觀，樣式本身不匯出） | u:graphicStyles（新增時的新 id 與連結、路徑／文字／群組的套用範圍、重新定義只更新仍相符的物件、中斷連結／複製／改名合併／刪除、schema 與 v13 遷移、Shift+F5）, i:fixtures（graphic-styles-v14：兩個樣式、相符與被改過的物件）, u:keymap（Shift+F5 標示為瀏覽器保留鍵）, e2e:graphicStyles（視窗選單開啟、新增、點按套用後逐像素確認填色與筆畫、Undo／Redo、重新定義後另一個物件的像素跟著變、改名、保存並重新整理後樣式與連結仍在、刪除後外觀不變；Illustrator 預設按 Shift+F5 開啟面板） | 群組沒有自己的填色與筆畫，套用到群組等於套用到其中每個物件（Illustrator 可以把樣式放在群組本身）；文字不能取得填色與筆畫（文字顏色在文字樣式中）；沒有「合併樣式」、樣式庫、只覆蓋文字的樣式；連結以外觀比對判斷，物件改過外觀後重新定義不會更新它；Shift+F5 在 Chromium 是強制重新載入，按鍵設定會警示，視窗選單永遠可用 | VERIFIED |
 | VEC-50 | 即時轉角（矩形）：每個角各自的半徑與類型——圓角、反轉圓角（以角點為圓心的四分之一圓）、斜切；內容面板以四角排列的欄位設定（連結時一起變更，預設在四角相同時連結）；選取工具選取單一即時矩形時，在每個角內側（圓角的圓心，至少離角落數個像素）顯示圓點：拖曳圓點改變四個角的半徑（最大為短邊的一半，以 0.01 取整），Alt+點按換成下一種類型（圓角→反轉圓角→斜切）；兩個相鄰角的半徑和超過邊長時四個半徑以同一比例縮小（與 CSS 相同）；矩形在畫面上太小時不顯示圓點；每個動作一個 Undo 步驟（欄位連續輸入合併）；四角相同的圓角矩形保存的點與以前完全相同 | AI | geometry/shapes, app/ops/corners, tools/liveCorners, tools/select, components/panels/Panels | ✓ | ✓（v15） | ✓（匯出的是路徑，SVG／PDF／PNG 都相同） | u:liveCorners（四角相同時與舊版逐點相同、CSS 式縮小、只有圓角的角增加錨點、三種類型的中點位置與斜切沒有控制柄、即時形狀產生路徑、精簡保存、單角與四角變更與合併、schema 與 v14 遷移、以指標事件拖曳圓點一個 Undo、超過中點取短邊一半、Alt+點按循環三種類型、一般點按不變、群組選取工具沒有圓點、太小時不顯示）, i:fixtures（live-corners-v15：不同半徑、三種類型、過大半徑、旋轉的斜切矩形；保存的路徑與重新產生的相同）, e2e:liveCorners（真實滑鼠拖曳圓點、Alt+點按兩次、內容面板取消連結後單一角設 0 與反轉圓角，逐像素確認、Undo、保存並重新整理） | 只用於即時矩形（Illustrator 的即時轉角可用於任何路徑的角點，也可用於多邊形與星形）；畫布上的圓點永遠一起改四個角（Illustrator 可用直接選取工具只選一個角；本產品在內容面板個別設定）；沒有「轉角」對話框與「縮放轉角」選項；非等比例縮放矩形時圓角跟著變形（變形矩陣作用於整個形狀） | VERIFIED |
 | VEC-51 | 漸層中點：外觀面板的漸層編輯器在每兩個色標之間顯示菱形中點，拖曳它或在「位置」輸入 13%–87%（與 Illustrator 相同的範圍）決定兩色各半的地方；在漸層列上點按加入的色標取該處的顏色並調整兩側中點，外觀不變；刪除色標時合併的一段改為直線混合；反轉漸層時中點跟著鏡射；拖曳一次為一個 Undo 步驟；選取 ▸ 相同 ▸ 填色把中點也列入比較；格式 v16 | AI | core/document/gradients, components/panels/PaintEditor, engine/render/renderer, engine/render/svgExport, app/ops/gradientEdit | ✓ | ✓（v16） | ✓（畫面、PNG、PDF 以畫布點陣化；SVG 寫成中間色標，與畫面在 2% 內） | u:gradientMidpoints（中點處 50%、直線、0 與 1；渲染色標與曲線誤差小於 2%；加入色標外觀不變；刪除與反轉；面板範圍）, i:fixtures（gradient-midpoints-v16：線性兩個中點、放射、筆畫）, e2e:gradientMidpoints（拖曳菱形、輸入位置、反轉，逐像素確認；SVG 匯出的中間色標；Undo；保存並重新整理） | 混合曲線是本產品自訂的（Illustrator 未公開）；畫布上的漸層註解者不顯示中點（只在外觀面板）；SVG 匯出沒有中點，以中間色標近似，再匯入時成為多個色標；圖層樣式的漸層覆蓋沒有中點 | VERIFIED |
+| VEC-52 | 物件 ▸ 建立剪裁標記：在選取物件的幾何外框（不含筆畫寬度）四個角外側畫出 8 條剪裁線，沒有選取時改用目前的工作區域；線長 18 pt、離角 9 pt、黑色 0.3 pt，依文件解析度換算成像素；放在名為「Trim Marks」的群組裡，與一般路徑一樣可移動、匯出與列印；在變形過的群組內建立時仍對齊頁面上的物件；一次為一個 Undo 步驟；沒有預設快捷鍵（Illustrator 也沒有） | AI | app/ops/trimMarks, app/commands | ✓ | ✓（一般路徑，無格式變更） | ✓（一般路徑） | u:trimMarks（線段幾何、選取外框不含筆畫、多個物件的聯集、沒有選取時用工作區域、300 ppi 的點換算、變形群組內的位置、沒有工作區域也沒有選取時報錯、選單指令沒有快捷鍵）, e2e:trimMarks（從物件選單建立、端點位置、筆畫與填色、Undo 各一步） | 尺寸是本產品自訂的（Illustrator 未公開其數值），沒有對話框可改；只有一種樣式（Illustrator 的偏好設定另可選日式剪裁標記）；PDF 匯出不會自動加上印表機標記，工作區域周圍的剪裁標記要設定足夠的出血（至少 27 pt）才會出現在 PDF 頁面中 | VERIFIED |
 
 ## 3. 點陣引擎
 
@@ -211,14 +212,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 146 |
+| VERIFIED | 147 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **149** |
+| **合計** | **150** |
 
-完成率解讀：「VERIFIED + TESTED」= 148／149 ≈ 99%（其中 VERIFIED 146／149 ≈ 98%）（以本矩陣列出的 149 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 149／150 ≈ 99%（其中 VERIFIED 147／150 = 98%）（以本矩陣列出的 150 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

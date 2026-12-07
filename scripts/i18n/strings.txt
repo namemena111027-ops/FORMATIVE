@@ -1390,6 +1390,7 @@ cmd.effect.vector.zigZag|鋸齒化|Zig Zag
 cmd.effect.vector.roughen|粗糙化|Roughen
 cmd.effect.vector.puckerBloat|收縮與膨脹|Pucker & Bloat
 cmd.object.expandAppearance|擴充外觀|Expand Appearance
+cmd.object.createTrimMarks|建立剪裁標記|Create Trim Marks
 menu.vectorEffects|向量效果|Vector Effects
 action.moveUp|上移|Move up
 reason.noVectorEffect|需要選取有向量效果的路徑|Requires a path with vector effects
@@ -1399,6 +1400,7 @@ history.editVectorEffect|編輯向量效果|Edit vector effect
 history.removeVectorEffect|移除向量效果|Remove vector effect
 history.reorderVectorEffect|調整向量效果順序|Reorder vector effects
 history.expandAppearance|擴充外觀|Expand Appearance
+history.trimMarks|建立剪裁標記|Create Trim Marks
 swatch.globalName|{0}（全域）|{0} (global)
 swatch.hint|點按色票可套用到選取路徑的填色，並在下方編輯。|Click a swatch to fill the selected paths with it and edit it below.
 swatch.global|全域色票|Global
@@ -1486,6 +1488,7 @@ history.duplicateGraphicStyle|複製繪圖樣式|Duplicate graphic style
 history.deleteGraphicStyle|刪除繪圖樣式|Delete graphic style
 error.noGraphicStyle|找不到這個繪圖樣式。|That graphic style no longer exists.
 error.notLiveRect|只有即時矩形可以設定個別圓角。|Only live rectangles have corners to set.
+error.trimMarksNothing|請先選取物件，或在文件中加入工作區域，再建立剪裁標記|Select objects, or add an artboard, before creating trim marks
 error.selectObjectForStyle|請先選取物件。|Select an object first.
 ot.features|OpenType 功能|OpenType features
 ot.liga|標準連字|Standard Ligatures

@@ -22,6 +22,7 @@ import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
 import { chosenGuide, deleteGuide, guideablePaths, isPathGuide, makeGuides, releaseGuides } from './ops/guides';
 import { canMakeOpacityMask, makeOpacityMask, releaseOpacityMask } from './ops/opacityMask';
 import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
+import { createTrimMarks } from './ops/trimMarks';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
 export const MENUS: MenuId[] = ['file', 'edit', 'image', 'object', 'layer', 'type', 'select', 'filter', 'effect', 'view', 'window', 'help'];
@@ -300,6 +301,7 @@ export const COMMANDS: Command[] = [
   { id: 'object.livePaint.make', menu: 'object', keywords: 'live paint bucket regions fill 即時上色 上色 區域', enabled: hasClosedPaths, run: (e) => run(e, () => live.makeLivePaint(e)) },
   { id: 'object.live.expand', menu: 'object', keywords: 'expand live repeat blend 展開 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.expandLive(e)) },
   { id: 'object.live.release', menu: 'object', keywords: 'release live repeat blend 釋放 即時 重複 漸變', enabled: hasLive, run: (e) => run(e, () => live.releaseLive(e)) },
+  { id: 'object.createTrimMarks', menu: 'object', keywords: 'create trim marks crop marks cut print 建立剪裁標記 裁切標記 裁切線 印刷', enabled: writable, run: (e) => run(e, () => createTrimMarks(e)) },
   { id: 'object.compound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+8', keywords: 'compound path 複合路徑', enabled: nPaths(2), run: (e) => run(e, () => vec.makeCompound(e)) },
   { id: 'object.releaseCompound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+Alt+Shift+8', keywords: 'release compound 釋放複合路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.releaseCompound(e)) },
   { id: 'object.clipPath', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+7', keywords: 'clipping path mask 剪裁路徑 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => vec.makeClippingPath(e)) },
