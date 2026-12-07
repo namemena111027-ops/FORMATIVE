@@ -926,6 +926,7 @@ export function AlignPanel() {
   const s = useSession();
   const [chosen, setChosen] = useState<'selection' | 'artboard'>('selection');
   const [gap, setGap] = useState(0);
+  const previewBounds = useEditor((st) => !!st.view.previewBounds);
   if (!s) return null;
   const n = engine.editableSelection().length;
   const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
@@ -975,6 +976,7 @@ export function AlignPanel() {
         )}
       </Row>
       <Select label={t('align.to')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'keyObject', label: t('align.toKeyObject') }, { value: 'artboard', label: t('align.toArtboard') }]} testId="align-to" />
+      <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={previewBounds} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, previewBounds: v } }))} testId="align-preview-bounds" />
       <div className="sub-title">{t('panel.pathfinder')}</div>
       <Row>
         {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (

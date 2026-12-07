@@ -1550,6 +1550,8 @@ export const zhTW: Record<string, string> = {
  "align.gapNeedsKey": "指定間距需要關鍵物件：以選取工具再按一下已選取的物件",
  "align.to": "對齊",
  "align.toKeyObject": "對齊關鍵物件",
+ "align.previewBounds": "使用預視範圍",
+ "align.previewBoundsHint": "以物件畫出的範圍（含筆畫寬度與效果）對齊與均分，而不是以路徑本身",
  "align.keyHint": "以選取工具再按一下已選取的其中一個物件，它就成為關鍵物件（粗外框）",
  "error.noKeyObject": "沒有關鍵物件：以選取工具再按一下已選取的其中一個物件。"
 };

@@ -6,13 +6,14 @@ import type { Vec2 } from '../../core/geometry/vec';
 import { booleanOp, dividePaths, unionGeometries, type BooleanOp } from '../../core/geometry/boolean';
 import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { offsetPath, outlineStroke, type LineJoin } from '../../core/geometry/offset';
-import { transformGeometry, flattenGeometry, cleanGeometry, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
+import { transformGeometry, flattenGeometry, cleanGeometry, geometryBounds, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
+import { displayGeometry } from '../../core/document/pathEffects';
 import { fitPolylineToSubPath } from '../../core/geometry/fit';
 import { createGroup, createPath, makeFill, makeStroke, solid } from '../../core/document/factory';
 import { insertNode, removeNodes, updateNode, worldMatrix, parentWorldMatrix, sortByRenderOrder, moveNode, topLevelOnly, groupNodes } from '../../core/document/tree';
 import { selectionBounds } from '../../tools/common';
 import { worldBounds } from '../../engine/render/bounds';
-import type { Rect } from '../../core/geometry/rect';
+import { BoundsBuilder, type Rect } from '../../core/geometry/rect';
 import { keepLinkIfSameColor } from './swatches';
 
 const isPath = (n: SceneNode | undefined): n is PathNode => n?.type === 'path';
@@ -372,7 +373,9 @@ function translateWorld(doc: FormativeDocument, id: ID, dx: number, dy: number):
 /**
  * Align To (Illustrator's Align panel): the selection's bounds, the key
  * object (which does not move), or the artboard. A single object is always
- * aligned to its artboard.
+ * aligned to its artboard. With View ▸ Use Preview Bounds (the Align panel's
+ * option) objects are measured by what they paint — stroke width and effects
+ * included — rather than by their paths.
  */
 export type AlignTo = 'selection' | 'keyObject' | 'artboard';
 
@@ -382,6 +385,39 @@ function artboardFor(s: DocSession, r: Rect): Rect {
   return s.doc.artboards.find((a) => cx >= a.x && cx <= a.x + a.width && cy >= a.y && cy <= a.y + a.height) ?? s.doc.artboards[0];
 }
 
+/**
+ * What an object paints, for Use Preview Bounds: a path's area together with
+ * the outline of each enabled stroke (its width, alignment, joins and caps; a
+ * variable-width stroke at its widest), through the object's transform; a
+ * group, what its visible contents paint; anything else, its bounds.
+ * Effects (shadows, glows) are not counted.
+ */
+export function paintedBounds(s: DocSession, doc: FormativeDocument, id: ID): Rect | null {
+  const n = doc.nodes[id];
+  if (!n) return null;
+  if (n.type === 'group' && n.children.length && !n.live) {
+    const bb = new BoundsBuilder();
+    for (const c of n.children) if (doc.nodes[c]?.visible) bb.addRect(paintedBounds(s, doc, c));
+    return bb.rect() ?? worldBounds(doc, id, s.res.measurer, false);
+  }
+  if (n.type !== 'path') return worldBounds(doc, id, s.res.measurer, false);
+  const W = worldMatrix(doc, id);
+  const g = displayGeometry(n);
+  const bb = new BoundsBuilder();
+  bb.addRect(geometryBounds(g, W));
+  for (const st of n.strokes) {
+    if (!st.enabled || !(st.width > 0)) continue;
+    const k = st.widthProfile?.length ? Math.max(1, ...st.widthProfile.map((p) => p.w)) : 1;
+    bb.addRect(geometryBounds(outlineStroke(g, st.width * k, st.join, st.cap, st.miterLimit, st.align), W));
+  }
+  return bb.rect();
+}
+
+/** an object's bounds for Align and Distribute: by its paths, or (Use Preview Bounds) by what it paints */
+function alignBounds(engine: EditorEngine, s: DocSession, doc: FormativeDocument, id: ID): Rect | null {
+  return engine.state.view.previewBounds ? paintedBounds(s, doc, id) : worldBounds(doc, id, s.res.measurer, false);
+}
+
 export function align(engine: EditorEngine, op: AlignOp, to: AlignTo = 'selection'): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
@@ -389,16 +425,20 @@ export function align(engine: EditorEngine, op: AlignOp, to: AlignTo = 'selectio
   const key = to === 'keyObject' ? s.validKeyObject() : null;
   if (to === 'keyObject' && (!key || !ids.includes(key))) throw new Error('error.noKeyObject');
   let ref: Rect | null;
-  if (key) ref = worldBounds(s.doc, key, s.res.measurer, false);
+  if (key) ref = alignBounds(engine, s, s.doc, key);
   else if (to === 'artboard' || ids.length === 1) ref = artboardFor(s, selectionBounds(s, ids)!);
-  else ref = selectionBounds(s, ids);
+  else {
+    const bb = new BoundsBuilder();
+    for (const id of ids) bb.addRect(alignBounds(engine, s, s.doc, id));
+    ref = bb.rect();
+  }
   if (!ref) return;
   const R = ref;
   s.execute('history.align', (doc) => {
     let d = doc;
     for (const id of ids) {
       if (id === key) continue;
-      const b = worldBounds(d, id, s.res.measurer, false);
+      const b = alignBounds(engine, s, d, id);
       if (!b) continue;
       let dx = 0, dy = 0;
       if (op === 'left') dx = R.x - b.x;
@@ -429,7 +469,7 @@ export function distribute(engine: EditorEngine, axis: 'x' | 'y', mode: Distribu
   if (mode === 'spacing' && gap !== null && (!key || !ids.includes(key))) throw new Error('error.noKeyObject');
   if (!Number.isFinite(gap ?? 0)) throw new Error('error.invalidNumber');
   if (ids.length < (key ? 2 : 3)) throw new Error('error.distributeNeedsThree');
-  const items = ids.map((id) => ({ id, b: worldBounds(s.doc, id, s.res.measurer, false)! })).filter((x) => x.b);
+  const items = ids.map((id) => ({ id, b: alignBounds(engine, s, s.doc, id)! })).filter((x) => x.b);
   const pos = (b: Rect) => (axis === 'x' ? b.x : b.y);
   const size = (b: Rect) => (axis === 'x' ? b.width : b.height);
   const anchor = (b: Rect) => pos(b) + (mode === 'start' ? 0 : mode === 'end' ? size(b) : size(b) / 2);

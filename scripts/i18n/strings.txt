@@ -1548,5 +1548,7 @@ align.gapAuto|自動|Auto
 align.gapNeedsKey|指定間距需要關鍵物件：以選取工具再按一下已選取的物件|A spacing value needs a key object: click a selected object again with the Selection tool
 align.to|對齊|Align To
 align.toKeyObject|對齊關鍵物件|Align to key object
+align.previewBounds|使用預視範圍|Use Preview Bounds
+align.previewBoundsHint|以物件畫出的範圍（含筆畫寬度與效果）對齊與均分，而不是以路徑本身|Align and distribute by what objects paint (stroke width and effects included) instead of by their paths
 align.keyHint|以選取工具再按一下已選取的其中一個物件，它就成為關鍵物件（粗外框）|Click one of the selected objects again with the Selection tool to make it the key object (thick outline)
 error.noKeyObject|沒有關鍵物件：以選取工具再按一下已選取的其中一個物件。|No key object: click one of the selected objects again with the Selection tool.

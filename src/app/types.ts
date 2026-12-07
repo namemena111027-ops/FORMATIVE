@@ -51,6 +51,8 @@ export interface ViewSettings {
   /** View ▸ Lock Guides: guides cannot be chosen, moved or deleted on the canvas */
   guidesLocked: boolean;
   pixelGrid: boolean;
+  /** Align ▸ Use Preview Bounds: align and distribute by the painted bounds (stroke width and effects included) */
+  previewBounds?: boolean;
   snap: { enabled: boolean; grid: boolean; guides: boolean; objects: boolean; artboards: boolean; points: boolean };
 }
 

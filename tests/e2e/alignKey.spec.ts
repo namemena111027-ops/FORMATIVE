@@ -96,3 +96,43 @@ test('key object: click a selected object, align to it, space from it by 10 px, 
   expect(await isGreen(page, 42, 22)).toBe(true);
   expect(await isGreen(page, 262, 202)).toBe(true);
 });
+
+test('Use Preview Bounds: aligning left by what the objects paint (a thick stroke); the choice is remembered', async ({ page }) => {
+  await freshApp(page);
+  await newDocument(page, 400, 300, 'Preview bounds');
+  await engineEval(page, '(e) => e.setColors({ fill: { r: 0, g: 120, b: 0, a: 1 }, stroke: null })');
+  await tool(page, 'rect');
+  await dragWorld(page, 40, 20, 100, 80); // A: no stroke
+  await dragWorld(page, 200, 120, 260, 180); // B: gets a 20 px black stroke
+  await engineEval(
+    page,
+    `(e) => { const s = e.active(); const ids = Object.values(s.doc.nodes).filter((n) => n.type === 'path').map((n) => n.id);
+      s.execute('k', (d) => ({ ...d, nodes: { ...d.nodes, [ids[1]]: { ...d.nodes[ids[1]], strokes: [{ id: 'sk', enabled: true, width: 20, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } }, cap: 'butt', join: 'miter', miterLimit: 4, dash: [], dashOffset: 0, align: 'center', opacity: 1, widthProfile: null }], rev: d.nodes[ids[1]].rev + 1 } } })); }`,
+  );
+  await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, align: { collapsed: false, visible: true } } }))`);
+  await tool(page, 'select');
+  await page.keyboard.press(`${mod}+a`);
+  const left = () => engineEval<number[]>(page, `(e) => { const s = e.active(); return Object.values(s.doc.nodes).filter((n) => n.type === 'path').map((n) => Math.round(Math.min(...n.geometry.subpaths[0].points.map((p) => p.x)) + n.transform[4])); }`);
+
+  // off (the default): the paths' left edges meet
+  const box = page.getByTestId('align-preview-bounds');
+  await expect(box).not.toBeChecked();
+  await page.getByTestId('align-left').click();
+  await expect.poll(left).toEqual([40, 40]);
+  await page.keyboard.press(`${mod}+z`);
+  await expect.poll(left).toEqual([40, 200]);
+
+  // on: B's stroke edge meets A's edge, so its path is 10 px further right; the black stroke now starts at x 40
+  await box.check();
+  await page.getByTestId('align-left').click();
+  await expect.poll(left).toEqual([40, 50]);
+  await expect.poll(async () => (await sample(page, 42, 150)).slice(0, 3)).toEqual([0, 0, 0]);
+  expect((await sample(page, 37, 150)).slice(0, 3)).toEqual([255, 255, 255]);
+
+  // remembered after a reload
+  await page.reload();
+  await page.getByTestId('home').waitFor();
+  await newDocument(page, 200, 200, 'Again');
+  await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, align: { collapsed: false, visible: true } } }))`);
+  await expect(page.getByTestId('align-preview-bounds')).toBeChecked();
+});

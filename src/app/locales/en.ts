@@ -1550,6 +1550,8 @@ export const en: Record<string, string> = {
  "align.gapNeedsKey": "A spacing value needs a key object: click a selected object again with the Selection tool",
  "align.to": "Align To",
  "align.toKeyObject": "Align to key object",
+ "align.previewBounds": "Use Preview Bounds",
+ "align.previewBoundsHint": "Align and distribute by what objects paint (stroke width and effects included) instead of by their paths",
  "align.keyHint": "Click one of the selected objects again with the Selection tool to make it the key object (thick outline)",
  "error.noKeyObject": "No key object: click one of the selected objects again with the Selection tool."
 };
