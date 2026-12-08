@@ -16,6 +16,7 @@ import { hitTest } from './common';
 import { snapPoint, clearSnap, constrain45 } from './snap';
 import { ACCENT, drawCircleHandle, drawDashedRect, drawSquareHandle, strokeGeometry } from './draw';
 import { cubicPoint } from '../core/geometry/bezier';
+import { insertCurvaturePoint, moveCurvaturePoint, toggleCurvatureCorner, withSubPath } from '../core/geometry/curvatureEdit';
 
 // ── shared path-editing helpers ────────────────────────────────────────────
 
@@ -756,6 +757,40 @@ interface CurvePt {
 
 let curve: { nodeId: ID; pts: CurvePt[]; closed: boolean } | null = null;
 let curveHover: Vec2 | null = null;
+/** editing the selected path with the Curvature tool: an anchor being dragged (in an open transaction) */
+let cedit: { nodeId: ID; sub: number; index: number; orig: PathGeometry; from: Vec2; moved: boolean } | null = null;
+/** how far (screen px) the pointer moves before a press on an anchor becomes a drag */
+const CURVE_DRAG_PX = 2;
+
+/** the selected path the Curvature tool edits (not while drawing a new curve) */
+function curvatureTarget(s: DocSession): ID | null {
+  const id = editTarget(s);
+  const n = id ? s.doc.nodes[id] : null;
+  return n && n.type === 'path' && !tree.isEffectivelyLocked(s.doc, n.id) ? n.id : null;
+}
+
+/** press on the selected path: on an anchor → ready to drag it; on a segment → a new point there (shape unchanged), ready to drag */
+function curvatureEditDown(ctx: ToolCtx, s: DocSession, e: ToolPointer): boolean {
+  const id = curvatureTarget(s);
+  if (!id) return false;
+  const g = (s.doc.nodes[id] as PathNode).geometry;
+  const hit = anchorAt(s, id, e, false);
+  if (hit) {
+    s.begin('history.curvature');
+    cedit = { nodeId: id, sub: hit.sub, index: hit.index, orig: g, from: e.screen, moved: false };
+  } else {
+    const seg = segmentAt(s, id, e);
+    if (!seg) return false;
+    const r = insertCurvaturePoint(g, seg.sub, seg.seg, seg.t);
+    s.begin('history.curvature');
+    s.update((doc) => setGeometry(doc, id, r.geometry));
+    cedit = { nodeId: id, sub: seg.sub, index: r.index, orig: r.geometry, from: e.screen, moved: true };
+  }
+  s.pathEdit = { nodeId: id, points: [{ sub: cedit.sub, index: cedit.index }] };
+  s.touch();
+  ctx.engine.ui.requestRender();
+  return true;
+}
 
 /** Catmull–Rom style automatic handles (1/6 of neighbour chord) — still a normal editable Bézier path. */
 export function curvatureGeometry(pts: CurvePt[], closed: boolean): PathGeometry {
@@ -803,6 +838,8 @@ export const curvatureTool: Tool = {
     if (!s || e.button !== 0) return;
     const w = snapPoint(ctx.engine, s, e.world);
     if (curve && !s.doc.nodes[curve.nodeId]) curve = null;
+    // not drawing: a press on the selected path edits it
+    if (!curve && ctx.engine.guard(() => curvatureEditDown(ctx, s, e))) return;
     if (curve) {
       const c = curve;
       const first = c.pts[0];
@@ -829,10 +866,39 @@ export const curvatureTool: Tool = {
   },
   move(ctx, e) {
     curveHover = e.world;
+    const s = ctx.session;
+    if (cedit && s && s.doc.nodes[cedit.nodeId]) {
+      const c = cedit;
+      if (!c.moved && Math.hypot(e.screen.x - c.from.x, e.screen.y - c.from.y) < CURVE_DRAG_PX) return;
+      c.moved = true;
+      const lp = toLocal(s, c.nodeId, snapPoint(ctx.engine, s, e.world));
+      const sp = moveCurvaturePoint(c.orig.subpaths[c.sub], c.index, lp);
+      ctx.engine.guard(() => s.update((doc) => setGeometry(doc, c.nodeId, withSubPath(c.orig, c.sub, sp))));
+    }
     ctx.engine.ui.requestRender();
   },
-  dblclick(ctx) {
-    finishCurve(ctx);
+  up(ctx) {
+    const s = ctx.session;
+    if (!cedit || !s) return;
+    cedit = null;
+    ctx.engine.guard(() => s.commit());
+    ctx.engine.ui.requestRender();
+  },
+  dblclick(ctx, e) {
+    const s = ctx.session;
+    if (curve || !s) {
+      finishCurve(ctx);
+      return;
+    }
+    // double-click an anchor of the selected path: corner ↔ smooth
+    const id = curvatureTarget(s);
+    const hit = id ? anchorAt(s, id, e, false) : null;
+    if (!id || !hit) return;
+    const g = (s.doc.nodes[id] as PathNode).geometry;
+    const sp = toggleCurvatureCorner(g.subpaths[hit.sub], hit.index);
+    ctx.engine.guard(() => s.execute('history.curvature', (doc) => setGeometry(doc, id, withSubPath(g, hit.sub, sp))));
+    s.pathEdit = { nodeId: id, points: [{ sub: hit.sub, index: hit.index }] };
+    ctx.engine.ui.requestRender();
   },
   key(ctx, e) {
     if (curve && (e.key === 'Enter' || e.key === 'Escape')) {
@@ -841,10 +907,28 @@ export const curvatureTool: Tool = {
     }
     return false;
   },
-  cancel: (ctx) => finishCurve(ctx),
-  deactivate: (ctx) => finishCurve(ctx),
+  cancel(ctx) {
+    if (cedit) {
+      cedit = null;
+      ctx.session?.cancel();
+    }
+    finishCurve(ctx);
+  },
+  deactivate(ctx) {
+    if (cedit) {
+      cedit = null;
+      ctx.engine.guard(() => ctx.session?.commit());
+    }
+    finishCurve(ctx);
+  },
   overlay(ctx, g) {
     const s = ctx.session;
+    if (s && !curve) {
+      // the selected path's anchors, to drag, add to and convert
+      const id = curvatureTarget(s);
+      if (id) drawPathEdit(g, s, id, new Set((s.pathEdit?.nodeId === id ? s.pathEdit.points : []).map((p) => `${p.sub}:${p.index}`)));
+      return;
+    }
     if (!s || !curve || !s.doc.nodes[curve.nodeId]) return;
     drawPathEdit(g, s, curve.nodeId, new Set());
     if (curveHover) {
