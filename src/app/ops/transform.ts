@@ -16,6 +16,10 @@ import type { Rect } from '../../core/geometry/rect';
 import { parentWorldMatrix, sortByRenderOrder, topLevelOnly, updateNode, worldMatrix } from '../../core/document/tree';
 import { selectionBounds, selectionFrame } from '../../tools/common';
 import { duplicateInDoc } from './layers';
+import { keepStyleSize, styleScaleOf } from '../../core/document/styleScale';
+
+/** Scale Strokes & Effects (Properties panel, Scale dialog; on unless turned off) */
+export const scaleStylesOn = (engine: EditorEngine): boolean => engine.state.view.scaleStrokes !== false;
 
 const RAD = Math.PI / 180;
 
@@ -92,6 +96,8 @@ export function applyWorld(engine: EditorEngine, ids: ID[], D: Mat | ((id: ID, s
       d = r.doc;
       out = r.ids;
     }
+    const base = d;
+    const scaleStyles = scaleStylesOn(engine);
     out.forEach((id, i) => {
       const m = typeof D === 'function' ? D(ids[i], s) : D;
       const pinv = invert(parentWorldMatrix(d, id));
@@ -99,6 +105,7 @@ export function applyWorld(engine: EditorEngine, ids: ID[], D: Mat | ((id: ID, s
       const t = multiply(pinv, multiply(m, worldMatrix(d, id)));
       if (!t.every(Number.isFinite)) throw new Error('error.sizeZero');
       d = updateNode(d, id, { transform: t });
+      if (!scaleStyles) d = keepStyleSize(d, base, id, 1 / styleScaleOf(m));
     });
     return d;
   });

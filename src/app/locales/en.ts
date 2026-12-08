@@ -1598,5 +1598,7 @@ export const en: Record<string, string> = {
  "screens.subfolders": "Create sub-folders by format",
  "screens.files": "{0} files",
  "error.noFormats": "No formats.",
- "error.noArtboardChosen": "No artboard chosen."
+ "error.noArtboardChosen": "No artboard chosen.",
+ "props.scaleStrokes": "Scale Strokes & Effects",
+ "props.scaleStrokesHint": "When objects are scaled, stroke widths, dashes and effect distances and sizes scale too; off, they keep their size on the page"
 };

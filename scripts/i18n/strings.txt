@@ -1597,3 +1597,5 @@ screens.subfolders|依格式建立子資料夾|Create sub-folders by format
 screens.files|{0} 個檔案|{0} files
 error.noFormats|沒有任何格式。|No formats.
 error.noArtboardChosen|沒有選擇任何畫板。|No artboard chosen.
+props.scaleStrokes|縮放筆畫和效果|Scale Strokes & Effects
+props.scaleStrokesHint|縮放物件時，筆畫寬度、虛線、效果的距離與大小一起縮放；取消時它們在頁面上維持原本的大小|When objects are scaled, stroke widths, dashes and effect distances and sizes scale too; off, they keep their size on the page

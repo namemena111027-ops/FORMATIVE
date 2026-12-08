@@ -1,10 +1,12 @@
 import type { Tool, ToolCtx, ToolPointer } from './types';
 import type { DocSession } from '../app/session';
-import type { Guide, ID } from '../core/document/types';
+import type { FormativeDocument, Guide, ID } from '../core/document/types';
+import { transformWorld } from '../core/document/styleScale';
+import { scaleStylesOn } from '../app/ops/transform';
 import { type Mat, apply, compose, invert, multiply, translate, rotation, scaling, about } from '../core/geometry/matrix';
 import { rectCorners, rectFromPoints, type Rect } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
-import { worldMatrix, parentWorldMatrix, updateNode, cloneSubtrees, insertSubtree, isEffectivelyLocked, isAncestor } from '../core/document/tree';
+import { worldMatrix, cloneSubtrees, insertSubtree, isEffectivelyLocked, isAncestor } from '../core/document/tree';
 import { hitTest, nodesInRect, selectionFrame, topLevelInScope, worldRectOfFrame } from './common';
 import { snapRect, clearSnap } from './snap';
 import { ACCENT, drawDashedRect, drawSquareHandle, frameScreenCorners, label, screenPoly, strokeGeometry } from './draw';
@@ -23,7 +25,7 @@ type State =
   | { kind: 'pending'; start: ToolPointer; hit: ID | null; alt: boolean; click?: () => void; deep: boolean }
   | { kind: 'marquee'; a: Vec2; b: Vec2; add: boolean; deep: boolean }
   | { kind: 'move'; start: Vec2; orig: Map<ID, Mat>; bounds: Rect; dup: boolean; delta?: Vec2 }
-  | { kind: 'scale'; handle: Handle; frame: { local: Rect; matrix: Mat }; orig: Map<ID, Mat>; fixed: Vec2; moving: Vec2; fixedUV: [number, number]; last?: { sx: number; sy: number; centre: boolean } }
+  | { kind: 'scale'; handle: Handle; frame: { local: Rect; matrix: Mat }; orig: Map<ID, Mat>; base: FormativeDocument; fixed: Vec2; moving: Vec2; fixedUV: [number, number]; last?: { sx: number; sy: number; centre: boolean } }
   | { kind: 'rotate'; center: Vec2; startAngle: number; orig: Map<ID, Mat>; angle: number }
   /** a guide chosen on the canvas: a drag moves it, dropping it on a ruler deletes it */
   | { kind: 'guide'; orig: Guide; start: ToolPointer; started: boolean }
@@ -81,18 +83,13 @@ function origMatrices(s: DocSession, ids: ID[]): Map<ID, Mat> {
   return new Map(ids.map((id) => [id, worldMatrix(s.doc, id)]));
 }
 
-/** Apply a world-space delta transform D to nodes given their original world matrices. */
-function applyDelta(s: DocSession, orig: Map<ID, Mat>, D: Mat): void {
-  s.update((doc) => {
-    let d = doc;
-    for (const [id, wm] of orig) {
-      const pinv = invert(parentWorldMatrix(d, id));
-      if (!pinv) continue;
-      const t = multiply(pinv, multiply(D, wm));
-      if (t.every(Number.isFinite)) d = updateNode(d, id, { transform: t });
-    }
-    return d;
-  });
+/**
+ * Apply a world-space delta transform D to nodes given their original world
+ * matrices; with "Scale Strokes & Effects" off (and the document before the
+ * gesture as `base`) their strokes and effects keep their size on the page.
+ */
+function applyDelta(s: DocSession, orig: Map<ID, Mat>, D: Mat, base?: FormativeDocument, scaleStyles = true): void {
+  s.update((doc) => transformWorld(doc, base ?? doc, orig, D, scaleStyles || !base));
 }
 
 function scope(s: DocSession): ID {
@@ -188,7 +185,7 @@ function pressDown(ctx: ToolCtx, e: ToolPointer, pick?: Pick): void {
     } else {
       const hd = HANDLES.find((x) => x.h === handle)!;
       const opp = HANDLES.find((x) => x.u === 1 - hd.u && x.v === 1 - hd.v)!;
-      state = { kind: 'scale', handle, frame: f, orig: origMatrices(s, ids), fixed: localPoint(f.local, opp.u, opp.v), moving: localPoint(f.local, hd.u, hd.v), fixedUV: [opp.u, opp.v] };
+      state = { kind: 'scale', handle, frame: f, orig: origMatrices(s, ids), base: s.doc, fixed: localPoint(f.local, opp.u, opp.v), moving: localPoint(f.local, hd.u, hd.v), fixedUV: [opp.u, opp.v] };
     }
     return;
   }
@@ -341,7 +338,7 @@ export const selectTool: Tool = {
         if (Math.abs(sy) < minS) sy = sy < 0 ? -minS : minS;
         const D = compose(f.matrix, translate(fixed.x, fixed.y), scaling(sx, sy), translate(-fixed.x, -fixed.y), inv);
         state.last = { sx, sy, centre: !!e.alt };
-        applyDelta(s, state.orig, D);
+        applyDelta(s, state.orig, D, state.base, scaleStylesOn(ctx.engine));
         return;
       }
       case 'rotate': {

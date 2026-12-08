@@ -54,6 +54,8 @@ export interface ViewSettings {
   pixelGrid: boolean;
   /** Align ▸ Use Preview Bounds: align and distribute by the painted bounds (stroke width and effects included) */
   previewBounds?: boolean;
+  /** Scale Strokes & Effects (Properties panel, Scale dialog): absent or true = strokes and effects scale with the objects */
+  scaleStrokes?: boolean;
   snap: { enabled: boolean; grid: boolean; guides: boolean; objects: boolean; artboards: boolean; points: boolean };
 }
 

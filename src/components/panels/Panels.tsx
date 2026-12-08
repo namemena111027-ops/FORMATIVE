@@ -81,6 +81,7 @@ export function PropertiesPanel() {
   const s = useSession();
   const [lock, setLock] = useState(true);
   const ref = useEditor((st) => st.refPoint);
+  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
   if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
   const nodes = engine.selectedNodes();
   const b = nodes.length ? selectionBounds(s) : null;
@@ -143,6 +144,7 @@ export function PropertiesPanel() {
             <IconButton icon="swap" small label={t('cmd.object.flipH')} onClick={() => runCommand(engine, 'object.flipH')} />
             <IconButton icon="swap" small label={t('cmd.object.flipV')} onClick={() => runCommand(engine, 'object.flipV')} />
           </Row>
+          <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={scaleStrokes} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, scaleStrokes: v } }))} testId="prop-scale-strokes" />
         </>
       )}
       {single && <NodeSpecific />}

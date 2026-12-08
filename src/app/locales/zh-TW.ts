@@ -1598,5 +1598,7 @@ export const zhTW: Record<string, string> = {
  "screens.subfolders": "依格式建立子資料夾",
  "screens.files": "{0} 個檔案",
  "error.noFormats": "沒有任何格式。",
- "error.noArtboardChosen": "沒有選擇任何畫板。"
+ "error.noArtboardChosen": "沒有選擇任何畫板。",
+ "props.scaleStrokes": "縮放筆畫和效果",
+ "props.scaleStrokesHint": "縮放物件時，筆畫寬度、虛線、效果的距離與大小一起縮放；取消時它們在頁面上維持原本的大小"
 };

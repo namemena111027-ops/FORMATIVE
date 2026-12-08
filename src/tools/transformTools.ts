@@ -8,13 +8,14 @@
  * Object ▸ Transform ▸ Transform Again.
  */
 import type { Tool, ToolCtx, ToolPointer } from './types';
-import type { ID } from '../core/document/types';
+import type { FormativeDocument, ID } from '../core/document/types';
+import { transformWorld } from '../core/document/styleScale';
 import type { Vec2 } from '../core/geometry/vec';
-import { type Mat, IDENTITY, about, invert, multiply, rotation, scaling } from '../core/geometry/matrix';
-import { parentWorldMatrix, sortByRenderOrder, topLevelOnly, updateNode, worldMatrix } from '../core/document/tree';
+import { type Mat, IDENTITY, about, rotation, scaling } from '../core/geometry/matrix';
+import { sortByRenderOrder, topLevelOnly, worldMatrix } from '../core/document/tree';
 import { selectionBounds } from './common';
 import { duplicateInDoc } from '../app/ops/layers';
-import { reflectAcross } from '../app/ops/transform';
+import { reflectAcross, scaleStylesOn } from '../app/ops/transform';
 import { ACCENT } from './draw';
 
 export type TransformToolId = 'rotate' | 'reflect' | 'scale' | 'shear';
@@ -23,7 +24,7 @@ const LABEL: Record<TransformToolId, string> = { rotate: 'history.rotate', refle
 const STEP = Math.PI / 4;
 const snap45 = (a: number) => Math.round(a / STEP) * STEP;
 
-type Drag = { start: Vec2; origin: Vec2; ids: ID[]; orig: Map<ID, Mat>; D: Mat; moved: boolean; alt: boolean };
+type Drag = { start: Vec2; origin: Vec2; ids: ID[]; orig: Map<ID, Mat>; base: FormativeDocument; D: Mat; moved: boolean; alt: boolean };
 
 /** The origin the user placed, kept while the selection stays the same. */
 let placed: { key: string; at: Vec2 } | null = null;
@@ -83,17 +84,9 @@ export function dragMatrix(kind: TransformToolId, o: Vec2, start: Vec2, p: Vec2,
   }
 }
 
-function setTransforms(ctx: ToolCtx, orig: Map<ID, Mat>, D: Mat): void {
-  ctx.session!.update((doc) => {
-    let d = doc;
-    for (const [id, wm] of orig) {
-      const pinv = invert(parentWorldMatrix(d, id));
-      if (!pinv) continue;
-      const t = multiply(pinv, multiply(D, wm));
-      if (t.every(Number.isFinite)) d = updateNode(d, id, { transform: t });
-    }
-    return d;
-  });
+/** objects at D × their original matrices; with "Scale Strokes & Effects" off their appearance keeps the size it has in `base` */
+function setTransforms(ctx: ToolCtx, orig: Map<ID, Mat>, D: Mat, base: FormativeDocument): void {
+  ctx.session!.update((doc) => transformWorld(doc, base, orig, D, scaleStylesOn(ctx.engine)));
 }
 
 function makeTool(kind: TransformToolId, group: string, shortcut?: string): Tool {
@@ -112,7 +105,7 @@ function makeTool(kind: TransformToolId, group: string, shortcut?: string): Tool
         return;
       }
       const o = transformOrigin(ctx)!;
-      drag = { start: e.world, origin: o.at, ids, orig: new Map(ids.map((id) => [id, worldMatrix(s.doc, id)])), D: IDENTITY, moved: false, alt: e.alt };
+      drag = { start: e.world, origin: o.at, ids, orig: new Map(ids.map((id) => [id, worldMatrix(s.doc, id)])), base: s.doc, D: IDENTITY, moved: false, alt: e.alt };
     },
     move(ctx, e) {
       const s = ctx.session;
@@ -123,7 +116,7 @@ function makeTool(kind: TransformToolId, group: string, shortcut?: string): Tool
         s.begin(LABEL[kind]);
       }
       drag.D = dragMatrix(kind, drag.origin, drag.start, e.world, e.shift);
-      setTransforms(ctx, drag.orig, drag.D);
+      setTransforms(ctx, drag.orig, drag.D, drag.base);
       ctx.engine.ui.requestRender();
     },
     up(ctx, e) {
@@ -142,14 +135,16 @@ function makeTool(kind: TransformToolId, group: string, shortcut?: string): Tool
       ctx.engine.guard(() => {
         if (copy) {
           // Alt on release: the originals stay, transformed copies are added
-          setTransforms(ctx, d.orig, IDENTITY);
+          setTransforms(ctx, d.orig, IDENTITY, d.base);
           let copies: ID[] = [];
+          let withCopies = s.doc;
           s.update((doc) => {
             const r = duplicateInDoc(s, doc, d.ids);
             copies = r.ids;
+            withCopies = r.doc;
             return r.doc;
           });
-          setTransforms(ctx, new Map(copies.map((id, i) => [id, d.orig.get(d.ids[i])!])), d.D);
+          setTransforms(ctx, new Map(copies.map((id, i) => [id, d.orig.get(d.ids[i])!])), d.D, withCopies);
           s.selection = copies;
         }
         s.commit();

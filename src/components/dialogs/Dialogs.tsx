@@ -17,10 +17,11 @@ import { commitPixels } from '../../app/ops/layers';
 import { defaultAdjustment } from '../../core/document/factory';
 import { AdjustmentControls } from '../panels/AdjustmentControls';
 import { offsetPathOp } from '../../app/ops/vector';
-import { type DialogOp, type DialogValues, DEFAULT_DIALOG_VALUES, applyMemory, matricesFor, memoryFor, transformTargets } from '../../app/ops/transform';
-import { invert, multiply, type Mat } from '../../core/geometry/matrix';
-import { parentWorldMatrix, updateNode, worldMatrix } from '../../core/document/tree';
-import type { ID } from '../../core/document/types';
+import { type DialogOp, type DialogValues, DEFAULT_DIALOG_VALUES, applyMemory, matricesFor, memoryFor, scaleStylesOn, transformTargets } from '../../app/ops/transform';
+import { transformWorld } from '../../core/document/styleScale';
+import type { Mat } from '../../core/geometry/matrix';
+import { worldMatrix } from '../../core/document/tree';
+import type { FormativeDocument, ID } from '../../core/document/types';
 import { COMMANDS, MENUS } from '../../app/commands';
 import { comboOf, displayShortcut } from '../../app/shortcuts';
 import { type ActionId, type KeymapState, PRESETS, addBinding, bindingIndex, cmdAction, effectiveBindings, exportKeymap, importKeymap, isBrowserReserved, isCustomized, isValidCombo, keymapConflicts, removeBinding, resetAction, setPreset, toolAction } from '../../app/keymap';
@@ -506,7 +507,9 @@ function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: num
   const [preview, setPreview] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const base = useRef<{ ids: ID[]; orig: Map<ID, Mat> } | null>(null);
+  const base = useRef<{ ids: ID[]; orig: Map<ID, Mat>; doc: FormativeDocument } | null>(null);
+  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
+  const scaleStrokesBox = <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={scaleStrokes} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, scaleStrokes: v } }))} testId="tf-scale-strokes" />;
   const previewing = useRef(false);
   const set = (patch: Partial<DialogValues>) => setV((x) => ({ ...x, ...patch }));
   const setEach = (patch: Partial<DialogValues['each']>) => setV((x) => ({ ...x, each: { ...x.each, ...patch } }));
@@ -514,7 +517,7 @@ function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: num
     const s = engine.active();
     try {
       const ids = transformTargets(engine);
-      if (s) base.current = { ids, orig: new Map(ids.map((id) => [id, worldMatrix(s.doc, id)])) };
+      if (s) base.current = { ids, orig: new Map(ids.map((id) => [id, worldMatrix(s.doc, id)])), doc: s.doc };
       setReady(!!s);
     } catch (e) {
       setErr((e as Error).message);
@@ -529,15 +532,8 @@ function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: num
     const s = engine.active();
     const b = base.current;
     if (!s || !b) return;
-    s.update((doc) => {
-      let d = doc;
-      for (const [id, wm] of b.orig) {
-        const pinv = invert(parentWorldMatrix(d, id));
-        const D = M?.get(id);
-        if (pinv) d = updateNode(d, id, { transform: D ? multiply(pinv, multiply(D, wm)) : multiply(pinv, wm) });
-      }
-      return d;
-    });
+    // the preview keeps stroke and effect sizes as the result will (Scale Strokes & Effects)
+    s.update((doc) => transformWorld(doc, b.doc, b.orig, (id) => M?.get(id) ?? null, scaleStylesOn(engine)));
   };
   // live preview
   useEffect(() => {
@@ -609,6 +605,7 @@ function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: num
               <NumberField label={t('transform.vertical')} value={v.scaleY} unit="%" onChange={(scaleY) => set({ scaleY })} width={130} testId="tf-scale-y" />
             </Row>
           )}
+          {scaleStrokesBox}
         </>
       );
       break;
@@ -636,6 +633,7 @@ function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: num
             <Check label={t('transform.reflectX')} checked={v.each.reflectX} onChange={(reflectX) => setEach({ reflectX })} testId="tf-each-rx" />
             <Check label={t('transform.reflectY')} checked={v.each.reflectY} onChange={(reflectY) => setEach({ reflectY })} testId="tf-each-ry" />
           </Row>
+          {scaleStrokesBox}
           <div className="field">
             <span className="field-label">{t('transform.reference')}</span>
             <RefPointGrid label={t('transform.reference')} value={v.each} onChange={setEach} pointLabel={(uu, vv) => t(`transform.ref.${vv * 2}${uu * 2}`)} testIdPrefix="tf-ref" />
