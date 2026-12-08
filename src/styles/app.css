@@ -328,7 +328,9 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 /* muted grey is too faint on the highlight: full text colour there */
 .artboard-item.current .artboard-size { color: var(--text); }
 .history { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; }
-.history-item { text-align: left; background: none; border: 0; padding: 3px 6px; border-radius: 4px; }
+.history-item { text-align: left; background: none; border: 0; padding: 3px 6px; border-radius: 4px; display: flex; gap: 8px; align-items: baseline; }
+.history-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-time { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .history-item:hover { background: var(--hover); }
 .history-item.current { background: rgba(47, 140, 255, 0.22); }
 .history-item.future { color: var(--muted); font-style: italic; }

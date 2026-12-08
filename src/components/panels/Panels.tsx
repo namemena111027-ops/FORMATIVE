@@ -922,9 +922,22 @@ function VectorEffectsSection({ n }: { n: PathNode }) {
 
 // ── History (§16.1) ────────────────────────────────────────────────────────
 
+/** when a history step was made: the time of day on the item, the full date and time as its tooltip */
+function HistoryTime({ time, lang }: { time: number; lang: string }) {
+  const locale = lang === 'zh-TW' ? 'zh-TW' : 'en';
+  const short = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(time);
+  const full = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(time);
+  return (
+    <time className="history-time" dateTime={new Date(time).toISOString()} title={full}>
+      {short}
+    </time>
+  );
+}
+
 export function HistoryPanel() {
   const t = useTr();
   const s = useSession();
+  const lang = useEditor((st) => st.lang);
   if (!s) return null;
   const { past, future } = s.history.entries();
   return (
@@ -932,12 +945,14 @@ export function HistoryPanel() {
       <button type="button" className={`history-item${past.length === 0 ? ' current' : ''}`} onClick={() => s.jumpTo(0)}>{t('history.open')}</button>
       {past.map((e, i) => (
         <button key={e.id} type="button" className={`history-item${i === past.length - 1 ? ' current' : ''}`} onClick={() => s.jumpTo(i + 1)} data-testid="history-item">
-          {t(e.label)}
+          <span className="history-label">{t(e.label)}</span>
+          <HistoryTime time={e.time} lang={lang} />
         </button>
       ))}
       {future.slice().reverse().map((e, i) => (
-        <button key={e.id} type="button" className="history-item future" onClick={() => s.jumpTo(past.length + i + 1)}>
-          {t(e.label)}
+        <button key={e.id} type="button" className="history-item future" onClick={() => s.jumpTo(past.length + i + 1)} data-testid="history-item-future">
+          <span className="history-label">{t(e.label)}</span>
+          <HistoryTime time={e.time} lang={lang} />
         </button>
       ))}
       <div className="muted small">{t('history.memory', Math.round(s.history.totalBytes / 1048576))}</div>

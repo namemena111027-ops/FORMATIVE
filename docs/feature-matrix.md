@@ -25,7 +25,7 @@
 | DOC-01 | 文件模型（Document／Artboard／Node／Asset／Raster） | AI/PS | core/document | ✓ | ✓ | – | u:document.tree, i:fixtures | – | VERIFIED |
 | DOC-02 | Scene Graph 不變量檢查（ID、循環、父子、資源引用、NaN） | – | core/document/tree | – | ✓ | – | u:document.tree | 每次 commit 驗證 | TESTED |
 | DOC-03 | 交易式編輯（原子 execute、拖曳＝一步、失敗回滾） | – | app/session | ✓ | – | – | u:session, e2e:acceptance C | – | VERIFIED |
-| DOC-04 | Undo／Redo、歷史面板跳轉、輸入合併 | AI/PS | core/history | ✓ | – | – | u:history, u:session, e2e:A–C, 70.3 | 預設 200 步／768 MB 上限 | VERIFIED |
+| DOC-04 | Undo／Redo、歷史面板跳轉、輸入合併；歷史面板每一步顯示做出的時間（24 小時制到秒，滑鼠停留顯示完整日期與時間，依介面語言格式；合併的輸入顯示最後一次的時間；已復原的步驟保留時間） | AI/PS | core/history, components/panels | ✓ | – | – | u:history, u:session, e2e:A–C, 70.3, e2e:historyTime（每一步的時間等於該步驟記錄的時間、datetime 屬性、完整日期提示、復原後移到下方仍保留時間） | 預設 200 步／768 MB 上限；時間不存入檔案（歷史本身不保存，重新開啟後從頭開始） | VERIFIED |
 | DOC-05 | 像素編輯以分塊 patch 記錄 Undo（不複製整張圖） | PS | engine/raster/surface | ✓ | – | – | u:surface, u:session | – | TESTED |
 | DOC-06 | 多文件分頁（獨立選取／歷史／縮放／保存狀態） | AI/PS | app/engine | ✓ | ✓ | – | e2e:acceptance F | – | VERIFIED |
 | DOC-07 | 多畫板：新增／複製／刪除／命名／尺寸／排列 | AI | ops/document, tools/artboard | ✓ | ✓ | ✓ | e2e:features（批次匯出） | 畫板不擁有物件（與 AI 相同） | VERIFIED |
