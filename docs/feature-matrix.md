@@ -33,6 +33,7 @@
 | DOC-09 | 尺寸預設（A4／A3／B4／A5／Letter／Legal／Tabloid／海報／社群／桌布） | – | units | – | – | – | u:vector-ops（A4／A3／B4 實際尺寸）, u:artboards（A5／Letter／Tabloid 換算）, e2e:verification（A4 @300 ppi = 2480×3508 px、海報 18×24 in @150 ppi = 2700×3600 px） | – | VERIFIED |
 | DOC-10 | 畫板選項與出血：屬性面板與畫板工具列的名稱、X／Y、尺寸預設（保留目前方向）、直向／橫向、寬高；物件 ▸ 畫板 ▸ 符合作品範圍／符合選取的作品；文件出血（四邊，可連結）以紅框顯示於畫布，匯出 PDF 時頁面加上出血並寫入 BleedBox／TrimBox（可取消）；格式 v5 | AI | ops/document, components/ArtboardFields, features/pdfExport | ✓ | ✓ | PDF：出血與裁切框；PNG／JPEG／WebP／SVG：只輸出畫板 | u:artboards（預設換算與比對、方向、Undo 步驟、符合範圍的取整與排除隱藏／其他畫板的物件、出血驗證與 Image Size 縮放、v4→v5 遷移與 schema、PDF 方框與座標）, i:fixtures（print-v5）, e2e:artboards（面板選預設與方向、Undo、輸入名稱與位置、出血紅框像素、PDF 下載檢查 MediaBox／TrimBox、選單符合範圍、畫板工具列） | 尺寸變更以左上角為基準（Illustrator 可選參考點）；沒有獨立的「畫板」面板與畫板順序；出血四邊共用於所有畫板（與 Illustrator 相同，但沒有每個畫板個別設定）；PDF 匯出不自動加印表機標記（作品中的剪裁標記見 VEC-52），沒有 PDF/X | VERIFIED |
 | DOC-11 | 畫板面板（視窗 ▸ 畫板）：依編號列出所有畫板與尺寸；按一下設為使用中的畫板、放大鏡按鈕顯示該畫板（符合視窗）、按兩下或 F2 重新命名（Esc 取消）；上移／下移改變編號（＝PDF 頁序與「匯出全部畫板」的順序）、新增（使用中畫板的尺寸，放在所有畫板右方，名稱不重複）、刪除使用中的畫板；每個變更一個 Undo 步驟，切換使用中的畫板不是 Undo 步驟 | AI | app/ops/document, components/panels/ArtboardsPanel | – | – | – | u:artboards（新增的位置與名稱、上移／下移與 PDF 頁序、兩端不動作、重新命名、使用中的畫板與視窗）, e2e:artboardsPanel（視窗選單開啟、新增、重新命名與 Esc、上移與 Undo、顯示、刪除與 Undo、axe-core） | 沒有預設快捷鍵（Illustrator 也沒有）；沒有「重新排列全部畫板」對話框（物件 ▸ 畫板 ▸ 重新排列使用固定的 3 欄與 80 px 間距）；不在任何預設工作區中，需由視窗選單開啟；清單不能拖曳排序 | VERIFIED |
+| DOC-12 | 圖層 ▸ 釋放至圖層（順序／建立）：選取的群組中每個物件各自放進一個新群組（依原本的堆疊順序，命名為 Layer 1、Layer 2…）；「建立」時第 n 個群組在第 n 個物件下方另有它下方所有物件的拷貝（逐格累加，適合做動畫影格）；新群組為穿透（混合模式與調整圖層仍作用於下方全部內容，所以「順序」之後畫面完全不變）；剪裁到下方物件的物件與它留在同一個群組；一個 Undo 步驟，新群組被選取；只在選取一個有內容的一般群組時可用（即時重複／漸變群組需先展開），停用時選單顯示原因；沒有預設快捷鍵（Illustrator 也沒有） | AI | app/ops/releaseLayers, app/commands | ✓ | ✓（一般群組） | ✓ | u:releaseLayers（順序：每個物件一個穿透群組、名稱、選取、位置與世界矩陣不變、一個 Undo 步驟；建立：第 n 個群組 n 個物件、原物件在最上、拷貝的名稱形狀位置相同；剪裁組合留在一起；沒有選取、非群組、空群組、兩個群組、即時群組時停用與原因）, e2e:releaseLayers（以選單列操作：色彩增值的兩個方形，順序後重疊處像素完全相同、一個 Undo 步驟、Undo；建立後第二個群組多一個拷貝而畫面不變；只選取方形時兩個項目停用） | 本產品沒有 Illustrator 的頂層「圖層」，新群組就是圖層面板中的群組（不是子圖層）；只釋放直接的子物件（不遞迴）；「建立」的拷貝是獨立物件（之後修改原物件不會同步）；沒有圖層面板選單中的同名項目（在選單列 ▸ 圖層與指令搜尋） | VERIFIED |
 
 ## 2. 向量引擎
 
@@ -215,14 +216,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 150 |
+| VERIFIED | 151 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **153** |
+| **合計** | **154** |
 
-完成率解讀：「VERIFIED + TESTED」= 152／153 ≈ 99%（其中 VERIFIED 150／153 ≈ 98%）（以本矩陣列出的 153 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 153／154 ≈ 99%（其中 VERIFIED 151／154 ≈ 98%）（以本矩陣列出的 154 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

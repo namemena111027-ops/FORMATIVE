@@ -919,6 +919,12 @@ cmd.object.artboard.fitArtwork|符合作品範圍|Fit to Artwork Bounds
 cmd.object.artboard.fitSelection|符合選取的作品|Fit to Selected Art
 cmd.layer.newPixel|新增像素圖層|New Pixel Layer
 cmd.layer.newGroup|新增群組|New Group
+cmd.layer.release.sequence|釋放至圖層（順序）|Release to Layers (Sequence)
+cmd.layer.release.build|釋放至圖層（建立）|Release to Layers (Build)
+history.releaseSequence|釋放至圖層（順序）|Release to Layers (Sequence)
+history.releaseBuild|釋放至圖層（建立）|Release to Layers (Build)
+reason.notLiveGroup|即時重複或即時漸變群組請先展開|Expand the live Repeat or Blend group first
+reason.emptyGroup|群組是空的|The group is empty
 cmd.layer.viaCopy|拷貝的圖層|Layer via Copy
 cmd.layer.mask.reveal|新增遮色片：全部顯示|Add Mask: Reveal All
 cmd.layer.mask.hide|新增遮色片：全部隱藏|Add Mask: Hide All

@@ -23,6 +23,7 @@ import { chosenGuide, deleteGuide, guideablePaths, isPathGuide, makeGuides, rele
 import { canMakeOpacityMask, makeOpacityMask, releaseOpacityMask } from './ops/opacityMask';
 import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 import { createTrimMarks } from './ops/trimMarks';
+import { releasableGroup, releaseToLayers } from './ops/releaseLayers';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
 export const MENUS: MenuId[] = ['file', 'edit', 'image', 'object', 'layer', 'type', 'select', 'filter', 'effect', 'view', 'window', 'help'];
@@ -323,6 +324,8 @@ export const COMMANDS: Command[] = [
   // Layer
   { id: 'layer.newPixel', menu: 'layer', shortcut: 'Mod+Shift+N', keywords: 'new pixel layer raster 新增像素圖層 點陣圖層', enabled: writable, run: (e) => run(e, () => newRasterLayer(e)) },
   { id: 'layer.newGroup', menu: 'layer', keywords: 'new group 新增群組', enabled: writable, run: (e) => run(e, () => lay.newGroup(e)) },
+  // Release to Layers: each object of the selected group into a group of its own (Build: with copies of those below)
+  ...(['sequence', 'build'] as const).map<Command>((m) => ({ id: `layer.release.${m}`, menu: 'layer', keywords: `release to layers ${m} sublayers frames animation 釋放至圖層 ${m === 'build' ? '建立 累加' : '順序'} 動畫 影格`, enabled: (e) => { const r = releasableGroup(e); return 'reason' in r ? r.reason : true; }, run: (e) => run(e, () => releaseToLayers(e, m)) })),
   { id: 'layer.viaCopy', menu: 'layer', shortcut: 'Mod+J', keywords: 'layer via copy duplicate 拷貝的圖層', enabled: hasSel, run: (e) => run(e, () => (e.active()?.rasterSelection ? lay.layerViaCopy(e) : lay.duplicateSelection(e, 0))) },
   { id: 'layer.mask.reveal', menu: 'layer', sub: 'menu.layerMask', sep: true, keywords: 'layer mask reveal all 圖層遮色片 全部顯示', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'reveal')) },
   { id: 'layer.mask.hide', menu: 'layer', sub: 'menu.layerMask', keywords: 'layer mask hide all 全部隱藏', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'hide')) },
