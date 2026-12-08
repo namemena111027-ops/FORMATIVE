@@ -171,25 +171,6 @@ export function fitArtboard(engine: EditorEngine, to: 'artwork' | 'selection'): 
 }
 
 /** Arrange artboards in a grid (§12.1). */
-export function arrangeArtboards(engine: EditorEngine, columns = 3, gap = 80): void {
-  const s = engine.requireActive();
-  s.execute('history.arrangeArtboards', (doc) => {
-    let x = 0, y = 0, rowH = 0;
-    const artboards = doc.artboards.map((a, i) => {
-      if (i % columns === 0 && i > 0) {
-        x = 0;
-        y += rowH + gap;
-        rowH = 0;
-      }
-      const r = { ...a, x, y };
-      x += a.width + gap;
-      rowH = Math.max(rowH, a.height);
-      return r;
-    });
-    return { ...doc, artboards };
-  });
-}
-
 /**
  * Crop the active artboard to `r`. Non-destructive by default (pixels outside
  * stay in the layers); with deletePixels the pixel layers are trimmed (§51.1).

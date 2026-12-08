@@ -1571,5 +1571,16 @@ export const zhTW: Record<string, string> = {
  "align.previewBounds": "使用預視範圍",
  "align.previewBoundsHint": "以物件畫出的範圍（含筆畫寬度與效果）對齊與均分，而不是以路徑本身",
  "align.keyHint": "以選取工具再按一下已選取的其中一個物件，它就成為關鍵物件（粗外框）",
- "error.noKeyObject": "沒有關鍵物件：以選取工具再按一下已選取的其中一個物件。"
+ "error.noKeyObject": "沒有關鍵物件：以選取工具再按一下已選取的其中一個物件。",
+ "arrange.layout": "版面",
+ "arrange.gridByRow": "依列排列網格",
+ "arrange.gridByCol": "依欄排列網格",
+ "arrange.row": "排成一列",
+ "arrange.column": "排成一欄",
+ "arrange.columns": "欄數",
+ "arrange.rows": "列數",
+ "arrange.spacing": "間距",
+ "arrange.rtl": "改為由右至左的版面",
+ "arrange.moveArtwork": "隨畫板移動作品",
+ "reason.oneArtboard": "只有一個畫板"
 };

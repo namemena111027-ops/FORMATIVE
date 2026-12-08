@@ -8,6 +8,7 @@ import { SIZE_PRESETS, toPx, fromPx } from '../../core/document/units';
 import type { Adjustment, Units } from '../../core/document/types';
 import { exportDocument, download, zipFiles, type ExportFormat, type ExportOptions } from '../../app/ops/io';
 import { imageSize, canvasSize } from '../../app/ops/document';
+import { arrangeArtboards, DEFAULT_ARRANGE, type ArrangeLayout, type ArrangeOptions } from '../../app/ops/arrangeArtboards';
 import { filterById, defaultParams } from '../../features/filterRegistry';
 import { jobs } from '../../app/jobs';
 import { paintTarget, activeArtboard } from '../../app/ops/raster';
@@ -286,6 +287,30 @@ function CanvasSizeDialog({ close }: { close: () => void }) {
           <button key={`${x}${y}`} type="button" role="radio" aria-checked={anchor[0] === x && anchor[1] === y} className={anchor[0] === x && anchor[1] === y ? 'active' : ''} onClick={() => setAnchor([x, y])} />
         )))}
       </div>
+    </Modal>
+  );
+}
+
+/** Object ▸ Artboards ▸ Rearrange: layout, columns or rows, spacing, right to left, move artwork (one undo step on OK) */
+function ArrangeArtboardsDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [o, setO] = useState<ArrangeOptions>(DEFAULT_ARRANGE);
+  const set = (p: Partial<ArrangeOptions>) => setO((x) => ({ ...x, ...p }));
+  const grid = o.layout === 'gridByRow' || o.layout === 'gridByCol';
+  const apply = () => {
+    engine.guard(() => arrangeArtboards(engine, o));
+    close();
+  };
+  return (
+    <Modal title={t('cmd.object.artboard.arrange')} onClose={close} testId="dialog-arrange-artboards" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={apply} data-testid="arrange-ok">{t('action.ok')}</button></>}>
+      <Select label={t('arrange.layout')} value={o.layout} onChange={(v: ArrangeLayout) => set({ layout: v })} options={(['gridByRow', 'gridByCol', 'row', 'column'] as const).map((v) => ({ value: v, label: t(`arrange.${v}`) }))} testId="arrange-layout" />
+      <Row>
+        {grid && <NumberField label={t(o.layout === 'gridByRow' ? 'arrange.columns' : 'arrange.rows')} value={o.count} min={1} max={100} precision={0} onChange={(v) => set({ count: v })} width={120} testId="arrange-count" />}
+        <NumberField label={t('arrange.spacing')} value={o.spacing} min={0} max={10000} unit="px" onChange={(v) => set({ spacing: v })} width={120} testId="arrange-spacing" />
+      </Row>
+      <Check label={t('arrange.rtl')} checked={o.rtl} onChange={(v) => set({ rtl: v })} testId="arrange-rtl" />
+      <Check label={t('arrange.moveArtwork')} checked={o.moveArtwork} onChange={(v) => set({ moveArtwork: v })} testId="arrange-move" />
     </Modal>
   );
 }
@@ -788,6 +813,8 @@ export function Dialogs() {
       return <RepeatDialog close={close} />;
     case 'canvas-size':
       return <CanvasSizeDialog close={close} />;
+    case 'arrange-artboards':
+      return <ArrangeArtboardsDialog close={close} />;
     case 'filter':
       return <PixelOpDialog close={close} filterId={d.filter} />;
     case 'adjustment':

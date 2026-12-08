@@ -1570,3 +1570,14 @@ align.previewBounds|使用預視範圍|Use Preview Bounds
 align.previewBoundsHint|以物件畫出的範圍（含筆畫寬度與效果）對齊與均分，而不是以路徑本身|Align and distribute by what objects paint (stroke width and effects included) instead of by their paths
 align.keyHint|以選取工具再按一下已選取的其中一個物件，它就成為關鍵物件（粗外框）|Click one of the selected objects again with the Selection tool to make it the key object (thick outline)
 error.noKeyObject|沒有關鍵物件：以選取工具再按一下已選取的其中一個物件。|No key object: click one of the selected objects again with the Selection tool.
+arrange.layout|版面|Layout
+arrange.gridByRow|依列排列網格|Grid by Row
+arrange.gridByCol|依欄排列網格|Grid by Column
+arrange.row|排成一列|Arrange by Row
+arrange.column|排成一欄|Arrange by Column
+arrange.columns|欄數|Columns
+arrange.rows|列數|Rows
+arrange.spacing|間距|Spacing
+arrange.rtl|改為由右至左的版面|Change to Right-to-Left Layout
+arrange.moveArtwork|隨畫板移動作品|Move Artwork with Artboard
+reason.oneArtboard|只有一個畫板|There is only one artboard

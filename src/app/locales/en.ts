@@ -1571,5 +1571,16 @@ export const en: Record<string, string> = {
  "align.previewBounds": "Use Preview Bounds",
  "align.previewBoundsHint": "Align and distribute by what objects paint (stroke width and effects included) instead of by their paths",
  "align.keyHint": "Click one of the selected objects again with the Selection tool to make it the key object (thick outline)",
- "error.noKeyObject": "No key object: click one of the selected objects again with the Selection tool."
+ "error.noKeyObject": "No key object: click one of the selected objects again with the Selection tool.",
+ "arrange.layout": "Layout",
+ "arrange.gridByRow": "Grid by Row",
+ "arrange.gridByCol": "Grid by Column",
+ "arrange.row": "Arrange by Row",
+ "arrange.column": "Arrange by Column",
+ "arrange.columns": "Columns",
+ "arrange.rows": "Rows",
+ "arrange.spacing": "Spacing",
+ "arrange.rtl": "Change to Right-to-Left Layout",
+ "arrange.moveArtwork": "Move Artwork with Artboard",
+ "reason.oneArtboard": "There is only one artboard"
 };
