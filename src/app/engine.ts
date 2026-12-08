@@ -35,7 +35,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   crop: { ratio: 'free', deletePixels: false },
   eyedropper: { sample: 'merged' },
   pen: { rubberBand: true },
-  pencil: { fidelity: 2.5, closeNearStart: true, fillNew: false },
+  pencil: { fidelity: 2.5, closeNearStart: true, fillNew: false, editSelected: true, within: 12 },
   vectorWand: { ...DEFAULT_VECTOR_WAND },
 });
 

@@ -1191,7 +1191,7 @@ label.fillOpacityShort|填滿|Fill
 label.fillOpacityHint|只淡化物件本身，不影響圖層樣式與投影|Fades only the object itself, not its layer styles or shadow
 label.passThrough|穿透|Pass through
 label.passThroughHint|群組不單獨合成：群組內的調整圖層與混合模式會作用到群組下方的所有內容|The group is not composited on its own: adjustment layers and blend modes inside it affect everything beneath the group
-tooldesc.pencil|自由拖曳繪製路徑，放開後依精確度擬合成平滑的貝茲曲線；終點靠近起點時自動封閉。|Drag to draw freehand; the stroke is fitted to smooth Bézier curves on release, and closes when it ends near its start.
+tooldesc.pencil|自由拖曳繪製路徑，放開後依精確度擬合成平滑的貝茲曲線；終點靠近起點時自動封閉；按住 Alt 畫直線；從選取路徑的端點開始畫即延伸它，在選取路徑上開始並結束即重畫中間那段。|Drag to draw freehand; the stroke is fitted to smooth Bézier curves on release, and closes when it ends near its start. Hold Alt for straight lines. Start at an end of a selected path to extend it; start and end on a selected path to redraw the stretch between.
 tooldesc.scissors|在路徑的線段或錨點上按一下即可剪開：封閉路徑會在該處打開，開放路徑會分成兩段。|Click a path's segment or anchor to cut it: a closed path opens there, an open path splits in two.
 history.pencil|鉛筆|Pencil
 history.scissors|剪開路徑|Cut path
@@ -1201,6 +1201,9 @@ opt.fidelity|精確度|Fidelity
 opt.fidelityHint|數值越大越平滑、錨點越少|Higher is smoother with fewer anchors
 opt.closeNearStart|靠近起點時封閉|Close near start
 opt.fillNewPencil|為新鉛筆筆畫填色|Fill new pencil strokes
+opt.editSelected|編輯選取的路徑|Edit selected paths
+opt.editSelectedHint|從選取路徑的端點開始畫即延伸（畫到另一端即封閉、畫到另一條選取路徑的端點即連接），在選取路徑上開始並結束即重畫中間那段|Start at an end of a selected path to extend it (end at its other end to close it, at an end of another selected path to join them); start and end on a selected path to redraw the stretch between
+opt.within|範圍|Within
 cmd.edit.pasteInFront|貼至上層|Paste in Front
 cmd.edit.pasteInBack|貼至下層|Paste in Back
 cmd.select.allOnArtboard|全選使用中畫板上的物件|All on Active Artboard

@@ -279,6 +279,10 @@ export function OptionsBar() {
           </span>
           <Check label={t('opt.closeNearStart')} checked={o.pencil.closeNearStart} onChange={(v) => set({ pencil: { ...o.pencil, closeNearStart: v } })} />
           <Check label={t('opt.fillNewPencil')} checked={o.pencil.fillNew} onChange={(v) => set({ pencil: { ...o.pencil, fillNew: v } })} />
+          <span title={t('opt.editSelectedHint')}>
+            <Check label={t('opt.editSelected')} checked={o.pencil.editSelected !== false} onChange={(v) => set({ pencil: { ...o.pencil, editSelected: v } })} testId="opt-pencil-edit" />
+          </span>
+          <NumberField label={t('opt.within')} value={o.pencil.within ?? 12} min={2} max={20} precision={0} unit="px" disabled={o.pencil.editSelected === false} onChange={(v) => set({ pencil: { ...o.pencil, within: v } })} width={100} testId="opt-pencil-within" />
           <span className="muted">{t(`tooldesc.${tool}`)}</span>
         </>
       );

@@ -39,7 +39,8 @@ export interface ToolOptions {
   eyedropper: { sample: 'merged' | 'layer' };
   pen: { rubberBand: boolean };
   /** fidelity: curve-fit tolerance in screen px (higher = smoother, fewer anchors) */
-  pencil: { fidelity: number; closeNearStart: boolean; fillNew: boolean };
+  /** editSelected (default on) and within (screen px, default 12): Edit selected paths; absent in older saved preferences */
+  pencil: { fidelity: number; closeNearStart: boolean; fillNew: boolean; editSelected?: boolean; within?: number };
   /** Magic Wand for vector objects (Illustrator's Magic Wand panel) */
   vectorWand: VectorWandOptions;
 }

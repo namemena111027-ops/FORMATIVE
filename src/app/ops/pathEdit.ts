@@ -3,7 +3,8 @@ import type { DocSession } from '../session';
 import type { FormativeDocument, ID, PathNode } from '../../core/document/types';
 import type { Vec2 } from '../../core/geometry/vec';
 import { apply, invert } from '../../core/geometry/matrix';
-import { transformGeometry, type PathGeometry } from '../../core/geometry/path';
+import { transformGeometry, type PathGeometry, type SubPath } from '../../core/geometry/path';
+import { pencilEdit, type PencilEditResult, type PencilTarget } from '../../core/geometry/pencilEdit';
 import { MAX_GAP_REACHES, joinAlongStroke, type JoinInput, type JoinResult } from '../../core/geometry/join';
 import { erasePath, nearPolyline } from '../../core/geometry/erase';
 import { smoothGeometry } from '../../core/geometry/smooth';
@@ -14,7 +15,7 @@ import { rectsIntersect } from '../../core/geometry/rect';
 import { isolationScope } from './isolation';
 
 /**
- * Path Eraser, Smooth, Knife and Join tool (takeover §5.7–5.9): edits along a stroke the
+ * Path Eraser, Smooth, Knife and Join tool (takeover §5.7–5.9) and the Pencil's Edit selected paths (§5.3): edits along a stroke the
  * user drags, given in world space. Each runs as one undo step. Live shapes
  * that are edited become plain paths.
  */
@@ -173,23 +174,35 @@ export function joinAlong(engine: EditorEngine, line: ReadonlyArray<Vec2>, tol: 
   }
   const r = joinAlongStroke(inputs, line, tol, Math.max(1e-4, (0.02 / s.viewport.zoom)));
   if (!r) return null;
-  const split = (key: string) => {
-    const i = key.lastIndexOf('#');
-    return { id: key.slice(0, i), k: Number(key.slice(i + 1)) };
-  };
-  const A = split(r.a), B = split(r.b);
+  const A = splitKey(r.a), B = splitKey(r.b);
   const target = A.id === B.id ? A.id : sortByRenderOrder(s.doc, [A.id, B.id])[1];
   const other = target === A.id ? B : A;
   const mine = target === A.id ? A : B;
-  s.execute('history.join', (doc) => {
+  replaceSubPath(s, 'history.join', mine, r.sub, other);
+  return r;
+}
+
+const splitKey = (key: string) => {
+  const i = key.lastIndexOf('#');
+  return { id: key.slice(0, i), k: Number(key.slice(i + 1)) };
+};
+
+/**
+ * One undo step: sub-path `mine.k` of `mine.id` becomes `sub` (world space);
+ * `other` (a sub-path now part of it) is removed — its object is deleted when
+ * nothing else is left of it. The edited object is selected.
+ */
+function replaceSubPath(s: DocSession, label: string, mine: { id: ID; k: number }, sub: SubPath, other?: { id: ID; k: number }): void {
+  const target = mine.id;
+  s.execute(label, (doc) => {
     const tn = doc.nodes[target] as PathNode;
     const inv = invert(worldMatrix(doc, target));
     if (!inv) return doc;
-    const joined = transformGeometry({ subpaths: [r.sub], fillRule: tn.geometry.fillRule }, inv).subpaths[0];
-    const drop = new Set<number>(other.id === target ? [other.k] : []);
+    const joined = transformGeometry({ subpaths: [sub], fillRule: tn.geometry.fillRule }, inv).subpaths[0];
+    const drop = new Set<number>(other && other.id === target ? [other.k] : []);
     const subpaths = tn.geometry.subpaths.flatMap((sp, k) => (k === mine.k ? [joined] : drop.has(k) ? [] : [sp]));
     let d = updateNode<PathNode>(doc, target, { geometry: { ...tn.geometry, subpaths }, shape: null });
-    if (other.id !== target) {
+    if (other && other.id !== target) {
       const on = d.nodes[other.id] as PathNode;
       const rest = on.geometry.subpaths.filter((_, k) => k !== other.k);
       d = rest.length ? updateNode<PathNode>(d, other.id, { geometry: { ...on.geometry, subpaths: rest }, shape: null }) : removeNodes(d, [other.id]);
@@ -197,5 +210,28 @@ export function joinAlong(engine: EditorEngine, line: ReadonlyArray<Vec2>, tol: 
     return d;
   });
   s.setSelection([target]);
+}
+
+/**
+ * Pencil ▸ Edit selected paths: apply a pencil stroke (fitted, world space)
+ * to the selected paths — extend, close, join or redraw (see
+ * core/geometry/pencilEdit). `reach` in world units. One undo step; null
+ * when the stroke does not start near a selected path (the pencil then
+ * draws a new one). Joining two objects keeps the one the stroke started
+ * from; the other is deleted unless it has more sub-paths.
+ */
+export function pencilEditSelected(engine: EditorEngine, S: SubPath, reach: number): PencilEditResult | null {
+  const s = engine.requireActive();
+  const targets: PencilTarget[] = [];
+  for (const id of selectedPaths(engine, s)) {
+    const n = s.doc.nodes[id] as PathNode;
+    const g = transformGeometry(n.geometry, worldMatrix(s.doc, id));
+    g.subpaths.forEach((sp, k) => {
+      if (sp.points.length >= 2) targets.push({ key: `${id}#${k}`, sp });
+    });
+  }
+  const r = pencilEdit(targets, S, reach);
+  if (!r) return null;
+  replaceSubPath(s, 'history.pencil', splitKey(r.key), r.sub, r.joined ? splitKey(r.joined) : undefined);
   return r;
 }
