@@ -67,6 +67,8 @@ export class DocSession {
   viewport: Viewport = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
   /** View ▸ Outline: vectors as hairlines, no paint or effects (a view of this window, not saved in the file) */
   outlineView = false;
+  /** View ▸ Pixel Preview: the canvas shows the 1× export pixels, enlarged (a view setting, not saved) */
+  pixelPreview = false;
   /**
    * Isolation mode: the group edited on its own (a view of this window, not
    * saved in the file). Everything else is dimmed and cannot be picked; the

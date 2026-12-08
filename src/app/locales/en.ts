@@ -1582,5 +1582,6 @@ export const en: Record<string, string> = {
  "arrange.spacing": "Spacing",
  "arrange.rtl": "Change to Right-to-Left Layout",
  "arrange.moveArtwork": "Move Artwork with Artboard",
- "reason.oneArtboard": "There is only one artboard"
+ "reason.oneArtboard": "There is only one artboard",
+ "cmd.view.pixelPreview": "Pixel Preview"
 };

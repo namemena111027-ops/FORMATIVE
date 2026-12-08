@@ -101,6 +101,7 @@ describe('presets', () => {
     expectKey('Mod+Shift+F11', 'cmd:window.panel.symbols');
     expectKey('Mod+T', 'cmd:window.panel.typography');
     expectKey('Mod+Y', 'cmd:view.outline');
+    expectKey('Mod+Alt+Y', 'cmd:view.pixelPreview');
     expectKey('Mod+6', 'cmd:select.reselect');
     expectKey('R', 'tool:rotate');
     expectKey('O', 'tool:reflect');

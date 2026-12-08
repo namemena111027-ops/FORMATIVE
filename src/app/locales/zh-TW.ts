@@ -1582,5 +1582,6 @@ export const zhTW: Record<string, string> = {
  "arrange.spacing": "間距",
  "arrange.rtl": "改為由右至左的版面",
  "arrange.moveArtwork": "隨畫板移動作品",
- "reason.oneArtboard": "只有一個畫板"
+ "reason.oneArtboard": "只有一個畫板",
+ "cmd.view.pixelPreview": "像素預視"
 };

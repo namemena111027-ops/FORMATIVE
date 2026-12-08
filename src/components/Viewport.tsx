@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useEditor, useEngine, useTr } from './context';
 import type { ToolPointer } from '../tools/types';
 import { renderOutline, renderScene } from '../engine/render/renderer';
+import { pixelPreviewRegion, renderPixelPreview } from '../engine/render/pixelPreview';
 import { compose, scaling, multiply, apply } from '../core/geometry/matrix';
 import { snapState } from '../tools/snap';
 import { drawSelectionFrame, selectHoverGuide } from '../tools/select';
@@ -289,7 +290,17 @@ export function Viewport() {
           }
           try {
             const dim = s.isolated && s.doc.nodes[s.isolated] ? { keep: s.isolated, alpha: ISOLATION_DIM } : undefined;
-            (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr, dim });
+            const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
+            // Pixel Preview: the 1× pixels of a PNG export on the active artboard's grid, enlarged without smoothing
+            const px = !s.outlineView && s.pixelPreview ? pixelPreviewRegion(view, c.width, c.height, ab?.x ?? 0, ab?.y ?? 0) : null;
+            if (px) {
+              const img = renderPixelPreview(s.doc, s.res, px, `${s.id}:${s.version}`, { rasterOverride: previewMap, dim });
+              g.save();
+              g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
+              g.imageSmoothingEnabled = s.viewport.zoom * dpr < 1;
+              g.drawImage(img as CanvasImageSource, px.x, px.y);
+              g.restore();
+            } else (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr, dim });
           } catch (e) {
             // a rendering failure must never corrupt the document (§67)
             console.error(e);
