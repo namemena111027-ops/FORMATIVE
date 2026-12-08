@@ -1583,5 +1583,20 @@ export const en: Record<string, string> = {
  "arrange.rtl": "Change to Right-to-Left Layout",
  "arrange.moveArtwork": "Move Artwork with Artboard",
  "reason.oneArtboard": "There is only one artboard",
- "cmd.view.pixelPreview": "Pixel Preview"
+ "cmd.view.pixelPreview": "Pixel Preview",
+ "cmd.file.exportScreens": "Export for Screens…",
+ "screens.artboards": "Artboards",
+ "screens.all": "All",
+ "screens.formats": "Formats",
+ "screens.preset": "Preset…",
+ "screens.scale": "Scale",
+ "screens.suffix": "Suffix",
+ "screens.type": "File type",
+ "screens.add": "+ Add Scale",
+ "screens.remove": "Remove this format",
+ "screens.prefix": "File name prefix",
+ "screens.subfolders": "Create sub-folders by format",
+ "screens.files": "{0} files",
+ "error.noFormats": "No formats.",
+ "error.noArtboardChosen": "No artboard chosen."
 };

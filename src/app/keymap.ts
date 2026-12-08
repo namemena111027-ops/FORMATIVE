@@ -117,7 +117,7 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:view.releaseGuides': ['Mod+Alt+5'],
   'cmd:image.adjust.hueSaturation': [], // Ctrl+U is Smart Guides in Illustrator
   'cmd:image.adjust.levels': [], // Ctrl+L is New Layer in Illustrator
-  'cmd:file.export': ['Mod+Alt+E'], // Export for Screens
+  'cmd:file.export': [], // Shift+Ctrl+E is Apply Last Effect in Illustrator (not implemented); Alt+Ctrl+E is Export for Screens (file.exportScreens, the same key in both presets)
   'cmd:file.quickPng': [], // Ctrl+Alt+Shift+E is Apply Last Effect… in Illustrator (not implemented)
   'cmd:edit.fillPixels': [], // Shift+F5 is the Graphic Styles panel in Illustrator (bound below)
   'cmd:select.feather': [], // Shift+F6 is the Appearance panel in Illustrator

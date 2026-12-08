@@ -74,6 +74,7 @@ export type DialogState =
   | { kind: 'canvas-size' }
   /** Object ▸ Artboards ▸ Rearrange */
   | { kind: 'arrange-artboards' }
+  | { kind: 'export-screens' }
   | { kind: 'filter'; filter: string }
   | { kind: 'adjustment'; adjustment: string; destructive: boolean }
   | { kind: 'about' }

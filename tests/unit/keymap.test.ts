@@ -92,7 +92,7 @@ describe('presets', () => {
     expectKey('D', 'cmd:edit.defaultColors');
     expectKey('Mod+Alt+Shift+K', 'cmd:edit.keyboardShortcuts');
     expectKey('Mod+Shift+P', 'cmd:file.place');
-    expectKey('Mod+Alt+E', 'cmd:file.export');
+    expectKey('Mod+Alt+E', 'cmd:file.exportScreens');
     expectKey('F7', 'cmd:window.panel.layers');
     expectKey('F6', 'cmd:window.panel.color');
     expectKey('Shift+F7', 'cmd:window.panel.align');

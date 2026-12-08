@@ -34,13 +34,13 @@ test.describe('Accessibility (axe-core, WCAG 2.1 AA)', () => {
     });
   }
 
-  test('dialogs: new document, export, image size, shortcuts, about, transform', async ({ page }) => {
+  test('dialogs: new document, export, export for screens, image size, shortcuts, about, transform', async ({ page }) => {
     await freshApp(page);
     await page.getByTestId('home-new').click();
     await expect(page.getByTestId('dialog-new')).toBeVisible();
     await audit(page, 'new document dialog');
     await page.getByTestId('create-document').click();
-    for (const [cmd, id] of [['file.export', 'dialog-export'], ['image.imageSize', 'dialog-image-size'], ['help.shortcuts', 'dialog-shortcuts'], ['help.about', 'dialog-about']] as const) {
+    for (const [cmd, id] of [['file.export', 'dialog-export'], ['file.exportScreens', 'dialog-export-screens'], ['image.imageSize', 'dialog-image-size'], ['help.shortcuts', 'dialog-shortcuts'], ['help.about', 'dialog-about']] as const) {
       await command(page, cmd);
       await expect(page.getByTestId(id)).toBeVisible();
       await audit(page, id);

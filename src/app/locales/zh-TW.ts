@@ -1583,5 +1583,20 @@ export const zhTW: Record<string, string> = {
  "arrange.rtl": "改為由右至左的版面",
  "arrange.moveArtwork": "隨畫板移動作品",
  "reason.oneArtboard": "只有一個畫板",
- "cmd.view.pixelPreview": "像素預視"
+ "cmd.view.pixelPreview": "像素預視",
+ "cmd.file.exportScreens": "為螢幕匯出…",
+ "screens.artboards": "畫板",
+ "screens.all": "全部",
+ "screens.formats": "格式",
+ "screens.preset": "預設集…",
+ "screens.scale": "縮放",
+ "screens.suffix": "字尾",
+ "screens.type": "檔案類型",
+ "screens.add": "＋ 新增縮放",
+ "screens.remove": "移除這個格式",
+ "screens.prefix": "檔名前置詞",
+ "screens.subfolders": "依格式建立子資料夾",
+ "screens.files": "{0} 個檔案",
+ "error.noFormats": "沒有任何格式。",
+ "error.noArtboardChosen": "沒有選擇任何畫板。"
 };

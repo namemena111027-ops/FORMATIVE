@@ -187,6 +187,7 @@
 | IO-14 | PSD 部分匯入（8-bit RGB：圖層、群組、不透明度、混合、剪裁、遮色片、合併圖） | u:formats, i:psd-independent（ag-psd 產生的 PSD）, i:fuzz（2000 個突變）, e2e:verification（以檔案›開啟 ag-psd 產生的 PSD：Unicode 圖層名、群組、50% 色彩增值、圖層遮色片像素） | 文字／Smart Object 轉像素；調整圖層略過；16-bit／CMYK 拒絕；未以 Photoshop 實際檔案測試 | VERIFIED (Beta) |
 | IO-15 | PDF／AI（PDF 相容）匯入：路徑、填色／筆畫／虛線、透明度、16 種混合、剪裁路徑、Form XObject、JPEG／Flate 影像（含 SMask）、文字（ToUnicode）、多頁 → 多畫板 | i:pdf-import（本程式匯出的 PDF 往返、cairo 產生的 PDF、損毀 xref、加密拒絕）, i:fuzz（2000 個突變）, e2e:external（範本 → PDF → 匯入 → PNG 與原圖比對；.ai） | 漸層網格（shading）、圖樣、內嵌影像、soft mask、Type 3 字型不匯入並報告；CMYK 無色彩管理；文字以最接近的字型顯示；Illustrator 專屬資料不可用 | VERIFIED (Beta) |
 | IO-16 | 匯出 `.formative`（下載或 File System Access API） | e2e:coverage（匯出後重新開啟內容相同） | – | VERIFIED |
+| IO-17 | 檔案 ▸ 為螢幕匯出（Ctrl／⌘+Alt+E，兩種快捷鍵預設相同）：勾選畫板（全部／個別），格式清單每列為縮放（0.5×–4×）、檔名字尾、類型（PNG、JPEG、WebP、SVG、PDF），可新增／移除；iOS（1×、@2x、@3x）與 Android（ldpi–xxxhdpi）預設集；檔名前置詞；依格式建立子資料夾（PNG 2x、SVG…）；透明背景；對話框列出將產生的檔案；重複的檔名加上編號而不互相覆蓋；多個檔案時下載一個 zip；每個檔案都經由與「檔案 ▸ 匯出」相同的匯出器，在瀏覽器內完成、不上傳 | AI | app/ops/exportScreens, components/dialogs | ✓ | ✓ | ✓ | u:exportScreens（4：命名與順序、重複檔名、子資料夾、預設集與不安全字元）, e2e:exportScreens（快捷鍵與選單；iOS 預設＋前置詞＋子資料夾 → zip 內三個 PNG 分別為 1×、2×、3× 尺寸；單一 SVG 直接下載；未勾選時不能匯出）, e2e:a11y（對話框無障礙稽核） | 沒有 Illustrator 的「資源」分頁（匯出個別物件）與自訂寬度／高度的縮放；SVG／PDF 不縮放；JPEG／WebP 品質固定 92% | VERIFIED |
 
 ## 8. 工作區、UI、無障礙
 
@@ -218,14 +219,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 153 |
+| VERIFIED | 154 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **156** |
+| **合計** | **157** |
 
-完成率解讀：「VERIFIED + TESTED」= 155／156 ≈ 99%（其中 VERIFIED 153／156 ≈ 98%）（以本矩陣列出的 156 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 156／157 ≈ 99%（其中 VERIFIED 154／157 ≈ 98%）（以本矩陣列出的 157 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

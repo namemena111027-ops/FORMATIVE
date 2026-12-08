@@ -1582,3 +1582,18 @@ arrange.rtl|改為由右至左的版面|Change to Right-to-Left Layout
 arrange.moveArtwork|隨畫板移動作品|Move Artwork with Artboard
 reason.oneArtboard|只有一個畫板|There is only one artboard
 cmd.view.pixelPreview|像素預視|Pixel Preview
+cmd.file.exportScreens|為螢幕匯出…|Export for Screens…
+screens.artboards|畫板|Artboards
+screens.all|全部|All
+screens.formats|格式|Formats
+screens.preset|預設集…|Preset…
+screens.scale|縮放|Scale
+screens.suffix|字尾|Suffix
+screens.type|檔案類型|File type
+screens.add|＋ 新增縮放|+ Add Scale
+screens.remove|移除這個格式|Remove this format
+screens.prefix|檔名前置詞|File name prefix
+screens.subfolders|依格式建立子資料夾|Create sub-folders by format
+screens.files|{0} 個檔案|{0} files
+error.noFormats|沒有任何格式。|No formats.
+error.noArtboardChosen|沒有選擇任何畫板。|No artboard chosen.

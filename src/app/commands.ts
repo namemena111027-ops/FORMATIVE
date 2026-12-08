@@ -189,6 +189,7 @@ export const COMMANDS: Command[] = [
     run: (e) => e.dialog({ kind: 'confirm', title: 'confirm.revertTitle', message: `confirm.revertBody:${e.active()!.doc.name}`, confirmLabel: 'action.revert', danger: true, onConfirm: () => void e.guardAsync(async () => services?.revert()) }),
   },
   { id: 'file.export', menu: 'file', shortcut: 'Mod+Shift+E', keywords: 'export png jpeg webp svg pdf 匯出 輸出', enabled: hasDoc, run: (e) => dialog(e, { kind: 'export' }) },
+  { id: 'file.exportScreens', menu: 'file', shortcut: 'Mod+Alt+E', keywords: 'export for screens artboards scales ios android @2x 匯出 螢幕 多種尺寸', enabled: hasDoc, run: (e) => dialog(e, { kind: 'export-screens' }) },
   {
     id: 'file.quickPng', menu: 'file', shortcut: 'Mod+Alt+Shift+E', keywords: 'quick export png 快速匯出', enabled: hasDoc,
     run: (e) => void e.guardAsync(async () => {

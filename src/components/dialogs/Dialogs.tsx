@@ -9,6 +9,7 @@ import type { Adjustment, Units } from '../../core/document/types';
 import { exportDocument, download, zipFiles, type ExportFormat, type ExportOptions } from '../../app/ops/io';
 import { imageSize, canvasSize } from '../../app/ops/document';
 import { arrangeArtboards, DEFAULT_ARRANGE, type ArrangeLayout, type ArrangeOptions } from '../../app/ops/arrangeArtboards';
+import { exportForScreens, screenFiles, SCREEN_PRESETS, SCREEN_SCALES, type ScreenFileType, type ScreenFormat } from '../../app/ops/exportScreens';
 import { filterById, defaultParams } from '../../features/filterRegistry';
 import { jobs } from '../../app/jobs';
 import { paintTarget, activeArtboard } from '../../app/ops/raster';
@@ -287,6 +288,70 @@ function CanvasSizeDialog({ close }: { close: () => void }) {
           <button key={`${x}${y}`} type="button" role="radio" aria-checked={anchor[0] === x && anchor[1] === y} className={anchor[0] === x && anchor[1] === y ? 'active' : ''} onClick={() => setAnchor([x, y])} />
         )))}
       </div>
+    </Modal>
+  );
+}
+
+/** File ▸ Export ▸ Export for Screens: artboards × formats (scale, suffix, type), prefix, sub-folders; one download (a zip for several files) */
+function ExportScreensDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [ids, setIds] = useState<string[]>(() => s?.doc.artboards.map((a) => a.id) ?? []);
+  const [formats, setFormats] = useState<ScreenFormat[]>([{ scale: 1, suffix: '', type: 'png' }]);
+  const [prefix, setPrefix] = useState('');
+  const [subfolders, setSubfolders] = useState(false);
+  const [transparent, setTransparent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!s) return null;
+  const opts = { artboardIds: ids, formats, prefix, subfolders, transparent };
+  const planned = screenFiles(s.doc.artboards, opts);
+  const setRow = (i: number, p: Partial<ScreenFormat>) => setFormats((fs) => fs.map((f, k) => (k === i ? { ...f, ...p } : f)));
+  const run = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const files = await exportForScreens(engine, opts);
+      if (files.length > 1) download(await zipFiles(files), `${s.doc.name}-screens.zip`);
+      else if (files[0]) download(files[0].blob, files[0].name);
+      engine.toast('success', 'toast.exported', files.map((f) => f.name).join(', '));
+      close();
+    } catch (e) {
+      engine.toast('error', 'error.exportFailed', t((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const all = ids.length === s.doc.artboards.length;
+  return (
+    <Modal title={t('cmd.file.exportScreens')} onClose={close} testId="dialog-export-screens" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" disabled={busy || !planned.length} onClick={run} data-testid="screens-export">{busy ? t('action.working') : t('action.export')}</button></>}>
+      <div className="sub-title">{t('screens.artboards')}</div>
+      <Check label={t('screens.all')} checked={all} onChange={(v) => setIds(v ? s.doc.artboards.map((a) => a.id) : [])} testId="screens-all" />
+      <div className="screens-artboards">
+        {s.doc.artboards.map((a, i) => (
+          <Check key={a.id} label={`${i + 1}. ${a.name}`} checked={ids.includes(a.id)} onChange={(v) => setIds((x) => (v ? s.doc.artboards.map((b) => b.id).filter((id) => id === a.id || x.includes(id)) : x.filter((id) => id !== a.id)))} testId={`screens-ab-${i}`} />
+        ))}
+      </div>
+      <Row>
+        <div className="sub-title">{t('screens.formats')}</div>
+        <Select ariaLabel={t('screens.preset')} value={'' as string} onChange={(v) => v && setFormats(SCREEN_PRESETS[v as 'ios' | 'android'].map((f) => ({ ...f })))} options={[{ value: '', label: t('screens.preset') }, { value: 'ios', label: 'iOS' }, { value: 'android', label: 'Android' }]} testId="screens-preset" />
+      </Row>
+      {formats.map((f, i) => (
+        <Row key={i}>
+          <Select ariaLabel={t('screens.scale')} value={String(f.scale)} onChange={(v) => setRow(i, { scale: Number(v) })} options={SCREEN_SCALES.map((x) => ({ value: String(x), label: `${x}x` }))} testId={`screens-scale-${i}`} />
+          <input aria-label={t('screens.suffix')} placeholder={t('screens.suffix')} value={f.suffix} onChange={(e) => setRow(i, { suffix: e.target.value })} style={{ width: 110 }} data-testid={`screens-suffix-${i}`} />
+          <Select ariaLabel={t('screens.type')} value={f.type} onChange={(v: ScreenFileType) => setRow(i, { type: v })} options={(['png', 'jpeg', 'webp', 'svg', 'pdf'] as const).map((x) => ({ value: x, label: t(`format.${x}`) }))} testId={`screens-type-${i}`} />
+          <button type="button" className="btn" disabled={formats.length < 2} onClick={() => setFormats((fs) => fs.filter((_, k) => k !== i))} title={t('screens.remove')} aria-label={t('screens.remove')} data-testid={`screens-remove-${i}`}>✕</button>
+        </Row>
+      ))}
+      <button type="button" className="btn" onClick={() => setFormats((fs) => [...fs, { scale: 2, suffix: '@2x', type: 'png' }])} data-testid="screens-add">{t('screens.add')}</button>
+      <label className="field">
+        <span className="field-label">{t('screens.prefix')}</span>
+        <input value={prefix} onChange={(e) => setPrefix(e.target.value)} data-testid="screens-prefix" />
+      </label>
+      <Check label={t('screens.subfolders')} checked={subfolders} onChange={setSubfolders} testId="screens-subfolders" />
+      <Check label={t('export.transparent')} checked={transparent} onChange={setTransparent} testId="screens-transparent" />
+      <div className="muted" data-testid="screens-summary">{t('screens.files', String(planned.length))}{planned.length ? `: ${planned.slice(0, 4).map((p) => p.path).join(', ')}${planned.length > 4 ? '…' : ''}` : ''}</div>
     </Modal>
   );
 }
@@ -815,6 +880,8 @@ export function Dialogs() {
       return <CanvasSizeDialog close={close} />;
     case 'arrange-artboards':
       return <ArrangeArtboardsDialog close={close} />;
+    case 'export-screens':
+      return <ExportScreensDialog close={close} />;
     case 'filter':
       return <PixelOpDialog close={close} filterId={d.filter} />;
     case 'adjustment':
