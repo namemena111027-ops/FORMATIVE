@@ -538,11 +538,21 @@ export const penTool: Tool = {
       return;
     }
     if (pstate.kind === 'edit' && e.buttons) {
-      // dragging after closing: shape the first anchor's in-handle (mirrored)
+      // dragging after closing: the first anchor becomes smooth, its outgoing handle under the pointer and the
+      // incoming one (shaping the closing segment) mirrored; with Alt only the incoming handle moves, so the first
+      // segment keeps its shape and the anchor is a corner
       const st = pstate;
       const lp = toLocal(s, st.nodeId, e.world);
       const a = toLocal(s, st.nodeId, st.anchor);
-      s.update((doc) => setGeometry(doc, st.nodeId, moveHandle(moveHandle(st.orig, st.sub, st.index, 'out', lp.x, lp.y, true), st.sub, st.index, 'in', 2 * a.x - lp.x, 2 * a.y - lp.y, e.alt)));
+      const inX = 2 * a.x - lp.x, inY = 2 * a.y - lp.y;
+      if (e.alt) s.update((doc) => setGeometry(doc, st.nodeId, moveHandle(st.orig, st.sub, st.index, 'in', inX, inY, true)));
+      else
+        s.update((doc) =>
+          setGeometry(doc, st.nodeId, {
+            ...st.orig,
+            subpaths: st.orig.subpaths.map((sp, i) => (i !== st.sub ? sp : { ...sp, points: sp.points.map((p, j) => (j === st.index ? { ...p, outX: lp.x, outY: lp.y, inX, inY, kind: 'symmetric' as const } : p)) })),
+          }),
+        );
       return;
     }
     if (pstate.kind === 'drawing') {

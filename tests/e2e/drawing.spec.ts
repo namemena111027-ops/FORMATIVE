@@ -141,6 +141,46 @@ test.describe('Pen, Pencil and Scissors (takeover §pen, §pencil, §scissors)',
     expect(p[0][0].pts).toHaveLength(3);
   });
 
+  test('pen: dragging on the first anchor closes the path with a smooth anchor; Alt-dragging shapes only the closing segment', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Pen close');
+    for (const alt of [false, true]) {
+      await tool(page, 'pen');
+      const y = alt ? 200 : 60;
+      await clickWorld(page, 100, y);
+      await clickWorld(page, 200, y);
+      await clickWorld(page, 150, y + 80);
+      // press on the first anchor and drag down-left (Alt held during the drag in the second run)
+      const a = await toScreen(page, 100, y), b = await toScreen(page, 70, y + 40);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      if (alt) await page.keyboard.down('Alt');
+      await page.mouse.move(b.x, b.y, { steps: 6 });
+      await page.mouse.up();
+      if (alt) await page.keyboard.up('Alt');
+      await page.keyboard.press('Escape');
+      const p = (await pathPoints(page))[alt ? 1 : 0][0];
+      expect(p.closed).toBe(true);
+      expect(p.pts).toHaveLength(3);
+      const f = p.pts[0] as (typeof p.pts)[0] & { kind?: string };
+      // the closing segment is shaped by the incoming handle, mirrored from the pointer
+      expect(f.inX).toBeCloseTo(130, 0);
+      expect(f.inY).toBeCloseTo(y - 40, 0);
+      if (!alt) {
+        expect(f.kind).toBe('symmetric');
+        expect(f.outX).toBeCloseTo(70, 0);
+        expect(f.outY).toBeCloseTo(y + 40, 0);
+      } else {
+        // Alt: the first segment keeps its straight start (no outgoing handle); a corner
+        expect(f.kind).toBe('corner');
+        expect([f.outX, f.outY]).toEqual([f.x, f.y]);
+      }
+    }
+    // each close is one undo step: undoing it reopens the path
+    await page.keyboard.press(`${mod}+z`);
+    expect((await pathPoints(page))[1][0].closed).toBe(false);
+  });
+
   test('pencil (N): a freehand loop becomes a closed, fitted path; an open stroke stays open', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 500, 400, 'Pencil');
