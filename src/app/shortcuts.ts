@@ -111,6 +111,10 @@ export function textEditCommand(engine: EditorEngine, e: KeyboardEvent): string 
   return id;
 }
 
+/** keys a focused slider uses itself: they change its value instead of nudging the selection */
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+const isSliderKey = (e: KeyboardEvent) => e.target instanceof HTMLInputElement && e.target.type === 'range' && SLIDER_KEYS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey;
+
 /** Commands that may fire while a text field has focus (they never conflict with text editing). */
 const GLOBAL_IN_FIELDS = new Set(['file.save', 'file.saveAs', 'file.export', 'file.new', 'file.open', 'file.quickPng', 'edit.palette', 'edit.keyboardShortcuts']);
 
@@ -131,6 +135,7 @@ export function installShortcuts(engine: EditorEngine): () => void {
       }
       return;
     }
+    if (isSliderKey(e)) return;
     const ctx = engine.toolContext();
     // a tool in the middle of a drag may claim Space (e.g. the pen moves the anchor being placed)
     if (e.code === 'Space' && !springTool && engine.tool().key?.(ctx, e)) {

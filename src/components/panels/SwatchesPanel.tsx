@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useEngine, useSession, useTr } from '../context';
-import { Check, IconButton, Row } from '../ui/controls';
+import { Check, IconButton, Row, Slider } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
-import { addSwatch, applySwatch, deleteSwatch, selectSwatchUsers, swatchUsers, updateSwatch } from '../../app/ops/swatches';
+import { addSwatch, applySwatch, deleteSwatch, linkedTint, selectSwatchUsers, setSwatchTint, swatchUsers, tintedColor, updateSwatch } from '../../app/ops/swatches';
 import type { ID, Swatch } from '../../core/document/types';
 
 /**
  * Swatches (Illustrator: Window ▸ Swatches). Click a swatch to paint the
  * selected paths' fill with it (it also becomes the chosen swatch, edited
  * below); global swatches carry a corner mark, and editing their colour
- * recolours every object painted from them.
+ * recolours every object painted from them. When the selection is painted
+ * from a global swatch, a Tint slider sets how much of the swatch it uses
+ * (mixed with white; Illustrator: the Color panel's T slider).
  */
 export function SwatchesPanel() {
   const engine = useEngine();
@@ -43,7 +45,39 @@ export function SwatchesPanel() {
           <Icon name="plus" size={12} />
         </button>
       </div>
+      <TintSliders />
       {sw ? <SwatchEditor key={sw.id} sw={sw} onDeleted={() => setChosen(null)} /> : <div className="muted small">{t('swatch.hint')}</div>}
+    </div>
+  );
+}
+
+/** tint sliders for the selection's fill and stroke, shown when the first selected path linked to a global swatch is */
+function TintSliders() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const rows = (['fill', 'stroke'] as const).flatMap((target) => {
+    const id = engine.editableSelection().find((n) => linkedTint(s.doc, n, target));
+    const l = id ? linkedTint(s.doc, id, target) : null;
+    return l ? [{ target, ...l }] : [];
+  });
+  if (!rows.length) return null;
+  return (
+    <div className="swatch-tints" data-testid="swatch-tints">
+      {rows.map((r) => (
+        <div key={r.target} className="swatch-tint" data-testid={`swatch-tint-${r.target}-row`}>
+          <span className="swatch tiny" style={swatchStyle(tintedColor(r.swatch.color, r.tint))} aria-hidden="true" />
+          <Slider
+            label={t(r.target === 'fill' ? 'swatch.tintFill' : 'swatch.tintStroke', r.swatch.name)}
+            value={r.tint}
+            min={0}
+            max={100}
+            unit="%"
+            testId={`swatch-tint-${r.target}`}
+            onChange={(v) => engine.guard(() => void setSwatchTint(engine, r.target, v))}
+          />
+        </div>
+      ))}
     </div>
   );
 }

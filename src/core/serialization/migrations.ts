@@ -59,6 +59,10 @@ import { FORMAT_VERSION } from '../document/types';
  *          stroke). Identity migration (absent means the pattern exactly as
  *          given); v17 builds refuse v18 files instead of drawing the
  *          dashes unaligned.
+ * v18 → v19: tints of global swatches (`tint` on a solid paint linked to a
+ *          swatch). Identity migration (absent means 100 %); v18 builds
+ *          refuse v19 files instead of turning the tints into plain
+ *          colours on the next swatch edit.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -80,6 +84,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   15: (doc) => ({ ...doc }),
   16: (doc) => ({ ...doc }),
   17: (doc) => ({ ...doc }),
+  18: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

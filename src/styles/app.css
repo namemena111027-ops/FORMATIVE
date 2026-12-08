@@ -270,6 +270,11 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .swatch.global::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 0; height: 0; border-style: solid; border-width: 0 0 9px 9px; border-color: transparent transparent #fff transparent; filter: drop-shadow(-1px -1px 0 rgba(0, 0, 0, 0.7)); }
 .swatch.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
 .swatches-panel { display: flex; flex-direction: column; gap: 8px; }
+.swatch-tints { display: flex; flex-direction: column; gap: 4px; }
+.swatch-tint { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; align-items: center; }
+.swatch.tiny { width: 16px; height: 16px; }
+.swatch-tint .slider-row { min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(60px, 1fr) auto; }
+.swatch-tint .field-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gstyles { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-bottom: 6px; }
 .gstyle { height: 40px; border: 1px solid var(--border); border-radius: 4px; padding: 0; display: grid; place-items: center; background: #fff; }
 .gstyle.current { box-shadow: inset 0 0 0 2px var(--accent); }

@@ -9,7 +9,7 @@ import type { CalligraphicBrush } from '../geometry/calligraphic';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 18;
+export const FORMAT_VERSION = 19;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -46,8 +46,13 @@ export interface GradientStop {
 /** Gradient coordinates are in the object's local user space. */
 export type Paint =
   | { type: 'none' }
-  /** `swatchId` (format v7): linked to a global swatch, whose colour edits it follows; `color` is always the colour drawn */
-  | { type: 'solid'; color: RGBA; swatchId?: ID }
+  /**
+   * `swatchId` (format v7): linked to a global swatch, whose colour edits it
+   * follows; `tint` (format v19): a tint of that swatch, 0–100 % (absent:
+   * 100 %, the swatch itself), mixed with white. `color` is always the
+   * colour drawn.
+   */
+  | { type: 'solid'; color: RGBA; swatchId?: ID; tint?: number }
   | { type: 'linear'; stops: GradientStop[]; x1: number; y1: number; x2: number; y2: number }
   | { type: 'radial'; stops: GradientStop[]; cx: number; cy: number; r: number; fx: number; fy: number }
   | { type: 'pattern'; assetId: ID; scale: number; rotation: number; offsetX: number; offsetY: number };

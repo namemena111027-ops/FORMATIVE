@@ -86,6 +86,8 @@ function paint(c: Checker, v: unknown, p: string) {
       return;
     case 'solid':
       if (v.swatchId !== undefined) c.str(v.swatchId, `${p}.swatchId`, 200);
+      // v19: a tint of the linked swatch
+      if (v.tint !== undefined) c.num(v.tint, `${p}.tint`, 0, 100);
       return rgba(c, v.color, `${p}.color`);
     case 'linear':
       stops(c, v.stops, `${p}.stops`);

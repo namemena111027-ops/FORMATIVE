@@ -26,11 +26,12 @@ import type { GraphicStyle, Paint } from '../../src/core/document/types';
 import { gradientColorAt, hasMidpoints } from '../../src/core/document/gradients';
 import { calligraphicOutline } from '../../src/core/geometry/calligraphic';
 import { alignedDashes, hasAlignedDashes } from '../../src/core/geometry/dashAlign';
+import { tintedColor } from '../../src/app/ops/swatches';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16, `calligraphic-v17` by v17, `dash-align-v18` by v18); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16, `calligraphic-v17` by v17, `dash-align-v18` by v18, `swatch-tint-v19` by v19); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -360,6 +361,16 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createShape({ kind: 'rect', x: 200, y: 170, width: 120, height: 100, radius: 0 }, { name: 'Exact', fills: [], strokes: [dashed([12, 6], 'exact')] }));
       break;
     }
+    case 'swatch-tint-v19': {
+      // format v19: tints of global swatches — a 100 % fill, a 50 % fill, a 20 % stroke of one swatch, and a 70 % fill of a second one
+      const brand = rgba(0, 122, 204), coral = rgba(240, 80, 60);
+      doc = { ...doc, swatches: [...doc.swatches, { id: 'swBrand', name: '品牌藍 Brand', color: brand, global: true }, { id: 'swCoral', name: 'Coral', color: coral, global: true }] };
+      const at = (sw: string, c: typeof brand, tint?: number) => ({ type: 'solid' as const, color: tintedColor(c, tint), swatchId: sw, ...(tint !== undefined ? { tint } : {}) });
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 20, width: 100, height: 80, radius: 0 }, { name: 'Full 100%', fills: [makeFill(at('swBrand', brand))], strokes: [] }));
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 140, y: 20, width: 100, height: 80, radius: 0 }, { name: 'Half 50%', fills: [makeFill(at('swBrand', brand, 50))], strokes: [makeStroke(at('swBrand', brand, 20), 8)] }));
+      doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 320, cy: 60, rx: 50, ry: 40 }, { name: 'Coral 70%', fills: [makeFill(at('swCoral', coral, 70))], strokes: [] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -381,7 +392,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16', 'calligraphic-v17', 'dash-align-v18'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16', 'calligraphic-v17', 'dash-align-v18', 'swatch-tint-v19'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -410,6 +421,16 @@ function summary(doc: FormativeDocument) {
     ...(doc.swatches.some((w) => w.global)
       ? {
           globalSwatches: doc.swatches.filter((w) => w.global).map((w) => [w.name, Object.values(doc.nodes).reduce((k, n) => k + (n.type === 'path' ? [...n.fills, ...n.strokes].filter((f) => f.paint.type === 'solid' && f.paint.swatchId === w.id).length : 0), 0)]),
+        }
+      : {}),
+    // swatch tints (format v19): each tinted paint's swatch, tint and the colour it draws
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && [...n.fills, ...n.strokes].some((f) => f.paint.type === 'solid' && f.paint.tint !== undefined))
+      ? {
+          tints: Object.values(doc.nodes).flatMap((n) =>
+            n.type === 'path'
+              ? [...n.fills, ...n.strokes].flatMap((f) => (f.paint.type === 'solid' && f.paint.tint !== undefined ? [`${n.name}: ${f.paint.swatchId} ${f.paint.tint}% → rgb(${f.paint.color.r}, ${f.paint.color.g}, ${f.paint.color.b})`] : []))
+              : [],
+          ),
         }
       : {}),
     // stroke arrowheads and the bounds of the heads they draw

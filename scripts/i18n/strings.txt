@@ -1430,9 +1430,12 @@ swatch.users|{0} 個物件使用此色票|{0} objects use this swatch
 swatch.applyStroke|套用到筆畫|Apply to stroke
 swatch.selectUsers|選取使用此色票的物件|Select objects using it
 swatch.delete|刪除色票（物件保留顏色）|Delete swatch (objects keep the colour)
+swatch.tintFill|填色色調：{0}|Fill tint: {0}
+swatch.tintStroke|筆畫色調：{0}|Stroke tint: {0}
 error.noSwatch|找不到色票。|Swatch not found.
 history.swatchGlobal|切換全域色票|Toggle global swatch
 history.swatchColor|色票顏色|Swatch colour
+history.swatchTint|色票色調|Swatch tint
 history.swatchRename|重新命名色票|Rename swatch
 history.swatchDelete|刪除色票|Delete swatch
 tool.groupSelect|群組選取工具|Group Selection

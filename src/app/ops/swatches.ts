@@ -7,11 +7,28 @@ import { makeStroke } from '../../core/document/factory';
 /**
  * Swatches (takeover §9.6). A global swatch keeps a link with the fills and
  * strokes painted from it (`swatchId` on the solid paint): editing its colour
- * recolours all of them in one undo step. Paints always store the colour they
- * draw, so a link never changes what a file looks like by itself.
+ * recolours all of them in one undo step. A linked paint may be a tint of
+ * the swatch (`tint`, 0–100 %: the swatch mixed with white, as Illustrator
+ * tints a global colour); a new swatch colour keeps each paint's tint. Paints
+ * always store the colour they draw, so a link never changes what a file
+ * looks like by itself.
  */
 
 const sameColor = (a: RGBA, b: RGBA) => a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
+
+/** the tint (0–100 %, 100 = the swatch itself) of a colour: each channel mixed with white; alpha unchanged */
+export function tintedColor(c: RGBA, tint: number | undefined): RGBA {
+  const t = tint === undefined ? 1 : Math.min(100, Math.max(0, tint)) / 100;
+  if (t === 1) return { ...c };
+  const m = (v: number) => Math.round(255 - (255 - v) * t);
+  return { r: m(c.r), g: m(c.g), b: m(c.b), a: c.a };
+}
+
+/** a solid paint linked to swatch `sw` at `tint` % (100: no `tint` stored) */
+function linkedPaint(sw: Swatch, tint: number | undefined): Paint {
+  const t = tint === undefined || tint >= 100 ? undefined : Math.max(0, Math.round(tint * 10) / 10);
+  return { type: 'solid', color: tintedColor(sw.color, t), swatchId: sw.id, ...(t !== undefined ? { tint: t } : {}) };
+}
 
 function swatchOf(doc: FormativeDocument, id: ID): Swatch {
   const sw = doc.swatches.find((x) => x.id === id);
@@ -93,7 +110,7 @@ export function updateSwatch(engine: EditorEngine, id: ID, patch: { name?: strin
     (doc) => {
       let d: FormativeDocument = { ...doc, swatches: doc.swatches.map((x) => (x.id === id ? { id, name, color: { ...color }, ...(global ? { global: true } : {}) } : x)) };
       if (sw.global && !global) d = mapLinked(d, id, (p) => ({ type: 'solid', color: p.color }));
-      else if (global && !sameColor(color, sw.color)) d = mapLinked(d, id, (p) => ({ ...p, color: { ...color } }));
+      else if (global && !sameColor(color, sw.color)) d = mapLinked(d, id, (p) => ({ ...p, color: tintedColor(color, p.tint) }));
       return d;
     },
     label === 'history.swatchColor' ? `swc:${id}` : undefined,
@@ -140,10 +157,55 @@ export function selectSwatchUsers(engine: EditorEngine, id: ID): ID[] {
 
 /**
  * A solid paint about to be stored keeps its swatch link only while it still
- * has the swatch's colour (a colour picked by hand ends the link).
+ * has the swatch's colour at its tint (a colour picked by hand ends the link).
  */
 export function keepLinkIfSameColor(doc: FormativeDocument, p: Paint): Paint {
   if (p.type !== 'solid' || !p.swatchId) return p;
   const sw = doc.swatches.find((x) => x.id === p.swatchId);
-  return sw?.global && sameColor(sw.color, p.color) ? p : { type: 'solid', color: p.color };
+  return sw?.global && sameColor(tintedColor(sw.color, p.tint), p.color) ? p : { type: 'solid', color: p.color };
+}
+
+/** the global swatch and tint of the first fill or stroke of a path, if it is linked to one */
+export function linkedTint(doc: FormativeDocument, nid: ID, target: 'fill' | 'stroke'): { swatch: Swatch; tint: number } | null {
+  const n = doc.nodes[nid];
+  if (n?.type !== 'path') return null;
+  const p = (target === 'fill' ? n.fills[0] : n.strokes[0])?.paint;
+  if (p?.type !== 'solid' || !p.swatchId) return null;
+  const sw = doc.swatches.find((x) => x.id === p.swatchId && x.global);
+  return sw ? { swatch: sw, tint: p.tint ?? 100 } : null;
+}
+
+/**
+ * The tint slider (Illustrator: the Color panel's T slider for a global
+ * colour): the selected paths whose first fill (or stroke) is linked to a
+ * global swatch get that swatch at `tint` % — each keeps its own swatch. A
+ * drag of the slider is one undo step. Returns the paths changed.
+ */
+export function setSwatchTint(engine: EditorEngine, target: 'fill' | 'stroke', tint: number): ID[] {
+  const s = engine.requireActive();
+  if (!Number.isFinite(tint)) return [];
+  const ids = engine.editableSelection().filter((n) => linkedTint(s.doc, n, target));
+  if (!ids.length) return [];
+  s.execute(
+    'history.swatchTint',
+    (doc) => {
+      let d = doc;
+      for (const nid of ids) {
+        const l = linkedTint(d, nid, target);
+        if (!l) continue;
+        const paint = linkedPaint(l.swatch, tint);
+        d = updateNode<PathNode>(d, nid, (n) =>
+          target === 'fill' ? { fills: [{ ...n.fills[0], paint }, ...n.fills.slice(1)] } : { strokes: [{ ...n.strokes[0], paint }, ...n.strokes.slice(1)] },
+        );
+      }
+      return d;
+    },
+    `swt:${target}:${ids.join(',')}`,
+  );
+  const first = linkedTint(s.doc, ids[0], target);
+  if (first) {
+    const c = tintedColor(first.swatch.color, first.tint);
+    engine.setColors(target === 'fill' ? { fill: c } : { stroke: c });
+  }
+  return ids;
 }

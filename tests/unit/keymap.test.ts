@@ -14,6 +14,10 @@ import {
   isCustomized, isKnownAction, isValidCombo, keymapConflicts, presetBindings, removeBinding, resetAction, sanitizeKeymap, setPreset, type KeymapState,
 } from '../../src/app/keymap';
 import type { ToolId } from '../../src/app/types';
+import { RenderResources } from '../../src/engine/render/resources';
+import { monoMeasurer } from '../../src/engine/text/layout';
+import { createDocument, createShape } from '../../src/core/document/factory';
+import { insertNode } from '../../src/core/document/tree';
 
 describe('presets', () => {
   it('FORMATIVE preset is exactly the registry defaults', () => {
@@ -303,6 +307,35 @@ describe('dispatch', () => {
       window.dispatchEvent(eventFor('F2', false));
       expect(e.state.tool).toBe('pen');
     } finally {
+      off();
+    }
+  });
+
+  it('arrow keys on a focused slider change the slider, not the selection (no nudge)', () => {
+    const e = new EditorEngine();
+    let doc = createDocument({ width: 200, height: 200 });
+    const r = createShape({ kind: 'rect', x: 10, y: 10, width: 50, height: 50, radius: 0 });
+    doc = insertNode(doc, r);
+    const s = e.openDocument(doc, new RenderResources(monoMeasurer));
+    s.setSelection([r.id]);
+    const off = installShortcuts(e);
+    const range = document.createElement('input');
+    range.type = 'range';
+    document.body.appendChild(range);
+    try {
+      const x = () => s.doc.nodes[r.id].transform[4];
+      const before = x();
+      for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']) {
+        const ev = eventFor(k, false);
+        range.dispatchEvent(ev);
+        expect(ev.defaultPrevented, k).toBe(false);
+      }
+      expect(x()).toBe(before);
+      // the same key outside the slider nudges as before
+      window.dispatchEvent(eventFor('ArrowLeft', false));
+      expect(x()).toBe(before - 1);
+    } finally {
+      range.remove();
       off();
     }
   });
