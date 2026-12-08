@@ -4,6 +4,7 @@ import { toSvgPathData, type PathGeometry } from '../../core/geometry/path';
 import type { Rect } from '../../core/geometry/rect';
 import { variableWidthOutline } from '../../core/geometry/offset';
 import { calligraphicOutline } from '../../core/geometry/calligraphic';
+import { cachedAlignedDashes, hasAlignedDashes } from '../../core/geometry/dashAlign';
 import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { layoutText, type Measurer } from '../text/layout';
 import type { RasterStore } from '../raster/surface';
@@ -110,7 +111,7 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
   const strokeAttrs = (s: Stroke, width: number): string => {
     let a = ` stroke-width="${num(width, p)}" stroke-linecap="${s.cap}" stroke-linejoin="${s.join}"`;
     if (s.join === 'miter') a += ` stroke-miterlimit="${num(s.miterLimit)}"`;
-    if (s.dash.length) a += ` stroke-dasharray="${s.dash.map((d) => num(d)).join(' ')}"${s.dashOffset ? ` stroke-dashoffset="${num(s.dashOffset)}"` : ''}`;
+    if (s.dash.length && !hasAlignedDashes(s)) a += ` stroke-dasharray="${s.dash.map((d) => num(d)).join(' ')}"${s.dashOffset ? ` stroke-dashoffset="${num(s.dashOffset)}"` : ''}`;
     return a;
   };
 
@@ -133,7 +134,7 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
       // arrowheads: filled shapes in the stroke's paint; the line is shortened under them
       const arrows = hasArrowheads(s) ? strokeWithArrowheads(geo, s) : null;
       const line = arrows ? arrows.line : geo;
-      const ld = arrows ? toSvgPathData(line, p) : d;
+      let ld = arrows ? toSvgPathData(line, p) : d;
       if (arrows && arrows.heads.subpaths.length) {
         parts.push(`<path d="${toSvgPathData(arrows.heads, p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
         report.add('Arrowheads were exported as filled shapes.');
@@ -155,6 +156,11 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
         continue;
       }
       const op = pr.opacity < 1 ? ` stroke-opacity="${num(pr.opacity, 4)}"` : '';
+      // dashes fitted to corners and ends: the dashes themselves as the path, stroked solid
+      if (hasAlignedDashes(s)) {
+        ld = toSvgPathData(cachedAlignedDashes(line, s), p);
+        report.add('Dashes aligned to corners and path ends were exported as separate dash segments.');
+      }
       if (s.align === 'center') parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width)}/>`);
       else if (s.align === 'inside') {
         const cid = uid('c');

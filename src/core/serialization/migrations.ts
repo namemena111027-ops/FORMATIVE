@@ -55,6 +55,10 @@ import { FORMAT_VERSION } from '../document/types';
  *          angle and roundness). Identity migration (absent means an
  *          ordinary stroke); v16 builds refuse v17 files instead of drawing
  *          brushed strokes as plain ones.
+ * v17 → v18: dashes aligned to corners and path ends (`dashAlign` on a
+ *          stroke). Identity migration (absent means the pattern exactly as
+ *          given); v17 builds refuse v18 files instead of drawing the
+ *          dashes unaligned.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -75,6 +79,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   14: (doc) => ({ ...doc }),
   15: (doc) => ({ ...doc }),
   16: (doc) => ({ ...doc }),
+  17: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

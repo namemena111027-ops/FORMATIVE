@@ -9,7 +9,7 @@ import type { CalligraphicBrush } from '../geometry/calligraphic';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 17;
+export const FORMAT_VERSION = 18;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -61,6 +61,9 @@ export interface Fill {
 
 export type StrokeAlign = 'center' | 'inside' | 'outside';
 
+/** where the dash pattern goes: exactly as given from the path's start, or fitted to corners and path ends */
+export type DashAlign = 'exact' | 'corners';
+
 export interface Stroke {
   id: ID;
   paint: Paint;
@@ -70,6 +73,13 @@ export interface Stroke {
   miterLimit: number;
   dash: number[];
   dashOffset: number;
+  /**
+   * v18: 'corners' fits the dashes to the path — a dash centred on every
+   * corner, whole dashes at the ends of an open path, the pattern scaled a
+   * little in each stretch to fit; the offset does not apply. Absent or
+   * 'exact': the pattern as given, from the start of the path.
+   */
+  dashAlign?: DashAlign;
   align: StrokeAlign;
   opacity: number;
   enabled: boolean;

@@ -5,6 +5,7 @@ import { tracePath, type PathGeometry } from '../../core/geometry/path';
 import { type Rect, intersectRect, transformRect, inflateRect } from '../../core/geometry/rect';
 import { variableWidthOutline } from '../../core/geometry/offset';
 import { cachedCalligraphicOutline } from '../../core/geometry/calligraphic';
+import { cachedAlignedDashes, hasAlignedDashes } from '../../core/geometry/dashAlign';
 import { cachedArrowParts, hasArrowheads } from '../../core/geometry/arrowheads';
 import { applyAdjustment } from '../filters/adjustments';
 import { cssColor } from '../raster/color';
@@ -572,29 +573,34 @@ function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
       ctx.fill(pathOf(rc, outline), 'nonzero');
       continue;
     }
-    strokePath(ctx, arrows ? pathOf(rc, line) : path, s, st);
+    const linePath = arrows ? pathOf(rc, line) : path;
+    // dashes fitted to corners and ends: the dashes themselves, stroked solid (inside / outside still clip to the path)
+    if (hasAlignedDashes(s)) strokePath(ctx, pathOf(rc, cachedAlignedDashes(line, s)), s, st, linePath);
+    else strokePath(ctx, linePath, s, st);
   }
   ctx.globalAlpha = 1;
 }
 
-function strokePath(ctx: Ctx2D, path: Path2D, s: Stroke, style: string | CanvasGradient | CanvasPattern): void {
+/** stroke `path`; `dashes`: it is already the dashes (draw it solid), clipped for inside / outside by `shape` */
+function strokePath(ctx: Ctx2D, path: Path2D, s: Stroke, style: string | CanvasGradient | CanvasPattern, shape?: Path2D): void {
   ctx.strokeStyle = style;
   ctx.lineCap = s.cap;
   ctx.lineJoin = s.join;
   ctx.miterLimit = s.miterLimit;
-  ctx.setLineDash(s.dash.length ? s.dash : []);
-  ctx.lineDashOffset = s.dashOffset;
+  ctx.setLineDash(!shape && s.dash.length ? s.dash : []);
+  ctx.lineDashOffset = shape ? 0 : s.dashOffset;
   if (s.align === 'center') {
     ctx.lineWidth = s.width;
     ctx.stroke(path);
     return;
   }
   ctx.save();
-  if (s.align === 'inside') ctx.clip(path, 'nonzero');
+  const clip = shape ?? path;
+  if (s.align === 'inside') ctx.clip(clip, 'nonzero');
   else {
     const outside = new Path2D();
     outside.rect(-1e7, -1e7, 2e7, 2e7);
-    outside.addPath(path);
+    outside.addPath(clip);
     ctx.clip(outside, 'evenodd');
   }
   ctx.lineWidth = s.width * 2;

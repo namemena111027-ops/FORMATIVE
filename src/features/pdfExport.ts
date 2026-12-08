@@ -13,6 +13,7 @@ import { displayGeometry } from '../core/document/pathEffects';
 import { hasArrowheads, strokeWithArrowheads } from '../core/geometry/arrowheads';
 import type { PathGeometry } from '../core/geometry/path';
 import { cachedCalligraphicOutline } from '../core/geometry/calligraphic';
+import { cachedAlignedDashes, hasAlignedDashes } from '../core/geometry/dashAlign';
 
 /**
  * PDF 1.4 writer (§14.6): one page per artboard at its physical size
@@ -232,14 +233,17 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[];
                 continue;
               }
               content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} RG ${f(st.width * sc)} w ${st.cap === 'round' ? 1 : st.cap === 'square' ? 2 : 0} J ${st.join === 'round' ? 1 : st.join === 'bevel' ? 2 : 0} j ${f(st.miterLimit)} M`);
-              if (st.dash.length) content.push(`[${st.dash.map((d) => f(d * sc)).join(' ')}] ${f(st.dashOffset * sc)} d`);
+              // dashes fitted to corners and ends are drawn as the dash segments themselves, solid
+              const aligned = hasAlignedDashes(st);
+              if (st.dash.length && !aligned) content.push(`[${st.dash.map((d) => f(d * sc)).join(' ')}] ${f(st.dashOffset * sc)} d`);
+              const dashed = (line: PathGeometry) => (aligned ? geometryOps(cachedAlignedDashes(line, st), m) : null);
               if (hasArrowheads(st)) {
                 // arrowheads: filled in the stroke colour; the line is shortened under them
                 const parts = strokeWithArrowheads(displayGeometry(n), st);
                 if (parts.heads.subpaths.length) content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`, geometryOps(parts.heads, m), 'f');
-                if (parts.line.subpaths.length) content.push(geometryOps(parts.line, m), 'S');
+                if (parts.line.subpaths.length) content.push(dashed(parts.line) ?? geometryOps(parts.line, m), 'S');
                 content.push('Q');
-              } else content.push(geo, 'S', 'Q');
+              } else content.push(dashed(displayGeometry(n)) ?? geo, 'S', 'Q');
             }
             continue;
           }

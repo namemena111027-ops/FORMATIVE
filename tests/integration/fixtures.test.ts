@@ -18,18 +18,19 @@ import type { AssetMeta, PathEffect, PathNode } from '../../src/core/document/ty
 import { buildTestFont, TEST_FAMILY, G } from '../helpers/otTestFont';
 import { OTFace } from '../../src/engine/text/opentype';
 import { ARROW_SHAPES, hasArrowheads, strokeWithArrowheads, type Arrowhead } from '../../src/core/geometry/arrowheads';
-import { corner, geometryBounds, type PathGeometry } from '../../src/core/geometry/path';
+import { corner, geometryBounds, subPathLength, type PathGeometry } from '../../src/core/geometry/path';
 import opentype from 'opentype.js';
 import { pathGuideWorld } from '../../src/app/ops/guides';
 import { hasAppearance } from '../../src/app/ops/graphicStyles';
 import type { GraphicStyle, Paint } from '../../src/core/document/types';
 import { gradientColorAt, hasMidpoints } from '../../src/core/document/gradients';
 import { calligraphicOutline } from '../../src/core/geometry/calligraphic';
+import { alignedDashes, hasAlignedDashes } from '../../src/core/geometry/dashAlign';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16, `calligraphic-v17` by v17); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16, `calligraphic-v17` by v17, `dash-align-v18` by v18); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -349,6 +350,16 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(40, 200), corner(300, 240)] }] }, { name: 'Arrow', fills: [], strokes: [{ ...brushed(90, 0.25, 14), arrowEnd: { shape: 'triangle', scale: 1 } }] }));
       break;
     }
+    case 'dash-align-v18': {
+      // format v18: dashes aligned to corners and path ends — a square, an open zigzag, a dotted ellipse, and the same square dashed exactly for comparison
+      const ink = solid(rgba(30, 60, 140));
+      const dashed = (dash: number[], align: 'exact' | 'corners', width = 4, cap: 'butt' | 'round' = 'butt') => ({ ...makeStroke(ink, width), dash, cap, dashAlign: align });
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 20, y: 20, width: 120, height: 100, radius: 0 }, { name: 'Square 方形', fills: [], strokes: [dashed([12, 6], 'corners')] }));
+      doc = insertNode(doc, createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(180, 120), corner(230, 30), corner(280, 120), corner(330, 30)] }] }, { name: 'Zigzag', fills: [], strokes: [dashed([10, 8], 'corners', 3)] }));
+      doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 90, cy: 220, rx: 70, ry: 40 }, { name: 'Dots', fills: [], strokes: [dashed([0, 9], 'corners', 5, 'round')] }));
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 200, y: 170, width: 120, height: 100, radius: 0 }, { name: 'Exact', fills: [], strokes: [dashed([12, 6], 'exact')] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -370,7 +381,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16', 'calligraphic-v17'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16', 'calligraphic-v17', 'dash-align-v18'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -410,6 +421,19 @@ function summary(doc: FormativeDocument) {
                   const b = geometryBounds(strokeWithArrowheads(displayGeometry(n), st).heads)!;
                   const h = (a: Arrowhead | null | undefined) => (a ? `${a.shape}@${a.scale}` : '-');
                   return `${n.name}: ${h(st.arrowStart)} → ${h(st.arrowEnd)} ${st.arrowPlacement ?? 'extend'} [${[b.x, b.y, b.width, b.height].map((v) => +v.toFixed(3)).join(' ')}]`;
+                })
+              : [],
+          ),
+        }
+      : {}),
+    // aligned dashes (format v18): each stroke set to an alignment, the pieces it draws and their total length
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && n.strokes.some((st) => st.dashAlign))
+      ? {
+          dashAlign: Object.values(doc.nodes).flatMap((n) =>
+            n.type === 'path'
+              ? n.strokes.filter((st) => st.dashAlign).map((st) => {
+                  const pieces = hasAlignedDashes(st) ? alignedDashes(displayGeometry(n), st.dash).subpaths : null;
+                  return `${n.name}: ${st.dash.join(' ')} ${st.dashAlign}${pieces ? ` → ${pieces.length} dashes, ${+pieces.reduce((l, sp) => l + subPathLength(sp), 0).toFixed(3)} long` : ''}`;
                 })
               : [],
           ),

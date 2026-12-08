@@ -509,10 +509,20 @@ export function AppearancePanel() {
               <Row>
                 <label className="field">
                   <span className="field-label">{t('stroke.dash')}</span>
-                  <input defaultValue={st.dash.join(' ')} placeholder="4 2" onBlur={(e) => g(() => setStrokePatch(engine, { dash: e.target.value.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0) }, i))} />
+                  <input defaultValue={st.dash.join(' ')} placeholder="4 2" data-testid={`stroke-dash-${i}`} onBlur={(e) => g(() => setStrokePatch(engine, { dash: e.target.value.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0) }, i))} />
                 </label>
-                <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} />
+                {/* the offset does not apply to dashes fitted to corners and ends */}
+                {st.dashAlign !== 'corners' && <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} testId={`stroke-dashOffset-${i}`} />}
               </Row>
+              {st.dash.length > 0 && (
+                <Select
+                  label={t('stroke.dashAlign')}
+                  value={st.dashAlign ?? 'exact'}
+                  onChange={(v) => g(() => setStrokePatch(engine, { dashAlign: v }, i, null))}
+                  options={(['exact', 'corners'] as const).map((v) => ({ value: v, label: t(`stroke.dashAlign.${v}`) }))}
+                  testId={`stroke-dashAlign-${i}`}
+                />
+              )}
               {(() => {
                 // a profile made with the Width tool matches no preset: it shows as Custom until a preset is chosen
                 const preset = Object.keys(PROFILES).find((k) => JSON.stringify(PROFILES[k]) === JSON.stringify(st.widthProfile)) ?? 'custom';

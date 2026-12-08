@@ -656,6 +656,9 @@ stroke.cap.round|圓端|Round
 stroke.cap.square|方端|Square
 stroke.dash|虛線|Dash
 stroke.dashOffset|虛線位移|Dash offset
+stroke.dashAlign|虛線排列|Dash alignment
+stroke.dashAlign.exact|保留精確的虛線與間隙長度|Preserve exact dash and gap lengths
+stroke.dashAlign.corners|將虛線對齊轉角與路徑端點，並調整長度以符合|Align dashes to corners and path ends, adjusting lengths to fit
 stroke.join|轉角|Join
 stroke.join.miter|尖角|Miter
 stroke.join.round|圓角|Round

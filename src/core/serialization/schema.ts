@@ -437,6 +437,8 @@ function stroke(c: Checker, v: unknown, p: string) {
     c.num(b.roundness, `${p}.brush.roundness`, ROUNDNESS_MIN, 1);
   }
   if (v.arrowPlacement !== undefined) c.oneOf(v.arrowPlacement, `${p}.arrowPlacement`, ['extend', 'atEnd'] as const);
+  // v18: dashes aligned to corners and path ends
+  if (v.dashAlign !== undefined) c.oneOf(v.dashAlign, `${p}.dashAlign`, ['exact', 'corners'] as const);
 }
 
 function textStyle(c: Checker, v: unknown, p: string) {
