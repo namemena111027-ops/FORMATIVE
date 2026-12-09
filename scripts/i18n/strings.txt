@@ -646,6 +646,7 @@ status.noSelection|未選取|No selection
 status.pixelSelection|像素選取中|Pixel selection
 status.editingMask|正在編輯遮色片|Editing mask
 storage.quota|裝置儲存空間不足：作品未被覆蓋，請下載備份並釋放空間。|Storage is full: nothing was overwritten. Download a backup and free up space.
+storage.volatile|瀏覽器無法保存本機專案。請在關閉分頁前下載 .formative 備份。|Browser project storage is unavailable. Download a .formative backup before closing this tab.
 stroke.align|對齊筆畫|Align stroke
 stroke.align.center|居中|Center
 stroke.align.inside|內側|Inside

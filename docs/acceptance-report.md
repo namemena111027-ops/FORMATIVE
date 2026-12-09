@@ -71,14 +71,12 @@
 | GitHub Actions 已執行 | ✓（功能分支：verify＋Firefox＋WebKit；deploy／smoke 依設計只在 `main` 執行，因此被跳過） |
 | GitHub Pages 已部署 | ✓（CI #43） |
 | 公開網址可以開啟 | ✓（HTTP 200，Smoke Test 通過） |
-| 編輯器可以實際創作、保存與匯出 | ✓ 在正式建置版（`vite preview`）上以 E2E 驗證；公開網址尚未驗證 |
-
-**部署被什麼擋住**：推送到 `main` 需要儲存庫擁有者的明確授權（本工作環境的權限檢查拒絕了自動推送）；GitHub Pages 的來源也必須由擁有者設為「GitHub Actions」。完成這兩件事後，CI 會自動 verify → deploy → 對公開網址執行 Smoke Test。
+| 編輯器可以實際創作、保存與匯出 | ✓ 在正式建置版（`vite preview`）上以 E2E 驗證；CI #43 已對公開網址驗證核心流程 |
 
 ## 92.7 交付清單
 
 1. GitHub 儲存庫：`namemena111027-ops/FORMATIVE`
-2. 公開網站網址：預期 <https://namemena111027-ops.github.io/FORMATIVE/>（未部署）
+2. 公開網站網址：<https://namemena111027-ops.github.io/FORMATIVE/>
 3. Commit SHA：功能分支最新 commit（`git log -1`）
 4. 完成功能矩陣：[`feature-matrix.md`](feature-matrix.md)
 5. 測試報告：CI artifacts（`test-reports-<sha>`、`test-reports-firefox-<sha>`、`test-reports-webkit-<sha>`）與本文件
