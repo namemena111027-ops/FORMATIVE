@@ -4,7 +4,11 @@ import { canvasBounds, layerPixels, maskToWorldSelection } from './raster';
 import type { DocSession } from '../session';
 import { colorRange } from '../../engine/raster/select';
 import { mergedPixels } from './raster';
-import type { RGBA } from '../../core/document/types';
+import type { Artboard, GroupNode, ID, RGBA } from '../../core/document/types';
+import { selectionBounds } from '../../tools/common';
+import { worldBounds } from '../../engine/render/bounds';
+import { isolationScope } from './isolation';
+import { rectsIntersect } from '../../core/geometry/rect';
 
 /** Change the pixel selection as an undoable editor-state step (does not dirty the document). */
 export function setPixelSelection(engine: EditorEngine, mask: SelectionMask | null, op: SelectionOp = 'replace', label = 'history.selection'): void {
@@ -64,4 +68,40 @@ export function selectColorRange(engine: EditorEngine, color: RGBA, fuzziness: n
   const m = colorRange(buf, color, fuzziness);
   const mask = new SelectionMask(r.x, r.y, r.width, r.height, m);
   setPixelSelection(engine, mask, 'replace', 'history.colorRange');
+}
+
+/**
+ * The artboard Illustrator calls "active": the one targeted with the artboard
+ * tool, else the one under the selection's centre, else the one nearest the
+ * centre of the view.
+ */
+export function currentArtboard(engine: EditorEngine): Artboard | null {
+  const s = engine.requireActive();
+  const abs = s.doc.artboards;
+  if (!abs.length) return null;
+  const targeted = abs.find((a) => a.id === s.artboardId);
+  if (targeted) return targeted;
+  const sb = s.selection.length ? selectionBounds(s, s.selection) : null;
+  const vs = engine.ui.viewportSize;
+  const p = sb ? { x: sb.x + sb.width / 2, y: sb.y + sb.height / 2 } : s.screenToWorld({ x: vs.width / 2, y: vs.height / 2 });
+  const inside = abs.find((a) => p.x >= a.x && p.x <= a.x + a.width && p.y >= a.y && p.y <= a.y + a.height);
+  if (inside) return inside;
+  const d = (a: Artboard) => Math.hypot(Math.max(a.x - p.x, 0, p.x - a.x - a.width), Math.max(a.y - p.y, 0, p.y - a.y - a.height));
+  return abs.reduce((best, a) => (d(a) < d(best) ? a : best));
+}
+
+/** Select All on Active Artboard: every visible, unlocked top-level object overlapping it. */
+export function selectAllOnArtboard(engine: EditorEngine): ID[] {
+  const s = engine.requireActive();
+  const ab = currentArtboard(engine);
+  if (!ab) throw new Error('error.noArtboard');
+  const root = s.doc.nodes[isolationScope(s)] as GroupNode;
+  const ids = root.children.filter((id) => {
+    const n = s.doc.nodes[id];
+    if (!n.visible || n.locked) return false;
+    const b = worldBounds(s.doc, id, s.res.measurer, true);
+    return !!b && rectsIntersect(b, ab);
+  });
+  engine.select(ids);
+  return ids;
 }

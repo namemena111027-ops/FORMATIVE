@@ -1,0 +1,67 @@
+{
+  "formatVersion": 8,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 3,
+    "text": 1
+  },
+  "anchors": 17,
+  "text": [
+    "H2O e=mc2 caps Small"
+  ],
+  "textOptions": [
+    "2:subscript",
+    "2:superscript",
+    " caps:allCaps",
+    " Small:smallCaps"
+  ],
+  "masks": 0,
+  "effects": 1,
+  "blend": [],
+  "pathEffects": [
+    "transform",
+    "transform"
+  ],
+  "drawn": [
+    [
+      [
+        10,
+        90,
+        50
+      ],
+      [
+        10,
+        134.472,
+        61.114
+      ],
+      [
+        10,
+        160.838,
+        86.603
+      ],
+      [
+        10,
+        168.909,
+        114.808
+      ]
+    ],
+    [
+      [
+        3,
+        300,
+        40
+      ],
+      [
+        3,
+        265.359,
+        110
+      ]
+    ]
+  ]
+}

@@ -12,6 +12,8 @@ import { acquireProjectLock, releaseProjectLock, broadcast } from './tabLock';
 export class Persistence {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private saving = new Set<string>();
+  /** projects whose lock this tab keeps while a session is swapped for another (Revert) */
+  private keepLock = new Set<string>();
   private recoveryWrites = new Map<string, Promise<void>>();
   autosaveDelay = 2500;
 
@@ -31,7 +33,7 @@ export class Persistence {
       const t = this.timers.get(s.id);
       if (t) clearTimeout(t);
       this.timers.delete(s.id);
-      releaseProjectLock(s.projectId);
+      if (!this.keepLock.has(s.projectId)) releaseProjectLock(s.projectId);
     };
   }
 
@@ -132,6 +134,41 @@ export class Persistence {
     const s = await this.engine.openPackage(bytes, { projectId: id });
     s.markSaved(s.doc.rev);
     return s;
+  }
+
+  /**
+   * File ▸ Revert: replace the document with its last saved version. The saved
+   * version is opened first, so a file that cannot be read leaves the open
+   * document untouched; then the edited session is closed (its unsaved changes
+   * and recovery snapshot are dropped) and the new one takes its tab. This tab
+   * keeps the project lock throughout.
+   */
+  async revert(s: DocSession): Promise<DocSession> {
+    if (s.readOnly) throw new Error(s.readOnlyReason || 'toast.readOnly');
+    const bytes = await loadProject(s.projectId);
+    if (!bytes) throw new Error('error.neverSaved');
+    const pid = s.projectId;
+    const order = this.engine.state.sessions;
+    const at = order.indexOf(s.id);
+    const n = await this.engine.openPackage(bytes, { projectId: pid });
+    n.markSaved(n.doc.rev);
+    this.keepLock.add(pid);
+    try {
+      this.engine.closeSession(s.id, true);
+    } finally {
+      this.keepLock.delete(pid);
+    }
+    // a recovery snapshot of the edited version still being written must not outlive the revert
+    await this.recoveryWrites.get(s.id);
+    await clearAutosave(pid);
+    // the reverted document stays where the tab was
+    this.engine.store.set((st) => {
+      const rest = st.sessions.filter((x) => x !== n.id);
+      rest.splice(Math.max(0, Math.min(at, rest.length)), 0, n.id);
+      return { sessions: rest, activeId: n.id, home: false };
+    });
+    this.engine.notify();
+    return n;
   }
 
   async recover(id: string): Promise<DocSession | null> {

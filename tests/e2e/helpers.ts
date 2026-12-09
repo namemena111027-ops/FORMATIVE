@@ -4,9 +4,10 @@ import { expect, type Page } from '@playwright/test';
 export interface DocSnapshot {
   name: string;
   rev: number;
-  nodes: Record<string, { id: string; type: string; name: string; parent: string | null; transform: number[]; visible: boolean; locked: boolean; opacity: number; blendMode: string; mask: unknown; children?: string[]; geometry?: { subpaths: Array<{ closed: boolean; points: Array<{ x: number; y: number; inX: number; inY: number; outX: number; outY: number }> }> }; runs?: Array<{ text: string }> }>;
+  nodes: Record<string, { id: string; type: string; name: string; parent: string | null; transform: number[]; visible: boolean; locked: boolean; opacity: number; blendMode: string; mask: unknown; children?: string[]; geometry?: { subpaths: Array<{ closed: boolean; points: Array<{ x: number; y: number; inX: number; inY: number; outX: number; outY: number }> }> }; runs?: Array<{ text: string }>; strokes?: unknown[] }>;
   rootId: string;
-  artboards: Array<{ id: string; x: number; y: number; width: number; height: number }>;
+  artboards: Array<{ id: string; name: string; x: number; y: number; width: number; height: number }>;
+  bleed: { top: number; right: number; bottom: number; left: number };
 }
 
 export async function freshApp(page: Page): Promise<void> {
@@ -112,9 +113,12 @@ export async function makePng(page: Page, w: number, h: number, color: [number, 
 }
 
 export async function engineEval<T>(page: Page, fn: string): Promise<T> {
-  return page.evaluate((src) => {
-    const f = (window as unknown as { __formative: { engine: unknown } }).__formative;
-    return new Function('engine', `return (${src})(engine)`)(f.engine);
+  return page.evaluate(async (src) => {
+    const w = window as unknown as { __formative?: { engine: unknown } };
+    // the hook is installed by an effect after the first paint: right after a (re)load, WebKit can get here first
+    for (let i = 0; i < 400 && !w.__formative; i++) await new Promise((r) => setTimeout(r, 25));
+    if (!w.__formative) throw new Error('the app did not start (no test hook after 10 s)');
+    return new Function('engine', `return (${src})(engine)`)(w.__formative.engine);
   }, fn) as Promise<T>;
 }
 

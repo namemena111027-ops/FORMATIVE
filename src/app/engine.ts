@@ -10,6 +10,9 @@ import { readPackage, PackageError } from '../core/serialization/format';
 import type { Tool } from '../tools/types';
 import { getTool } from '../tools/registry';
 import { fitView } from './viewportOps';
+import type { SameKind } from './ops/selectSame';
+import type { TransformMemory } from './ops/transform';
+import { DEFAULT_VECTOR_WAND } from './ops/vectorSelect';
 
 export const DEFAULT_OPTIONS = (): ToolOptions => ({
   brush: { ...defaultBrush({ r: 0, g: 0, b: 0, a: 1 }), size: 20 },
@@ -20,6 +23,9 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   distort: { mode: 'distort' },
   warp: { grid: 3 },
   shape: { cornerRadius: 16, sides: 6, starPoints: 5, starInner: 0.5, spiralTurns: 3, spiralDecay: 0.8, arcSweep: 90, arcClosed: false },
+  rectGrid: { hDividers: 5, vDividers: 5, hSkew: 0, vSkew: 0, frame: true, fill: false },
+  freeTransform: { mode: 'free' },
+  polarGrid: { concentric: 5, radial: 5, concentricSkew: 0, radialSkew: 0, compound: false, fill: false },
   selection: { mode: 'replace', feather: 0, antialias: true },
   wand: { tolerance: 32, contiguous: true, sampleMerged: false },
   quick: { size: 30, tolerance: 24, sampleMerged: true },
@@ -29,6 +35,8 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   crop: { ratio: 'free', deletePixels: false },
   eyedropper: { sample: 'merged' },
   pen: { rubberBand: true },
+  pencil: { fidelity: 2.5, closeNearStart: true, fillNew: false, editSelected: true, within: 12 },
+  vectorWand: { ...DEFAULT_VECTOR_WAND },
 });
 
 export const DEFAULT_PANELS = ['properties', 'appearance', 'color', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'swatches', 'symbols'];
@@ -51,6 +59,12 @@ export class EditorEngine {
   ui: Ui = { viewportSize: { width: 1200, height: 800 }, requestRender: () => {} };
   /** listeners for "document changed" (autosave, thumbnails) */
   onSessionCommit: ((s: DocSession) => void) | null = null;
+  /** automation hook: when set and it returns true, runCommand only reports the id (shortcut dispatch tests) */
+  commandSpy: ((id: string) => boolean) | null = null;
+  /** the last Select ▸ Same command (Select ▸ Reselect repeats it) */
+  lastSelectSame: SameKind | null = null;
+  /** the last transform (Object ▸ Transform ▸ Transform Again repeats it) */
+  lastTransform: TransformMemory | null = null;
   onSessionOpen: ((s: DocSession) => void) | null = null;
   onSessionClose: ((s: DocSession) => void) | null = null;
 
@@ -68,15 +82,18 @@ export class EditorEngine {
       theme: 'dark',
       lang: 'zh-TW',
       dockWidth: 300,
+      refPoint: { u: 0.5, v: 0.5 },
       panels: Object.fromEntries(DEFAULT_PANELS.map((p) => [p, { collapsed: ['history', 'swatches', 'brush', 'symbols'].includes(p), visible: true }])),
       panelOrder: DEFAULT_PANELS,
-      view: { rulers: true, grid: false, guides: true, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
+      layouts: {},
+      view: { rulers: true, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
       dialog: null,
       toasts: [],
       contextMenu: null,
       palette: false,
       focusMode: false,
       recentCommands: [],
+      keymap: { preset: 'formative', overrides: {} },
       rev: 0,
       home: true,
       activeTextNode: null,
@@ -186,10 +203,14 @@ export class EditorEngine {
   }
 
   // ── tools ──────────────────────────────────────────────────────────────
-  setTool(id: ToolId): void {
+  /**
+   * spring: a temporary switch (Space → hand). A tool that can be suspended
+   * (e.g. the pen between clicks) keeps its in-progress state for when it returns.
+   */
+  setTool(id: ToolId, opts: { spring?: boolean } = {}): void {
     if (this.state.tool === id && this.currentTool) return;
     const ctx = this.toolContext();
-    this.currentTool?.deactivate?.(ctx);
+    if (!(opts.spring && this.currentTool?.suspendable?.(ctx))) this.currentTool?.deactivate?.(ctx);
     const t = getTool(id);
     this.currentTool = t;
     const group = t.meta.group;
@@ -287,6 +308,8 @@ export class EditorEngine {
   insertionPoint(s: DocSession): { parent: ID; index: number | undefined } {
     const ref = s.selection[s.selection.length - 1] ?? s.activeLayer;
     const n = ref ? s.doc.nodes[ref] : undefined;
+    // isolation mode: new objects go into the isolated group (on top, unless placed above an object inside it)
+    if (s.isolated && s.doc.nodes[s.isolated] && !(n && s.isInsideIsolation(n.id))) return { parent: s.isolated, index: undefined };
     if (n && n.parent && !isEffectivelyLocked(s.doc, n.parent)) {
       const p = s.doc.nodes[n.parent] as GroupNode;
       return { parent: p.id, index: p.children.indexOf(n.id) + 1 };

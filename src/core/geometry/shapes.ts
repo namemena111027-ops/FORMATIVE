@@ -2,9 +2,27 @@ import { KAPPA, arcToCubics } from './bezier';
 import type { PathGeometry, PathPoint, SubPath } from './path';
 import { corner } from './path';
 
+/** four values, one per rectangle corner: top-left, top-right, bottom-right, bottom-left */
+export type Corners4<T> = [T, T, T, T];
+/** Illustrator's live-corner types: round, inverted round (a concave quarter circle), chamfer (a straight cut) */
+export type CornerType = 'round' | 'inverted' | 'chamfer';
+export const CORNER_TYPES: readonly CornerType[] = ['round', 'inverted', 'chamfer'];
+
 /** Parametric "live shape" definitions; regenerated into path geometry on edit. */
 export type ShapeParams =
-  | { kind: 'rect'; x: number; y: number; width: number; height: number; radius: number }
+  | {
+      kind: 'rect';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      /** the corner radius when all four are the same */
+      radius: number;
+      /** v15: each corner's radius (top-left, top-right, bottom-right, bottom-left); null or absent: `radius` for all four */
+      radii?: Corners4<number> | null;
+      /** v15: each corner's type, same order; null or absent: all round */
+      cornerTypes?: Corners4<CornerType> | null;
+    }
   | { kind: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number }
   | { kind: 'polygon'; cx: number; cy: number; radius: number; sides: number; rotation: number }
@@ -13,22 +31,81 @@ export type ShapeParams =
   | { kind: 'spiral'; cx: number; cy: number; radius: number; turns: number; decay: number };
 
 export function rectSubPath(x: number, y: number, w: number, h: number, r = 0): SubPath {
-  const rr = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
-  if (rr <= 1e-9) {
+  return rectCornersSubPath(x, y, w, h, [r, r, r, r]);
+}
+
+/**
+ * The radii a rectangle can hold: negative or non-finite radii are 0; when
+ * two corners on one side ask for more than the side's length, every radius
+ * is scaled down by the same factor (as CSS border-radius does). Four equal
+ * radii are each limited to half the shorter side.
+ */
+export function clampRadii(w: number, h: number, radii: readonly number[]): Corners4<number> {
+  const r = [0, 1, 2, 3].map((i) => (Number.isFinite(radii[i]) ? Math.max(0, radii[i]) : 0)) as Corners4<number>;
+  if (r[0] === r[1] && r[1] === r[2] && r[2] === r[3]) {
+    const rr = Math.max(0, Math.min(r[0], w / 2, h / 2));
+    return [rr, rr, rr, rr];
+  }
+  let f = 1;
+  for (const [a, b, len] of [[0, 1, w], [3, 2, w], [0, 3, h], [1, 2, h]] as const) if (r[a] + r[b] > len) f = Math.min(f, len / (r[a] + r[b]));
+  return r.map((v) => v * f) as Corners4<number>;
+}
+
+const unit = (dx: number, dy: number) => {
+  const l = Math.hypot(dx, dy);
+  return { x: dx / l, y: dy / l };
+};
+
+/**
+ * A rectangle with its own radius and type at each corner (top-left,
+ * top-right, bottom-right, bottom-left). Each rounded corner adds two
+ * anchors, where the corner meets the sides; a round corner is a quarter
+ * circle bulging out, an inverted one a quarter circle centred on the
+ * corner, a chamfer a straight cut. Four equal round corners give exactly
+ * the points `rectSubPath` always gave, starting where the top-left corner
+ * meets the top side.
+ */
+export function rectCornersSubPath(x: number, y: number, w: number, h: number, radii: readonly number[], types?: readonly CornerType[] | null): SubPath {
+  const r = clampRadii(Math.abs(w), Math.abs(h), radii);
+  if (r.every((v) => v <= 1e-9) || w === 0 || h === 0) {
     return { closed: true, points: [corner(x, y), corner(x + w, y), corner(x + w, y + h), corner(x, y + h)] };
   }
-  const k = rr * KAPPA;
-  const pts: PathPoint[] = [
-    { x: x + rr, y, inX: x + rr - k, inY: y, outX: x + rr, outY: y, kind: 'corner' },
-    { x: x + w - rr, y, inX: x + w - rr, inY: y, outX: x + w - rr + k, outY: y, kind: 'corner' },
-    { x: x + w, y: y + rr, inX: x + w, inY: y + rr - k, outX: x + w, outY: y + rr, kind: 'corner' },
-    { x: x + w, y: y + h - rr, inX: x + w, inY: y + h - rr, outX: x + w, outY: y + h - rr + k, kind: 'corner' },
-    { x: x + w - rr, y: y + h, inX: x + w - rr + k, inY: y + h, outX: x + w - rr, outY: y + h, kind: 'corner' },
-    { x: x + rr, y: y + h, inX: x + rr, inY: y + h, outX: x + rr - k, outY: y + h, kind: 'corner' },
-    { x, y: y + h - rr, inX: x, inY: y + h - rr + k, outX: x, outY: y + h - rr, kind: 'corner' },
-    { x, y: y + rr, inX: x, inY: y + rr, outX: x, outY: y + rr - k, kind: 'corner' },
-  ];
+  const C = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+  const pts: PathPoint[] = [];
+  for (let i = 0; i < 4; i++) {
+    const c = C[i];
+    const ri = r[i];
+    if (ri <= 1e-9) {
+      pts.push(corner(c.x, c.y));
+      continue;
+    }
+    const prev = C[(i + 3) % 4];
+    const next = C[(i + 1) % 4];
+    const u = unit(c.x - prev.x, c.y - prev.y); // along the side coming in
+    const v = unit(next.x - c.x, next.y - c.y); // along the side going out
+    const a = { x: c.x - u.x * ri, y: c.y - u.y * ri };
+    const b = { x: c.x + v.x * ri, y: c.y + v.y * ri };
+    const k = ri * KAPPA;
+    const t = types?.[i] ?? 'round';
+    // the handles: toward the corner (round), across it (inverted: the circle about the corner), none (chamfer)
+    const ao = t === 'round' ? { x: a.x + u.x * k, y: a.y + u.y * k } : t === 'inverted' ? { x: a.x + v.x * k, y: a.y + v.y * k } : a;
+    const bi = t === 'round' ? { x: b.x - v.x * k, y: b.y - v.y * k } : t === 'inverted' ? { x: b.x - u.x * k, y: b.y - u.y * k } : b;
+    pts.push({ x: a.x, y: a.y, inX: a.x, inY: a.y, outX: ao.x, outY: ao.y, kind: 'corner' });
+    pts.push({ x: b.x, y: b.y, inX: bi.x, inY: bi.y, outX: b.x, outY: b.y, kind: 'corner' });
+  }
+  // start where the top-left corner meets the top side (the order rounded rectangles always had)
+  if (r[0] > 1e-9) pts.push(pts.shift()!);
   return { closed: true, points: pts };
+}
+
+/** a live rectangle's four radii (as stored, before clamping) */
+export function rectRadii(s: Extract<ShapeParams, { kind: 'rect' }>): Corners4<number> {
+  return s.radii ? [...s.radii] : [s.radius, s.radius, s.radius, s.radius];
+}
+
+/** a live rectangle's four corner types */
+export function rectCornerTypes(s: Extract<ShapeParams, { kind: 'rect' }>): Corners4<CornerType> {
+  return s.cornerTypes ? [...s.cornerTypes] : ['round', 'round', 'round', 'round'];
 }
 
 export function ellipseSubPath(cx: number, cy: number, rx: number, ry: number): SubPath {
@@ -49,7 +126,7 @@ export function shapeToGeometry(s: ShapeParams): PathGeometry {
   const geom = (sp: SubPath): PathGeometry => ({ subpaths: [sp], fillRule: 'nonzero' });
   switch (s.kind) {
     case 'rect':
-      return geom(rectSubPath(s.x, s.y, s.width, s.height, s.radius));
+      return geom(rectCornersSubPath(s.x, s.y, s.width, s.height, rectRadii(s), s.cornerTypes));
     case 'ellipse':
       return geom(ellipseSubPath(s.cx, s.cy, s.rx, s.ry));
     case 'line':

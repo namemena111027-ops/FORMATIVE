@@ -11,7 +11,7 @@ import type { Measurer } from '../text/layout';
  * and nested repeats are all resolved; the loop stops when nothing is left.
  */
 export function expandForExport(docIn: FormativeDocument, m: Measurer): FormativeDocument {
-  let doc = docIn;
+  let doc = foldFillOpacity(docIn);
   for (let pass = 0; pass < 16; pass++) {
     doc = expandSymbols(doc);
     const live = Object.values(doc.nodes).filter((n): n is GroupNode => n.type === 'group' && !!n.live);
@@ -28,4 +28,20 @@ export function expandForExport(docIn: FormativeDocument, m: Measurer): Formativ
     doc = { ...doc, nodes };
   }
   return doc;
+}
+
+/**
+ * Fill opacity without effects looks exactly like opacity, which every format
+ * can express: fold it in. With effects it stays, and exporters that cannot
+ * express it rasterize the object (SVG) or render it (PDF/PNG).
+ */
+export function foldFillOpacity(doc: FormativeDocument): FormativeDocument {
+  let nodes: Record<ID, SceneNode> | null = null;
+  for (const n of Object.values(doc.nodes)) {
+    const f = n.fillOpacity ?? 1;
+    if (f >= 1 || n.effects.some((e) => e.enabled)) continue;
+    nodes ??= { ...doc.nodes };
+    nodes[n.id] = { ...n, opacity: n.opacity * f, fillOpacity: 1 };
+  }
+  return nodes ? { ...doc, nodes } : doc;
 }

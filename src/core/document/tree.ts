@@ -331,6 +331,18 @@ export function validateDocument(doc: FormativeDocument): ValidationIssue[] {
     issues.push(...validateScene(doc, def.nodes, def.rootId, `symbol ${def.name}: `));
     for (const n of Object.values(def.nodes)) if (n.type === 'symbol') issues.push({ code: 'nested-symbol', message: `symbol ${def.name}: symbols cannot contain instances`, nodeId: n.id });
   }
+  // opacity masks: each artwork is a scene of its own (vector only, no masks inside)
+  const scenes = [Object.values(doc.nodes), ...Object.values(doc.symbols ?? {}).map((d) => Object.values(d.nodes))];
+  for (const list of scenes)
+    for (const n of list) {
+      const om = n.opacityMask;
+      if (!om) continue;
+      issues.push(...validateScene(doc, om.nodes, om.rootId, `opacity mask of ${n.name}: `));
+      for (const m of Object.values(om.nodes)) {
+        if (m.type !== 'path' && m.type !== 'text' && m.type !== 'group') issues.push({ code: 'mask-art', message: `opacity mask of ${n.name}: only paths, text and groups`, nodeId: m.id });
+        if (m.opacityMask) issues.push({ code: 'nested-mask', message: `opacity mask of ${n.name}: masks cannot nest`, nodeId: m.id });
+      }
+    }
   return issues;
 }
 
@@ -390,6 +402,8 @@ function validateScene(doc: FormativeDocument, nodes: Record<ID, SceneNode>, roo
 function allNodes(doc: FormativeDocument): SceneNode[] {
   const out = Object.values(doc.nodes);
   for (const def of Object.values(doc.symbols ?? {})) out.push(...Object.values(def.nodes));
+  // opacity mask artwork (pattern fills there reference assets too)
+  for (const n of out.slice()) if (n.opacityMask) out.push(...Object.values(n.opacityMask.nodes));
   return out;
 }
 

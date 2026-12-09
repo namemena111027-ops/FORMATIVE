@@ -1,3 +1,6 @@
+import type { VectorWandOptions } from './ops/vectorSelect';
+import type { KeymapState } from './keymap';
+import type { Layouts } from './panelLayout';
 import type { RGBA, GradientStop, ID } from '../core/document/types';
 import type { BrushSettings } from '../engine/raster/brush';
 import type { SelectionOp } from '../core/selections/selectionMask';
@@ -7,7 +10,7 @@ export type ToolId =
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
   | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
-  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect';
+  | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'join' | 'scissors' | 'knife' | 'width' | 'rectGrid' | 'polarGrid' | 'freeTransform' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
 
 export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typography' | 'photo' | 'illustration';
 
@@ -20,6 +23,12 @@ export interface ToolOptions {
   distort: { mode: 'distort' | 'perspective' };
   warp: { grid: 2 | 3 | 4 | 5 };
   shape: { cornerRadius: number; sides: number; starPoints: number; starInner: number; spiralTurns: number; spiralDecay: number; arcSweep: number; arcClosed: boolean };
+  /** Rectangular Grid tool (skews in %, −100…100) */
+  rectGrid: { hDividers: number; vDividers: number; hSkew: number; vSkew: number; frame: boolean; fill: boolean };
+  /** Polar Grid tool (skews in %, −100…100) */
+  /** Free Transform tool: what dragging a corner does (Ctrl/⌘ and Ctrl/⌘+Alt+Shift choose the distorts for one drag) */
+  freeTransform: { mode: 'free' | 'perspective' | 'distort' };
+  polarGrid: { concentric: number; radial: number; concentricSkew: number; radialSkew: number; compound: boolean; fill: boolean };
   selection: { mode: SelectionOp; feather: number; antialias: boolean };
   wand: { tolerance: number; contiguous: boolean; sampleMerged: boolean };
   quick: { size: number; tolerance: number; sampleMerged: boolean };
@@ -29,13 +38,24 @@ export interface ToolOptions {
   crop: { ratio: 'free' | '1:1' | '4:3' | '3:2' | '16:9' | 'original'; deletePixels: boolean };
   eyedropper: { sample: 'merged' | 'layer' };
   pen: { rubberBand: boolean };
+  /** fidelity: curve-fit tolerance in screen px (higher = smoother, fewer anchors) */
+  /** editSelected (default on) and within (screen px, default 12): Edit selected paths; absent in older saved preferences */
+  pencil: { fidelity: number; closeNearStart: boolean; fillNew: boolean; editSelected?: boolean; within?: number };
+  /** Magic Wand for vector objects (Illustrator's Magic Wand panel) */
+  vectorWand: VectorWandOptions;
 }
 
 export interface ViewSettings {
   rulers: boolean;
   grid: boolean;
   guides: boolean;
+  /** View ▸ Lock Guides: guides cannot be chosen, moved or deleted on the canvas */
+  guidesLocked: boolean;
   pixelGrid: boolean;
+  /** Align ▸ Use Preview Bounds: align and distribute by the painted bounds (stroke width and effects included) */
+  previewBounds?: boolean;
+  /** Scale Strokes & Effects (Properties panel, Scale dialog): absent or true = strokes and effects scale with the objects */
+  scaleStrokes?: boolean;
   snap: { enabled: boolean; grid: boolean; guides: boolean; objects: boolean; artboards: boolean; points: boolean };
 }
 
@@ -54,6 +74,10 @@ export type DialogState =
   | { kind: 'export' }
   | { kind: 'image-size' }
   | { kind: 'canvas-size' }
+  /** Object ▸ Artboards ▸ Rearrange */
+  | { kind: 'arrange-artboards' }
+  | { kind: 'export-screens' }
+  | { kind: 'new-guides' }
   | { kind: 'filter'; filter: string }
   | { kind: 'adjustment'; adjustment: string; destructive: boolean }
   | { kind: 'about' }
@@ -65,6 +89,8 @@ export type DialogState =
   | { kind: 'offset-path' }
   | { kind: 'blend' }
   | { kind: 'repeat' }
+  /** Object ▸ Transform dialogs and the transform tools' Alt-click (origin null = the selection's centre) */
+  | { kind: 'transform'; op: 'move' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'each'; origin: { x: number; y: number } | null }
   | { kind: 'prompt'; title: string; label: string; value: string; onSubmit: (v: string) => void };
 
 export interface PanelState {
@@ -86,8 +112,12 @@ export interface EditorState {
   theme: 'dark' | 'light' | 'system';
   lang: 'zh-TW' | 'en';
   dockWidth: number;
+  /** Properties ▸ Transform reference point within the selection bounds (0, 0.5 or 1 each; Illustrator's default is the centre) */
+  refPoint: { u: number; v: number };
   panels: Record<string, PanelState>;
   panelOrder: string[];
+  /** per-workspace panel arrangement: docked groups (tabs) and floating windows */
+  layouts: Layouts;
   view: ViewSettings;
   dialog: DialogState | null;
   toasts: Toast[];
@@ -95,6 +125,8 @@ export interface EditorState {
   palette: boolean;
   focusMode: boolean;
   recentCommands: string[];
+  /** keyboard shortcuts: preset + user overrides (saved with the preferences) */
+  keymap: KeymapState;
   /** bumped whenever a session changes (selector invalidation) */
   rev: number;
   /** show the start screen (project manager) */

@@ -11,6 +11,7 @@ import { worldBounds, liveViewOf } from '../../src/engine/render/bounds';
 import { checkDocumentSchema, checkNodeSchema } from '../../src/core/serialization/schema';
 import { readPackage, writePackage } from '../../src/core/serialization/format';
 import { migrate } from '../../src/core/serialization/migrations';
+import { FORMAT_VERSION } from '../../src/core/document/types';
 import { exportSvg } from '../../src/engine/render/svgExport';
 import { hitTest } from '../../src/tools/common';
 import { parseSvgPathData } from '../../src/core/geometry/svgPath';
@@ -163,9 +164,9 @@ describe('live groups in the native format (v3)', () => {
   it('v2 documents migrate to v3 unchanged', () => {
     const v2 = { ...createDocument({ width: 10, height: 10 }), formatVersion: 2 } as Record<string, unknown>;
     const m = migrate(v2, 2);
-    expect(m.applied).toEqual([2]);
+    expect(m.applied).toEqual(Array.from({ length: FORMAT_VERSION - 2 }, (_, i) => i + 2)); // every step up to the current version
     expect({ ...m.doc, formatVersion: 2 }).toEqual(v2);
-    expect(m.doc.formatVersion).toBe(3);
+    expect(m.doc.formatVersion).toBe(FORMAT_VERSION);
   });
 
   it('a 50 × 50 live grid (2500 copies) builds its view quickly', () => {

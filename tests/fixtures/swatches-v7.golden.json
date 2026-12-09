@@ -1,0 +1,24 @@
+{
+  "formatVersion": 7,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 3
+  },
+  "anchors": 16,
+  "text": [],
+  "masks": 0,
+  "effects": 0,
+  "blend": [],
+  "globalSwatches": [
+    [
+      "品牌藍 Brand",
+      3
+    ]
+  ]
+}

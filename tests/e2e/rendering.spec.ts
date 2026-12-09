@@ -11,7 +11,7 @@ import { BLEND_MODES } from '../../src/core/document/types';
 const cb: [number, number, number] = [200, 120, 40];
 const cs: [number, number, number] = [60, 160, 220];
 
-test('all 16 blend modes match the reference formulas (opaque and 50 % source)', async ({ page }) => {
+test('all 27 blend modes match the reference formulas (opaque and 50 % source)', async ({ page }) => {
   await freshApp(page);
   await newDocument(page, 120, 60, 'Blend');
   for (const alpha of [1, 0.5]) {
@@ -31,6 +31,13 @@ test('all 16 blend modes match the reference formulas (opaque and 50 % source)',
           return { ...d, nodes };
         });
       }`);
+      if (mode === 'dissolve' && alpha < 1) {
+        // dissolve: each pixel is either the source or the backdrop; the share of source pixels ≈ the opacity
+        const shares = await page.evaluate(() => { const f = (window as unknown as { __formative: { sample(x: number, y: number): number[] } }).__formative; let n = 0, src = 0; for (let y = 5; y < 55; y += 2) for (let x = 5; x < 115; x += 2) { const p = f.sample(x, y); n++; if (Math.abs(p[0] - 60) < 4 && Math.abs(p[2] - 220) < 4) src++; else if (!(Math.abs(p[0] - 200) < 4 && Math.abs(p[2] - 40) < 4)) return -1; } return src / n; });
+        expect(shares, 'dissolve shows only source or backdrop pixels').toBeGreaterThan(0.4);
+        expect(shares).toBeLessThan(0.6);
+        continue;
+      }
       const got = await sample(page, 60, 30);
       const r = compositePixel(mode, cb.map((v) => v / 255) as RGB, 1, cs.map((v) => v / 255) as RGB, alpha);
       const want = r.c.map((v) => Math.round(v * 255));

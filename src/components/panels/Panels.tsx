@@ -1,22 +1,27 @@
 import { useState } from 'react';
 import { useEditor, useEngine, useSession, useTr } from '../context';
-import { Check, IconButton, NumberField, Row, Select, Slider } from '../ui/controls';
-import { Icon } from '../ui/Icon';
+import { Check, IconButton, NumberField, RefPointGrid, Row, Select, Slider } from '../ui/controls';
 import { PaintEditor } from './PaintEditor';
 import { AdjustmentControls } from './AdjustmentControls';
 import { ColorPicker, swatchStyle } from '../ColorPicker';
-import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
+import type { AdjustmentNode, Effect, ID, ImageNode, LiveGenerator, PathEffect, PathNode, RasterNode, Stroke, TextNode, Paint, RGBA } from '../../core/document/types';
+import { addPathEffect, updatePathEffect, movePathEffect, expandAppearance } from '../../app/ops/pathEffects';
+import { MAX_TRANSFORM_COPIES, PATH_EFFECT_TYPES, WARP_STYLES, type PathEffectType } from '../../core/geometry/vectorEffects';
+import { ARROW_SHAPES } from '../../core/geometry/arrowheads';
 import { selectionBounds } from '../../tools/common';
-import { setFrame, setFillPaint, setStrokePatch, align, distribute, pathfinder, dividePathsOp, rotateBy } from '../../app/ops/vector';
+import { setFrame, setFillPaint, setStrokePatch, align, distribute, type AlignTo, pathfinder, pathfinderExtra, dividePathsOp, rotateBy, shearTo, shearOf, refPointOf } from '../../app/ops/vector';
 import { updateAdjustment, updateEffect, moveEffect, addEffect, patchLayerMask, deleteLayerMask, applyLayerMask, setNodeProps } from '../../app/ops/layers';
 import { updateNode, worldMatrix } from '../../core/document/tree';
-import { shapeToGeometry, type ShapeParams } from '../../core/geometry/shapes';
+import { CORNER_TYPES, rectCornerTypes, rectRadii, shapeToGeometry, type CornerType, type ShapeParams } from '../../core/geometry/shapes';
+import { setRectCorner, type RectShape } from '../../app/ops/corners';
 import { decompose } from '../../core/geometry/matrix';
-import { applyTextStyle, applyParagraph, currentTextStyle } from '../../app/ops/text';
+import { applyTextStyle, applyParagraph, currentTextStyle, toggleTextOption } from '../../app/ops/text';
 import { COMMON_FAMILIES, resolveFamily } from '../../app/ops/fonts';
-import { setDocumentProps, updateArtboard } from '../../app/ops/document';
+import { setBleed, setDocumentProps, updateArtboard } from '../../app/ops/document';
+import { ArtboardFields } from '../ArtboardFields';
 import { fromPx, toPx } from '../../core/document/units';
 import { runCommand } from '../../app/commands';
+import { patchOpacityMask } from '../../app/ops/opacityMask';
 import { newId } from '../../core/document/ids';
 import { placeSymbol, redefineSymbol, deleteSymbol, renameSymbol } from '../../app/ops/symbols';
 import { symbolUsage } from '../../core/document/symbols';
@@ -27,11 +32,56 @@ import { livePaintRegions, livePaintSources } from '../../core/document/live';
 
 // ── Properties & Transform ─────────────────────────────────────────────────
 
+/** Document bleed (Illustrator: Document Setup ▸ Bleed): four sides, linked by default. */
+function BleedFields() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const b = s?.doc.bleed;
+  const [link, setLink] = useState(() => !b || (b.top === b.right && b.right === b.bottom && b.bottom === b.left));
+  if (!s || !b) return null;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const set = (side: 'top' | 'right' | 'bottom' | 'left', v: number) => engine.guard(() => setBleed(engine, link ? { top: P(v), right: P(v), bottom: P(v), left: P(v) } : { [side]: P(v) }));
+  const field = (side: 'top' | 'right' | 'bottom' | 'left') => <NumberField key={side} label={t(link ? 'props.bleed' : `props.bleed.${side}`)} value={U(b[side])} min={0} unit={units} onChange={(v) => set(side, v)} width={120} testId={link ? 'bleed-all' : `bleed-${side}`} />;
+  const toggleLink = (on: boolean) => {
+    setLink(on);
+    // linking makes every side the same as the top
+    if (on && !(b.top === b.right && b.right === b.bottom && b.bottom === b.left)) engine.guard(() => setBleed(engine, { right: b.top, bottom: b.top, left: b.top }));
+  };
+  return (
+    <>
+      <div className="sub-title" title={t('props.bleed.note')}>{t('props.bleed')}</div>
+      {link ? (
+        <Row>
+          {field('top')}
+          <Check label={t('props.bleed.link')} checked={link} onChange={toggleLink} testId="bleed-link" />
+        </Row>
+      ) : (
+        <>
+          <Row>
+            {field('top')}
+            {field('bottom')}
+          </Row>
+          <Row>
+            {field('left')}
+            {field('right')}
+          </Row>
+          <Check label={t('props.bleed.link')} checked={link} onChange={toggleLink} testId="bleed-link" />
+        </>
+      )}
+    </>
+  );
+}
+
 export function PropertiesPanel() {
   const engine = useEngine();
   const t = useTr();
   const s = useSession();
   const [lock, setLock] = useState(true);
+  const ref = useEditor((st) => st.refPoint);
+  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
   if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
   const nodes = engine.selectedNodes();
   const b = nodes.length ? selectionBounds(s) : null;
@@ -55,45 +105,82 @@ export function PropertiesPanel() {
         {ab && (
           <>
             <div className="sub-title">{t('props.artboard')}: {ab.name}</div>
-            <Row>
-              <NumberField label="W" value={U(ab.width)} min={0.01} unit={units} onChange={(v) => g(() => updateArtboard(engine, ab.id, { width: Math.max(1, Math.round(P(v))) }))} width={120} testId="artboard-w" />
-              <NumberField label="H" value={U(ab.height)} min={0.01} unit={units} onChange={(v) => g(() => updateArtboard(engine, ab.id, { height: Math.max(1, Math.round(P(v))) }))} width={120} testId="artboard-h" />
-            </Row>
+            <ArtboardFields s={s} ab={ab} layout="panel" />
             <Row>
               <Check label={t('props.transparentBg')} checked={!ab.background} onChange={(v) => g(() => updateArtboard(engine, ab.id, { background: v ? null : { r: 255, g: 255, b: 255, a: 1 } }))} />
               {ab.background && <input type="color" aria-label={t('props.background')} value={`#${[ab.background.r, ab.background.g, ab.background.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; g(() => updateArtboard(engine, ab.id, { background: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: 1 } })); }} />}
             </Row>
+            <Row>
+              <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.artboard.fitArtwork')} data-testid="artboard-fit-artwork">{t('cmd.object.artboard.fitArtwork')}</button>
+            </Row>
           </>
         )}
+        <BleedFields />
       </div>
     );
   }
   const single = nodes.length === 1 ? nodes[0] : null;
   const rot = single ? (decompose(worldMatrix(s.doc, single.id)).rotation * 180) / Math.PI : 0;
+  const shear = single ? shearOf(worldMatrix(s.doc, single.id)) : 0;
+  const rp = b ? refPointOf(b, ref) : null;
   return (
     <div className="props" data-testid="properties-panel">
       <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>
       {b && (
         <>
           <Row>
-            <NumberField label="X" value={U(b.x)} unit={units} onChange={(v) => g(() => setFrame(engine, { x: P(v) }))} width={120} testId="prop-x" />
-            <NumberField label="Y" value={U(b.y)} unit={units} onChange={(v) => g(() => setFrame(engine, { y: P(v) }))} width={120} testId="prop-y" />
+            <RefPointGrid compact label={t('props.reference')} value={ref} onChange={(r) => engine.store.set({ refPoint: r })} pointLabel={(u, v) => t(`transform.ref.${v * 2}${u * 2}`)} testIdPrefix="prop-ref" />
+            <NumberField label="X" value={U(rp!.x)} unit={units} onChange={(v) => g(() => setFrame(engine, { x: P(v) }, false, ref))} width={104} testId="prop-x" title={t('props.refX')} />
+            <NumberField label="Y" value={U(rp!.y)} unit={units} onChange={(v) => g(() => setFrame(engine, { y: P(v) }, false, ref))} width={104} testId="prop-y" title={t('props.refY')} />
           </Row>
           <Row>
-            <NumberField label="W" value={U(b.width)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { width: P(v) }, lock))} width={120} testId="prop-w" />
-            <NumberField label="H" value={U(b.height)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { height: P(v) }, lock))} width={120} testId="prop-h" />
+            <NumberField label="W" value={U(b.width)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { width: P(v) }, lock, ref))} width={120} testId="prop-w" />
+            <NumberField label="H" value={U(b.height)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { height: P(v) }, lock, ref))} width={120} testId="prop-h" />
             <IconButton icon="link" small label={t('props.lockAspect')} active={lock} onClick={() => setLock(!lock)} />
           </Row>
           <Row>
-            <NumberField label="∠" value={single ? Math.round(rot * 100) / 100 : 0} unit="°" onChange={(v) => g(() => rotateBy(engine, v - rot))} width={120} testId="prop-rotation" title={t('props.rotation')} />
+            <NumberField label="∠" value={single ? Math.round(rot * 100) / 100 : 0} unit="°" onChange={(v) => g(() => rotateBy(engine, v - rot, ref))} width={96} testId="prop-rotation" title={t('props.rotation')} />
+            <NumberField label="⧄" value={Math.round(shear * 100) / 100} unit="°" min={-89} max={89} onChange={(v) => g(() => shearTo(engine, v, ref))} width={96} testId="prop-shear" title={t('props.shear')} />
             <IconButton icon="swap" small label={t('cmd.object.flipH')} onClick={() => runCommand(engine, 'object.flipH')} />
             <IconButton icon="swap" small label={t('cmd.object.flipV')} onClick={() => runCommand(engine, 'object.flipV')} />
           </Row>
+          <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={scaleStrokes} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, scaleStrokes: v } }))} testId="prop-scale-strokes" />
         </>
       )}
       {single && <NodeSpecific />}
-      {single && (single.mask || single.vectorMask) && <MaskSection />}
+      {single && (single.mask || single.vectorMask || single.opacityMask) && <MaskSection />}
     </div>
+  );
+}
+
+/**
+ * A live rectangle's corners (Illustrator: Properties ▸ Rectangle): a radius
+ * and a type for each corner, laid out as the corners are. Linked (the
+ * default when the corners are alike), a change goes to all four.
+ */
+function RectCorners({ id, sh }: { id: ID; sh: RectShape }) {
+  const engine = useEngine();
+  const t = useTr();
+  const radii = rectRadii(sh);
+  const types = rectCornerTypes(sh);
+  const [linked, setLinked] = useState(() => radii.every((r) => r === radii[0]) && types.every((x) => x === types[0]));
+  const set = (i: number, patch: { radius?: number; type?: CornerType }) => engine.guard(() => setRectCorner(engine, id, linked ? null : i, patch));
+  const typeOpts = CORNER_TYPES.map((v) => ({ value: v, label: t(`corner.${v}`) }));
+  return (
+    <>
+      <Row>
+        <span className="field-label">{t('props.corners')}</span>
+        <IconButton icon="link" small active={linked} label={t('props.linkCorners')} testId="prop-corners-link" onClick={() => setLinked(!linked)} />
+      </Row>
+      <div className="corner-grid">
+        {[0, 1, 3, 2].map((i) => (
+          <div key={i} className="corner-cell">
+            <Select ariaLabel={`${t(`corner.at${i}`)}: ${t('props.cornerType')}`} value={types[i]} options={typeOpts} onChange={(v) => set(i, { type: v })} testId={`prop-ctype-${i}`} />
+            <NumberField value={radii[i]} min={0} onChange={(v) => set(i, { radius: v })} width={46} testId={`prop-radius-${i}`} title={t(`corner.at${i}`)} ariaLabel={`${t(`corner.at${i}`)}: ${t('opt.radius')}`} />
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -113,7 +200,7 @@ function NodeSpecific() {
     return (
       <>
         <div className="sub-title">{t('props.liveShape')}: {t(`shape.${sh.kind}`)}</div>
-        {sh.kind === 'rect' && <NumberField label={t('opt.radius')} value={sh.radius} min={0} onChange={(v) => setShape({ radius: v })} width={140} testId="prop-radius" />}
+        {sh.kind === 'rect' && <RectCorners key={n.id} id={n.id} sh={sh} />}
         {sh.kind === 'polygon' && <NumberField label={t('opt.sides')} value={sh.sides} min={3} max={100} precision={0} onChange={(v) => setShape({ sides: v })} width={140} />}
         {sh.kind === 'star' && (
           <Row>
@@ -256,6 +343,18 @@ function MaskSection() {
           <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.releaseClip')}>{t('cmd.object.releaseClip')}</button>
         </Row>
       )}
+      {n.opacityMask && (
+        <>
+          <Row>
+            <Check label={t('mask.opacityEnabled')} checked={n.opacityMask.enabled} onChange={(v) => g(() => patchOpacityMask(engine, { enabled: v }))} testId="opmask-enabled" />
+            <Check label={t('mask.opacityClip')} checked={n.opacityMask.clip} onChange={(v) => g(() => patchOpacityMask(engine, { clip: v }))} testId="opmask-clip" />
+            <Check label={t('mask.opacityInvert')} checked={n.opacityMask.inverted} onChange={(v) => g(() => patchOpacityMask(engine, { inverted: v }))} testId="opmask-invert" />
+          </Row>
+          <Row>
+            <button type="button" className="btn small" data-testid="opmask-release" onClick={() => runCommand(engine, 'object.opacityMask.release')}>{t('cmd.object.opacityMask.release')}</button>
+          </Row>
+        </>
+      )}
     </>
   );
 }
@@ -269,6 +368,92 @@ const PROFILES: Record<string, Stroke['widthProfile']> = {
   end: [{ t: 0, w: 1 }, { t: 1, w: 0.05 }],
   bulge: [{ t: 0, w: 0.4 }, { t: 0.5, w: 1.6 }, { t: 1, w: 0.4 }],
 };
+
+/** Stroke ▸ Arrowheads: start and end shape, their scale, swap, and where the tip goes. */
+function ArrowheadFields({ st, onPatch, index }: { st: Stroke; onPatch: (p: Partial<Stroke>) => void; index: number }) {
+  const t = useTr();
+  const shapes = [{ value: 'none' as const, label: t('stroke.arrow.none') }, ...ARROW_SHAPES.map((v) => ({ value: v, label: t(`stroke.arrow.${v}`) }))];
+  const shapeField = (which: 'arrowStart' | 'arrowEnd') => {
+    const h = st[which];
+    return (
+      <Select
+        label={t(`stroke.${which}`)}
+        testId={`stroke-${which}-${index}`}
+        value={h?.shape ?? 'none'}
+        options={shapes}
+        onChange={(v) => onPatch({ [which]: v === 'none' ? null : { shape: v, scale: h?.scale ?? 1 } })}
+      />
+    );
+  };
+  const scaleField = (which: 'arrowStart' | 'arrowEnd') => {
+    const h = st[which];
+    return (
+      <NumberField
+        label={t(`stroke.${which}Scale`)}
+        testId={`stroke-${which}Scale-${index}`}
+        value={h ? Math.round(h.scale * 100) : null}
+        disabled={!h}
+        min={10}
+        max={1000}
+        precision={0}
+        unit="%"
+        width={100}
+        onChange={(v) => h && onPatch({ [which]: { ...h, scale: v / 100 } })}
+      />
+    );
+  };
+  const any = !!(st.arrowStart || st.arrowEnd);
+  return (
+    <div className="arrowheads" data-testid={`stroke-arrowheads-${index}`}>
+      <Row>
+        {shapeField('arrowStart')}
+        {shapeField('arrowEnd')}
+        <IconButton icon="swap" small label={t('stroke.arrowSwap')} testId={`stroke-arrowSwap-${index}`} disabled={!any} onClick={() => onPatch({ arrowStart: st.arrowEnd ?? null, arrowEnd: st.arrowStart ?? null })} />
+      </Row>
+      {any && (
+        <>
+          <Row>
+            {scaleField('arrowStart')}
+            {scaleField('arrowEnd')}
+          </Row>
+          <Select
+            label={t('stroke.arrowPlacement')}
+            testId={`stroke-arrowPlacement-${index}`}
+            value={st.arrowPlacement ?? 'extend'}
+            options={(['extend', 'atEnd'] as const).map((v) => ({ value: v, label: t(`stroke.arrowPlacement.${v}`) }))}
+            onChange={(v) => onPatch({ arrowPlacement: v })}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Stroke ▸ Brush: Basic (an ordinary stroke) or Calligraphic, with the nib's angle and roundness. */
+function BrushFields({ st, onPatch, index }: { st: Stroke; onPatch: (p: Partial<Stroke>, coalesce: string | null) => void; index: number }) {
+  const t = useTr();
+  const b = st.brush;
+  return (
+    <div className="brush-fields" data-testid={`stroke-brush-${index}`}>
+      <Select
+        label={t('stroke.brush')}
+        testId={`stroke-brushType-${index}`}
+        value={b ? 'calligraphic' : 'basic'}
+        options={(['basic', 'calligraphic'] as const).map((v) => ({ value: v, label: t(`stroke.brush.${v}`) }))}
+        onChange={(v) => onPatch({ brush: v === 'calligraphic' ? { type: 'calligraphic', angle: b?.angle ?? 45, roundness: b?.roundness ?? 0.3 } : null }, null)}
+      />
+      {b && (
+        <>
+          <Row>
+            <NumberField label={t('stroke.brushAngle')} testId={`stroke-brushAngle-${index}`} value={b.angle} min={-180} max={180} precision={1} unit="°" width={100} onChange={(v) => onPatch({ brush: { ...b, angle: v } }, 'brush')} />
+            <NumberField label={t('stroke.brushRoundness')} testId={`stroke-brushRoundness-${index}`} value={Math.round(b.roundness * 100)} min={1} max={100} precision={0} unit="%" width={100} onChange={(v) => onPatch({ brush: { ...b, roundness: v / 100 } }, 'brush')} />
+          </Row>
+          <div className="muted small">{t('stroke.brushNote')}</div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function AppearancePanel() {
   const engine = useEngine();
@@ -297,7 +482,7 @@ export function AppearancePanel() {
             <NumberField value={Math.round(f.opacity * 100)} min={0} max={100} precision={0} unit="%" width={70} onChange={(v) => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: x.fills.map((y, k) => (k === i ? { ...y, opacity: v / 100 } : y)) })), 'fillop'))} />
             <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => s.execute('history.fill', (d) => updateNode<PathNode>(d, n.id, (x) => ({ fills: x.fills.filter((_, k) => k !== i) }))))} />
           </Row>
-          {open === f.id && <PaintEditor paint={f.paint} bounds={lb} onChange={(p) => g(() => setFillPaint(engine, p, i))} />}
+          {open === f.id && <PaintEditor paint={f.paint} bounds={lb} onChange={(p, discrete) => g(() => setFillPaint(engine, p, i, discrete ? null : 'fill'))} />}
         </div>
       ))}
       <div className="sub-title">
@@ -308,13 +493,13 @@ export function AppearancePanel() {
         <div key={st.id} className="appearance-item">
           <Row>
             <input type="checkbox" checked={st.enabled} aria-label={t('label.enabled')} onChange={(e) => g(() => setStrokePatch(engine, { enabled: e.target.checked }, i))} />
-            <button type="button" className="swatch-btn stroke" style={paintSw(st.paint)} aria-label={t('label.stroke')} onClick={() => setOpen(open === st.id ? null : st.id)} />
+            <button type="button" className="swatch-btn stroke" style={paintSw(st.paint)} aria-label={t('label.stroke')} onClick={() => setOpen(open === st.id ? null : st.id)} data-testid={`stroke-swatch-${i}`} />
             <NumberField value={st.width} min={0} max={10000} unit="px" width={90} onChange={(v) => g(() => setStrokePatch(engine, { width: v }, i))} testId={`stroke-width-${i}`} />
             <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => s.execute('history.stroke', (d) => updateNode<PathNode>(d, n.id, (x) => ({ strokes: x.strokes.filter((_, k) => k !== i) }))))} />
           </Row>
           {open === st.id && (
             <div className="stroke-editor">
-              <PaintEditor paint={st.paint} bounds={lb} onChange={(p) => g(() => setStrokePatch(engine, { paint: p }, i))} />
+              <PaintEditor paint={st.paint} bounds={lb} onChange={(p, discrete) => g(() => setStrokePatch(engine, { paint: p }, i, discrete ? null : 'stroke'))} />
               <Row>
                 <Select label={t('stroke.cap')} value={st.cap} onChange={(v) => g(() => setStrokePatch(engine, { cap: v }, i))} options={(['butt', 'round', 'square'] as const).map((v) => ({ value: v, label: t(`stroke.cap.${v}`) }))} />
                 <Select label={t('stroke.join')} value={st.join} onChange={(v) => g(() => setStrokePatch(engine, { join: v }, i))} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
@@ -326,11 +511,28 @@ export function AppearancePanel() {
               <Row>
                 <label className="field">
                   <span className="field-label">{t('stroke.dash')}</span>
-                  <input defaultValue={st.dash.join(' ')} placeholder="4 2" onBlur={(e) => g(() => setStrokePatch(engine, { dash: e.target.value.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0) }, i))} />
+                  <input defaultValue={st.dash.join(' ')} placeholder="4 2" data-testid={`stroke-dash-${i}`} onBlur={(e) => g(() => setStrokePatch(engine, { dash: e.target.value.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0) }, i))} />
                 </label>
-                <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} />
+                {/* the offset does not apply to dashes fitted to corners and ends */}
+                {st.dashAlign !== 'corners' && <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} testId={`stroke-dashOffset-${i}`} />}
               </Row>
-              <Select label={t('stroke.profile')} value={Object.keys(PROFILES).find((k) => JSON.stringify(PROFILES[k]) === JSON.stringify(st.widthProfile)) ?? 'uniform'} onChange={(v) => g(() => setStrokePatch(engine, { widthProfile: PROFILES[v] }, i))} options={Object.keys(PROFILES).map((k) => ({ value: k, label: t(`stroke.profile.${k}`) }))} />
+              {st.dash.length > 0 && (
+                <Select
+                  label={t('stroke.dashAlign')}
+                  value={st.dashAlign ?? 'exact'}
+                  onChange={(v) => g(() => setStrokePatch(engine, { dashAlign: v }, i, null))}
+                  options={(['exact', 'corners'] as const).map((v) => ({ value: v, label: t(`stroke.dashAlign.${v}`) }))}
+                  testId={`stroke-dashAlign-${i}`}
+                />
+              )}
+              {(() => {
+                // a profile made with the Width tool matches no preset: it shows as Custom until a preset is chosen
+                const preset = Object.keys(PROFILES).find((k) => JSON.stringify(PROFILES[k]) === JSON.stringify(st.widthProfile)) ?? 'custom';
+                const keys = preset === 'custom' ? [...Object.keys(PROFILES), 'custom'] : Object.keys(PROFILES);
+                return <Select label={t('stroke.profile')} value={preset} onChange={(v) => v !== 'custom' && g(() => setStrokePatch(engine, { widthProfile: PROFILES[v] }, i))} options={keys.map((k) => ({ value: k, label: t(`stroke.profile.${k}`) }))} />;
+              })()}
+              <BrushFields st={st} onPatch={(patch, coalesce) => g(() => setStrokePatch(engine, patch, i, coalesce))} index={i} />
+              <ArrowheadFields st={st} onPatch={(patch) => g(() => setStrokePatch(engine, patch, i, null))} index={i} />
             </div>
           )}
         </div>
@@ -369,26 +571,7 @@ export function ColorPanel() {
   );
 }
 
-export function SwatchesPanel() {
-  const engine = useEngine();
-  const t = useTr();
-  const s = useSession();
-  if (!s) return null;
-  return (
-    <div className="swatches" data-testid="swatches-panel">
-      {s.doc.swatches.map((sw) => (
-        <button key={sw.id} type="button" className="swatch" style={swatchStyle(sw.color)} title={sw.name} aria-label={sw.name} onClick={() => {
-          engine.setColors({ fill: sw.color });
-          const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path');
-          if (paths.length) engine.guard(() => setFillPaint(engine, { type: 'solid', color: sw.color }));
-        }} />
-      ))}
-      <button type="button" className="swatch add" aria-label={t('swatch.add')} title={t('swatch.add')} onClick={() => engine.state.fill && engine.guard(() => s.execute('history.swatch', (d) => ({ ...d, swatches: [...d.swatches, { id: newId('sw'), name: `Swatch ${d.swatches.length + 1}`, color: { ...engine.state.fill! } }] })))}>
-        <Icon name="plus" size={12} />
-      </button>
-    </div>
-  );
-}
+export { SwatchesPanel } from './SwatchesPanel';
 
 // ── Symbols (VEC-23) ───────────────────────────────────────────────────────
 
@@ -435,6 +618,7 @@ export function TypographyPanel() {
   const para = textNode?.paragraph;
   const fam = resolveFamily(st.fontFamily);
   const A = (patch: Parameters<typeof applyTextStyle>[1]) => applyTextStyle(engine, patch);
+  const g = (f: () => void) => engine.guard(f);
   return (
     <div className="typography" data-testid="typography-panel">
       <label className="field">
@@ -464,6 +648,14 @@ export function TypographyPanel() {
         <Check label={t('typo.underline')} checked={st.underline} onChange={(v) => A({ underline: v })} />
         <Check label={t('typo.strike')} checked={st.strikethrough} onChange={(v) => A({ strikethrough: v })} />
       </Row>
+      {/* Character panel options: All Caps, Small Caps, Superscript, Subscript (toggles) */}
+      <div className="seg" role="group" aria-label={t('typo.charOptions')}>
+        {([['allCaps', 'TT', st.caps === 'allCaps'], ['smallCaps', 'Tᴛ', st.caps === 'smallCaps'], ['superscript', 'T¹', st.position === 'superscript'], ['subscript', 'T₁', st.position === 'subscript']] as const).map(([o, label, on]) => (
+          <button key={o} type="button" className={on ? 'active' : ''} aria-pressed={on} aria-label={t(`cmd.type.${o}`)} title={t(`cmd.type.${o}`)} data-testid={`typo-${o}`} onClick={() => g(() => toggleTextOption(engine, o))}>
+            {label}
+          </button>
+        ))}
+      </div>
       <label className="field">
         <span className="field-label">{t('label.color')}</span>
         <input type="color" aria-label={t('label.color')} value={`#${[st.color.r, st.color.g, st.color.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; A({ color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: st.color.a } }); }} />
@@ -508,8 +700,9 @@ export function EffectsPanel() {
   const U = (e: Effect, patch: Partial<Effect>) => g(() => updateEffect(engine, n.id, e.id, patch));
   return (
     <div data-testid="effects-panel">
+      {n.type === 'path' && <VectorEffectsSection n={n} />}
       <Row>
-        <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'gaussianBlur', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
+        <Select ariaLabel={t('effects.add')} value="" onChange={(v) => v && g(() => addEffect(engine, v as Effect['type']))} options={[{ value: '' as Effect['type'] | '', label: t('effects.add') }, ...(['dropShadow', 'outerGlow', 'innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin', 'gaussianBlur', 'feather', 'motionBlur', 'noise', 'unsharpMask', 'adjustment'] as const).map((x) => ({ value: x, label: t(`effect.${x}`) }))] as Array<{ value: Effect['type']; label: string }>} testId="add-effect" />
       </Row>
       {n.effects.map((e) => (
         <div key={e.id} className="effect-item" data-testid="effect-item">
@@ -520,6 +713,7 @@ export function EffectsPanel() {
             <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => updateEffect(engine, n.id, e.id, null))} />
           </Row>
           {e.type === 'gaussianBlur' && <Slider label={t('fx.radius')} value={e.radius} min={0} max={200} step={0.5} precision={1} onChange={(v) => U(e, { radius: v })} testId="fx-radius" />}
+          {e.type === 'feather' && <Slider label={t('fx.radius')} value={e.radius} min={0} max={500} step={0.5} precision={1} unit="px" onChange={(v) => U(e, { radius: v })} testId="fx-feather-radius" />}
           {e.type === 'motionBlur' && (
             <>
               <Slider label={t('fx.angle')} value={e.angle} min={-180} max={180} onChange={(v) => U(e, { angle: v })} />
@@ -551,6 +745,86 @@ export function EffectsPanel() {
               <Slider label={t('fx.radius')} value={e.radius} min={0.1} max={50} step={0.1} precision={1} onChange={(v) => U(e, { radius: v })} />
             </>
           )}
+          {e.type === 'innerShadow' && (
+            <>
+              <Row>
+                <NumberField label="X" value={e.dx} onChange={(v) => U(e, { dx: v })} width={90} />
+                <NumberField label="Y" value={e.dy} onChange={(v) => U(e, { dy: v })} width={90} />
+              </Row>
+              <Slider label={t('fx.blur')} value={e.blur} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { blur: v })} testId="fx-blur" />
+              <Slider label={t('fx.choke')} value={Math.round(e.choke * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { choke: v / 100 })} />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'innerGlow' && (
+            <>
+              <Select label={t('fx.source')} value={e.source} onChange={(v) => U(e, { source: v })} options={[{ value: 'edge', label: t('fx.source.edge') }, { value: 'center', label: t('fx.source.center') }]} testId="fx-source" />
+              <Slider label={t('fx.size')} value={e.blur} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { blur: v })} testId="fx-blur" />
+              <Slider label={t('fx.choke')} value={Math.round(e.choke * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { choke: v / 100 })} />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'bevel' && (
+            <>
+              <Row>
+                <Select label={t('fx.style')} value={e.style} onChange={(v) => U(e, { style: v })} options={(['inner', 'outer', 'emboss', 'pillow'] as const).map((v) => ({ value: v, label: t(`fx.bevel.${v}`) }))} testId="fx-bevel-style" />
+                <Select label={t('fx.direction')} value={e.direction} onChange={(v) => U(e, { direction: v })} options={[{ value: 'up', label: t('fx.up') }, { value: 'down', label: t('fx.down') }]} testId="fx-direction" />
+              </Row>
+              <Slider label={t('fx.depth')} value={e.depth} min={1} max={1000} unit="%" onChange={(v) => U(e, { depth: v })} />
+              <Slider label={t('fx.size')} value={e.size} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { size: v })} testId="fx-size" />
+              <Slider label={t('fx.soften')} value={e.soften} min={0} max={30} step={0.5} precision={1} onChange={(v) => U(e, { soften: v })} />
+              <Row>
+                <NumberField label={t('fx.angle')} value={e.angle} unit="°" onChange={(v) => U(e, { angle: v })} width={90} />
+                <NumberField label={t('fx.altitude')} value={e.altitude} min={0} max={90} unit="°" onChange={(v) => U(e, { altitude: v })} width={90} />
+              </Row>
+              <Row>
+                <FxColor label={t('fx.highlight')} value={e.highlight} onChange={(c) => U(e, { highlight: c })} />
+                <FxColor label={t('fx.shadow')} value={e.shadow} onChange={(c) => U(e, { shadow: c })} />
+              </Row>
+            </>
+          )}
+          {e.type === 'layerStroke' && (
+            <>
+              <Slider label={t('fx.size')} value={e.size} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { size: v })} testId="fx-size" />
+              <Select label={t('fx.position')} value={e.position} onChange={(v) => U(e, { position: v })} options={(['outside', 'inside', 'center'] as const).map((v) => ({ value: v, label: t(`stroke.align.${v}`) }))} testId="fx-position" />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} testId="fx-color" />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'colorOverlay' && (
+            <>
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} testId="fx-color" />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'gradientOverlay' && (
+            <>
+              <Row>
+                <FxColor label={t('fx.from')} value={e.stops[0].color} onChange={(c) => U(e, { stops: [{ ...e.stops[0], color: c }, ...e.stops.slice(1)] })} />
+                <FxColor label={t('fx.to')} value={e.stops[e.stops.length - 1].color} onChange={(c) => U(e, { stops: [...e.stops.slice(0, -1), { ...e.stops[e.stops.length - 1], color: c }] })} />
+              </Row>
+              <Row>
+                <Select label={t('fx.style')} value={e.style} onChange={(v) => U(e, { style: v })} options={[{ value: 'linear', label: t('paint.linear') }, { value: 'radial', label: t('paint.radial') }]} />
+                <NumberField label={t('fx.angle')} value={e.angle} unit="°" onChange={(v) => U(e, { angle: v })} width={90} testId="fx-angle" />
+              </Row>
+              <Check label={t('fx.reverse')} checked={e.reverse} onChange={(v) => U(e, { reverse: v })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} testId="fx-opacity" />
+            </>
+          )}
+          {e.type === 'satin' && (
+            <>
+              <Row>
+                <NumberField label="X" value={e.dx} onChange={(v) => U(e, { dx: v })} width={90} />
+                <NumberField label="Y" value={e.dy} onChange={(v) => U(e, { dy: v })} width={90} />
+              </Row>
+              <Slider label={t('fx.size')} value={e.blur} min={0} max={100} step={0.5} precision={1} onChange={(v) => U(e, { blur: v })} />
+              <Check label={t('fx.invert')} checked={e.invert} onChange={(v) => U(e, { invert: v })} />
+              <FxColor label={t('label.color')} value={e.color} onChange={(c) => U(e, { color: c })} />
+              <Slider label={t('label.opacity')} value={Math.round(e.opacity * 100)} min={0} max={100} unit="%" onChange={(v) => U(e, { opacity: v / 100 })} />
+            </>
+          )}
           {e.type === 'adjustment' && (
             <>
               <Select ariaLabel={t('a11y.effectAdjustment')} value={e.adjustment.kind} onChange={(k) => import('../../core/document/factory').then((m) => U(e, { adjustment: m.defaultAdjustment(k) } as Partial<Effect>))} options={(['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'] as const).map((k) => ({ value: k, label: t(`adjkind.${k}`) }))} />
@@ -564,11 +838,118 @@ export function EffectsPanel() {
   );
 }
 
+/** Vector effects of a path (format v6): drawn outline changes, applied top to bottom before fills and strokes. */
+function VectorEffectsSection({ n }: { n: PathNode }) {
+  const engine = useEngine();
+  const t = useTr();
+  const g = (f: () => void) => engine.guard(f);
+  const fx = n.pathEffects ?? [];
+  const U = (e: PathEffect, patch: Partial<PathEffect>) => g(() => updatePathEffect(engine, n.id, e.id, patch));
+  return (
+    <section className="vector-effects" aria-label={t('vfx.title')} data-testid="vector-effects">
+      <div className="sub-title">{t('vfx.title')}</div>
+      <Row>
+        <Select ariaLabel={t('vfx.add')} value="" onChange={(v) => v && g(() => void addPathEffect(engine, v as PathEffectType))} options={[{ value: '' as PathEffectType | '', label: t('vfx.add') }, ...PATH_EFFECT_TYPES.map((x) => ({ value: x, label: t(`cmd.effect.vector.${x}`) }))] as Array<{ value: PathEffectType; label: string }>} testId="add-vector-effect" />
+      </Row>
+      {fx.map((e, i) => (
+        <div key={e.id} className="effect-item" data-testid="vector-effect-item">
+          <Row>
+            <input type="checkbox" checked={e.enabled} aria-label={t('label.enabled')} data-testid="vfx-enabled" onChange={(ev) => U(e, { enabled: ev.target.checked })} />
+            <strong>{t(`cmd.effect.vector.${e.type}`)}</strong>
+            <IconButton icon="chevronUp" small label={t('action.moveUp')} disabled={i === 0} onClick={() => g(() => movePathEffect(engine, n.id, e.id, -1))} />
+            <IconButton icon="chevronDown" small label={t('action.moveDown')} disabled={i === fx.length - 1} onClick={() => g(() => movePathEffect(engine, n.id, e.id, 1))} />
+            <IconButton icon="trash" small label={t('action.delete')} onClick={() => g(() => updatePathEffect(engine, n.id, e.id, null))} testId="vfx-delete" />
+          </Row>
+          {e.type === 'roundCorners' && <NumberField label={t('vfx.radius')} value={e.radius} min={0} max={100000} unit="px" onChange={(v) => U(e, { radius: v })} width={120} testId="vfx-radius" />}
+          {e.type === 'zigZag' && (
+            <>
+              <Row>
+                <NumberField label={t('vfx.size')} value={e.size} min={-10000} max={10000} unit="px" onChange={(v) => U(e, { size: v })} width={110} testId="vfx-size" />
+                <NumberField label={t('vfx.ridges')} value={e.ridges} min={0} max={100} precision={0} onChange={(v) => U(e, { ridges: Math.round(v) })} width={110} testId="vfx-ridges" />
+              </Row>
+              <Check label={t('vfx.smooth')} checked={e.smooth} onChange={(v) => U(e, { smooth: v })} testId="vfx-smooth" />
+            </>
+          )}
+          {e.type === 'roughen' && (
+            <>
+              <Row>
+                <NumberField label={t('vfx.size')} value={e.size} min={0} max={10000} unit="px" onChange={(v) => U(e, { size: v })} width={110} testId="vfx-size" />
+                <NumberField label={t('vfx.detail')} value={e.detail} min={0} max={100} title={t('vfx.detailHint')} onChange={(v) => U(e, { detail: v })} width={110} testId="vfx-detail" />
+              </Row>
+              <Row>
+                <Check label={t('vfx.smooth')} checked={e.smooth} onChange={(v) => U(e, { smooth: v })} testId="vfx-smooth" />
+                <button type="button" className="btn small" data-testid="vfx-reseed" onClick={() => U(e, { seed: Math.floor(Math.random() * 0xffffffff) })}>
+                  {t('vfx.reseed')}
+                </button>
+              </Row>
+            </>
+          )}
+          {e.type === 'puckerBloat' && <Slider label={t('vfx.amount')} value={e.amount} min={-200} max={200} unit="%" onChange={(v) => U(e, { amount: v })} testId="vfx-amount" />}
+          {e.type === 'transform' && (
+            <>
+              <Row>
+                <NumberField label={t('vfx.scaleH')} value={e.scaleX} min={-10000} max={10000} unit="%" onChange={(v) => U(e, { scaleX: v })} width={120} testId="vfx-scale-x" />
+                <NumberField label={t('vfx.scaleV')} value={e.scaleY} min={-10000} max={10000} unit="%" onChange={(v) => U(e, { scaleY: v })} width={120} testId="vfx-scale-y" />
+              </Row>
+              <Row>
+                <NumberField label={t('vfx.moveH')} value={e.moveX} min={-1e6} max={1e6} unit="px" onChange={(v) => U(e, { moveX: v })} width={120} testId="vfx-move-x" />
+                <NumberField label={t('vfx.moveV')} value={e.moveY} min={-1e6} max={1e6} unit="px" onChange={(v) => U(e, { moveY: v })} width={120} testId="vfx-move-y" />
+              </Row>
+              <Row>
+                <NumberField label={t('vfx.angle')} value={e.angle} min={-3600} max={3600} unit="°" onChange={(v) => U(e, { angle: v })} width={120} testId="vfx-angle" />
+                <NumberField label={t('vfx.copies')} value={e.copies} min={0} max={MAX_TRANSFORM_COPIES} precision={0} onChange={(v) => U(e, { copies: Math.round(v) })} width={120} testId="vfx-copies" />
+              </Row>
+              <Row>
+                <RefPointGrid compact label={t('vfx.origin')} value={{ u: e.originX ?? 0.5, v: e.originY ?? 0.5 }} onChange={(r) => U(e, { originX: r.u, originY: r.v })} pointLabel={(u, v) => t(`transform.ref.${v * 2}${u * 2}`)} testIdPrefix="vfx-origin" />
+                <Check label={t('vfx.reflectX')} checked={e.reflectX} onChange={(v) => U(e, { reflectX: v })} testId="vfx-reflect-x" />
+                <Check label={t('vfx.reflectY')} checked={e.reflectY} onChange={(v) => U(e, { reflectY: v })} testId="vfx-reflect-y" />
+              </Row>
+            </>
+          )}
+          {e.type === 'warp' && (
+            <>
+              <Row>
+                <Select label={t('vfx.warpStyle')} value={e.style} onChange={(v) => U(e, { style: v })} options={WARP_STYLES.map((x) => ({ value: x, label: t(`vfx.warp.${x}`) }))} testId="vfx-warp-style" />
+                <Select label={t('vfx.orientation')} value={e.vertical ? 'v' : 'h'} onChange={(v) => U(e, { vertical: v === 'v' })} options={[{ value: 'h', label: t('vfx.horizontal') }, { value: 'v', label: t('vfx.vertical') }]} testId="vfx-warp-orientation" />
+              </Row>
+              <Slider label={t('vfx.bend')} value={e.bend} min={-100} max={100} unit="%" onChange={(v) => U(e, { bend: v })} testId="vfx-bend" />
+              <Slider label={t('vfx.distortH')} value={e.distortH} min={-100} max={100} unit="%" onChange={(v) => U(e, { distortH: v })} testId="vfx-distort-h" />
+              <Slider label={t('vfx.distortV')} value={e.distortV} min={-100} max={100} unit="%" onChange={(v) => U(e, { distortV: v })} testId="vfx-distort-v" />
+            </>
+          )}
+        </div>
+      ))}
+      {fx.length > 0 && (
+        <Row>
+          <button type="button" className="btn small" data-testid="vfx-expand" onClick={() => g(() => void expandAppearance(engine))}>
+            {t('cmd.object.expandAppearance')}
+          </button>
+        </Row>
+      )}
+      {!fx.length && <div className="muted">{t('vfx.none')}</div>}
+      <div className="sub-title">{t('vfx.pixelTitle')}</div>
+    </section>
+  );
+}
+
 // ── History (§16.1) ────────────────────────────────────────────────────────
+
+/** when a history step was made: the time of day on the item, the full date and time as its tooltip */
+function HistoryTime({ time, lang }: { time: number; lang: string }) {
+  const locale = lang === 'zh-TW' ? 'zh-TW' : 'en';
+  const short = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(time);
+  const full = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(time);
+  return (
+    <time className="history-time" dateTime={new Date(time).toISOString()} title={full}>
+      {short}
+    </time>
+  );
+}
 
 export function HistoryPanel() {
   const t = useTr();
   const s = useSession();
+  const lang = useEditor((st) => st.lang);
   if (!s) return null;
   const { past, future } = s.history.entries();
   return (
@@ -576,12 +957,14 @@ export function HistoryPanel() {
       <button type="button" className={`history-item${past.length === 0 ? ' current' : ''}`} onClick={() => s.jumpTo(0)}>{t('history.open')}</button>
       {past.map((e, i) => (
         <button key={e.id} type="button" className={`history-item${i === past.length - 1 ? ' current' : ''}`} onClick={() => s.jumpTo(i + 1)} data-testid="history-item">
-          {t(e.label)}
+          <span className="history-label">{t(e.label)}</span>
+          <HistoryTime time={e.time} lang={lang} />
         </button>
       ))}
       {future.slice().reverse().map((e, i) => (
-        <button key={e.id} type="button" className="history-item future" onClick={() => s.jumpTo(past.length + i + 1)}>
-          {t(e.label)}
+        <button key={e.id} type="button" className="history-item future" onClick={() => s.jumpTo(past.length + i + 1)} data-testid="history-item-future">
+          <span className="history-label">{t(e.label)}</span>
+          <HistoryTime time={e.time} lang={lang} />
         </button>
       ))}
       <div className="muted small">{t('history.memory', Math.round(s.history.totalBytes / 1048576))}</div>
@@ -595,31 +978,70 @@ export function AlignPanel() {
   const engine = useEngine();
   const t = useTr();
   const s = useSession();
-  const [to, setTo] = useState<'selection' | 'artboard'>('selection');
+  const [chosen, setChosen] = useState<'selection' | 'artboard'>('selection');
+  const [gap, setGap] = useState(0);
+  const previewBounds = useEditor((st) => !!st.view.previewBounds);
   if (!s) return null;
   const n = engine.editableSelection().length;
   const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
   const g = (f: () => void) => engine.guard(f);
+  // a key object (a selected object clicked again) switches Align To to it, like Illustrator
+  const key = s.validKeyObject();
+  const to: AlignTo = key ? 'keyObject' : chosen;
+  const setTo = (v: AlignTo) => {
+    if (v === 'keyObject') {
+      if (!key) engine.toast('info', 'align.keyHint');
+      return;
+    }
+    if (key) {
+      s.keyObject = null;
+      s.touch();
+    }
+    setChosen(v);
+  };
+  // the gap is typed in document units
+  const P = (v: number) => toPx(v, s.doc.units, s.doc.ppi);
+  const DIST = [
+    ['y', 'start', 'distTop'], ['y', 'center', 'distVCenter'], ['y', 'end', 'distBottom'],
+    ['x', 'start', 'distLeft'], ['x', 'center', 'distHCenter'], ['x', 'end', 'distRight'],
+  ] as const;
   return (
     <div data-testid="align-panel">
+      <div className="sub-title">{t('align.objects')}</div>
       <Row>
         {(['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] as const).map((op) => (
           <IconButton key={op} icon={`align${op[0].toUpperCase()}${op.slice(1).replace('center', 'Center')}`} small label={t(`align.${op}`)} disabled={!n} onClick={() => g(() => align(engine, op, to))} testId={`align-${op}`} />
         ))}
       </Row>
+      <div className="sub-title">{t('align.distributeObjects')}</div>
       <Row>
-        <IconButton icon="distH" small label={t('align.distH')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'x', 'center'))} />
-        <IconButton icon="distV" small label={t('align.distV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'center'))} />
-        <IconButton icon="distH" small label={t('align.spaceH')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'x', 'spacing'))} />
-        <IconButton icon="distV" small label={t('align.spaceV')} disabled={n < 3} onClick={() => g(() => distribute(engine, 'y', 'spacing'))} />
-        <Select ariaLabel={t('a11y.alignTarget')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'artboard', label: t('align.toArtboard') }]} />
+        {DIST.map(([axis, mode, icon]) => (
+          <IconButton key={icon} icon={icon} small label={t(`align.${icon}`)} disabled={n < 3 ? t('error.distributeNeedsThree') : false} onClick={() => g(() => distribute(engine, axis, mode))} testId={`align-${icon}`} />
+        ))}
       </Row>
+      <div className="sub-title">{t('align.distributeSpacing')}</div>
+      <Row>
+        <IconButton icon="spaceV" small label={t('align.spaceV')} disabled={n < (key ? 2 : 3) ? t('error.distributeNeedsThree') : false} onClick={() => g(() => distribute(engine, 'y', 'spacing', key ? P(gap) : null))} testId="align-spaceV" />
+        <IconButton icon="spaceH" small label={t('align.spaceH')} disabled={n < (key ? 2 : 3) ? t('error.distributeNeedsThree') : false} onClick={() => g(() => distribute(engine, 'x', 'spacing', key ? P(gap) : null))} testId="align-spaceH" />
+        {key ? (
+          <NumberField label={t('align.gap')} value={gap} unit={s.doc.units} onChange={(v) => setGap(v)} min={-1e6} max={1e6} width={64} testId="align-gap" />
+        ) : (
+          <span className="small muted" title={t('align.gapNeedsKey')} data-testid="align-gap-auto">{t('align.gapAuto')}</span>
+        )}
+      </Row>
+      <Select label={t('align.to')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'keyObject', label: t('align.toKeyObject') }, { value: 'artboard', label: t('align.toArtboard') }]} testId="align-to" />
+      <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={previewBounds} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, previewBounds: v } }))} testId="align-preview-bounds" />
       <div className="sub-title">{t('panel.pathfinder')}</div>
       <Row>
         {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (
           <IconButton key={op} icon={op} small label={t(`cmd.object.pathfinder.${op}`)} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => pathfinder(engine, op))} testId={`pathfinder-${op}`} />
         ))}
+      </Row>
+      <Row>
         <IconButton icon="divide" small label={t('cmd.object.pathfinder.divide')} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => dividePathsOp(engine))} testId="pathfinder-divide" />
+        {(['trim', 'merge', 'crop', 'outline', 'minusBack'] as const).map((op) => (
+          <IconButton key={op} icon={`pf${op[0].toUpperCase()}${op.slice(1)}`} small label={t(`cmd.object.pathfinder.${op}`)} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => pathfinderExtra(engine, op))} testId={`pathfinder-${op}`} />
+        ))}
       </Row>
     </div>
   );
@@ -652,3 +1074,14 @@ export function BrushPanel() {
 }
 
 export { setNodeProps };
+
+/** Colour swatch input for effect parameters (keeps the colour's alpha). */
+function FxColor({ label, value, onChange, testId }: { label: string; value: RGBA; onChange: (c: RGBA) => void; testId?: string }) {
+  const hex = `#${[value.r, value.g, value.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`;
+  return (
+    <label className="field fx-color">
+      <span className="field-label">{label}</span>
+      <input type="color" value={hex} data-testid={testId} onChange={(ev) => { const h = ev.target.value; onChange({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: value.a }); }} />
+    </label>
+  );
+}

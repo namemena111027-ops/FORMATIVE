@@ -1,14 +1,19 @@
 import { zlibSync } from 'fflate';
 import type { DocSession } from '../app/session';
-import type { Artboard, FormativeDocument, GroupNode, ID, Paint, PathNode, SceneNode, BlendMode } from '../core/document/types';
+import { NO_BLEED, type Artboard, type FormativeDocument, type GroupNode, type ID, type Paint, type PathNode, type SceneNode, type BlendMode } from '../core/document/types';
 import { type Mat, multiply, IDENTITY } from '../core/geometry/matrix';
 import { getSegment, segmentCount, isLineLikeSeg } from './pdfGeom';
 import { nodePixels } from '../app/ops/raster';
-import { renderRegion, artboardRegion } from '../engine/render/renderer';
+import { renderRegion } from '../engine/render/renderer';
 import { worldBounds } from '../engine/render/bounds';
 import { worldMatrix } from '../core/document/tree';
 import { expandForExport } from '../engine/render/expand';
 import { ctx2d } from '../engine/render/canvas';
+import { displayGeometry } from '../core/document/pathEffects';
+import { hasArrowheads, strokeWithArrowheads } from '../core/geometry/arrowheads';
+import type { PathGeometry } from '../core/geometry/path';
+import { cachedCalligraphicOutline } from '../core/geometry/calligraphic';
+import { cachedAlignedDashes, hasAlignedDashes } from '../core/geometry/dashAlign';
 
 /**
  * PDF 1.4 writer (§14.6): one page per artboard at its physical size
@@ -83,9 +88,13 @@ const f = (v: number) => {
 };
 
 function pathOps(n: PathNode, m: Mat): string {
+  return geometryOps(displayGeometry(n), m);
+}
+
+function geometryOps(g: PathGeometry, m: Mat): string {
   const ops: string[] = [];
   const T = (x: number, y: number) => `${f(m[0] * x + m[2] * y + m[4])} ${f(m[1] * x + m[3] * y + m[5])}`;
-  for (const sp of n.geometry.subpaths) {
+  for (const sp of g.subpaths) {
     if (!sp.points.length) continue;
     ops.push(`${T(sp.points[0].x, sp.points[0].y)} m`);
     const cnt = segmentCount(sp);
@@ -106,7 +115,7 @@ function solidColor(p: Paint): [number, number, number, number] | null {
 /** A path is written as vectors when everything it uses maps 1:1 onto PDF operators. */
 function pdfSimplePath(n: SceneNode): n is PathNode {
   if (n.type !== 'path') return false;
-  if (n.mask || n.vectorMask || n.effects.some((e) => e.enabled) || n.clipped) return false;
+  if (n.mask || n.vectorMask || n.opacityMask?.enabled || n.effects.some((e) => e.enabled) || n.clipped) return false;
   if (n.fills.some((x) => x.enabled && x.paint.type !== 'solid' && x.paint.type !== 'none')) return false;
   if (n.strokes.some((x) => x.enabled && (x.paint.type !== 'solid' || x.align !== 'center' || x.widthProfile))) return false;
   return true;
@@ -117,7 +126,12 @@ export interface PdfResult {
   report: string[];
 }
 
-export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] } = {}): Promise<PdfResult> {
+/**
+ * Vector PDF, one page per artboard. With `bleed` (default) and a document
+ * bleed, each page is the artboard grown by the bleed (MediaBox = BleedBox)
+ * and the artboard itself is the TrimBox.
+ */
+export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[]; bleed?: boolean } = {}): Promise<PdfResult> {
   // symbol instances are written as ordinary groups (a copy of the definition each)
   const doc = expandForExport(session.doc, session.res.measurer);
   const s = { doc, res: session.res } as DocSession;
@@ -129,12 +143,17 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
   const k = 72 / doc.ppi;
   const artboards = doc.artboards.filter((a) => !opts.artboardIds?.length || opts.artboardIds.includes(a.id));
   const hasAdjust = Object.values(doc.nodes).some((n) => n.type === 'adjustment' && n.visible);
+  const bl = opts.bleed === false ? NO_BLEED : (doc.bleed ?? NO_BLEED);
+  const hasBleed = bl.top > 0 || bl.right > 0 || bl.bottom > 0 || bl.left > 0;
   for (const ab of artboards) {
-    const W = ab.width * k, H = ab.height * k;
+    // the page: the artboard plus the bleed, in world units
+    const page = { x: ab.x - bl.left, y: ab.y - bl.top, width: ab.width + bl.left + bl.right, height: ab.height + bl.top + bl.bottom };
+    const W = page.width * k, H = page.height * k;
     const gsDefs: string[] = [];
     const xobjs: string[] = [];
     let gsSeq = 0, imSeq = 0;
     const gs = (ca: number, CA: number, bm: BlendMode) => {
+      if (!PDF_BM[bm]) report.add(`The blend mode "${bm}" has no PDF equivalent; affected objects use Normal in this PDF.`);
       const name = `GS${++gsSeq}`;
       const id = w.add(`<< /Type /ExtGState /ca ${f(ca)} /CA ${f(CA)} /BM /${PDF_BM[bm] ?? 'Normal'} >>`);
       gsDefs.push(`/${name} ${id} 0 R`);
@@ -157,10 +176,11 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
     };
     const content: string[] = [];
     // page space: PDF origin bottom-left, y up; world → page = scale(k) with y flip
-    content.push(`${f(k)} 0 0 ${f(-k)} ${f(-ab.x * k)} ${f(H + ab.y * k)} cm`);
+    content.push(`${f(k)} 0 0 ${f(-k)} ${f(-page.x * k)} ${f(H + page.y * k)} cm`);
     if (ab.background) {
+      // the artboard colour runs into the bleed
       content.push(`${f(ab.background.r / 255)} ${f(ab.background.g / 255)} ${f(ab.background.b / 255)} rg`);
-      content.push(`${f(ab.x)} ${f(ab.y)} ${f(ab.width)} ${f(ab.height)} re f`);
+      content.push(`${f(page.x)} ${f(page.y)} ${f(page.width)} ${f(page.height)} re f`);
     }
     const placeRaster = (rect: { x: number; y: number; width: number; height: number }, rgba: Uint8ClampedArray, iw: number, ih: number, alpha = 1, bm: BlendMode = 'normal') => {
       const name = image(rgba, iw, ih);
@@ -171,9 +191,9 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
     };
     if (hasAdjust) {
       report.add('Adjustment layers cannot be expressed in PDF; artboards containing them were exported as images (2×).');
-      const { canvas } = renderRegion(doc, s.res, { region: artboardRegion(ab), scale: 2, backgrounds: true });
+      const { canvas } = renderRegion(doc, s.res, { region: page, scale: 2, backgrounds: true });
       const img = ctx2d(canvas).getImageData(0, 0, canvas.width, canvas.height);
-      placeRaster(ab, img.data, img.width, img.height);
+      placeRaster(page, img.data, img.width, img.height);
     } else {
       const visit = (ids: ID[], parentM: Mat) => {
         for (let i = 0; i < ids.length; i++) {
@@ -181,7 +201,7 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
           if (!n || !n.visible) continue;
           const m = multiply(parentM, n.transform);
           const nextClipped = doc.nodes[ids[i + 1]]?.clipped;
-          if (n.type === 'group' && n.opacity === 1 && n.blendMode === 'normal' && !n.mask && !n.vectorMask && !n.effects.some((e) => e.enabled) && !nextClipped) {
+          if (n.type === 'group' && n.opacity === 1 && n.blendMode === 'normal' && !n.mask && !n.vectorMask && !n.opacityMask?.enabled && !n.effects.some((e) => e.enabled) && !nextClipped) {
             visit((n as GroupNode).children, m);
             continue;
           }
@@ -202,9 +222,28 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
               content.push('q');
               const a = c[3] * st.opacity * n.opacity;
               if (a < 1 || n.blendMode !== 'normal') content.push(`/${gs(a, a, n.blendMode)} gs`);
+              if (st.brush) {
+                // a calligraphic brush: the area its nib sweeps, filled with the stroke colour (as drawn)
+                const parts = hasArrowheads(st) ? strokeWithArrowheads(displayGeometry(n), st) : null;
+                const outline = cachedCalligraphicOutline(parts ? parts.line : displayGeometry(n), st);
+                content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`);
+                if (parts?.heads.subpaths.length) content.push(geometryOps(parts.heads, m), 'f');
+                if (outline.subpaths.length) content.push(geometryOps(outline, m), 'f');
+                content.push('Q');
+                continue;
+              }
               content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} RG ${f(st.width * sc)} w ${st.cap === 'round' ? 1 : st.cap === 'square' ? 2 : 0} J ${st.join === 'round' ? 1 : st.join === 'bevel' ? 2 : 0} j ${f(st.miterLimit)} M`);
-              if (st.dash.length) content.push(`[${st.dash.map((d) => f(d * sc)).join(' ')}] ${f(st.dashOffset * sc)} d`);
-              content.push(geo, 'S', 'Q');
+              // dashes fitted to corners and ends are drawn as the dash segments themselves, solid
+              const aligned = hasAlignedDashes(st);
+              if (st.dash.length && !aligned) content.push(`[${st.dash.map((d) => f(d * sc)).join(' ')}] ${f(st.dashOffset * sc)} d`);
+              const dashed = (line: PathGeometry) => (aligned ? geometryOps(cachedAlignedDashes(line, st), m) : null);
+              if (hasArrowheads(st)) {
+                // arrowheads: filled in the stroke colour; the line is shortened under them
+                const parts = strokeWithArrowheads(displayGeometry(n), st);
+                if (parts.heads.subpaths.length) content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`, geometryOps(parts.heads, m), 'f');
+                if (parts.line.subpaths.length) content.push(dashed(parts.line) ?? geometryOps(parts.line, m), 'S');
+                content.push('Q');
+              } else content.push(dashed(displayGeometry(n)) ?? geo, 'S', 'Q');
             }
             continue;
           }
@@ -224,7 +263,8 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[] 
     }
     const contentId = w.stream('', w.enc.encode(content.join('\n')));
     const resources = `<< /ExtGState << ${gsDefs.join(' ')} >> /XObject << ${xobjs.join(' ')} >> >>`;
-    pageIds.push(w.add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Resources ${resources} /Contents ${contentId} 0 R >>`));
+    const boxes = hasBleed ? ` /BleedBox [0 0 ${f(W)} ${f(H)}] /TrimBox [${f(bl.left * k)} ${f(bl.bottom * k)} ${f((bl.left + ab.width) * k)} ${f((bl.bottom + ab.height) * k)}]` : '';
+    pageIds.push(w.add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${f(W)} ${f(H)}]${boxes} /Resources ${resources} /Contents ${contentId} 0 R >>`));
     void ab as unknown as Artboard;
   }
   w.set(pagesId, `<< /Type /Pages /Kids [${pageIds.map((p) => `${p} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);

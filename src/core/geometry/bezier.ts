@@ -172,7 +172,8 @@ const GL_W = [
 
 /** Arc length from 0 to t via Gauss–Legendre quadrature (subdivided for accuracy). */
 export function cubicLength(c: Cubic, t = 1): number {
-  if (isLineLike(c)) return Math.hypot(c.p3.x - c.p0.x, c.p3.y - c.p0.y) * t;
+  // a straight segment with its handles on its anchors runs p0 + (3t² − 2t³)(p3 − p0): not linear in t
+  if (isLineLike(c)) return Math.hypot(c.p3.x - c.p0.x, c.p3.y - c.p0.y) * (t >= 1 ? 1 : t * t * (3 - 2 * t));
   const pieces = 4;
   let sum = 0;
   for (let k = 0; k < pieces; k++) {

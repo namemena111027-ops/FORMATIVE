@@ -7,7 +7,12 @@ import { type Rect, BoundsBuilder, rectContainsPoint, rectsIntersect, rectContai
 import type { Vec2 } from '../core/geometry/vec';
 import { TOL } from '../core/geometry/tolerance';
 import { symbolView } from '../core/document/symbols';
+import { isolationScope } from '../app/ops/isolation';
 import { liveViewOf, localBounds, worldBounds } from '../engine/render/bounds';
+import { displayGeometry } from '../core/document/pathEffects';
+import { cachedArrowParts, hasArrowheads } from '../core/geometry/arrowheads';
+import { locateOnPath, profileAt, sortedProfile } from '../core/geometry/widthPoints';
+import { cachedCalligraphicOutline } from '../core/geometry/calligraphic';
 
 /** Hit test a single (leaf) node at a world point. tol is in world units. */
 export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat, doc = s.doc): boolean {
@@ -18,10 +23,27 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
   const ltol = tol / Math.max(1e-9, meanScale(m));
   switch (n.type) {
     case 'path': {
+      // Outline view shows no fill or stroke width: only the path line itself is hit
+      if (s.outlineView) return distanceToOutline(n.geometry, lp) <= ltol;
+      const g = displayGeometry(n);
       const hasFill = n.fills.some((f) => f.enabled && f.paint.type !== 'none');
-      if (hasFill && pointInGeometry(n.geometry, lp)) return true;
-      const sw = Math.max(0, ...n.strokes.filter((x) => x.enabled).map((x) => x.width));
-      return distanceToOutline(n.geometry, lp) <= sw / 2 + ltol;
+      if (hasFill && pointInGeometry(g, lp)) return true;
+      const sw = Math.max(0, ...n.strokes.filter((x) => x.enabled && !x.widthProfile?.length && !x.brush).map((x) => x.width));
+      if (distanceToOutline(g, lp) <= sw / 2 + ltol) return true;
+      // a variable-width stroke: as wide as its width points make it where the pointer is closest
+      const varying = n.strokes.filter((x) => x.enabled && x.width > 0 && x.widthProfile?.length);
+      if (varying.length) {
+        const loc = locateOnPath(g, lp);
+        if (loc && varying.some((x) => loc.distance <= (x.width * profileAt(sortedProfile(x.widthProfile), loc.t)) / 2 + ltol)) return true;
+      }
+      // a calligraphic brush: inside the area its nib sweeps (or within the tolerance of the line)
+      for (const x of n.strokes) {
+        if (!x.enabled || x.width <= 0 || !x.brush) continue;
+        const line = hasArrowheads(x) ? cachedArrowParts(g, x).line : g;
+        if (distanceToOutline(line, lp) <= ltol || pointInGeometry(cachedCalligraphicOutline(line, x), lp)) return true;
+      }
+      // arrowheads are painted, so they can be clicked
+      return n.strokes.some((x) => x.enabled && x.width > 0 && hasArrowheads(x) && pointInGeometry(cachedArrowParts(g, x).heads, lp));
     }
     case 'text':
     case 'image': {
@@ -31,7 +53,7 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
     case 'raster': {
       if (lp.x < 0 || lp.y < 0 || lp.x >= n.width || lp.y >= n.height) return false;
       const surf = s.res.rasters.get(n.rasterId);
-      if (!surf) return true;
+      if (!surf || s.outlineView) return true; // Outline view draws pixel layers as boxes
       // transparent pixels pass clicks through (§42)
       const r = Math.max(1, Math.ceil(ltol));
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((surf.getPixel(Math.floor(lp.x) + dx, Math.floor(lp.y) + dy)[3] ?? 0) > 8) return true;
@@ -62,7 +84,8 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
  */
 export function hitTest(s: DocSession, wp: Vec2, opts: { deep?: boolean; scope?: ID; skipLocked?: boolean; tolScreen?: number; below?: ID } = {}): ID | null {
   const tol = (opts.tolScreen ?? TOL.hitScreenPx) / s.viewport.zoom;
-  const scope = opts.scope ?? s.doc.rootId;
+  // in isolation mode nothing outside the isolated group can be picked
+  const scope = opts.scope ?? isolationScope(s);
   let passedBelow = !opts.below;
   const visit = (gid: ID, wm: Mat): ID | null => {
     const g = s.doc.nodes[gid] as GroupNode;
@@ -89,17 +112,23 @@ export function hitTest(s: DocSession, wp: Vec2, opts: { deep?: boolean; scope?:
   return visit(scope, scope === s.doc.rootId ? s.doc.nodes[scope].transform : worldMatrix(s.doc, scope));
 }
 
-/** All nodes (top-level in scope) whose bounds intersect / are contained in a world rect. */
-export function nodesInRect(s: DocSession, r: Rect, mode: 'intersect' | 'contain' = 'intersect', scope?: ID): ID[] {
-  const g = s.doc.nodes[scope ?? s.doc.rootId] as GroupNode;
+/** All nodes (top-level in scope; with `deep`, the objects inside groups instead) whose bounds intersect / are contained in a world rect. */
+export function nodesInRect(s: DocSession, r: Rect, mode: 'intersect' | 'contain' = 'intersect', scope?: ID, deep = false): ID[] {
   const out: ID[] = [];
-  for (const id of g.children) {
-    const n = s.doc.nodes[id];
-    if (!n || !n.visible || isEffectivelyLocked(s.doc, id) || n.type === 'adjustment') continue;
-    const b = worldBounds(s.doc, id, s.res.measurer, false);
-    if (!b) continue;
-    if (mode === 'contain' ? rectContainsRect(r, b) : rectsIntersect(r, b)) out.push(id);
-  }
+  const visit = (gid: ID) => {
+    for (const id of (s.doc.nodes[gid] as GroupNode).children) {
+      const n = s.doc.nodes[id];
+      if (!n || !n.visible || isEffectivelyLocked(s.doc, id) || n.type === 'adjustment') continue;
+      if (deep && n.type === 'group') {
+        visit(id);
+        continue;
+      }
+      const b = worldBounds(s.doc, id, s.res.measurer, false);
+      if (!b) continue;
+      if (mode === 'contain' ? rectContainsRect(r, b) : rectsIntersect(r, b)) out.push(id);
+    }
+  };
+  visit(scope ?? isolationScope(s));
   return out;
 }
 

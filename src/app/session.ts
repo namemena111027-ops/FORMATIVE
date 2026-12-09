@@ -1,6 +1,6 @@
 import type { FormativeDocument, ID } from '../core/document/types';
 import { History, type Reversible } from '../core/history/history';
-import { validateDocument, referencedRasters, nextRev } from '../core/document/tree';
+import { validateDocument, referencedRasters, nextRev, isAncestor } from '../core/document/tree';
 import type { SelectionMask } from '../core/selections/selectionMask';
 import { RenderResources } from '../engine/render/resources';
 import { newId } from '../core/document/ids';
@@ -65,6 +65,28 @@ export class DocSession {
   /** clone stamp source (world) */
   cloneSource: { x: number; y: number } | null = null;
   viewport: Viewport = { zoom: 1, panX: 0, panY: 0, rotation: 0 };
+  /** View ▸ Outline: vectors as hairlines, no paint or effects (a view of this window, not saved in the file) */
+  outlineView = false;
+  /** View ▸ Pixel Preview: the canvas shows the 1× export pixels, enlarged (a view setting, not saved) */
+  pixelPreview = false;
+  /**
+   * Isolation mode: the group edited on its own (a view of this window, not
+   * saved in the file). Everything else is dimmed and cannot be picked; the
+   * selection stays inside the group and new objects go into it.
+   */
+  isolated: ID | null = null;
+  /**
+   * The guide chosen with the Selection tool (View ▸ Guides): Delete removes
+   * it, Release Guides turns it back into a path. Choosing objects clears it.
+   * Not saved in the file.
+   */
+  selectedGuide: ID | null = null;
+  /**
+   * Align ▸ key object: one of the selected objects that the others are
+   * aligned and spaced to, and that does not move (chosen by clicking a
+   * selected object again with the Selection tool). Not saved in the file.
+   */
+  keyObject: ID | null = null;
   saveState: SaveState = 'saved';
   /** document revision persisted by the last successful save */
   savedRev: number;
@@ -209,6 +231,15 @@ export class DocSession {
     if (this.activeLayer && !this.doc.nodes[this.activeLayer]) this.activeLayer = null;
     if (this.pathEdit && !this.doc.nodes[this.pathEdit.nodeId]) this.pathEdit = null;
     if (this.textEdit && !this.doc.nodes[this.textEdit.nodeId]) this.textEdit = null;
+    if (this.isolated && (this.isolated === this.doc.rootId || this.doc.nodes[this.isolated]?.type !== 'group')) this.isolated = null;
+    if (this.isolated) this.selection = this.selection.filter((id) => this.isInsideIsolation(id));
+    if (this.keyObject && !this.selection.includes(this.keyObject)) this.keyObject = null;
+    if (this.selectedGuide && !this.doc.guides.some((g) => g.id === this.selectedGuide)) this.selectedGuide = null;
+  }
+
+  /** inside the isolated group (always true when nothing is isolated) */
+  isInsideIsolation(id: ID): boolean {
+    return !this.isolated || isAncestor(this.doc, this.isolated, id);
   }
 
   undo(): boolean {
@@ -242,8 +273,19 @@ export class DocSession {
     while (this.history.entries().past.length < targetPastLength && this.redo());
   }
 
+  /** the key object while it is one of two or more selected objects */
+  validKeyObject(): ID | null {
+    const k = this.keyObject;
+    return k && this.selection.length > 1 && this.selection.includes(k) && this.doc.nodes[k] ? k : null;
+  }
+
   setSelection(ids: ID[]): void {
     this.selection = ids.filter((id) => this.doc.nodes[id] && id !== this.doc.rootId);
+    // choosing objects (or nothing) un-chooses a guide
+    this.selectedGuide = null;
+    if (this.keyObject && !this.selection.includes(this.keyObject)) this.keyObject = null;
+    // choosing something outside the isolated group (e.g. in the Layers panel) leaves isolation mode
+    if (this.isolated && !this.selection.every((id) => this.isInsideIsolation(id))) this.isolated = null;
     if (this.selection.length) this.activeLayer = this.selection[this.selection.length - 1];
     this.maskTarget = this.maskTarget && !!this.activeLayer && !!this.doc.nodes[this.activeLayer]?.mask;
     this.touch();

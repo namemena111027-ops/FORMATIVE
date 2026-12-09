@@ -46,10 +46,14 @@ export interface Tool {
   dblclick?(ctx: ToolCtx, e: ToolPointer): void;
   /** return true when handled (prevents global shortcuts) */
   key?(ctx: ToolCtx, e: KeyboardEvent): boolean;
+  /** key released (e.g. ending a Space-modified drag); return true when handled */
+  keyUp?(ctx: ToolCtx, e: KeyboardEvent): boolean;
   /** Esc, pointercancel, tool switch, window blur, document switch */
   cancel?(ctx: ToolCtx): void;
   activate?(ctx: ToolCtx): void;
   deactivate?(ctx: ToolCtx): void;
+  /** true when a temporary (spring-loaded) switch may leave this tool's in-progress state alone */
+  suspendable?(ctx: ToolCtx): boolean;
   /** overlay in screen space (CSS px) */
   overlay?(ctx: ToolCtx, g: CanvasRenderingContext2D): void;
 }

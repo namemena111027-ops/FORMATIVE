@@ -1,7 +1,12 @@
 import type { EditorEngine } from './engine';
-import { COMMANDS, runCommand } from './commands';
-import { TOOLS, TOOLBAR } from '../tools/registry';
+import { runCommand, TEXT_EDIT_COMMANDS } from './commands';
+import { TOOLBAR } from '../tools/registry';
 import type { ToolId } from './types';
+import { exitIsolation } from './ops/isolation';
+import { type ActionId, type KeymapState, PRESETS, bindingIndex, cmdAction, effectiveBindings, keymapConflicts, normalizeCombo, presetBindings, toolAction } from './keymap';
+
+/** commands that repeat while their key is held (everything else fires once per press) */
+const REPEATABLE = new Set(['view.zoomIn', 'view.zoomOut', 'edit.brushSizeUp', 'edit.brushSizeDown', 'edit.undo', 'edit.redo', ...[...TEXT_EDIT_COMMANDS].filter((c) => !/Caps|script/.test(c))]);
 
 /**
  * Centralised shortcut registry (§18, §58). One window-level listener; tools
@@ -26,18 +31,16 @@ export function keyName(e: KeyboardEvent): string {
 }
 
 export function comboOf(e: KeyboardEvent): string {
-  const mod = isMac() ? e.metaKey : e.ctrlKey;
-  return [mod && 'Mod', e.altKey && 'Alt', e.shiftKey && 'Shift', keyName(e)].filter(Boolean).join('+');
+  const mac = isMac();
+  const mod = mac ? e.metaKey : e.ctrlKey;
+  // the other platform modifier (Ctrl on macOS, the Windows/Super key elsewhere) is not bindable:
+  // it is kept in the combo so that e.g. Ctrl+Z on a Mac never fires the plain Z binding
+  const other = mac ? e.ctrlKey && 'Ctrl' : e.metaKey && 'Meta';
+  return [other, mod && 'Mod', e.altKey && 'Alt', e.shiftKey && 'Shift', keyName(e)].filter(Boolean).join('+');
 }
 
 /** Canonical form: modifier order Mod, Alt, Shift; '+' means Shift+=. */
-export function normalize(s: string): string {
-  if (s === '+') return 'Shift+=';
-  const parts = s.split('+').filter(Boolean);
-  const key = parts.pop()!;
-  const mods = ['Mod', 'Alt', 'Shift'].filter((m) => parts.includes(m));
-  return [...mods, key.length === 1 ? key.toUpperCase() : key].join('+');
-}
+export const normalize = normalizeCombo;
 
 export function displayShortcut(s: string): string {
   const mac = isMac();
@@ -46,29 +49,30 @@ export function displayShortcut(s: string): string {
   return n.replace('Mod+', '⌘').replace('Alt+', '⌥').replace('Shift+', '⇧').replace('Delete', '⌫');
 }
 
-const commandKeys = new Map<string, string>();
-for (const c of COMMANDS) if (c.shortcut) commandKeys.set(normalize(c.shortcut), c.id);
-const toolKeys = new Map<string, ToolId[]>();
-for (const t of TOOLS) {
-  if (!t.meta.shortcut) continue;
-  const k = normalize(t.meta.shortcut);
-  toolKeys.set(k, [...(toolKeys.get(k) ?? []), t.meta.id]);
+// the dispatch index follows the user's keymap; rebuilt only when it changes
+let cachedFor: KeymapState | null = null;
+let cachedBindings: Record<ActionId, string[]> = {};
+let cachedIndex = new Map<string, ActionId[]>();
+function current(k: KeymapState) {
+  if (k !== cachedFor) {
+    cachedFor = k;
+    cachedBindings = effectiveBindings(k);
+    cachedIndex = bindingIndex(cachedBindings);
+  }
+  return { bindings: cachedBindings, index: cachedIndex };
 }
 
-/** Duplicate bindings across commands and tools (tested in CI). */
+/** Bindings of an action in a keymap (for menus, tooltips and the settings). */
+export function bindingsOf(k: KeymapState, action: ActionId): string[] {
+  return current(k).bindings[action] ?? [];
+}
+export const commandShortcut = (k: KeymapState, id: string): string | undefined => bindingsOf(k, cmdAction(id))[0];
+export const toolShortcut = (k: KeymapState, id: ToolId): string | undefined => bindingsOf(k, toolAction(id))[0];
+
+/** Conflicting bindings of the built-in presets (tested in CI). */
 export function shortcutConflicts(): string[] {
-  const seen = new Map<string, string>();
   const out: string[] = [];
-  for (const c of COMMANDS)
-    if (c.shortcut) {
-      const k = normalize(c.shortcut);
-      if (seen.has(k)) out.push(`${k}: ${seen.get(k)} / ${c.id}`);
-      seen.set(k, c.id);
-    }
-  for (const [k, ids] of toolKeys) {
-    if (seen.has(k)) out.push(`${k}: ${seen.get(k)} / tool ${ids.join(',')}`);
-    if (ids.length > 1) out.push(`${k}: tools ${ids.join(',')}`);
-  }
+  for (const p of PRESETS) for (const c of keymapConflicts(presetBindings(p))) out.push(`${p} ${c.combo}: ${c.actions.join(' / ')}`);
   return out;
 }
 
@@ -84,21 +88,35 @@ export function isTypingTarget(t: EventTarget | null): boolean {
   return false;
 }
 
-/** Tool shortcut with Shift cycling inside a tool group (e.g. Shift+M toggles marquee shapes). */
-function toolForKey(engine: EditorEngine, combo: string): ToolId | null {
-  const ids = toolKeys.get(combo);
-  if (ids?.length) {
-    const id = ids[0];
-    const group = TOOLBAR.find((g) => g.tools.includes(id));
-    // pressing the key of the current group again re-selects the group's remembered tool
-    if (group && group.tools.length > 1 && engine.state.groupTool[group.group] && group.tools[0] === id) return engine.state.groupTool[group.group];
-    return id;
-  }
-  return null;
+/** Tool for a key: pressing the key of a tool group again re-selects the group's remembered tool. */
+function toolForKey(engine: EditorEngine, actions: ActionId[] | undefined): ToolId | null {
+  const a = actions?.find((x) => x.startsWith('tool:'));
+  if (!a) return null;
+  const id = a.slice(5) as ToolId;
+  const group = TOOLBAR.find((g) => g.tools.includes(id));
+  if (group && group.tools.length > 1 && engine.state.groupTool[group.group] && group.tools[0] === id) return engine.state.groupTool[group.group];
+  return id;
 }
 
+/**
+ * While typing in a text object: the command bound to this key if it is a
+ * type adjustment (font size, tracking / kerning, leading, baseline shift,
+ * caps, superscript); the text box runs it instead of its own key handling.
+ */
+export function textEditCommand(engine: EditorEngine, e: KeyboardEvent): string | null {
+  if (e.isComposing || e.keyCode === 229) return null;
+  const actions = current(engine.state.keymap).index.get(comboOf(e)) ?? [];
+  const id = actions.find((a) => a.startsWith('cmd:') && TEXT_EDIT_COMMANDS.has(a.slice(4)))?.slice(4);
+  if (!id || (e.repeat && !REPEATABLE.has(id))) return null;
+  return id;
+}
+
+/** keys a focused slider uses itself: they change its value instead of nudging the selection */
+const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+const isSliderKey = (e: KeyboardEvent) => e.target instanceof HTMLInputElement && e.target.type === 'range' && SLIDER_KEYS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey;
+
 /** Commands that may fire while a text field has focus (they never conflict with text editing). */
-const GLOBAL_IN_FIELDS = new Set(['file.save', 'file.saveAs', 'file.export', 'file.new', 'file.open', 'file.quickPng', 'edit.palette']);
+const GLOBAL_IN_FIELDS = new Set(['file.save', 'file.saveAs', 'file.export', 'file.new', 'file.open', 'file.quickPng', 'edit.palette', 'edit.keyboardShortcuts']);
 
 let springTool: ToolId | null = null;
 
@@ -109,7 +127,7 @@ export function installShortcuts(engine: EditorEngine): () => void {
     if (isTypingTarget(e.target)) {
       // document-level commands still work from inside a field (text editing keys stay native)
       const combo = comboOf(e);
-      const id = commandKeys.get(combo);
+      const id = current(engine.state.keymap).index.get(combo)?.find((a) => a.startsWith('cmd:'))?.slice(4);
       if (id && GLOBAL_IN_FIELDS.has(id) && !(e.target instanceof HTMLTextAreaElement && engine.state.activeTextNode && id === 'edit.palette')) {
         e.preventDefault();
         (e.target as HTMLElement).blur();
@@ -117,11 +135,17 @@ export function installShortcuts(engine: EditorEngine): () => void {
       }
       return;
     }
+    if (isSliderKey(e)) return;
     const ctx = engine.toolContext();
+    // a tool in the middle of a drag may claim Space (e.g. the pen moves the anchor being placed)
+    if (e.code === 'Space' && !springTool && engine.tool().key?.(ctx, e)) {
+      e.preventDefault();
+      return;
+    }
     // spring-loaded hand tool
     if (e.code === 'Space' && !e.repeat && !springTool && engine.state.tool !== 'hand') {
       springTool = engine.state.tool;
-      engine.setTool('hand');
+      engine.setTool('hand', { spring: true });
       e.preventDefault();
       return;
     }
@@ -130,41 +154,34 @@ export function installShortcuts(engine: EditorEngine): () => void {
       return;
     }
     if (e.key === 'Escape') {
+      const s = engine.active();
+      const busy = !!s?.inTransaction || !!engine.state.contextMenu;
       engine.tool().cancel?.(ctx);
       engine.store.set({ contextMenu: null });
+      // Esc with nothing else to cancel leaves isolation mode one level
+      if (!busy && s?.isolated) exitIsolation(engine, 'up');
       engine.ui.requestRender();
       return;
     }
     const combo = comboOf(e);
-    const cmd = commandKeys.get(combo) ?? (combo === 'Mod+Y' ? 'edit.redo' : undefined);
+    const actions = current(engine.state.keymap).index.get(combo);
+    const cmd = actions?.find((a) => a.startsWith('cmd:'))?.slice(4) ?? (combo === 'Mod+Y' && !actions ? 'edit.redo' : undefined);
     if (cmd) {
       e.preventDefault();
+      if (e.repeat && !REPEATABLE.has(cmd)) return;
       runCommand(engine, cmd);
       return;
     }
-    const t = toolForKey(engine, combo);
+    const t = toolForKey(engine, actions);
     if (t && !e.repeat) {
       e.preventDefault();
       engine.setTool(t);
-      return;
-    }
-    if (combo === 'X') {
-      engine.setColors({ fill: engine.state.stroke, stroke: engine.state.fill });
-      return;
-    }
-    if (combo === 'D') {
-      engine.setColors({ fill: { r: 255, g: 255, b: 255, a: 1 }, stroke: { r: 0, g: 0, b: 0, a: 1 } });
-      return;
-    }
-    if (combo === '[' || combo === ']') {
-      // brush size
-      const k = combo === ']' ? 1.15 : 1 / 1.15;
-      engine.setOptions((o) => ({ brush: { ...o.brush, size: Math.max(1, Math.min(2000, o.brush.size * k)) }, eraser: { ...o.eraser, size: Math.max(1, Math.min(2000, o.eraser.size * k)) }, clone: { ...o.clone, size: Math.max(1, Math.min(2000, o.clone.size * k)) }, tone: { ...o.tone, size: Math.max(1, Math.min(2000, o.tone.size * k)) } }));
     }
   };
   const up = (e: KeyboardEvent) => {
+    if (!springTool && engine.tool().keyUp?.(engine.toolContext(), e)) return;
     if (e.code === 'Space' && springTool) {
-      engine.setTool(springTool);
+      engine.setTool(springTool, { spring: true });
       springTool = null;
     }
   };

@@ -1,0 +1,23 @@
+{
+  "formatVersion": 16,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 3
+  },
+  "anchors": 10,
+  "text": [],
+  "masks": 0,
+  "effects": 0,
+  "blend": [],
+  "midpoints": [
+    "Linear 線性: 0~0.2 0.5~0.8 1 → 184 230 235",
+    "Radial: 0~0.13 1 → 92.738 50.55 31.15",
+    "Stroke: 0~0.87 1 → 11.861 32.5 77.381"
+  ]
+}

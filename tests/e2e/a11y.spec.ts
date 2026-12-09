@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { freshApp, newDocument, command } from './helpers';
+import { freshApp, newDocument, command, engineEval } from './helpers';
 
 /**
  * §25 accessibility: automated WCAG 2.1 A/AA checks (axe-core) on every main
@@ -34,18 +34,26 @@ test.describe('Accessibility (axe-core, WCAG 2.1 AA)', () => {
     });
   }
 
-  test('dialogs: new document, export, image size, shortcuts, about', async ({ page }) => {
+  test('dialogs: new document, export, export for screens, image size, shortcuts, about, transform', async ({ page }) => {
     await freshApp(page);
     await page.getByTestId('home-new').click();
     await expect(page.getByTestId('dialog-new')).toBeVisible();
     await audit(page, 'new document dialog');
     await page.getByTestId('create-document').click();
-    for (const [cmd, id] of [['file.export', 'dialog-export'], ['image.imageSize', 'dialog-image-size'], ['help.shortcuts', 'dialog-shortcuts'], ['help.about', 'dialog-about']] as const) {
+    for (const [cmd, id] of [['file.export', 'dialog-export'], ['file.exportScreens', 'dialog-export-screens'], ['image.imageSize', 'dialog-image-size'], ['help.shortcuts', 'dialog-shortcuts'], ['help.about', 'dialog-about']] as const) {
       await command(page, cmd);
       await expect(page.getByTestId(id)).toBeVisible();
       await audit(page, id);
       await page.keyboard.press('Escape');
       await expect(page.getByTestId(id)).toBeHidden();
+    }
+    // Object ▸ Transform dialogs (the Transform Each one has the most controls: reference-point grid, checkboxes)
+    for (const op of ['each', 'scale', 'reflect']) {
+      await engineEval(page, `(e) => e.store.set({ dialog: { kind: 'transform', op: '${op}', origin: null } })`);
+      await expect(page.getByTestId('dialog-transform')).toBeVisible();
+      await audit(page, `transform ${op} dialog`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('dialog-transform')).toBeHidden();
     }
   });
 

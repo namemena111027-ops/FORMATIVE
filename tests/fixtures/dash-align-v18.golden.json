@@ -1,0 +1,24 @@
+{
+  "formatVersion": 18,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 4
+  },
+  "anchors": 16,
+  "text": [],
+  "masks": 0,
+  "effects": 0,
+  "blend": [],
+  "dashAlign": [
+    "Square 方形: 12 6 corners → 26 dashes, 293.333 long",
+    "Zigzag: 10 8 corners → 17 dashes, 176.411 long",
+    "Dots: 0 9 corners → 39 dashes, 0.078 long",
+    "Exact: 12 6 exact"
+  ]
+}

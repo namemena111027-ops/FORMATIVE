@@ -9,7 +9,11 @@
  *
  * Returns a list of problems as `path: message` strings (empty = valid).
  */
-import { BLEND_MODES } from '../document/types';
+import { MAX_TRANSFORM_COPIES, WARP_STYLES } from '../geometry/vectorEffects';
+import { ARROW_SHAPES } from '../geometry/arrowheads';
+import { CORNER_TYPES } from '../geometry/shapes';
+import { BLEND_MODES, OT_FEATURES } from '../document/types';
+import { ROUNDNESS_MIN } from '../geometry/calligraphic';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
 export const MAX_PIXEL_AREA = 16384 * 16384;
@@ -70,6 +74,8 @@ function stops(c: Checker, v: unknown, p: string) {
     if (!c.obj(s, `${p}[${i}]`)) return;
     c.num(s.offset, `${p}[${i}].offset`, 0, 1);
     rgba(c, s.color, `${p}[${i}].color`);
+    // v16: the midpoint of the blend to the next stop
+    if (s.midpoint !== undefined) c.num(s.midpoint, `${p}[${i}].midpoint`, 0.01, 0.99);
   });
 }
 
@@ -79,6 +85,9 @@ function paint(c: Checker, v: unknown, p: string) {
     case 'none':
       return;
     case 'solid':
+      if (v.swatchId !== undefined) c.str(v.swatchId, `${p}.swatchId`, 200);
+      // v19: a tint of the linked swatch
+      if (v.tint !== undefined) c.num(v.tint, `${p}.tint`, 0, 100);
       return rgba(c, v.color, `${p}.color`);
     case 'linear':
       stops(c, v.stops, `${p}.stops`);
@@ -136,6 +145,17 @@ function shape(c: Checker, v: unknown, p: string) {
   if (v.kind === 'star') c.int(v.points, `${p}.points`, 2, 1000);
   if (v.kind === 'spiral') c.num(v.turns, `${p}.turns`, 0, 1000);
   if (v.kind === 'arc') c.bool(v.closed, `${p}.closed`);
+  if (v.kind === 'rect') {
+    // v15: each corner's radius and type (top-left, top-right, bottom-right, bottom-left)
+    if (v.radii != null && c.arr(v.radii, `${p}.radii`, 4)) {
+      if (v.radii.length !== 4) c.fail(`${p}.radii`, 'four corners');
+      v.radii.forEach((r, i) => c.num(r, `${p}.radii[${i}]`, 0, 1e9));
+    }
+    if (v.cornerTypes != null && c.arr(v.cornerTypes, `${p}.cornerTypes`, 4)) {
+      if (v.cornerTypes.length !== 4) c.fail(`${p}.cornerTypes`, 'four corners');
+      v.cornerTypes.forEach((t, i) => c.oneOf(t, `${p}.cornerTypes[${i}]`, CORNER_TYPES));
+    }
+  }
 }
 
 function adjustment(c: Checker, v: unknown, p: string) {
@@ -234,6 +254,48 @@ function live(c: Checker, v: unknown, p: string): void {
   } else c.int(v.steps, `${p}.steps`, 1, 200);
 }
 
+/** vector effects on a path (format v6) */
+function pathEffect(c: Checker, v: unknown, p: string) {
+  if (!c.obj(v, p)) return;
+  c.str(v.id, `${p}.id`, 200);
+  c.bool(v.enabled, `${p}.enabled`);
+  switch (v.type) {
+    case 'roundCorners':
+      return void c.num(v.radius, `${p}.radius`, 0, 1e5);
+    case 'zigZag':
+      c.num(v.size, `${p}.size`, -1e4, 1e4);
+      c.int(v.ridges, `${p}.ridges`, 0, 1000);
+      return void c.bool(v.smooth, `${p}.smooth`);
+    case 'roughen':
+      c.num(v.size, `${p}.size`, 0, 1e4);
+      c.num(v.detail, `${p}.detail`, 0, 1000);
+      c.bool(v.smooth, `${p}.smooth`);
+      return void c.int(v.seed, `${p}.seed`, 0, 0xffffffff);
+    case 'puckerBloat':
+      return void c.num(v.amount, `${p}.amount`, -1000, 1000);
+    case 'transform':
+      c.num(v.scaleX, `${p}.scaleX`, -1e4, 1e4);
+      c.num(v.scaleY, `${p}.scaleY`, -1e4, 1e4);
+      c.num(v.moveX, `${p}.moveX`, -1e6, 1e6);
+      c.num(v.moveY, `${p}.moveY`, -1e6, 1e6);
+      c.num(v.angle, `${p}.angle`, -3600, 3600);
+      c.bool(v.reflectX, `${p}.reflectX`);
+      c.bool(v.reflectY, `${p}.reflectY`);
+      c.int(v.copies, `${p}.copies`, 0, MAX_TRANSFORM_COPIES);
+      if (v.originX !== undefined) c.num(v.originX, `${p}.originX`, 0, 1);
+      if (v.originY !== undefined) c.num(v.originY, `${p}.originY`, 0, 1);
+      return;
+    case 'warp':
+      c.oneOf(v.style, `${p}.style`, WARP_STYLES);
+      c.bool(v.vertical, `${p}.vertical`);
+      c.num(v.bend, `${p}.bend`, -100, 100);
+      c.num(v.distortH, `${p}.distortH`, -100, 100);
+      return void c.num(v.distortV, `${p}.distortV`, -100, 100);
+    default:
+      c.fail(`${p}.type`, 'unknown vector effect');
+  }
+}
+
 function effect(c: Checker, v: unknown, p: string) {
   if (!c.obj(v, p)) return;
   c.str(v.id, `${p}.id`, 200);
@@ -241,6 +303,8 @@ function effect(c: Checker, v: unknown, p: string) {
   const n = (k: string, min = -1e9, max = 1e9) => c.num(v[k], `${p}.${k}`, min, max);
   switch (v.type) {
     case 'gaussianBlur':
+      return void n('radius', 0, 1000);
+    case 'feather':
       return void n('radius', 0, 1000);
     case 'motionBlur':
       n('angle');
@@ -256,6 +320,65 @@ function effect(c: Checker, v: unknown, p: string) {
     case 'outerGlow':
       n('blur', 0, 1000);
       n('opacity', 0, 1);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'innerShadow':
+      n('dx', -10000, 10000);
+      n('dy', -10000, 10000);
+      n('blur', 0, 1000);
+      n('choke', 0, 1);
+      n('opacity', 0, 1);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'innerGlow':
+      n('blur', 0, 1000);
+      n('choke', 0, 1);
+      n('opacity', 0, 1);
+      c.oneOf(v.source, `${p}.source`, ['edge', 'center'] as const);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'bevel':
+      c.oneOf(v.style, `${p}.style`, ['inner', 'outer', 'emboss', 'pillow'] as const);
+      c.oneOf(v.direction, `${p}.direction`, ['up', 'down'] as const);
+      n('depth', 0, 1000);
+      n('size', 0, 250);
+      n('soften', 0, 100);
+      n('angle', -360, 360);
+      n('altitude', 0, 90);
+      n('highlightOpacity', 0, 1);
+      n('shadowOpacity', 0, 1);
+      rgba(c, v.highlight, `${p}.highlight`);
+      rgba(c, v.shadow, `${p}.shadow`);
+      return;
+    case 'layerStroke':
+      n('size', 0, 250);
+      n('opacity', 0, 1);
+      c.oneOf(v.position, `${p}.position`, ['outside', 'inside', 'center'] as const);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'colorOverlay':
+      n('opacity', 0, 1);
+      rgba(c, v.color, `${p}.color`);
+      return;
+    case 'gradientOverlay':
+      n('angle', -360, 360);
+      n('opacity', 0, 1);
+      c.oneOf(v.style, `${p}.style`, ['linear', 'radial'] as const);
+      c.bool(v.reverse, `${p}.reverse`);
+      if (c.arr(v.stops, `${p}.stops`, 64) && v.stops.length >= 1)
+        v.stops.forEach((st, i) => {
+          if (!c.obj(st, `${p}.stops[${i}]`)) return;
+          c.num(st.offset, `${p}.stops[${i}].offset`, 0, 1);
+          rgba(c, st.color, `${p}.stops[${i}].color`);
+        });
+      else c.fail(`${p}.stops`, 'needs at least one stop');
+      return;
+    case 'satin':
+      n('dx', -10000, 10000);
+      n('dy', -10000, 10000);
+      n('blur', 0, 1000);
+      n('opacity', 0, 1);
+      c.bool(v.invert, `${p}.invert`);
       rgba(c, v.color, `${p}.color`);
       return;
     case 'noise':
@@ -302,6 +425,22 @@ function stroke(c: Checker, v: unknown, p: string) {
       c.num(w.t, `${p}.widthProfile[${i}].t`, 0, 1);
       c.num(w.w, `${p}.widthProfile[${i}].w`, 0, 1000);
     });
+  for (const k of ['arrowStart', 'arrowEnd'] as const) {
+    const h: unknown = v[k];
+    if (h === undefined || h === null || !c.obj(h, `${p}.${k}`)) continue;
+    c.oneOf(h.shape, `${p}.${k}.shape`, ARROW_SHAPES);
+    c.num(h.scale, `${p}.${k}.scale`, 0.01, 100);
+  }
+  // v17: a calligraphic brush
+  const b: unknown = v.brush;
+  if (b !== undefined && b !== null && c.obj(b, `${p}.brush`)) {
+    c.oneOf(b.type, `${p}.brush.type`, ['calligraphic'] as const);
+    c.num(b.angle, `${p}.brush.angle`, -180, 180);
+    c.num(b.roundness, `${p}.brush.roundness`, ROUNDNESS_MIN, 1);
+  }
+  if (v.arrowPlacement !== undefined) c.oneOf(v.arrowPlacement, `${p}.arrowPlacement`, ['extend', 'atEnd'] as const);
+  // v18: dashes aligned to corners and path ends
+  if (v.dashAlign !== undefined) c.oneOf(v.dashAlign, `${p}.dashAlign`, ['exact', 'corners'] as const);
 }
 
 function textStyle(c: Checker, v: unknown, p: string) {
@@ -316,6 +455,12 @@ function textStyle(c: Checker, v: unknown, p: string) {
   c.num(v.verticalScale, `${p}.verticalScale`, 0.001, 1000);
   c.bool(v.underline, `${p}.underline`);
   c.bool(v.strikethrough, `${p}.strikethrough`);
+  if (v.caps !== undefined) c.oneOf(v.caps, `${p}.caps`, ['allCaps', 'smallCaps'] as const);
+  if (v.position !== undefined) c.oneOf(v.position, `${p}.position`, ['superscript', 'subscript'] as const);
+  if (v.features !== undefined && c.arr(v.features, `${p}.features`, OT_FEATURES.length)) {
+    v.features.forEach((f, i) => c.oneOf(f, `${p}.features[${i}]`, OT_FEATURES));
+    if (new Set(v.features).size !== v.features.length) c.fail(`${p}.features`, 'repeated feature');
+  }
 }
 
 function paragraph(c: Checker, v: unknown, p: string) {
@@ -327,7 +472,9 @@ function paragraph(c: Checker, v: unknown, p: string) {
   c.bool(v.cjkLineBreak, `${p}.cjkLineBreak`);
 }
 
-function node(c: Checker, v: unknown, p: string) {
+const MASK_ART_TYPES = ['path', 'text', 'group'] as const;
+
+function node(c: Checker, v: unknown, p: string, inMask = false) {
   if (!c.obj(v, p)) return;
   c.str(v.id, `${p}.id`, 200);
   c.str(v.name, `${p}.name`, 10000);
@@ -340,6 +487,8 @@ function node(c: Checker, v: unknown, p: string) {
   c.bool(v.locked, `${p}.locked`);
   c.num(v.opacity, `${p}.opacity`, 0, 1);
   c.oneOf(v.blendMode, `${p}.blendMode`, BLEND_MODES);
+  if (v.fillOpacity !== undefined) c.num(v.fillOpacity, `${p}.fillOpacity`, 0, 1);
+  if (v.graphicStyle !== undefined && v.graphicStyle !== null) c.str(v.graphicStyle, `${p}.graphicStyle`, 200);
   c.bool(v.clipped, `${p}.clipped`);
   c.num(v.rev, `${p}.rev`, 0, Number.MAX_SAFE_INTEGER);
   if (v.mask !== null && c.obj(v.mask, `${p}.mask`)) {
@@ -359,17 +508,43 @@ function node(c: Checker, v: unknown, p: string) {
     c.bool(v.vectorMask.enabled, `${p}.vectorMask.enabled`);
     c.bool(v.vectorMask.inverted, `${p}.vectorMask.inverted`);
   }
+  if (v.opacityMask !== undefined && v.opacityMask !== null) {
+    const om: unknown = v.opacityMask;
+    if (inMask) c.fail(`${p}.opacityMask`, 'opacity mask artwork cannot contain opacity masks');
+    else if (c.obj(om, `${p}.opacityMask`)) {
+      c.str(om.rootId, `${p}.opacityMask.rootId`, 200);
+      c.bool(om.enabled, `${p}.opacityMask.enabled`);
+      c.bool(om.clip, `${p}.opacityMask.clip`);
+      c.bool(om.inverted, `${p}.opacityMask.inverted`);
+      if (c.obj(om.nodes, `${p}.opacityMask.nodes`)) {
+        const entries = Object.entries(om.nodes);
+        if (entries.length > 100000) c.fail(`${p}.opacityMask.nodes`, 'too many nodes');
+        else
+          for (const [k, x] of entries) {
+            if (c.full) break;
+            node(c, x, `${p}.opacityMask.nodes.${k}`, true);
+            if (x && typeof x === 'object') {
+              const n = x as Obj;
+              if (!(MASK_ART_TYPES as readonly unknown[]).includes(n.type)) c.fail(`${p}.opacityMask.nodes.${k}.type`, 'opacity mask artwork is vector only (path, text, group)');
+              else if (n.type === 'group' && n.live) c.fail(`${p}.opacityMask.nodes.${k}.live`, 'opacity mask artwork cannot be live');
+            }
+          }
+      }
+    }
+  }
   if (c.arr(v.effects, `${p}.effects`, 100)) v.effects.forEach((e, i) => effect(c, e, `${p}.effects[${i}]`));
   switch (v.type) {
     case 'group':
       if (c.arr(v.children, `${p}.children`)) v.children.forEach((id, i) => c.str(id, `${p}.children[${i}]`, 200));
       if (v.live !== undefined && v.live !== null) live(c, v.live, `${p}.live`);
+      if (v.passThrough !== undefined) c.bool(v.passThrough, `${p}.passThrough`);
       return;
     case 'path':
       geometry(c, v.geometry, `${p}.geometry`);
       shape(c, v.shape, `${p}.shape`);
       if (c.arr(v.fills, `${p}.fills`, 1000)) v.fills.forEach((f, i) => fill(c, f, `${p}.fills[${i}]`));
       if (c.arr(v.strokes, `${p}.strokes`, 1000)) v.strokes.forEach((s, i) => stroke(c, s, `${p}.strokes[${i}]`));
+      if (v.pathEffects !== undefined && c.arr(v.pathEffects, `${p}.pathEffects`, 100)) v.pathEffects.forEach((e, i) => pathEffect(c, e, `${p}.pathEffects[${i}]`));
       return;
     case 'text':
       if (c.arr(v.runs, `${p}.runs`))
@@ -434,6 +609,7 @@ export function checkDocumentSchema(doc: unknown): string[] {
     c.num(d.grid.size, 'grid.size', 1e-3, 1e6);
     c.int(d.grid.subdivisions, 'grid.subdivisions', 1, 1000);
   }
+  if (c.obj(d.bleed, 'bleed')) for (const side of ['top', 'right', 'bottom', 'left'] as const) c.num(d.bleed[side], `bleed.${side}`, 0, 1e5);
   if (c.arr(d.artboards, 'artboards', 10000))
     d.artboards.forEach((a, i) => {
       const p = `artboards[${i}]`;
@@ -450,8 +626,19 @@ export function checkDocumentSchema(doc: unknown): string[] {
     d.guides.forEach((g, i) => {
       if (!c.obj(g, `guides[${i}]`)) return;
       c.str(g.id, `guides[${i}].id`, 200);
-      c.oneOf(g.axis, `guides[${i}].axis`, ['x', 'y'] as const);
-      c.num(g.position, `guides[${i}].position`);
+      c.oneOf(g.axis, `guides[${i}].axis`, ['x', 'y', 'path'] as const);
+      if (g.axis !== 'path') {
+        c.num(g.position, `guides[${i}].position`);
+        return;
+      }
+      geometry(c, g.geometry, `guides[${i}].geometry`);
+      if (c.arr(g.transform, `guides[${i}].transform`, 6)) {
+        if (g.transform.length !== 6) c.fail(`guides[${i}].transform`, 'expected 6 numbers');
+        else g.transform.forEach((x, j) => c.num(x, `guides[${i}].transform[${j}]`, -1e12, 1e12));
+      }
+      if (g.name !== undefined) c.str(g.name, `guides[${i}].name`, 10000);
+      if (g.fills !== undefined && c.arr(g.fills, `guides[${i}].fills`, 1000)) g.fills.forEach((f, j) => fill(c, f, `guides[${i}].fills[${j}]`));
+      if (g.strokes !== undefined && c.arr(g.strokes, `guides[${i}].strokes`, 1000)) g.strokes.forEach((f, j) => stroke(c, f, `guides[${i}].strokes[${j}]`));
     });
   if (c.arr(d.swatches, 'swatches', 100000))
     d.swatches.forEach((s, i) => {
@@ -459,6 +646,21 @@ export function checkDocumentSchema(doc: unknown): string[] {
       c.str(s.id, `swatches[${i}].id`, 200);
       c.str(s.name, `swatches[${i}].name`, 10000);
       rgba(c, s.color, `swatches[${i}].color`);
+      if (s.global !== undefined) c.bool(s.global, `swatches[${i}].global`);
+    });
+  if (d.graphicStyles !== undefined && c.arr(d.graphicStyles, 'graphicStyles', 100000))
+    d.graphicStyles.forEach((s, i) => {
+      const p = `graphicStyles[${i}]`;
+      if (!c.obj(s, p)) return;
+      c.str(s.id, `${p}.id`, 200);
+      c.str(s.name, `${p}.name`, 10000);
+      if (c.arr(s.fills, `${p}.fills`, 1000)) s.fills.forEach((f, j) => fill(c, f, `${p}.fills[${j}]`));
+      if (c.arr(s.strokes, `${p}.strokes`, 1000)) s.strokes.forEach((f, j) => stroke(c, f, `${p}.strokes[${j}]`));
+      if (c.arr(s.pathEffects, `${p}.pathEffects`, 100)) s.pathEffects.forEach((f, j) => pathEffect(c, f, `${p}.pathEffects[${j}]`));
+      if (c.arr(s.effects, `${p}.effects`, 100)) s.effects.forEach((f, j) => effect(c, f, `${p}.effects[${j}]`));
+      c.num(s.opacity, `${p}.opacity`, 0, 1);
+      c.oneOf(s.blendMode, `${p}.blendMode`, BLEND_MODES);
+      c.num(s.fillOpacity, `${p}.fillOpacity`, 0, 1);
     });
   const record = (v: unknown, p: string, each: (x: unknown, key: string) => void) => {
     if (!c.obj(v, p)) return;

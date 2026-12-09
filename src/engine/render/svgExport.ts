@@ -1,13 +1,19 @@
-import type { Effect, FormativeDocument, GroupNode, ID, Paint, PathNode, RGBA, SceneNode, Stroke, TextNode, ImageNode, RasterNode } from '../../core/document/types';
+import type { Effect, FormativeDocument, GroupNode, ID, OpacityMask, Paint, PathNode, RGBA, SceneNode, Stroke, TextNode, ImageNode, RasterNode } from '../../core/document/types';
 import { type Mat, isIdentity } from '../../core/geometry/matrix';
 import { toSvgPathData, type PathGeometry } from '../../core/geometry/path';
 import type { Rect } from '../../core/geometry/rect';
 import { variableWidthOutline } from '../../core/geometry/offset';
+import { calligraphicOutline } from '../../core/geometry/calligraphic';
+import { cachedAlignedDashes, hasAlignedDashes } from '../../core/geometry/dashAlign';
+import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { layoutText, type Measurer } from '../text/layout';
 import type { RasterStore } from '../raster/surface';
 import { dataUrl, encodePng } from '../raster/png';
 import { expandForExport } from './expand';
+import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { cssFamily } from './resources';
+import { displayGeometry } from '../../core/document/pathEffects';
+import { renderStops } from '../../core/document/gradients';
 
 export interface SvgExportOptions {
   region: Rect;
@@ -43,7 +49,21 @@ const matAttr = (m: Mat) => (isIdentity(m) ? '' : ` transform="matrix(${m.map((v
 
 export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts: SvgExportOptions): Promise<SvgExportResult> {
   // symbol instances and live Repeat / Blend groups are written as ordinary objects
-  const doc = expandForExport(docIn, src.measurer);
+  let doc = expandForExport(docIn, src.measurer);
+  // opacity mask artwork: added under prefixed ids (outside the tree), so it is written like any object
+  const maskRoot = new Map<ID, ID>();
+  {
+    const extra: Record<ID, SceneNode> = {};
+    for (const n of Object.values(doc.nodes)) {
+      const om = n.opacityMask;
+      if (!om?.enabled) continue;
+      const pre = (id: ID) => `${n.id}~om~${id}`;
+      for (const [id, m] of Object.entries(om.nodes))
+        extra[pre(id)] = m.type === 'group' ? { ...m, id: pre(id), parent: m.parent && pre(m.parent), children: m.children.map(pre) } : { ...m, id: pre(id), parent: m.parent && pre(m.parent) };
+      maskRoot.set(n.id, pre(om.rootId));
+    }
+    if (maskRoot.size) doc = { ...doc, nodes: { ...doc.nodes, ...extra } };
+  }
   const p = opts.precision ?? 3;
   const defs: string[] = [];
   const report = new Set<string>();
@@ -60,7 +80,8 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
       case 'linear':
       case 'radial': {
         const id = uid('g');
-        const stops = paint.stops
+        // midpoints become in-between stops along the same curve the canvas draws
+        const stops = renderStops(paint.stops)
           .map((s) => `<stop offset="${num(s.offset, 4)}" stop-color="${rgb(s.color)}"${s.color.a < 1 ? ` stop-opacity="${num(s.color.a, 4)}"` : ''}/>`)
           .join('');
         defs.push(
@@ -90,14 +111,15 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
   const strokeAttrs = (s: Stroke, width: number): string => {
     let a = ` stroke-width="${num(width, p)}" stroke-linecap="${s.cap}" stroke-linejoin="${s.join}"`;
     if (s.join === 'miter') a += ` stroke-miterlimit="${num(s.miterLimit)}"`;
-    if (s.dash.length) a += ` stroke-dasharray="${s.dash.map((d) => num(d)).join(' ')}"${s.dashOffset ? ` stroke-dashoffset="${num(s.dashOffset)}"` : ''}`;
+    if (s.dash.length && !hasAlignedDashes(s)) a += ` stroke-dasharray="${s.dash.map((d) => num(d)).join(' ')}"${s.dashOffset ? ` stroke-dashoffset="${num(s.dashOffset)}"` : ''}`;
     return a;
   };
 
   const pathEl = (n: PathNode): string => {
     stats.paths++;
-    const d = toSvgPathData(n.geometry, p);
-    const rule = n.geometry.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
+    const geo = displayGeometry(n);
+    const d = toSvgPathData(geo, p);
+    const rule = geo.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
     const parts: string[] = [];
     for (const f of n.fills) {
       if (!f.enabled) continue;
@@ -109,26 +131,45 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
       if (!s.enabled || s.width <= 0) continue;
       const pr = paintRef(s.paint, s.opacity);
       if (!pr) continue;
+      // arrowheads: filled shapes in the stroke's paint; the line is shortened under them
+      const arrows = hasArrowheads(s) ? strokeWithArrowheads(geo, s) : null;
+      const line = arrows ? arrows.line : geo;
+      let ld = arrows ? toSvgPathData(line, p) : d;
+      if (arrows && arrows.heads.subpaths.length) {
+        parts.push(`<path d="${toSvgPathData(arrows.heads, p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        report.add('Arrowheads were exported as filled shapes.');
+      }
+      if (!line.subpaths.length) continue;
+      if (s.brush) {
+        parts.push(`<path d="${toSvgPathData(calligraphicOutline(line, s.width, s.brush), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        report.add('Calligraphic brush strokes were exported as filled outlines.');
+        continue;
+      }
       if (s.widthProfile?.length) {
         const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
         const fn = (t: number) => {
           for (let i = 0; i < prof.length - 1; i++) if (t <= prof[i + 1].t) return (prof[i].w + ((prof[i + 1].w - prof[i].w) * (t - prof[i].t)) / Math.max(1e-9, prof[i + 1].t - prof[i].t)) * s.width;
           return prof[prof.length - 1].w * s.width;
         };
-        parts.push(`<path d="${toSvgPathData(variableWidthOutline(n.geometry, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        parts.push(`<path d="${toSvgPathData(variableWidthOutline(line, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
         report.add('Variable-width strokes were exported as filled outlines.');
         continue;
       }
       const op = pr.opacity < 1 ? ` stroke-opacity="${num(pr.opacity, 4)}"` : '';
-      if (s.align === 'center') parts.push(`<path d="${d}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width)}/>`);
+      // dashes fitted to corners and ends: the dashes themselves as the path, stroked solid
+      if (hasAlignedDashes(s)) {
+        ld = toSvgPathData(cachedAlignedDashes(line, s), p);
+        report.add('Dashes aligned to corners and path ends were exported as separate dash segments.');
+      }
+      if (s.align === 'center') parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width)}/>`);
       else if (s.align === 'inside') {
         const cid = uid('c');
         defs.push(`<clipPath id="${cid}"><path d="${d}"${rule}/></clipPath>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} clip-path="url(#${cid})"/>`);
+        parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} clip-path="url(#${cid})"/>`);
       } else {
         const mid = uid('m');
         defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/><path d="${d}" fill="#000"${rule}/></mask>`);
-        parts.push(`<path d="${d}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} mask="url(#${mid})"/>`);
+        parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} mask="url(#${mid})"/>`);
       }
     }
     return parts.join('');
@@ -160,6 +201,22 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
         const deco = s.underline || s.strikethrough ? ` text-decoration="${[s.underline && 'underline', s.strikethrough && 'line-through'].filter(Boolean).join(' ')}"` : '';
         const fill = ` fill="${rgb(s.color)}"${s.color.a < 1 ? ` fill-opacity="${num(s.color.a, 4)}"` : ''}`;
         const needsT = g.rotation || s.horizontalScale !== 1 || s.verticalScale !== 1;
+        if (g.ot && !g.isSpace) {
+          // OpenType features choose glyphs that have no character of their own: the outlines from the font file
+          flush();
+          report.add('Text with OpenType features was exported as outlines (the glyphs the features choose have no characters of their own).');
+          const k = s.fontSize / g.ot.face.upm;
+          const place = `translate(${num(g.x, p)} ${num(g.y, p)})${g.rotation ? ` rotate(${num((g.rotation * 180) / Math.PI, 4)})` : ''}`;
+          const scale = s.horizontalScale !== 1 || s.verticalScale !== 1 ? ` scale(${num(s.horizontalScale, 4)} ${num(s.verticalScale, 4)})` : '';
+          const glyphs = g.ot.glyphs.map((gl) => {
+            const d = g.ot!.face.pathData(gl.id);
+            return d ? `<path transform="translate(${num(gl.x, p)} 0) scale(${num(k, 6)})" d="${d}"/>` : '';
+          });
+          const th = Math.max(0.5, s.fontSize / 15);
+          const deco = g.vertical ? '' : `${s.underline ? `<rect y="${num(s.fontSize * 0.12, p)}" width="${num(g.advance, p)}" height="${num(th, p)}"/>` : ''}${s.strikethrough ? `<rect y="${num(-s.fontSize * 0.3, p)}" width="${num(g.advance, p)}" height="${num(th, p)}"/>` : ''}`;
+          out.push(`<g transform="${place}"${fill} aria-label="${esc(g.text)}"><g${scale ? ` transform="${scale.trim()}"` : ''}>${glyphs.join('')}</g>${deco}</g>`);
+          continue;
+        }
         // SVG 1.1 and 2 count multi-unit clusters differently: keep those (and transformed glyphs) separate
         if (!needsT && g.text.length === 1) {
           const attrs = `${font}${fill}${deco}`;
@@ -267,7 +324,10 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
     let a = '';
     if (n.opacity < 1) a += ` opacity="${num(n.opacity, 4)}"`;
     const style: string[] = [];
-    if (n.blendMode !== 'normal') style.push(`mix-blend-mode:${n.blendMode}`);
+    if (n.blendMode !== 'normal') {
+      if (NATIVE_BLEND_MODES.has(n.blendMode)) style.push(`mix-blend-mode:${n.blendMode}`);
+      else report.add(`The blend mode "${n.blendMode}" has no SVG/CSS equivalent; affected objects use Normal in this SVG.`);
+    }
     if (isolate) style.push('isolation:isolate');
     if (style.length) a += ` style="${style.join(';')}"`;
     return a;
@@ -285,6 +345,8 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
       return '';
     }
     const fx = bare ? { attr: '', unsupported: [] as Effect[] } : svgFilter(n.effects, n.name);
+    // fill opacity with effects cannot be expressed with an SVG filter: draw the object as an image
+    if (!bare && (n.fillOpacity ?? 1) < 1 && !fx.unsupported.length) fx.unsupported.push(...n.effects.filter((e) => e.enabled));
     if (fx.unsupported.length) {
       const r = src.rasterizeNode ? await src.rasterizeNode(n.id) : null;
       if (r) {
@@ -318,7 +380,26 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
     // masks/filters apply in the node's local space → nested inner groups
     let body = fx.attr ? `<g${fx.attr}>${inner}</g>` : inner;
     for (const a of maskAttrs(n).reverse()) body = `<g${a}>${body}</g>`;
+    const omRoot = maskRoot.get(n.id);
+    if (omRoot && n.opacityMask) body = `<g mask="url(#${await opacityMaskDef(n.opacityMask, omRoot)})">${body}</g>`;
     return `<g${matAttr(n.transform)}${bare ? '' : compositing(n, n.type === 'group')}${nm}>${body}</g>`;
+  };
+
+  /** An opacity mask as an SVG luminance mask in the object's local space: artwork over black (Clip) or white; Invert inverts its colours. */
+  const opacityMaskDef = async (om: OpacityMask, rootId: ID): Promise<string> => {
+    const root = doc.nodes[rootId];
+    const content = root?.type === 'group' ? await childrenEl(root) : '';
+    const id = uid('om');
+    const big = 'x="-100000" y="-100000" width="200000" height="200000"';
+    let inner = `<rect ${big} fill="${om.clip ? '#000' : '#fff'}"/>${content}`;
+    if (om.inverted) {
+      const fid = uid('omi');
+      defs.push(`<filter id="${fid}" filterUnits="userSpaceOnUse" ${big} color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/></filter>`);
+      inner = `<g filter="url(#${fid})">${inner}</g>`;
+    }
+    defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" ${big}>${inner}</mask>`);
+    report.add('Opacity masks were exported as SVG luminance masks.');
+    return id;
   };
 
   const childrenEl = async (g: GroupNode): Promise<string> => {

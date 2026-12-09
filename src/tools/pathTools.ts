@@ -3,8 +3,8 @@ import type { DocSession } from '../app/session';
 import type { ID, PathNode, SceneNode, TextNode } from '../core/document/types';
 import { type Mat, apply, applyLinear, invert, multiply } from '../core/geometry/matrix';
 import {
-  type PathGeometry, type PathPoint, corner, insertPointAt, deletePoint, moveAnchors, moveHandle, convertAnchor, nearestOnGeometry,
-  reverseSubPath, hasIn, hasOut, getSegment, segmentCount,
+  type PathGeometry, type PathPoint, type SubPath, corner, insertPointAt, deletePoint, moveAnchors, moveHandle, convertAnchor, nearestOnGeometry,
+  reverseSubPath, hasIn, hasOut, getSegment, segmentCount, reshapeSegment,
 } from '../core/geometry/path';
 import type { Vec2 } from '../core/geometry/vec';
 import { rectFromPoints, rectContainsPoint } from '../core/geometry/rect';
@@ -16,6 +16,7 @@ import { hitTest } from './common';
 import { snapPoint, clearSnap, constrain45 } from './snap';
 import { ACCENT, drawCircleHandle, drawDashedRect, drawSquareHandle, strokeGeometry } from './draw';
 import { cubicPoint } from '../core/geometry/bezier';
+import { closeCurvature, extendCurvature, insertCurvaturePoint, moveCurvaturePoint, toggleCurvatureCorner, withSubPath } from '../core/geometry/curvatureEdit';
 
 // ── shared path-editing helpers ────────────────────────────────────────────
 
@@ -34,13 +35,13 @@ function setGeometry(doc: Parameters<typeof updateNode>[0], id: ID, g: PathGeome
   return updateNode<PathNode>(doc, id, { geometry: g, shape: null });
 }
 
-interface AnchorHit {
+export interface AnchorHit {
   sub: number;
   index: number;
   part: 'anchor' | 'in' | 'out';
 }
 
-function anchorAt(s: DocSession, nodeId: ID, e: ToolPointer, includeHandles: boolean): AnchorHit | null {
+export function anchorAt(s: DocSession, nodeId: ID, e: ToolPointer, includeHandles: boolean): AnchorHit | null {
   const g = editableGeometry(s.doc.nodes[nodeId]);
   if (!g) return null;
   const v = multiply(s.viewMatrix(), worldMatrix(s.doc, nodeId));
@@ -69,7 +70,7 @@ function anchorAt(s: DocSession, nodeId: ID, e: ToolPointer, includeHandles: boo
   return best;
 }
 
-function segmentAt(s: DocSession, nodeId: ID, e: ToolPointer): { sub: number; seg: number; t: number } | null {
+export function segmentAt(s: DocSession, nodeId: ID, e: ToolPointer): { sub: number; seg: number; t: number } | null {
   const g = editableGeometry(s.doc.nodes[nodeId]);
   if (!g) return null;
   const m = worldMatrix(s.doc, nodeId);
@@ -131,6 +132,7 @@ type DState =
   | { kind: 'idle' }
   | { kind: 'anchors'; start: Vec2; orig: PathGeometry; nodeId: ID; moved: boolean }
   | { kind: 'handle'; nodeId: ID; sub: number; index: number; which: 'in' | 'out'; orig: PathGeometry }
+  | { kind: 'segment'; nodeId: ID; sub: number; seg: number; t: number; start: Vec2; orig: PathGeometry }
   | { kind: 'marquee'; a: Vec2; b: Vec2; add: boolean; nodeId: ID | null };
 
 let dstate: DState = { kind: 'idle' };
@@ -142,8 +144,8 @@ function editTarget(s: DocSession): ID | null {
 }
 
 export const directTool: Tool = {
-  meta: { id: 'direct', icon: 'direct', shortcut: 'A', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
-  cursor: () => (dstate.kind === 'anchors' || dstate.kind === 'handle' ? 'move' : 'default'),
+  meta: { id: 'direct', icon: 'direct', shortcut: 'A', group: 'direct', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
+  cursor: () => (dstate.kind === 'anchors' || dstate.kind === 'handle' || dstate.kind === 'segment' ? 'move' : 'default'),
   down(ctx, e) {
     const s = ctx.session;
     if (!s || e.button !== 0) return;
@@ -170,12 +172,19 @@ export const directTool: Tool = {
       }
       const seg = segmentAt(s, target, e);
       if (seg) {
-        // dragging a segment moves both of its anchors
-        const sp = editableGeometry(s.doc.nodes[target])!.subpaths[seg.sub];
+        const geom = editableGeometry(s.doc.nodes[target])!;
+        const sp = geom.subpaths[seg.sub];
         const b = (seg.seg + 1) % sp.points.length;
         s.pathEdit = { nodeId: target, points: [{ sub: seg.sub, index: seg.seg }, { sub: seg.sub, index: b }] };
-        s.begin('history.editAnchors');
-        dstate = { kind: 'anchors', start: e.world, orig: editableGeometry(s.doc.nodes[target])!, nodeId: target, moved: false };
+        if (hasOut(sp.points[seg.seg]) || hasIn(sp.points[b])) {
+          // a curved segment is reshaped: the curve follows the pointer, the anchors stay
+          s.begin('history.reshapeSegment');
+          dstate = { kind: 'segment', nodeId: target, sub: seg.sub, seg: seg.seg, t: seg.t, start: e.world, orig: geom };
+        } else {
+          // a straight segment moves with both of its anchors
+          s.begin('history.editAnchors');
+          dstate = { kind: 'anchors', start: e.world, orig: geom, nodeId: target, moved: false };
+        }
         s.touch();
         return;
       }
@@ -221,6 +230,10 @@ export const directTool: Tool = {
       const dl = localDelta(s, st.nodeId, dw);
       st.moved = true;
       s.update((doc) => setGeometry(doc, st.nodeId, moveAnchors(st.orig, s.pathEdit?.points ?? [], dl.x, dl.y)));
+    } else if (dstate.kind === 'segment') {
+      const st = dstate;
+      const dl = localDelta(s, st.nodeId, { x: e.world.x - st.start.x, y: e.world.y - st.start.y });
+      s.update((doc) => setGeometry(doc, st.nodeId, reshapeSegment(st.orig, st.sub, st.seg, st.t, dl.x, dl.y)));
     } else if (dstate.kind === 'handle') {
       const st = dstate;
       const lp = toLocal(s, st.nodeId, e.world);
@@ -234,7 +247,7 @@ export const directTool: Tool = {
     const s = ctx.session;
     clearSnap();
     if (!s) return;
-    if (dstate.kind === 'anchors' || dstate.kind === 'handle') ctx.engine.guard(() => s.commit());
+    if (dstate.kind === 'anchors' || dstate.kind === 'handle' || dstate.kind === 'segment') ctx.engine.guard(() => s.commit());
     else if (dstate.kind === 'marquee') {
       const r = rectFromPoints(dstate.a, dstate.b);
       let target = dstate.nodeId;
@@ -283,7 +296,7 @@ export const directTool: Tool = {
     return true;
   },
   cancel(ctx) {
-    if (ctx.session?.inTransaction && (dstate.kind === 'anchors' || dstate.kind === 'handle')) ctx.session.cancel();
+    if (ctx.session?.inTransaction && (dstate.kind === 'anchors' || dstate.kind === 'handle' || dstate.kind === 'segment')) ctx.session.cancel();
     dstate = { kind: 'idle' };
   },
   activate(ctx) {
@@ -332,7 +345,8 @@ export function deleteSelectedAnchors(s: DocSession): boolean {
 
 type PState =
   | { kind: 'idle' }
-  | { kind: 'drawing'; nodeId: ID; sub: number; dragging: boolean; anchor: Vec2; last: number }
+  /** handleOnly: dragging only the out-handle of the last anchor (after clicking it); spaceFrom: Space held — the drag moves the anchor */
+  | { kind: 'drawing'; nodeId: ID; sub: number; dragging: boolean; anchor: Vec2; last: number; handleOnly?: boolean; spaceFrom?: Vec2 | null }
   | { kind: 'edit'; nodeId: ID; sub: number; index: number; orig: PathGeometry; anchor: Vec2 };
 
 let pstate: PState = { kind: 'idle' };
@@ -370,6 +384,31 @@ function finishPen(ctx: ToolCtx): void {
   ctx.engine.ui.requestRender();
 }
 
+/** Backspace while drawing: remove the last placed anchor (the whole path when it was the only one). */
+function penBackspace(ctx: ToolCtx): void {
+  const s = ctx.session;
+  if (!s || pstate.kind !== 'drawing') return;
+  const st = pstate;
+  const g = editableGeometry(s.doc.nodes[st.nodeId]);
+  const sp = g?.subpaths[st.sub];
+  if (!g || !sp) return finishPen(ctx);
+  if (sp.points.length <= 1) {
+    ctx.engine.guard(() =>
+      s.execute('history.deleteAnchor', (doc) => (g.subpaths.length === 1 ? tree.removeNodes(doc, [st.nodeId]) : setGeometry(doc, st.nodeId, { ...g, subpaths: g.subpaths.filter((_, i) => i !== st.sub) }))),
+    );
+    pstate = { kind: 'idle' };
+    s.pathEdit = null;
+    penHint = null;
+    ctx.engine.ui.requestRender();
+    return;
+  }
+  const pts = sp.points.slice(0, -1);
+  ctx.engine.guard(() => s.execute('history.deleteAnchor', (doc) => setGeometry(doc, st.nodeId, { ...g, subpaths: g.subpaths.map((x, i) => (i === st.sub ? { ...x, points: pts } : x)) })));
+  const nl = pts[pts.length - 1];
+  pstate = { ...st, last: pts.length - 1, anchor: apply(worldMatrix(s.doc, st.nodeId), nl), handleOnly: false, spaceFrom: null };
+  ctx.engine.ui.requestRender();
+}
+
 export const penTool: Tool = {
   meta: { id: 'pen', icon: 'pen', shortcut: 'P', group: 'pen', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
   cursor: () => (penHint === 'close' ? 'cell' : penHint === 'add' ? 'copy' : penHint === 'delete' ? 'not-allowed' : 'crosshair'),
@@ -383,6 +422,26 @@ export const penTool: Tool = {
       const g = editableGeometry(n);
       if (!g) return finishPen(ctx);
       const sp = g.subpaths[st.sub];
+      // Ctrl/⌘-click ends the open path without adding an anchor
+      if (e.mod) return finishPen(ctx);
+      // click (or drag) on the last anchor: retract its outgoing handle, then drag a new one independently
+      const lastPt = sp.points[sp.points.length - 1];
+      if (lastPt) {
+        const lw = apply(worldMatrix(s.doc, st.nodeId), lastPt);
+        const ls = s.worldToScreen(lw);
+        if (Math.hypot(ls.x - e.screen.x, ls.y - e.screen.y) <= TOL.anchorScreenPx) {
+          s.begin('history.pen');
+          const li = sp.points.length - 1;
+          s.update((doc) =>
+            setGeometry(doc, st.nodeId, {
+              ...g,
+              subpaths: g.subpaths.map((x, i) => (i === st.sub ? { ...x, points: x.points.map((p, j) => (j === li ? { ...p, outX: p.x, outY: p.y, kind: 'corner' as const } : p)) } : x)),
+            }),
+          );
+          pstate = { ...st, dragging: true, anchor: lw, last: li, handleOnly: true, spaceFrom: null };
+          return;
+        }
+      }
       if (e.shift && sp.points.length) w = constrain45(apply(worldMatrix(s.doc, st.nodeId), sp.points[sp.points.length - 1]), w);
       // close on first anchor
       const first = sp.points[0];
@@ -396,7 +455,7 @@ export const penTool: Tool = {
       const lp = toLocal(s, st.nodeId, w);
       s.begin('history.addAnchor');
       s.update((doc) => setGeometry(doc, st.nodeId, { ...g, subpaths: g.subpaths.map((x, i) => (i === st.sub ? { ...x, points: [...x.points, corner(lp.x, lp.y)] } : x)) }));
-      pstate = { ...st, dragging: true, anchor: w, last: sp.points.length };
+      pstate = { ...st, dragging: true, anchor: w, last: sp.points.length, handleOnly: false, spaceFrom: null };
       return;
     }
     // not drawing: continue / add / delete on the selected path
@@ -444,8 +503,20 @@ export const penTool: Tool = {
       const st = pstate;
       const g = editableGeometry(s.doc.nodes[st.nodeId]);
       if (!g) return;
-      const out = toLocal(s, st.nodeId, e.world);
+      if (st.spaceFrom) {
+        // Space held: reposition the anchor being placed (its handles move with it)
+        const d = localDelta(s, st.nodeId, { x: e.world.x - st.spaceFrom.x, y: e.world.y - st.spaceFrom.y });
+        s.update((doc) => setGeometry(doc, st.nodeId, moveAnchors(g, [{ sub: st.sub, index: st.last }], d.x, d.y)));
+        pstate = { ...st, anchor: { x: st.anchor.x + e.world.x - st.spaceFrom.x, y: st.anchor.y + e.world.y - st.spaceFrom.y }, spaceFrom: e.world };
+        return;
+      }
+      // Shift constrains the handle to 45° steps around the anchor
+      const out = toLocal(s, st.nodeId, e.shift ? constrain45(st.anchor, e.world) : e.world);
       const a = toLocal(s, st.nodeId, st.anchor);
+      if (st.handleOnly) {
+        s.update((doc) => setGeometry(doc, st.nodeId, moveHandle(g, st.sub, st.last, 'out', out.x, out.y, true)));
+        return;
+      }
       s.update((doc) =>
         setGeometry(doc, st.nodeId, {
           ...g,
@@ -468,11 +539,21 @@ export const penTool: Tool = {
       return;
     }
     if (pstate.kind === 'edit' && e.buttons) {
-      // dragging after closing: shape the first anchor's in-handle (mirrored)
+      // dragging after closing: the first anchor becomes smooth, its outgoing handle under the pointer and the
+      // incoming one (shaping the closing segment) mirrored; with Alt only the incoming handle moves, so the first
+      // segment keeps its shape and the anchor is a corner
       const st = pstate;
       const lp = toLocal(s, st.nodeId, e.world);
       const a = toLocal(s, st.nodeId, st.anchor);
-      s.update((doc) => setGeometry(doc, st.nodeId, moveHandle(moveHandle(st.orig, st.sub, st.index, 'out', lp.x, lp.y, true), st.sub, st.index, 'in', 2 * a.x - lp.x, 2 * a.y - lp.y, e.alt)));
+      const inX = 2 * a.x - lp.x, inY = 2 * a.y - lp.y;
+      if (e.alt) s.update((doc) => setGeometry(doc, st.nodeId, moveHandle(st.orig, st.sub, st.index, 'in', inX, inY, true)));
+      else
+        s.update((doc) =>
+          setGeometry(doc, st.nodeId, {
+            ...st.orig,
+            subpaths: st.orig.subpaths.map((sp, i) => (i !== st.sub ? sp : { ...sp, points: sp.points.map((p, j) => (j === st.index ? { ...p, outX: lp.x, outY: lp.y, inX, inY, kind: 'symmetric' as const } : p)) })),
+          }),
+        );
       return;
     }
     if (pstate.kind === 'drawing') {
@@ -520,6 +601,22 @@ export const penTool: Tool = {
       finishPen(ctx);
       return true;
     }
+    if (pstate.kind === 'drawing' && e.code === 'Space' && pstate.dragging) {
+      // Space during a handle drag moves the anchor instead (no spring-loaded hand tool)
+      if (!pstate.spaceFrom) pstate = { ...pstate, spaceFrom: penHover ?? pstate.anchor };
+      return true;
+    }
+    if (pstate.kind === 'drawing' && !pstate.dragging && (e.key === 'Backspace' || e.key === 'Delete')) {
+      penBackspace(ctx);
+      return true;
+    }
+    return false;
+  },
+  keyUp(_ctx, e) {
+    if (pstate.kind === 'drawing' && e.code === 'Space' && pstate.spaceFrom) {
+      pstate = { ...pstate, spaceFrom: null };
+      return true;
+    }
     return false;
   },
   cancel(ctx) {
@@ -529,6 +626,8 @@ export const penTool: Tool = {
   deactivate(ctx) {
     penTool.cancel!(ctx);
   },
+  // between clicks the path is committed, so Space → hand → back continues the same path
+  suspendable: (ctx) => pstate.kind === 'drawing' && !pstate.dragging && !ctx.session?.inTransaction,
   overlay(ctx, g) {
     const s = ctx.session;
     if (!s) return;
@@ -662,6 +761,76 @@ interface CurvePt {
 
 let curve: { nodeId: ID; pts: CurvePt[]; closed: boolean } | null = null;
 let curveHover: Vec2 | null = null;
+/** editing the selected path with the Curvature tool: an anchor being dragged (in an open transaction) */
+let cedit: { nodeId: ID; sub: number; index: number; orig: PathGeometry; from: Vec2; moved: boolean } | null = null;
+/** how far (screen px) the pointer moves before a press on an anchor becomes a drag */
+const CURVE_DRAG_PX = 2;
+/** continuing the selected open path from one of its ends (a click on the end anchor starts it) */
+let ccont: { nodeId: ID; sub: number; atStart: boolean } | null = null;
+
+/** the open sub-path being continued, or null (and the mode ends) when it is gone, closed or no longer selected */
+function continuedSubPath(s: DocSession): SubPath | null {
+  const c = ccont;
+  const n = c ? s.doc.nodes[c.nodeId] : null;
+  const sp = c && n?.type === 'path' && s.selection.length === 1 && s.selection[0] === c.nodeId ? n.geometry.subpaths[c.sub] : undefined;
+  if (!sp || sp.closed || !sp.points.length) {
+    ccont = null;
+    return null;
+  }
+  return sp;
+}
+
+/** a press while continuing: the other end closes the path, the end itself does nothing, anywhere else adds the next anchor (Alt: a corner) */
+function curvatureContinueDown(s: DocSession, e: ToolPointer, w: Vec2): boolean {
+  const sp = continuedSubPath(s);
+  const c = ccont;
+  if (!sp || !c) return false;
+  const g = (s.doc.nodes[c.nodeId] as PathNode).geometry;
+  const last = sp.points.length - 1;
+  const end = c.atStart ? 0 : last, other = c.atStart ? last : 0;
+  const hit = anchorAt(s, c.nodeId, e, false);
+  if (hit && hit.sub === c.sub && hit.index === end) return true;
+  if (hit && hit.sub === c.sub && hit.index === other && sp.points.length >= 3) {
+    s.execute('history.closePath', (doc) => setGeometry(doc, c.nodeId, withSubPath(g, c.sub, closeCurvature(sp))));
+    ccont = null;
+    s.pathEdit = null;
+    return true;
+  }
+  const ext = extendCurvature(sp, c.atStart, toLocal(s, c.nodeId, w), e.alt);
+  s.execute('history.curvature', (doc) => setGeometry(doc, c.nodeId, withSubPath(g, c.sub, ext)));
+  s.pathEdit = { nodeId: c.nodeId, points: [{ sub: c.sub, index: c.atStart ? 0 : ext.points.length - 1 }] };
+  return true;
+}
+
+/** the selected path the Curvature tool edits (not while drawing a new curve) */
+function curvatureTarget(s: DocSession): ID | null {
+  const id = editTarget(s);
+  const n = id ? s.doc.nodes[id] : null;
+  return n && n.type === 'path' && !tree.isEffectivelyLocked(s.doc, n.id) ? n.id : null;
+}
+
+/** press on the selected path: on an anchor → ready to drag it; on a segment → a new point there (shape unchanged), ready to drag */
+function curvatureEditDown(ctx: ToolCtx, s: DocSession, e: ToolPointer): boolean {
+  const id = curvatureTarget(s);
+  if (!id) return false;
+  const g = (s.doc.nodes[id] as PathNode).geometry;
+  const hit = anchorAt(s, id, e, false);
+  if (hit) {
+    s.begin('history.curvature');
+    cedit = { nodeId: id, sub: hit.sub, index: hit.index, orig: g, from: e.screen, moved: false };
+  } else {
+    const seg = segmentAt(s, id, e);
+    if (!seg) return false;
+    const r = insertCurvaturePoint(g, seg.sub, seg.seg, seg.t);
+    s.begin('history.curvature');
+    s.update((doc) => setGeometry(doc, id, r.geometry));
+    cedit = { nodeId: id, sub: seg.sub, index: r.index, orig: r.geometry, from: e.screen, moved: true };
+  }
+  s.pathEdit = { nodeId: id, points: [{ sub: cedit.sub, index: cedit.index }] };
+  s.touch();
+  ctx.engine.ui.requestRender();
+  return true;
+}
 
 /** Catmull–Rom style automatic handles (1/6 of neighbour chord) — still a normal editable Bézier path. */
 export function curvatureGeometry(pts: CurvePt[], closed: boolean): PathGeometry {
@@ -709,6 +878,13 @@ export const curvatureTool: Tool = {
     if (!s || e.button !== 0) return;
     const w = snapPoint(ctx.engine, s, e.world);
     if (curve && !s.doc.nodes[curve.nodeId]) curve = null;
+    // continuing the selected path from an end
+    if (!curve && ccont && ctx.engine.guard(() => curvatureContinueDown(s, e, w))) {
+      ctx.engine.ui.requestRender();
+      return;
+    }
+    // not drawing: a press on the selected path edits it
+    if (!curve && ctx.engine.guard(() => curvatureEditDown(ctx, s, e))) return;
     if (curve) {
       const c = curve;
       const first = c.pts[0];
@@ -735,22 +911,112 @@ export const curvatureTool: Tool = {
   },
   move(ctx, e) {
     curveHover = e.world;
+    const s = ctx.session;
+    if (cedit && s && s.doc.nodes[cedit.nodeId]) {
+      const c = cedit;
+      if (!c.moved && Math.hypot(e.screen.x - c.from.x, e.screen.y - c.from.y) < CURVE_DRAG_PX) return;
+      c.moved = true;
+      const lp = toLocal(s, c.nodeId, snapPoint(ctx.engine, s, e.world));
+      const sp = moveCurvaturePoint(c.orig.subpaths[c.sub], c.index, lp);
+      ctx.engine.guard(() => s.update((doc) => setGeometry(doc, c.nodeId, withSubPath(c.orig, c.sub, sp))));
+    }
     ctx.engine.ui.requestRender();
   },
-  dblclick(ctx) {
-    finishCurve(ctx);
+  up(ctx) {
+    const s = ctx.session;
+    if (!cedit || !s) return;
+    const c = cedit;
+    cedit = null;
+    ctx.engine.guard(() => s.commit());
+    // a click (no drag) on an end of an open sub-path: continue the path from there
+    const n = s.doc.nodes[c.nodeId];
+    const sp = n?.type === 'path' ? n.geometry.subpaths[c.sub] : undefined;
+    if (!c.moved && sp && !sp.closed && (c.index === 0 || c.index === sp.points.length - 1)) ccont = { nodeId: c.nodeId, sub: c.sub, atStart: c.index === 0 && sp.points.length > 1 };
+    ctx.engine.ui.requestRender();
+  },
+  dblclick(ctx, e) {
+    const s = ctx.session;
+    if (ccont) {
+      // a double-click ends continuing (its first click may have added the last anchor)
+      ccont = null;
+      ctx.engine.ui.requestRender();
+      return;
+    }
+    if (curve || !s) {
+      finishCurve(ctx);
+      return;
+    }
+    // double-click an anchor of the selected path: corner ↔ smooth
+    const id = curvatureTarget(s);
+    const hit = id ? anchorAt(s, id, e, false) : null;
+    if (!id || !hit) return;
+    const g = (s.doc.nodes[id] as PathNode).geometry;
+    const sp = toggleCurvatureCorner(g.subpaths[hit.sub], hit.index);
+    ctx.engine.guard(() => s.execute('history.curvature', (doc) => setGeometry(doc, id, withSubPath(g, hit.sub, sp))));
+    s.pathEdit = { nodeId: id, points: [{ sub: hit.sub, index: hit.index }] };
+    ctx.engine.ui.requestRender();
   },
   key(ctx, e) {
     if (curve && (e.key === 'Enter' || e.key === 'Escape')) {
       finishCurve(ctx);
       return true;
     }
+    if (ccont && (e.key === 'Enter' || e.key === 'Escape')) {
+      ccont = null;
+      ctx.engine.ui.requestRender();
+      return true;
+    }
     return false;
   },
-  cancel: (ctx) => finishCurve(ctx),
-  deactivate: (ctx) => finishCurve(ctx),
+  cancel(ctx) {
+    if (cedit) {
+      cedit = null;
+      ctx.session?.cancel();
+    }
+    ccont = null;
+    finishCurve(ctx);
+  },
+  deactivate(ctx) {
+    if (cedit) {
+      cedit = null;
+      ctx.engine.guard(() => ctx.session?.commit());
+    }
+    ccont = null;
+    finishCurve(ctx);
+  },
   overlay(ctx, g) {
     const s = ctx.session;
+    const sp = s && !curve && ccont ? continuedSubPath(s) : null;
+    if (s && sp && ccont && curveHover) {
+      // continuing: the path's anchors and a preview of the next segment from the end to the cursor
+      const c = ccont;
+      drawPathEdit(g, s, c.nodeId, new Set([`${c.sub}:${c.atStart ? 0 : sp.points.length - 1}`]));
+      const ext = extendCurvature(sp, c.atStart, toLocal(s, c.nodeId, curveHover), false);
+      const v = multiply(s.viewMatrix(), worldMatrix(s.doc, c.nodeId));
+      const n = segmentCount(ext);
+      const segs = c.atStart ? [0, 1] : [n - 2, n - 1];
+      g.beginPath();
+      for (const i of segs) {
+        if (i < 0 || i >= n) continue;
+        const cb = getSegment(ext, i);
+        for (let k = 0; k <= 16; k++) {
+          const q = apply(v, cubicPoint(cb, k / 16));
+          if (k === 0) g.moveTo(q.x, q.y);
+          else g.lineTo(q.x, q.y);
+        }
+      }
+      g.strokeStyle = ACCENT;
+      g.setLineDash([3, 3]);
+      g.stroke();
+      g.setLineDash([]);
+      return;
+    }
+    if (s && !curve) {
+      // the selected path's anchors, to drag, add to and convert
+      const id = curvatureTarget(s);
+      if (id) drawPathEdit(g, s, id, new Set((s.pathEdit?.nodeId === id ? s.pathEdit.points : []).map((p) => `${p.sub}:${p.index}`)));
+      return;
+    }
     if (!s || !curve || !s.doc.nodes[curve.nodeId]) return;
     drawPathEdit(g, s, curve.nodeId, new Set());
     if (curveHover) {

@@ -2,18 +2,26 @@ import type { Mat } from '../geometry/matrix';
 import type { PathGeometry } from '../geometry/path';
 import type { ShapeParams } from '../geometry/shapes';
 import type { LineCap, LineJoin } from '../geometry/offset';
+import type { Arrowhead, ArrowPlacement } from '../geometry/arrowheads';
+import type { PathEffectBody } from '../geometry/vectorEffects';
+import type { CalligraphicBrush } from '../geometry/calligraphic';
 
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 19;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
 export const BLEND_MODES = [
   'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn',
   'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity',
+  // Photoshop modes with no Canvas 2D / CSS / PDF equivalent (composited in software)
+  'dissolve', 'linear-burn', 'linear-dodge', 'darker-color', 'lighter-color', 'vivid-light', 'linear-light', 'pin-light', 'hard-mix', 'subtract', 'divide',
 ] as const;
+
+/** The 16 W3C modes that Canvas 2D, CSS (SVG) and PDF implement natively. */
+export const NATIVE_BLEND_MODES: ReadonlySet<string> = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity']);
 export type BlendMode = (typeof BLEND_MODES)[number];
 
 /** sRGB colour: r,g,b in 0..255, a in 0..1 (straight alpha). */
@@ -27,12 +35,24 @@ export interface RGBA {
 export interface GradientStop {
   offset: number;
   color: RGBA;
+  /**
+   * v16: where, between this stop and the next, the two colours are mixed
+   * half and half, as a fraction of the distance (0.01–0.99; absent: 0.5, a
+   * straight blend). Ignored on the last stop. See core/document/gradients.
+   */
+  midpoint?: number;
 }
 
 /** Gradient coordinates are in the object's local user space. */
 export type Paint =
   | { type: 'none' }
-  | { type: 'solid'; color: RGBA }
+  /**
+   * `swatchId` (format v7): linked to a global swatch, whose colour edits it
+   * follows; `tint` (format v19): a tint of that swatch, 0–100 % (absent:
+   * 100 %, the swatch itself), mixed with white. `color` is always the
+   * colour drawn.
+   */
+  | { type: 'solid'; color: RGBA; swatchId?: ID; tint?: number }
   | { type: 'linear'; stops: GradientStop[]; x1: number; y1: number; x2: number; y2: number }
   | { type: 'radial'; stops: GradientStop[]; cx: number; cy: number; r: number; fx: number; fy: number }
   | { type: 'pattern'; assetId: ID; scale: number; rotation: number; offsetX: number; offsetY: number };
@@ -46,6 +66,9 @@ export interface Fill {
 
 export type StrokeAlign = 'center' | 'inside' | 'outside';
 
+/** where the dash pattern goes: exactly as given from the path's start, or fitted to corners and path ends */
+export type DashAlign = 'exact' | 'corners';
+
 export interface Stroke {
   id: ID;
   paint: Paint;
@@ -55,11 +78,29 @@ export interface Stroke {
   miterLimit: number;
   dash: number[];
   dashOffset: number;
+  /**
+   * v18: 'corners' fits the dashes to the path — a dash centred on every
+   * corner, whole dashes at the ends of an open path, the pattern scaled a
+   * little in each stretch to fit; the offset does not apply. Absent or
+   * 'exact': the pattern as given, from the start of the path.
+   */
+  dashAlign?: DashAlign;
   align: StrokeAlign;
   opacity: number;
   enabled: boolean;
   /** Variable width: multipliers of `width` at normalized path length t (sorted by t). */
   widthProfile: Array<{ t: number; w: number }> | null;
+  /** Arrowheads on the ends of open subpaths (format v11); absent = none. */
+  arrowStart?: Arrowhead | null;
+  arrowEnd?: Arrowhead | null;
+  /** where the tip goes: beyond the end of the path (default) or at it */
+  arrowPlacement?: ArrowPlacement;
+  /**
+   * v17: a calligraphic brush — the stroke is what an elliptical nib (as long
+   * as `width`) leaves along the path; absent: an ordinary stroke. Dashes,
+   * alignment and the width profile do not apply to a brushed stroke.
+   */
+  brush?: CalligraphicBrush | null;
 }
 
 export type Adjustment =
@@ -90,7 +131,20 @@ export type EffectBody =
   | { type: 'outerGlow'; blur: number; color: RGBA; opacity: number }
   | { type: 'noise'; amount: number; monochrome: boolean; seed: number }
   | { type: 'unsharpMask'; amount: number; radius: number; threshold: number }
-  | { type: 'adjustment'; adjustment: Adjustment };
+  /** format v8: the edges fade from transparent at the outline to opaque `radius` inside (Illustrator: Stylize ▸ Feather) */
+  | { type: 'feather'; radius: number }
+  | { type: 'adjustment'; adjustment: Adjustment }
+  // ── layer styles (format v4) ──
+  | { type: 'innerShadow'; dx: number; dy: number; blur: number; choke: number; color: RGBA; opacity: number }
+  | { type: 'innerGlow'; blur: number; choke: number; source: 'edge' | 'center'; color: RGBA; opacity: number }
+  | { type: 'bevel'; style: 'inner' | 'outer' | 'emboss' | 'pillow'; direction: 'up' | 'down'; depth: number; size: number; soften: number; angle: number; altitude: number; highlight: RGBA; highlightOpacity: number; shadow: RGBA; shadowOpacity: number }
+  | { type: 'layerStroke'; size: number; position: 'outside' | 'inside' | 'center'; color: RGBA; opacity: number }
+  | { type: 'colorOverlay'; color: RGBA; opacity: number }
+  | { type: 'gradientOverlay'; stops: GradientStop[]; angle: number; style: 'linear' | 'radial'; reverse: boolean; opacity: number }
+  | { type: 'satin'; dx: number; dy: number; blur: number; invert: boolean; color: RGBA; opacity: number };
+
+/** Effects that draw on, around or beneath the content without changing its pixels first (Photoshop-style layer styles). */
+export const LAYER_STYLE_TYPES = ['innerShadow', 'innerGlow', 'bevel', 'layerStroke', 'colorOverlay', 'gradientOverlay', 'satin'] as const;
 
 export type Effect = { id: ID; enabled: boolean } & EffectBody;
 export type EffectType = EffectBody['type'];
@@ -114,6 +168,23 @@ export interface VectorMask {
   inverted: boolean;
 }
 
+/**
+ * Opacity mask (format v13, Illustrator's Transparency panel): the mask
+ * artwork is a small scene of its own (`nodes`, `rootId` a group), in the
+ * masked object's local coordinates, so it follows the object. Its luminance
+ * sets the object's opacity: white shows, black hides. `clip`: outside the
+ * artwork the object is hidden (else shown); `inverted`: dark shows instead.
+ * The artwork is vector only (paths, text, groups) and has no opacity masks
+ * of its own.
+ */
+export interface OpacityMask {
+  rootId: ID;
+  nodes: Record<ID, SceneNode>;
+  enabled: boolean;
+  clip: boolean;
+  inverted: boolean;
+}
+
 export type NodeType = 'group' | 'path' | 'text' | 'image' | 'raster' | 'adjustment' | 'symbol';
 
 export interface NodeBase {
@@ -131,7 +202,20 @@ export interface NodeBase {
   clipped: boolean;
   mask: LayerMask | null;
   vectorMask: VectorMask | null;
+  /** opacity mask (format v13); absent or null for none */
+  opacityMask?: OpacityMask | null;
+  /**
+   * The graphic style last applied to the object (format v14; absent or null
+   * for none). Redefine Graphic Style updates the objects that still have this
+   * style's appearance; once the appearance is edited the link has no effect.
+   */
+  graphicStyle?: ID | null;
   effects: Effect[];
+  /**
+   * Fill opacity 0..1 (format v4; absent = 1): fades the object's own pixels
+   * but not its layer styles or drop shadow, unlike `opacity`.
+   */
+  fillOpacity?: number;
   /** object revision; bumped on every committed change (cache keys, §80.2) */
   rev: number;
 }
@@ -163,6 +247,13 @@ export interface GroupNode extends NodeBase {
   children: ID[];
   /** live Repeat / Blend (format v3); absent or null for an ordinary group */
   live?: LiveGenerator | null;
+  /**
+   * Pass Through (format v4): the group is not composited on its own, so
+   * adjustment layers and blend modes inside it act on everything beneath
+   * the group. Applies while the group has full opacity, Normal mode and no
+   * mask or effects; otherwise the group is isolated as usual.
+   */
+  passThrough?: boolean;
 }
 
 export interface PathNode extends NodeBase {
@@ -172,7 +263,24 @@ export interface PathNode extends NodeBase {
   shape: ShapeParams | null;
   fills: Fill[];
   strokes: Stroke[];
+  /**
+   * Vector effects (format v6; absent = none): Round Corners, Zig Zag,
+   * Roughen, Pucker & Bloat, applied in order to the outline that is drawn,
+   * exported and hit-tested. `geometry` keeps the editable anchors.
+   */
+  pathEffects?: PathEffect[];
 }
+
+export type PathEffect = { id: ID; enabled: boolean } & PathEffectBody;
+
+/** OpenType features a text style may switch on (OpenType panel; format v10) */
+export const OT_FEATURES = [
+  'liga', 'calt', 'dlig', 'swsh', 'salt', 'titl', 'ordn', 'frac',
+  'tnum', 'pnum', 'lnum', 'onum', 'sups', 'subs', 'numr', 'dnom',
+  'ss01', 'ss02', 'ss03', 'ss04', 'ss05', 'ss06', 'ss07', 'ss08', 'ss09', 'ss10',
+  'ss11', 'ss12', 'ss13', 'ss14', 'ss15', 'ss16', 'ss17', 'ss18', 'ss19', 'ss20',
+] as const;
+export type OTFeature = (typeof OT_FEATURES)[number];
 
 export interface TextStyle {
   fontFamily: string;
@@ -189,6 +297,21 @@ export interface TextStyle {
   verticalScale: number;
   underline: boolean;
   strikethrough: boolean;
+  /**
+   * Character panel ▸ All Caps / Small Caps (format v8): how letters are
+   * shown; the text itself keeps its case (search, editing and export of the
+   * text are unchanged). Small caps are drawn as capitals at 70 % size.
+   */
+  caps?: 'allCaps' | 'smallCaps';
+  /** Character panel ▸ Superscript / Subscript (format v8): 58.3 % size, raised / lowered by 33.3 % of the size */
+  position?: 'superscript' | 'subscript';
+  /**
+   * OpenType panel (format v10): feature tags switched on (sorted, from
+   * `OT_FEATURES`), e.g. "liga", "frac", "ss02". Applied from the font file
+   * when it can be read (bundled or imported fonts); otherwise the text is
+   * drawn without them.
+   */
+  features?: string[];
 }
 
 export interface TextRun {
@@ -304,17 +427,60 @@ export interface RasterMeta {
   channels: 1 | 4;
 }
 
-export interface Guide {
+/**
+ * A ruler guide (a line across the canvas at `position` on the other axis),
+ * or (format v12) a path guide made from a path with View ▸ Guides ▸ Make
+ * Guides: the path's geometry and world transform (the guide is drawn at
+ * transform · geometry), with its name, fills and strokes kept so Release
+ * Guides gives the same path back.
+ */
+export type Guide = AxisGuide | PathGuide;
+export interface AxisGuide {
   id: ID;
   axis: 'x' | 'y';
   position: number;
+}
+export interface PathGuide {
+  id: ID;
+  axis: 'path';
+  geometry: PathGeometry;
+  transform: Mat;
+  name?: string;
+  fills?: Fill[];
+  strokes?: Stroke[];
 }
 
 export interface Swatch {
   id: ID;
   name: string;
   color: RGBA;
+  /** format v7: objects filled or stroked from a global swatch change colour when it is edited */
+  global?: boolean;
 }
+
+/**
+ * A saved appearance (Graphic Styles panel, format v14): fills, strokes and
+ * vector effects (paths only), effects, opacity, blend mode and fill opacity.
+ */
+export interface GraphicStyle {
+  id: ID;
+  name: string;
+  fills: Fill[];
+  strokes: Stroke[];
+  pathEffects: PathEffect[];
+  effects: Effect[];
+  opacity: number;
+  blendMode: BlendMode;
+  fillOpacity: number;
+}
+
+export interface Bleed {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+export const NO_BLEED: Bleed = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export interface FormativeDocument {
   id: ID;
@@ -335,7 +501,11 @@ export interface FormativeDocument {
   symbols: Record<ID, SymbolDef>;
   guides: Guide[];
   swatches: Swatch[];
+  /** Graphic Styles panel (format v14; absent = none) */
+  graphicStyles?: GraphicStyle[];
   grid: { size: number; subdivisions: number };
+  /** print bleed around every artboard, in document pixels (format v5+); written to PDF as the bleed box */
+  bleed: Bleed;
   /** document revision; bumped on every committed change */
   rev: number;
 }

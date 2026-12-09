@@ -4,12 +4,13 @@ import type { ToolId } from '../app/types';
 import { useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
 import { Check, NumberField, Select, Slider, Badge } from './ui/controls';
-import { displayShortcut } from '../app/shortcuts';
+import { displayShortcut, toolShortcut } from '../app/shortcuts';
 import { ColorPicker, swatchStyle } from './ColorPicker';
 import type { RGBA } from '../core/document/types';
 import { cropToRect } from '../app/ops/document';
 import { activeArtboard } from '../app/ops/raster';
-import { updateArtboard, addArtboard, deleteArtboard } from '../app/ops/document';
+import { addArtboard, deleteArtboard } from '../app/ops/document';
+import { ArtboardFields } from './ArtboardFields';
 import { COMMON_FAMILIES } from '../app/ops/fonts';
 import { mlStatus, onMlStatus } from '../features/mlSelect';
 
@@ -28,8 +29,10 @@ export function Toolbar() {
   const stroke = useEditor((s) => s.stroke);
   const [flyout, setFlyout] = useState<string | null>(null);
   const [colorEdit, setColorEdit] = useState<'fill' | 'stroke' | null>(null);
+  const keymap = useEditor((s) => s.keymap);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const groups = TOOLBAR.map((g) => ({ ...g, tools: g.tools.filter((id) => visibleIn(id, ws)) })).filter((g) => g.tools.length);
+  const key = (id: ToolId) => toolShortcut(keymap, id);
   return (
     <nav className="toolbar" aria-label={t('label.tools')} data-testid="toolbar">
       {groups.map((g) => {
@@ -44,7 +47,7 @@ export function Toolbar() {
               aria-pressed={active}
               aria-label={t(`tool.${shown}`)}
               data-testid={`tool-${shown}`}
-              title={`${t(`tool.${shown}`)}${meta.shortcut ? ` (${displayShortcut(meta.shortcut)})` : ''}\n${t(`tooldesc.${shown}`)}${meta.maturity !== 'stable' ? `\n[${meta.maturity}]` : ''}${g.tools.length > 1 ? `\n${t('tooltip.holdForMore')}` : ''}`}
+              title={`${t(`tool.${shown}`)}${key(shown) ? ` (${displayShortcut(key(shown)!)})` : ''}\n${t(`tooldesc.${shown}`)}${meta.maturity !== 'stable' ? `\n[${meta.maturity}]` : ''}${g.tools.length > 1 ? `\n${t('tooltip.holdForMore')}` : ''}`}
               onClick={() => engine.setTool(shown)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -67,7 +70,7 @@ export function Toolbar() {
                     <button key={id} type="button" role="menuitem" className={`menu-item${id === tool ? ' active' : ''}`} data-testid={`tool-${id}`} onClick={() => { engine.setTool(id); setFlyout(null); }}>
                       <Icon name={m.icon} size={16} />
                       <span className="menu-label">{t(`tool.${id}`)}<Badge kind={m.maturity} /></span>
-                      {m.shortcut && <kbd>{displayShortcut(m.shortcut)}</kbd>}
+                      {key(id) && <kbd>{displayShortcut(key(id)!)}</kbd>}
                     </button>
                   );
                 })}
@@ -199,6 +202,14 @@ export function OptionsBar() {
         </>
       );
       break;
+    case 'freeTransform':
+      body = (
+        <>
+          <Select testId="opt-ftMode" label={t('opt.ftMode')} value={o.freeTransform.mode} onChange={(v) => set({ freeTransform: { mode: v } })} options={[{ value: 'free', label: t('opt.ftFree') }, { value: 'perspective', label: t('opt.ftPerspective') }, { value: 'distort', label: t('opt.ftDistort') }]} />
+          <span className="muted">{t('tooldesc.freeTransform')}</span>
+        </>
+      );
+      break;
     case 'rect':
     case 'roundRect':
     case 'ellipse':
@@ -207,6 +218,8 @@ export function OptionsBar() {
     case 'star':
     case 'arc':
     case 'spiral':
+    case 'rectGrid':
+    case 'polarGrid':
     case 'pen':
     case 'curvature':
       body = (
@@ -232,7 +245,81 @@ export function OptionsBar() {
               <Check label={t('opt.closed')} checked={o.shape.arcClosed} onChange={(v) => set({ shape: { ...o.shape, arcClosed: v } })} />
             </>
           )}
+          {tool === 'rectGrid' && (
+            <>
+              <NumberField testId="opt-hDividers" label={t('opt.hDividers')} value={o.rectGrid.hDividers} min={0} max={200} precision={0} onChange={(v) => set({ rectGrid: { ...o.rectGrid, hDividers: v } })} width={170} />
+              <NumberField label={t('opt.hSkew')} value={o.rectGrid.hSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ rectGrid: { ...o.rectGrid, hSkew: v } })} width={145} />
+              <NumberField testId="opt-vDividers" label={t('opt.vDividers')} value={o.rectGrid.vDividers} min={0} max={200} precision={0} onChange={(v) => set({ rectGrid: { ...o.rectGrid, vDividers: v } })} width={155} />
+              <NumberField label={t('opt.vSkew')} value={o.rectGrid.vSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ rectGrid: { ...o.rectGrid, vSkew: v } })} width={135} />
+              <Check label={t('opt.gridFrame')} checked={o.rectGrid.frame} onChange={(v) => set({ rectGrid: { ...o.rectGrid, frame: v } })} />
+              <Check label={t('opt.fillGrid')} checked={o.rectGrid.fill} onChange={(v) => set({ rectGrid: { ...o.rectGrid, fill: v } })} />
+            </>
+          )}
+          {tool === 'polarGrid' && (
+            <>
+              <NumberField testId="opt-concentric" label={t('opt.concentric')} value={o.polarGrid.concentric} min={0} max={200} precision={0} onChange={(v) => set({ polarGrid: { ...o.polarGrid, concentric: v } })} width={180} />
+              <NumberField label={t('opt.concentricSkew')} value={o.polarGrid.concentricSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ polarGrid: { ...o.polarGrid, concentricSkew: v } })} width={160} />
+              <NumberField testId="opt-radial" label={t('opt.radial')} value={o.polarGrid.radial} min={0} max={200} precision={0} onChange={(v) => set({ polarGrid: { ...o.polarGrid, radial: v } })} width={150} />
+              <NumberField label={t('opt.radialSkew')} value={o.polarGrid.radialSkew} min={-100} max={100} precision={0} unit="%" onChange={(v) => set({ polarGrid: { ...o.polarGrid, radialSkew: v } })} width={135} />
+              <Check label={t('opt.compoundRings')} checked={o.polarGrid.compound} onChange={(v) => set({ polarGrid: { ...o.polarGrid, compound: v } })} />
+              <Check label={t('opt.fillGrid')} checked={o.polarGrid.fill} onChange={(v) => set({ polarGrid: { ...o.polarGrid, fill: v } })} />
+            </>
+          )}
           {tool === 'pen' && <Check label={t('opt.rubberBand')} checked={o.pen.rubberBand} onChange={(v) => set({ pen: { rubberBand: v } })} />}
+          <span className="muted">{t(`tooldesc.${tool}`)}</span>
+        </>
+      );
+      break;
+    case 'pencil':
+      body = (
+        <>
+          <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />
+          <span title={t('opt.fidelityHint')}>
+            <NumberField label={t('opt.fidelity')} value={o.pencil.fidelity} min={0.5} max={20} step={0.5} precision={1} unit="px" onChange={(v) => set({ pencil: { ...o.pencil, fidelity: v } })} width={110} testId="opt-fidelity" />
+          </span>
+          <Check label={t('opt.closeNearStart')} checked={o.pencil.closeNearStart} onChange={(v) => set({ pencil: { ...o.pencil, closeNearStart: v } })} />
+          <Check label={t('opt.fillNewPencil')} checked={o.pencil.fillNew} onChange={(v) => set({ pencil: { ...o.pencil, fillNew: v } })} />
+          <span title={t('opt.editSelectedHint')}>
+            <Check label={t('opt.editSelected')} checked={o.pencil.editSelected !== false} onChange={(v) => set({ pencil: { ...o.pencil, editSelected: v } })} testId="opt-pencil-edit" />
+          </span>
+          <NumberField label={t('opt.within')} value={o.pencil.within ?? 12} min={2} max={20} precision={0} unit="px" disabled={o.pencil.editSelected === false} onChange={(v) => set({ pencil: { ...o.pencil, within: v } })} width={100} testId="opt-pencil-within" />
+          <span className="muted">{t(`tooldesc.${tool}`)}</span>
+        </>
+      );
+      break;
+    case 'scissors':
+      body = <span className="muted">{t(`tooldesc.${tool}`)}</span>;
+      break;
+    case 'vectorWand': {
+      const w = o.vectorWand;
+      const setW = (p: Partial<typeof w>) => set({ vectorWand: { ...w, ...p } });
+      const tol = (on: boolean, label: string, value: number, key: 'fillTolerance' | 'strokeTolerance' | 'weightTolerance' | 'opacityTolerance', max: number, unit: string | undefined, testId: string) =>
+        on && <NumberField label={t('opt.tolerance')} ariaLabel={t('opt.vwTolerance', label)} value={value} min={0} max={max} precision={key === 'weightTolerance' ? 2 : 0} unit={unit} onChange={(v) => setW({ [key]: v })} width={unit ? 125 : 105} testId={testId} />;
+      body = (
+        <>
+          <Check label={t('opt.vwFill')} checked={w.fillColor} onChange={(v) => setW({ fillColor: v })} testId="vw-fill" />
+          {tol(w.fillColor, t('opt.vwFill'), w.fillTolerance, 'fillTolerance', 255, undefined, 'vw-fill-tol')}
+          <Check label={t('opt.vwStroke')} checked={w.strokeColor} onChange={(v) => setW({ strokeColor: v })} testId="vw-stroke" />
+          {tol(w.strokeColor, t('opt.vwStroke'), w.strokeTolerance, 'strokeTolerance', 255, undefined, 'vw-stroke-tol')}
+          <Check label={t('opt.vwWeight')} checked={w.strokeWeight} onChange={(v) => setW({ strokeWeight: v })} testId="vw-weight" />
+          {tol(w.strokeWeight, t('opt.vwWeight'), w.weightTolerance, 'weightTolerance', 1000, 'px', 'vw-weight-tol')}
+          <Check label={t('opt.vwOpacity')} checked={w.opacity} onChange={(v) => setW({ opacity: v })} testId="vw-opacity" />
+          {tol(w.opacity, t('opt.vwOpacity'), w.opacityTolerance, 'opacityTolerance', 100, '%', 'vw-opacity-tol')}
+          <Check label={t('opt.vwBlend')} checked={w.blendMode} onChange={(v) => setW({ blendMode: v })} testId="vw-blend" />
+          <span className="muted">{t(`tooldesc.${tool}`)}</span>
+        </>
+      );
+      break;
+    }
+    case 'rotate':
+    case 'reflect':
+    case 'scale':
+    case 'shear':
+      body = (
+        <>
+          <button type="button" className="btn" onClick={() => engine.store.set({ dialog: { kind: 'transform', op: tool, origin: null } })} data-testid="opt-transform-dialog">
+            {t(`cmd.object.transform.${tool}`)}
+          </button>
           <span className="muted">{t(`tooldesc.${tool}`)}</span>
         </>
       );
@@ -321,16 +408,9 @@ export function OptionsBar() {
       break;
     case 'artboard': {
       const ab = s ? s.doc.artboards.find((a) => a.id === s.artboardId) : null;
-      body = ab ? (
+      body = ab && s ? (
         <>
-          <label className="field">
-            <span className="field-label">{t('label.name')}</span>
-            <input value={ab.name} onChange={(e) => engine.guard(() => updateArtboard(engine, ab.id, { name: e.target.value }))} />
-          </label>
-          <NumberField label="X" value={ab.x} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { x: v }))} width={90} />
-          <NumberField label="Y" value={ab.y} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { y: v }))} width={90} />
-          <NumberField label="W" value={ab.width} min={1} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { width: v }))} width={100} />
-          <NumberField label="H" value={ab.height} min={1} onChange={(v) => engine.guard(() => updateArtboard(engine, ab.id, { height: v }))} width={100} />
+          <ArtboardFields s={s} ab={ab} layout="bar" />
           <button type="button" className="btn small" onClick={() => engine.guard(() => deleteArtboard(engine, ab.id))}>{t('action.delete')}</button>
         </>
       ) : (

@@ -19,6 +19,7 @@ import { checkDocumentSchema } from '../core/serialization/schema';
 const BLEND: Record<string, BlendMode> = {
   norm: 'normal', 'mul ': 'multiply', scrn: 'screen', over: 'overlay', dark: 'darken', lite: 'lighten', 'div ': 'color-dodge', idiv: 'color-burn',
   hLit: 'hard-light', sLit: 'soft-light', diff: 'difference', smud: 'exclusion', 'hue ': 'hue', 'sat ': 'saturation', colr: 'color', 'lum ': 'luminosity', pass: 'normal',
+  diss: 'dissolve', lbrn: 'linear-burn', lddg: 'linear-dodge', dkCl: 'darker-color', lgCl: 'lighter-color', vLit: 'vivid-light', lLit: 'linear-light', pLit: 'pin-light', hMix: 'hard-mix', fsub: 'subtract', fdiv: 'divide',
 };
 const ADJ_KEYS = new Set(['levl', 'curv', 'brit', 'hue2', 'blnc', 'nvrt', 'post', 'thrs', 'grdm', 'selc', 'mixr', 'vibA', 'expA', 'blwh', 'phfl', 'CgEd', 'SoCo', 'GdFl', 'PtFl']);
 

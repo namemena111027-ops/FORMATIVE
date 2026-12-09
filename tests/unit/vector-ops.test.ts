@@ -11,13 +11,15 @@ import { monoMeasurer } from '../../src/engine/text/layout';
 import { createDocument, createPath, createShape, makeFill, makeStroke, solid, rgba } from '../../src/core/document/factory';
 import { insertNode } from '../../src/core/document/tree';
 import { toPx, fromPx, SIZE_PRESETS } from '../../src/core/document/units';
-import { align, distribute, simplifyOp, reversePathOp, joinOp, makeCompound, releaseCompound, applyTransformOp } from '../../src/app/ops/vector';
+import { align, distribute, paintedBounds, simplifyOp, reversePathOp, joinOp, makeCompound, releaseCompound, applyTransformOp } from '../../src/app/ops/vector';
 import { variableWidthOutline } from '../../src/core/geometry/offset';
 import { geometryBounds, pointInGeometry } from '../../src/core/geometry/path';
 import { snapPoint, snapRect } from '../../src/tools/snap';
 import { worldBounds } from '../../src/engine/render/bounds';
 import { corner, type PathGeometry } from '../../src/core/geometry/path';
 import type { FormativeDocument, PathNode } from '../../src/core/document/types';
+import { selectTool } from '../../src/tools/select';
+import type { ToolPointer } from '../../src/tools/types';
 
 function engineWith(build: (d: FormativeDocument) => FormativeDocument) {
   const e = new EditorEngine();
@@ -165,6 +167,131 @@ describe('align and distribute (VEC-19)', () => {
     distribute(e, 'x', 'spacing');
     const bs = [a.id, b.id, c.id].map(box).sort((p, q) => p.x - q.x);
     expect(bs[1].x - (bs[0].x + bs[0].width)).toBeCloseTo(bs[2].x - (bs[1].x + bs[1].width));
+  });
+});
+
+describe('key object, edge distribution and exact spacing (Align panel)', () => {
+  const at = (s: { worldToScreen(p: { x: number; y: number }): { x: number; y: number } }, x: number, y: number, mods: Partial<ToolPointer> = {}): ToolPointer => ({
+    world: { x, y }, screen: s.worldToScreen({ x, y }), button: 0, buttons: 1, shift: false, alt: false, mod: false, pressure: 0.5, tiltX: 0, tiltY: 0, pointerType: 'mouse', time: 0, ...mods,
+  });
+  const click = (e: EditorEngine, s: Parameters<typeof at>[0], x: number, y: number, mods: Partial<ToolPointer> = {}) => {
+    const ctx = e.toolContext();
+    selectTool.down!(ctx, at(s, x, y, mods));
+    selectTool.up!(ctx, { ...at(s, x, y, mods), buttons: 0 });
+  };
+
+  it('a click on a selected object of a multiple selection makes it the key object; again cancels it; it never moves', () => {
+    const a = rect(10, 10, 20, 20, 'A'), b = rect(100, 50, 40, 40, 'B'), c = rect(300, 30, 10, 10, 'C');
+    const { e, s } = engineWith((d) => insertNode(insertNode(insertNode(d, a), b), c));
+    const box = (id: string) => worldBounds(s.doc, id, monoMeasurer, false)!;
+    e.select([a.id, b.id, c.id]);
+    expect(() => align(e, 'left', 'keyObject')).toThrow('error.noKeyObject');
+    click(e, s, 120, 70); // on B, already selected
+    expect(s.selection).toEqual([a.id, b.id, c.id]); // the selection is kept
+    expect(s.validKeyObject()).toBe(b.id);
+    const before = s.history.entries().past.length;
+    align(e, 'left', 'keyObject');
+    expect([box(a.id).x, box(b.id).x, box(c.id).x]).toEqual([100, 100, 100]); // to B's left edge, B stays
+    align(e, 'bottom', 'keyObject');
+    for (const id of [a.id, b.id, c.id]) expect(box(id).y + box(id).height).toBeCloseTo(90);
+    expect(s.history.entries().past.length).toBe(before + 2);
+    // clicking the key object again cancels it; a Shift-click or a new selection without it does too
+    click(e, s, 120, 70);
+    expect(s.validKeyObject()).toBeNull();
+    click(e, s, 120, 70);
+    expect(s.validKeyObject()).toBe(b.id);
+    click(e, s, 120, 70, { shift: true }); // removes B from the selection
+    expect(s.selection).not.toContain(b.id);
+    expect(s.validKeyObject()).toBeNull();
+    // one object selected: no key object
+    e.select([a.id]);
+    click(e, s, a.transform[4] + 15, 75);
+    expect(s.keyObject).toBeNull();
+  });
+
+  it('distributes left edges, right edges, top and bottom edges between the outermost objects', () => {
+    const a = rect(0, 0, 10, 10, 'A'), b = rect(50, 40, 30, 30, 'B'), c = rect(200, 100, 20, 60, 'C');
+    const { e, s } = engineWith((d) => insertNode(insertNode(insertNode(d, a), b), c));
+    const box = (id: string) => worldBounds(s.doc, id, monoMeasurer, false)!;
+    e.select([a.id, b.id, c.id]);
+    distribute(e, 'x', 'start');
+    expect([box(a.id).x, box(b.id).x, box(c.id).x]).toEqual([0, 100, 200]);
+    distribute(e, 'x', 'end');
+    expect([a, b, c].map((n) => box(n.id).x + box(n.id).width)).toEqual([10, 115, 220]);
+    distribute(e, 'y', 'start');
+    expect([box(a.id).y, box(b.id).y, box(c.id).y]).toEqual([0, 50, 100]);
+    distribute(e, 'y', 'end');
+    expect([a, b, c].map((n) => box(n.id).y + box(n.id).height)).toEqual([10, 85, 160]);
+    expect(() => {
+      e.select([a.id, b.id]);
+      distribute(e, 'x', 'start');
+    }).toThrow('error.distributeNeedsThree');
+  });
+
+  it('Distribute Spacing with a value: exact gaps outwards from the key object, which stays; needs a key object', () => {
+    const a = rect(0, 0, 10, 10, 'A'), b = rect(100, 0, 30, 10, 'B'), c = rect(300, 0, 20, 10, 'C'), d0 = rect(500, 0, 5, 10, 'D');
+    const { e, s } = engineWith((d) => insertNode(insertNode(insertNode(insertNode(d, a), b), c), d0));
+    const box = (id: string) => worldBounds(s.doc, id, monoMeasurer, false)!;
+    e.select([a.id, b.id, c.id, d0.id]);
+    expect(() => distribute(e, 'x', 'spacing', 12)).toThrow('error.noKeyObject');
+    s.keyObject = b.id;
+    distribute(e, 'x', 'spacing', 12);
+    // B (100..130) stays; A ends 12 before it; C starts 12 after it, D 12 after C
+    expect([box(a.id).x, box(b.id).x, box(c.id).x, box(d0.id).x]).toEqual([78, 100, 142, 174]);
+    // a negative value overlaps them; two objects (one of them the key) are enough
+    e.select([b.id, c.id]);
+    s.keyObject = c.id;
+    distribute(e, 'x', 'spacing', -5);
+    expect(box(b.id).x + box(b.id).width).toBe(box(c.id).x + 5);
+    expect(box(c.id).x).toBe(142);
+  });
+});
+
+describe('Use Preview Bounds (Align panel option)', () => {
+  it('aligns and distributes by the painted bounds, stroke width included, when the option is on', () => {
+    // A: no stroke at x 10…60; B: a 20-wide stroke on x 200…250 (paints 190…260)
+    const a = rect(10, 10, 50, 50, 'A');
+    const b = createShape({ kind: 'rect', x: 200, y: 100, width: 50, height: 50, radius: 0 }, { name: 'B', fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 20)] });
+    const { e, s } = engineWith((d) => insertNode(insertNode(d, a), b));
+    const geo = (id: string) => worldBounds(s.doc, id, s.res.measurer, false)!;
+    s.setSelection([a.id, b.id]);
+    // off: the paths' left edges meet at 10
+    align(e, 'left');
+    expect(geo(b.id).x).toBeCloseTo(10, 6);
+    s.undo();
+    // on: what they paint — B's stroke edge meets A's edge, so B's path is 10 further right
+    e.store.set((st) => ({ view: { ...st.view, previewBounds: true } }));
+    align(e, 'left');
+    expect(geo(a.id).x).toBeCloseTo(10, 6);
+    expect(geo(b.id).x).toBeCloseTo(20, 6);
+    expect(paintedBounds(s, s.doc, b.id)).toEqual({ x: 10, y: 90, width: 70, height: 70 });
+    s.undo();
+    // distribute spacing with three objects: equal painted gaps
+    const c = rect(320, 10, 30, 30, 'C');
+    s.execute('add', (d) => insertNode(d, c));
+    s.setSelection([a.id, b.id, c.id]);
+    distribute(e, 'x', 'spacing');
+    const pb = (id: string) => paintedBounds(s, s.doc, id)!;
+    const g1 = pb(b.id).x - (pb(a.id).x + pb(a.id).width), g2 = pb(c.id).x - (pb(b.id).x + pb(b.id).width);
+    expect(g1).toBeCloseTo(g2, 6);
+  });
+});
+
+describe('painted bounds (Use Preview Bounds)', () => {
+  it('follow caps, stroke alignment and transforms', () => {
+    const butt = createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(0, 0), corner(100, 0)] }] }, { fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 10, { cap: 'butt' })] });
+    const round = createPath({ fillRule: 'nonzero', subpaths: [{ closed: false, points: [corner(0, 50), corner(100, 50)] }] }, { fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 10, { cap: 'round' })], transform: [2, 0, 0, 2, 0, 0] });
+    const inside = createShape({ kind: 'rect', x: 0, y: 200, width: 40, height: 40, radius: 0 }, { fills: [], strokes: [makeStroke(solid(rgba(0, 0, 0)), 8, { align: 'inside' })] });
+    const { s } = engineWith((d) => [butt, round, inside].reduce((x, n) => insertNode(x, n), d));
+    const r = (id: string) => {
+      const b = paintedBounds(s, s.doc, id)!;
+      return [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 1000) / 1000);
+    };
+    expect(r(butt.id)).toEqual([0, -5, 100, 10]);
+    // round caps reach 5 past each end (the outline's arcs are curves fitted to the circle: within 0.2); the object is scaled 2×
+    r(round.id).forEach((v, i) => expect(Math.abs(v - [-10, 90, 220, 20][i])).toBeLessThan(0.2));
+    // an inside stroke paints nothing outside the path
+    expect(r(inside.id)).toEqual([0, 200, 40, 40]);
   });
 });
 

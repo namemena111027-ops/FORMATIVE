@@ -1,17 +1,23 @@
 import type { EditorEngine } from '../engine';
 import type { DocSession } from '../session';
 import type { GradientStop, ID, Paint, PathNode, SceneNode, Stroke, GroupNode, FormativeDocument } from '../../core/document/types';
-import { type Mat, IDENTITY, apply, invert, multiply, translate, scaling, about, rotation, compose, isIdentity } from '../../core/geometry/matrix';
+import { type Mat, IDENTITY, apply, invert, multiply, translate, scaling, about, rotation, compose, isIdentity, decompose, recompose } from '../../core/geometry/matrix';
 import type { Vec2 } from '../../core/geometry/vec';
-import { booleanOp, dividePaths, type BooleanOp } from '../../core/geometry/boolean';
+import { booleanOp, dividePaths, unionGeometries, type BooleanOp } from '../../core/geometry/boolean';
+import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowheads';
 import { offsetPath, outlineStroke, type LineJoin } from '../../core/geometry/offset';
-import { transformGeometry, flattenGeometry, cleanGeometry, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
+import { calligraphicOutline } from '../../core/geometry/calligraphic';
+import { transformGeometry, flattenGeometry, cleanGeometry, geometryBounds, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
+import { displayGeometry } from '../../core/document/pathEffects';
 import { fitPolylineToSubPath } from '../../core/geometry/fit';
-import { createGroup, createPath, makeFill, solid } from '../../core/document/factory';
+import { createGroup, createPath, makeFill, makeStroke, solid } from '../../core/document/factory';
 import { insertNode, removeNodes, updateNode, worldMatrix, parentWorldMatrix, sortByRenderOrder, moveNode, topLevelOnly, groupNodes } from '../../core/document/tree';
 import { selectionBounds } from '../../tools/common';
 import { worldBounds } from '../../engine/render/bounds';
-import type { Rect } from '../../core/geometry/rect';
+import { BoundsBuilder, type Rect } from '../../core/geometry/rect';
+import { keepLinkIfSameColor } from './swatches';
+import { scaleStylesOn } from './transform';
+import { keepStyleSize, styleScaleOf } from '../../core/document/styleScale';
 
 const isPath = (n: SceneNode | undefined): n is PathNode => n?.type === 'path';
 
@@ -70,6 +76,99 @@ export function dividePathsOp(engine: EditorEngine): ID[] {
   return nodes.map((n) => n.id);
 }
 
+// ── Pathfinder: Trim, Merge, Crop, Outline, Minus Back (Illustrator definitions) ──
+
+export type PathfinderExtra = 'trim' | 'merge' | 'crop' | 'outline' | 'minusBack';
+
+const solidKey = (n: PathNode): string => JSON.stringify(n.fills.filter((f) => f.enabled).map((f) => [f.paint, f.opacity]));
+
+/**
+ * Trim: each object loses what the objects in front of it cover; strokes are
+ * removed. Merge: like Trim, then pieces with the same fill are united.
+ * Crop: the front-most object cuts everything below it (and is removed);
+ * strokes are removed. Outline: the boundaries of every visible region become
+ * stroke-only paths in the region's fill colour. Minus Back: the front-most
+ * object minus everything behind it.
+ */
+export function pathfinderExtra(engine: EditorEngine, op: PathfinderExtra): ID[] {
+  const { s, ids } = selectedPaths(engine, 2);
+  const nodes = ids.map((id) => s.doc.nodes[id] as PathNode);
+  const inputs = ids.map((id) => ({ geometry: (s.doc.nodes[id] as PathNode).geometry, matrix: worldMatrix(s.doc, id) }));
+  const parent = s.doc.nodes[ids[0]].parent ?? s.doc.rootId;
+  const pinv = invert(parentWorldMatrix(s.doc, ids[0])) ?? IDENTITY;
+  const local = (g: PathGeometry) => transformGeometry(g, pinv);
+  const nonEmpty = (g: PathGeometry) => g.subpaths.some((sp) => sp.points.length >= 3);
+  /** world geometry of input i minus everything in front of it (empty when fully covered) */
+  const visible = (i: number): PathGeometry => (i === ids.length - 1 ? transformGeometry(inputs[i].geometry, inputs[i].matrix) : booleanOp('subtract', [inputs[i], ...inputs.slice(i + 1)]));
+  const fillOnly = (src: PathNode, g: PathGeometry, name = src.name) => {
+    const n = createPath(local(g), { name, fills: structuredClone(src.fills), strokes: [] });
+    n.opacity = src.opacity;
+    n.blendMode = src.blendMode;
+    return n;
+  };
+
+  let out: PathNode[] = [];
+  if (op === 'minusBack') {
+    const front = nodes[nodes.length - 1];
+    const g = booleanOp('subtract', [inputs[inputs.length - 1], ...inputs.slice(0, -1)]);
+    if (!nonEmpty(g)) throw new Error('error.booleanEmpty');
+    const n = createPath(local(g), { name: front.name, fills: structuredClone(front.fills), strokes: structuredClone(front.strokes) });
+    n.opacity = front.opacity;
+    n.blendMode = front.blendMode;
+    out = [n];
+  } else if (op === 'trim' || op === 'merge') {
+    const pieces: Array<{ src: PathNode; g: PathGeometry }> = [];
+    for (let i = 0; i < ids.length; i++) {
+      const g = visible(i);
+      if (nonEmpty(g)) pieces.push({ src: nodes[i], g });
+    }
+    if (op === 'merge') {
+      // unite the visible pieces that share the same fill (keeps the back-most piece's place in the stack)
+      const groups = new Map<string, Array<{ src: PathNode; g: PathGeometry }>>();
+      for (const p of pieces) groups.set(solidKey(p.src), [...(groups.get(solidKey(p.src)) ?? []), p]);
+      const merged: Array<{ src: PathNode; g: PathGeometry; at: number }> = [];
+      for (const list of groups.values()) {
+        const g = list.length > 1 ? booleanOp('union', list.map((p) => ({ geometry: p.g }))) : list[0].g;
+        merged.push({ src: list[0].src, g, at: pieces.indexOf(list[0]) });
+      }
+      merged.sort((a, b) => a.at - b.at);
+      out = merged.map((p) => fillOnly(p.src, p.g));
+    } else out = pieces.map((p) => fillOnly(p.src, p.g));
+  } else if (op === 'crop') {
+    const top = inputs[inputs.length - 1];
+    for (let i = 0; i < ids.length - 1; i++) {
+      // what is visible of object i below the cropping object, inside the cropping object
+      const vis = i === ids.length - 2 ? transformGeometry(inputs[i].geometry, inputs[i].matrix) : booleanOp('subtract', [inputs[i], ...inputs.slice(i + 1, -1)]);
+      if (!nonEmpty(vis)) continue;
+      const g = booleanOp('intersect', [{ geometry: vis }, top]);
+      if (nonEmpty(g)) out.push(fillOnly(nodes[i], g));
+    }
+  } else {
+    // outline: the boundary of every face of the arrangement, stroked in the colour of its front-most source
+    for (const piece of dividePaths(inputs)) {
+      const src = nodes[piece.sources[piece.sources.length - 1]];
+      const fill = src.fills.find((f) => f.enabled);
+      const color = fill && fill.paint.type === 'solid' ? fill.paint.color : { r: 0, g: 0, b: 0, a: 1 };
+      out.push(createPath(local(piece.geometry), { name: `${src.name} outline`, fills: [], strokes: [makeStroke(solid(color), 1)] }));
+    }
+  }
+  if (!out.length) throw new Error('error.booleanEmpty');
+  const single = op === 'minusBack';
+  const group = single ? null : createGroup(op === 'trim' ? 'Trimmed' : op === 'merge' ? 'Merged' : op === 'crop' ? 'Cropped' : 'Outline');
+  s.execute(`history.pathfinder.${op}`, (doc) => {
+    const p = doc.nodes[parent] as GroupNode;
+    const at = p.children.indexOf(ids[ids.length - 1]) + 1;
+    let d = doc;
+    if (group) {
+      d = insertNode(d, group, parent, at);
+      for (const n of out) d = insertNode(d, n, group.id);
+    } else d = insertNode(d, out[0], parent, at);
+    return removeNodes(d, ids);
+  });
+  s.setSelection([group ? group.id : out[0].id]);
+  return out.map((n) => n.id);
+}
+
 function replaceGeometry(engine: EditorEngine, label: string, fn: (g: PathGeometry, n: PathNode) => PathGeometry, opts: { asFill?: boolean } = {}): void {
   const { s, ids } = selectedPaths(engine);
   s.execute(label, (doc) => {
@@ -114,7 +213,13 @@ export function outlineStrokeOp(engine: EditorEngine): void {
   replaceGeometry(engine, 'history.outlineStroke', (g, n) => {
     const st = n.strokes.find((x: Stroke) => x.enabled);
     if (!st) throw new Error('error.noStroke');
-    return outlineStroke(g, st.width, st.join, st.cap, st.miterLimit, st.align);
+    // a calligraphic brush: the area its nib sweeps, as drawn
+    const outline = (line: PathGeometry) => (st.brush ? calligraphicOutline(line, st.width, st.brush) : outlineStroke(line, st.width, st.join, st.cap, st.miterLimit, st.align));
+    if (!hasArrowheads(st)) return outline(g);
+    // the arrowheads become part of the outline (the line is shortened under them, as drawn)
+    const { line, heads } = strokeWithArrowheads(g, st);
+    const parts = [line.subpaths.length ? outline(line) : null, heads].filter((x): x is PathGeometry => !!x && x.subpaths.length > 0);
+    return parts.length > 1 ? unionGeometries(parts) : parts[0] ?? heads;
   }, { asFill: true });
 }
 
@@ -270,22 +375,79 @@ function translateWorld(doc: FormativeDocument, id: ID, dx: number, dy: number):
   return updateNode(doc, id, { transform: t });
 }
 
-export function align(engine: EditorEngine, op: AlignOp, to: 'selection' | 'artboard' = 'selection'): void {
+/**
+ * Align To (Illustrator's Align panel): the selection's bounds, the key
+ * object (which does not move), or the artboard. A single object is always
+ * aligned to its artboard. With View ▸ Use Preview Bounds (the Align panel's
+ * option) objects are measured by what they paint — stroke width and effects
+ * included — rather than by their paths.
+ */
+export type AlignTo = 'selection' | 'keyObject' | 'artboard';
+
+/** the artboard under the centre of a rectangle (else the first one) */
+function artboardFor(s: DocSession, r: Rect): Rect {
+  const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+  return s.doc.artboards.find((a) => cx >= a.x && cx <= a.x + a.width && cy >= a.y && cy <= a.y + a.height) ?? s.doc.artboards[0];
+}
+
+/**
+ * What an object paints, for Use Preview Bounds: a path's area together with
+ * the outline of each enabled stroke (its width, alignment, joins and caps; a
+ * variable-width stroke at its widest), through the object's transform; a
+ * group, what its visible contents paint; anything else, its bounds.
+ * Effects (shadows, glows) are not counted.
+ */
+export function paintedBounds(s: DocSession, doc: FormativeDocument, id: ID): Rect | null {
+  const n = doc.nodes[id];
+  if (!n) return null;
+  if (n.type === 'group' && n.children.length && !n.live) {
+    const bb = new BoundsBuilder();
+    for (const c of n.children) if (doc.nodes[c]?.visible) bb.addRect(paintedBounds(s, doc, c));
+    return bb.rect() ?? worldBounds(doc, id, s.res.measurer, false);
+  }
+  if (n.type !== 'path') return worldBounds(doc, id, s.res.measurer, false);
+  const W = worldMatrix(doc, id);
+  const g = displayGeometry(n);
+  const bb = new BoundsBuilder();
+  bb.addRect(geometryBounds(g, W));
+  for (const st of n.strokes) {
+    if (!st.enabled || !(st.width > 0)) continue;
+    if (st.brush) {
+      bb.addRect(geometryBounds(calligraphicOutline(g, st.width, st.brush), W));
+      continue;
+    }
+    const k = st.widthProfile?.length ? Math.max(1, ...st.widthProfile.map((p) => p.w)) : 1;
+    bb.addRect(geometryBounds(outlineStroke(g, st.width * k, st.join, st.cap, st.miterLimit, st.align), W));
+  }
+  return bb.rect();
+}
+
+/** an object's bounds for Align and Distribute: by its paths, or (Use Preview Bounds) by what it paints */
+function alignBounds(engine: EditorEngine, s: DocSession, doc: FormativeDocument, id: ID): Rect | null {
+  return engine.state.view.previewBounds ? paintedBounds(s, doc, id) : worldBounds(doc, id, s.res.measurer, false);
+}
+
+export function align(engine: EditorEngine, op: AlignOp, to: AlignTo = 'selection'): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
   if (!ids.length) throw new Error('error.nothingSelected');
+  const key = to === 'keyObject' ? s.validKeyObject() : null;
+  if (to === 'keyObject' && (!key || !ids.includes(key))) throw new Error('error.noKeyObject');
   let ref: Rect | null;
-  if (to === 'artboard' || ids.length === 1) {
-    const sb = selectionBounds(s, ids)!;
-    const cx = sb.x + sb.width / 2, cy = sb.y + sb.height / 2;
-    ref = s.doc.artboards.find((a) => cx >= a.x && cx <= a.x + a.width && cy >= a.y && cy <= a.y + a.height) ?? s.doc.artboards[0];
-  } else ref = selectionBounds(s, ids);
+  if (key) ref = alignBounds(engine, s, s.doc, key);
+  else if (to === 'artboard' || ids.length === 1) ref = artboardFor(s, selectionBounds(s, ids)!);
+  else {
+    const bb = new BoundsBuilder();
+    for (const id of ids) bb.addRect(alignBounds(engine, s, s.doc, id));
+    ref = bb.rect();
+  }
   if (!ref) return;
   const R = ref;
   s.execute('history.align', (doc) => {
     let d = doc;
     for (const id of ids) {
-      const b = worldBounds(d, id, s.res.measurer, false);
+      if (id === key) continue;
+      const b = alignBounds(engine, s, d, id);
       if (!b) continue;
       let dx = 0, dy = 0;
       if (op === 'left') dx = R.x - b.x;
@@ -300,62 +462,133 @@ export function align(engine: EditorEngine, op: AlignOp, to: 'selection' | 'artb
   });
 }
 
-/** Distribute centres evenly, or equal gaps ('spacing'). */
-export function distribute(engine: EditorEngine, axis: 'x' | 'y', mode: 'center' | 'spacing' = 'center'): void {
+/**
+ * Distribute Objects: the left edges, centres or right edges (top, centre,
+ * bottom for 'y') evenly between the two outermost objects, which stay in
+ * place. 'spacing' (Distribute Spacing) makes the gaps between neighbours
+ * equal; with a key object and a gap, the gaps are exactly that and the key
+ * object stays in place.
+ */
+export type DistributeMode = 'start' | 'center' | 'end' | 'spacing';
+
+export function distribute(engine: EditorEngine, axis: 'x' | 'y', mode: DistributeMode = 'center', gap: number | null = null): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
-  if (ids.length < 3) throw new Error('error.distributeNeedsThree');
-  const items = ids.map((id) => ({ id, b: worldBounds(s.doc, id, s.res.measurer, false)! })).filter((x) => x.b);
+  const key = mode === 'spacing' && gap !== null ? s.validKeyObject() : null;
+  if (mode === 'spacing' && gap !== null && (!key || !ids.includes(key))) throw new Error('error.noKeyObject');
+  if (!Number.isFinite(gap ?? 0)) throw new Error('error.invalidNumber');
+  if (ids.length < (key ? 2 : 3)) throw new Error('error.distributeNeedsThree');
+  const items = ids.map((id) => ({ id, b: alignBounds(engine, s, s.doc, id)! })).filter((x) => x.b);
   const pos = (b: Rect) => (axis === 'x' ? b.x : b.y);
   const size = (b: Rect) => (axis === 'x' ? b.width : b.height);
-  items.sort((a, b) => pos(a.b) + size(a.b) / 2 - (pos(b.b) + size(b.b) / 2));
+  const anchor = (b: Rect) => pos(b) + (mode === 'start' ? 0 : mode === 'end' ? size(b) : size(b) / 2);
+  items.sort((a, b) => anchor(a.b) - anchor(b.b));
   const first = items[0].b, last = items[items.length - 1].b;
+  const move = (d: FormativeDocument, id: ID, delta: number) => translateWorld(d, id, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
   s.execute('history.distribute', (doc) => {
     let d = doc;
-    if (mode === 'center') {
-      const c0 = pos(first) + size(first) / 2, c1 = pos(last) + size(last) / 2;
+    if (mode !== 'spacing') {
+      const c0 = anchor(first), c1 = anchor(last);
       items.forEach((it, i) => {
-        const target = c0 + ((c1 - c0) * i) / (items.length - 1);
-        const delta = target - (pos(it.b) + size(it.b) / 2);
-        d = translateWorld(d, it.id, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
+        d = move(d, it.id, c0 + ((c1 - c0) * i) / (items.length - 1) - anchor(it.b));
       });
+    } else if (key) {
+      // exact gaps, outwards from the key object
+      const k = items.findIndex((it) => it.id === key);
+      let cur = pos(items[k].b) + size(items[k].b) + gap!;
+      for (let i = k + 1; i < items.length; i++) {
+        d = move(d, items[i].id, cur - pos(items[i].b));
+        cur += size(items[i].b) + gap!;
+      }
+      cur = pos(items[k].b) - gap!;
+      for (let i = k - 1; i >= 0; i--) {
+        d = move(d, items[i].id, cur - size(items[i].b) - pos(items[i].b));
+        cur -= size(items[i].b) + gap!;
+      }
     } else {
       const total = items.reduce((sum, it) => sum + size(it.b), 0);
-      const gap = (pos(last) + size(last) - pos(first) - total) / (items.length - 1);
+      const g = (pos(last) + size(last) - pos(first) - total) / (items.length - 1);
       let cur = pos(first);
       for (const it of items) {
-        const delta = cur - pos(it.b);
-        d = translateWorld(d, it.id, axis === 'x' ? delta : 0, axis === 'y' ? delta : 0);
-        cur += size(it.b) + gap;
+        d = move(d, it.id, cur - pos(it.b));
+        cur += size(it.b) + g;
       }
     }
     return d;
   });
 }
 
-/** Flip / rotate about the selection centre (world space). */
-export function transformSelection(engine: EditorEngine, label: string, m: (c: Vec2) => Mat): void {
+/** Flip / rotate about a point of the selection bounds (default: the centre), in world space. */
+export function transformSelection(engine: EditorEngine, label: string, m: (c: Vec2) => Mat, ref: RefPoint = { u: 0.5, v: 0.5 }): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
   const b = selectionBounds(s, ids);
   if (!b) throw new Error('error.nothingSelected');
-  const D = m({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+  const D = m(refPointOf(b, ref));
   s.execute(label, (doc) => {
     let d = doc;
+    const keep = !scaleStylesOn(engine);
     for (const id of ids) {
       const pinv = invert(parentWorldMatrix(d, id));
       if (pinv) d = updateNode(d, id, { transform: multiply(pinv, multiply(D, worldMatrix(d, id))) });
+      if (keep) d = keepStyleSize(d, doc, id, 1 / styleScaleOf(D));
     }
     return d;
   });
 }
 
-export const flipH = (e: EditorEngine) => transformSelection(e, 'history.flipH', (c) => about(scaling(-1, 1), c));
-export const flipV = (e: EditorEngine) => transformSelection(e, 'history.flipV', (c) => about(scaling(1, -1), c));
-export const rotateBy = (e: EditorEngine, deg: number) => transformSelection(e, 'history.rotate', (c) => about(rotation((deg * Math.PI) / 180), c));
+/** about the selection centre (or another point of its bounds), remembered for Transform Again */
+function aboutCentre(e: EditorEngine, label: string, L: Mat, ref: RefPoint = { u: 0.5, v: 0.5 }): void {
+  transformSelection(e, label, (c) => about(L, c), ref);
+  e.lastTransform = { kind: 'about', L, u: ref.u, v: ref.v, box: 'bounds', copy: false, label };
+}
+export const flipH = (e: EditorEngine) => aboutCentre(e, 'history.flipH', scaling(-1, 1));
+export const flipV = (e: EditorEngine) => aboutCentre(e, 'history.flipV', scaling(1, -1));
+export const rotateBy = (e: EditorEngine, deg: number, ref?: RefPoint) => aboutCentre(e, 'history.rotate', rotation((deg * Math.PI) / 180), ref);
 
-/** Set world-space position/size/rotation of a single selection frame (Transform panel, §11.7). */
-export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; width?: number; height?: number }, lockAspect = false): void {
+/**
+ * Properties ▸ Shear, degrees (positive leans clockwise, as in Object ▸
+ * Transform ▸ Shear), about the reference point. One object: the value is its
+ * shear, replaced while rotation and scale stay; several: a horizontal shear
+ * by the value.
+ */
+export function shearTo(e: EditorEngine, deg: number, ref: RefPoint = { u: 0.5, v: 0.5 }): void {
+  if (!(Number.isFinite(deg) && Math.abs(deg) < 89.5)) throw new Error('error.shearRange');
+  const s = e.requireActive();
+  const ids = topLevelOnly(s.doc, e.editableSelection());
+  if (!ids.length) throw new Error('error.nothingSelected');
+  let L: Mat;
+  if (ids.length === 1) {
+    const W = worldMatrix(s.doc, ids[0]);
+    const dc = decompose(W);
+    const lin = (m: Mat): Mat => [m[0], m[1], m[2], m[3], 0, 0];
+    const inv = invert(lin(W));
+    if (!inv) throw new Error('error.sizeZero');
+    L = multiply(lin(recompose({ ...dc, skew: (-deg * Math.PI) / 180 })), inv);
+  } else L = [1, 0, -Math.tan((deg * Math.PI) / 180), 1, 0, 0];
+  aboutCentre(e, 'history.shear', L, ref);
+}
+/** the shear of one object as shown in Properties (degrees, positive leans clockwise) */
+export const shearOf = (m: Mat): number => (-decompose(m).skew * 180) / Math.PI + 0; // no −0
+
+/** A point of the selection bounds: (0, 0) top-left … (1, 1) bottom-right. */
+export interface RefPoint {
+  u: number;
+  v: number;
+}
+export const refPointOf = (b: Rect, r: RefPoint): Vec2 => ({ x: b.x + b.width * r.u, y: b.y + b.height * r.v });
+/** Saved preferences are untrusted: only the nine grid points are accepted. */
+export function sanitizeRefPoint(v: unknown): RefPoint {
+  const ok = (x: unknown): x is number => x === 0 || x === 0.5 || x === 1;
+  const r = v as Partial<RefPoint> | null;
+  return r && typeof r === 'object' && ok(r.u) && ok(r.v) ? { u: r.u, v: r.v } : { u: 0.5, v: 0.5 };
+}
+
+/**
+ * Properties ▸ X / Y / W / H. X and Y are the position of the reference point
+ * `ref` of the selection bounds; W and H scale about that point.
+ */
+export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; width?: number; height?: number }, lockAspect = false, ref: RefPoint = { u: 0, v: 0 }): void {
   const s = engine.requireActive();
   const ids = topLevelOnly(s.doc, engine.editableSelection());
   const b = selectionBounds(s, ids);
@@ -369,13 +602,16 @@ export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; 
   const sx = b.width > 1e-9 ? w / b.width : 1;
   const sy = b.height > 1e-9 ? h / b.height : 1;
   if (!(Math.abs(sx) > 1e-6 && Math.abs(sy) > 1e-6)) throw new Error('error.sizeZero');
-  const nx = patch.x ?? b.x, ny = patch.y ?? b.y;
-  const D = compose(translate(nx, ny), scaling(sx, sy), translate(-b.x, -b.y));
+  const p = refPointOf(b, ref);
+  const nx = patch.x ?? p.x, ny = patch.y ?? p.y;
+  const D = compose(translate(nx, ny), scaling(sx, sy), translate(-p.x, -p.y));
   s.execute('history.transform', (doc) => {
     let d = doc;
+    const keep = !scaleStylesOn(engine);
     for (const id of ids) {
       const pinv = invert(parentWorldMatrix(d, id));
       if (pinv) d = updateNode(d, id, { transform: multiply(pinv, multiply(D, worldMatrix(d, id))) });
+      if (keep) d = keepStyleSize(d, doc, id, 1 / styleScaleOf(D));
     }
     return d;
   }, 'frame');
@@ -383,8 +619,15 @@ export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; 
 
 // ── paint (§6.8-6.9) ───────────────────────────────────────────────────────
 
-export function setFillPaint(engine: EditorEngine, paint: Paint, index = 0): void {
+/**
+ * Change fill `index` of every selected path. Edits share one undo step while
+ * they follow each other quickly (`coalesce`, e.g. dragging in the colour
+ * picker); pass null for a discrete action that must be its own step
+ * (reversing a gradient, adding or removing a stop).
+ */
+export function setFillPaint(engine: EditorEngine, paintIn: Paint, index = 0, coalesce: string | null = 'fill'): void {
   const s = engine.requireActive();
+  const paint = keepLinkIfSameColor(s.doc, paintIn);
   const ids = engine.editableSelection().filter((id) => isPath(s.doc.nodes[id]));
   if (!ids.length) return;
   s.execute('history.fill', (doc) => {
@@ -398,11 +641,17 @@ export function setFillPaint(engine: EditorEngine, paint: Paint, index = 0): voi
         return { fills };
       });
     return d;
-  }, 'fill');
+  }, coalesce ?? undefined);
 }
 
-export function setStrokePatch(engine: EditorEngine, patch: Partial<Stroke>, index = 0): void {
+/**
+ * Change stroke `index` of every selected path. Edits share one undo step while
+ * they follow each other quickly (`coalesce`, e.g. scrubbing a width); pass
+ * null for a discrete choice that must be its own step (an arrowhead).
+ */
+export function setStrokePatch(engine: EditorEngine, patchIn: Partial<Stroke>, index = 0, coalesce: string | null = 'stroke'): void {
   const s = engine.requireActive();
+  const patch = patchIn.paint ? { ...patchIn, paint: keepLinkIfSameColor(s.doc, patchIn.paint) } : patchIn;
   const ids = engine.editableSelection().filter((id) => isPath(s.doc.nodes[id]));
   if (!ids.length) return;
   s.execute('history.stroke', (doc) => {
@@ -416,7 +665,7 @@ export function setStrokePatch(engine: EditorEngine, patch: Partial<Stroke>, ind
         return { strokes };
       });
     return d;
-  }, 'stroke');
+  }, coalesce ?? undefined);
 }
 
 function defaultStroke(patch: Partial<Stroke>): Stroke {

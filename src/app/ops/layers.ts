@@ -1,5 +1,6 @@
 import type { EditorEngine } from '../engine';
-import type { Adjustment, AdjustmentNode, Effect, EffectBody, ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
+import type { Adjustment, AdjustmentNode, Effect, EffectBody, FormativeDocument, ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
+import type { DocSession } from '../session';
 import { createAdjustmentLayer, createGroup, defaultAdjustment } from '../../core/document/factory';
 import { removeNodes, updateNode, groupNodes, reorder, type ReorderOp, cloneSubtrees, insertSubtree, topLevelOnly, sortByRenderOrder, insertNode, isEffectivelyLocked } from '../../core/document/tree';
 import { newId } from '../../core/document/ids';
@@ -42,29 +43,41 @@ export function deleteSelection(engine: EditorEngine): void {
   s.setSelection([]);
 }
 
+/**
+ * Copies of `ids` (whole subtrees, pixel data included), each placed directly
+ * above its original. Used inside a transaction; returns the copies' ids in
+ * the same order.
+ */
+export function duplicateInDoc(s: DocSession, doc: FormativeDocument, ids: ID[], offset = 0): { doc: FormativeDocument; ids: ID[] } {
+  let d = doc;
+  const out: ID[] = [];
+  const { roots } = cloneSubtrees(d, ids);
+  roots.forEach((list, i) => {
+    const src = d.nodes[ids[i]];
+    const parent = src.parent ?? d.rootId;
+    const p = d.nodes[parent] as GroupNode;
+    const rootCopy = list[0];
+    rootCopy.name = `${src.name} copy`;
+    if (offset) {
+      const pinv = invert(parentWorldMatrix(d, src.id)) ?? IDENTITY;
+      rootCopy.transform = multiply(pinv, multiply(translate(offset, offset), worldMatrix(d, src.id)));
+    }
+    d = cloneRasterResources(s, d, list);
+    d = insertSubtree(d, list, parent, p.children.indexOf(src.id) + 1);
+    out.push(rootCopy.id);
+  });
+  return { doc: d, ids: out };
+}
+
 export function duplicateSelection(engine: EditorEngine, offset = 10): ID[] {
   const s = engine.requireActive();
   const ids = sortByRenderOrder(s.doc, topLevelOnly(s.doc, s.selection));
   if (!ids.length) throw new Error('error.nothingSelected');
-  const out: ID[] = [];
+  let out: ID[] = [];
   s.execute('history.duplicate', (doc) => {
-    let d = doc;
-    const { roots } = cloneSubtrees(d, ids);
-    roots.forEach((list, i) => {
-      const src = d.nodes[ids[i]];
-      const parent = src.parent ?? d.rootId;
-      const p = d.nodes[parent] as GroupNode;
-      const rootCopy = list[0];
-      rootCopy.name = `${src.name} copy`;
-      if (offset) {
-        const pinv = invert(parentWorldMatrix(d, src.id)) ?? IDENTITY;
-        rootCopy.transform = multiply(pinv, multiply(translate(offset, offset), worldMatrix(d, src.id)));
-      }
-      d = cloneRasterResources(s, d, list);
-      d = insertSubtree(d, list, parent, p.children.indexOf(src.id) + 1);
-      out.push(rootCopy.id);
-    });
-    return d;
+    const r = duplicateInDoc(s, doc, ids, offset);
+    out = r.ids;
+    return r.doc;
   });
   s.setSelection(out);
   return out;
@@ -107,15 +120,24 @@ export function reorderSelection(engine: EditorEngine, op: ReorderOp): void {
   s.execute(`history.arrange.${op}`, (doc) => reorder(doc, ids, op));
 }
 
-export function setNodeProps(engine: EditorEngine, ids: ID[], patch: Partial<Pick<SceneNode, 'visible' | 'locked' | 'opacity' | 'blendMode' | 'name' | 'clipped'>>, coalesce?: string): void {
+export function setNodeProps(engine: EditorEngine, ids: ID[], patch: Partial<Pick<SceneNode, 'visible' | 'locked' | 'opacity' | 'blendMode' | 'name' | 'clipped' | 'fillOpacity'>>, coalesce?: string): void {
   const s = engine.requireActive();
   if (!ids.length) return;
   if (patch.opacity !== undefined) patch.opacity = Math.max(0, Math.min(1, patch.opacity));
+  if (patch.fillOpacity !== undefined) patch.fillOpacity = Math.max(0, Math.min(1, Number.isFinite(patch.fillOpacity) ? patch.fillOpacity : 1));
   s.execute('history.layerProps', (doc) => {
     let d = doc;
     for (const id of ids) if (d.nodes[id]) d = updateNode(d, id, patch);
     return d;
   }, coalesce);
+}
+
+/** Pass Through on/off for the selected groups. */
+export function setPassThrough(engine: EditorEngine, on: boolean): void {
+  const s = engine.requireActive();
+  const ids = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'group');
+  if (!ids.length) throw new Error('error.noGroup');
+  s.execute('history.layerProps', (doc) => ids.reduce((d, id) => updateNode<GroupNode>(d, id, { passThrough: on }), doc));
 }
 
 export function setBlendMode(engine: EditorEngine, mode: BlendMode): void {
@@ -244,6 +266,8 @@ export function defaultEffect(type: Effect['type']): EffectBody {
   switch (type) {
     case 'gaussianBlur':
       return { type, radius: 4 };
+    case 'feather':
+      return { type, radius: 10 };
     case 'motionBlur':
       return { type, angle: 0, distance: 12 };
     case 'dropShadow':
@@ -256,6 +280,20 @@ export function defaultEffect(type: Effect['type']): EffectBody {
       return { type, amount: 80, radius: 1.5, threshold: 0 };
     case 'adjustment':
       return { type, adjustment: defaultAdjustment('hueSaturation') };
+    case 'innerShadow':
+      return { type, dx: 4, dy: 4, blur: 6, choke: 0, color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 0.6 };
+    case 'innerGlow':
+      return { type, blur: 8, choke: 0, source: 'edge', color: { r: 255, g: 240, b: 190, a: 1 }, opacity: 0.75 };
+    case 'bevel':
+      return { type, style: 'inner', direction: 'up', depth: 100, size: 6, soften: 0, angle: 120, altitude: 30, highlight: { r: 255, g: 255, b: 255, a: 1 }, highlightOpacity: 0.75, shadow: { r: 0, g: 0, b: 0, a: 1 }, shadowOpacity: 0.75 };
+    case 'layerStroke':
+      return { type, size: 3, position: 'outside', color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 1 };
+    case 'colorOverlay':
+      return { type, color: { r: 230, g: 57, b: 70, a: 1 }, opacity: 1 };
+    case 'gradientOverlay':
+      return { type, stops: [{ offset: 0, color: { r: 0, g: 0, b: 0, a: 1 } }, { offset: 1, color: { r: 255, g: 255, b: 255, a: 1 } }], angle: 90, style: 'linear', reverse: false, opacity: 1 };
+    case 'satin':
+      return { type, dx: 8, dy: 8, blur: 10, invert: true, color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 0.5 };
   }
 }
 

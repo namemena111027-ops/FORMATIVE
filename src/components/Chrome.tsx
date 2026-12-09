@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COMMANDS, MENUS, isEnabled, runCommand, type Command, type MenuId } from '../app/commands';
-import { displayShortcut } from '../app/shortcuts';
+import { commandShortcut, displayShortcut } from '../app/shortcuts';
 import { useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
 import { Badge } from './ui/controls';
@@ -56,7 +56,7 @@ function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
                 {t(`cmd.${c.id}`)}
                 <Badge kind={c.maturity} />
               </span>
-              {c.shortcut && <kbd>{displayShortcut(c.shortcut)}</kbd>}
+              <CmdKey id={c.id} />
             </button>
           );
         });
@@ -86,7 +86,7 @@ export function MenuBar() {
       window.removeEventListener('keydown', k);
     };
   }, [open]);
-  const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, COMMANDS.filter((c) => c.menu === m)])), []);
+  const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, COMMANDS.filter((c) => c.menu === m && !c.hidden)])), []);
   return (
     <div className="menubar" ref={ref}>
       <div className="brand" title="FORMATIVE">
@@ -355,7 +355,7 @@ export function CommandPalette() {
               <button key={c.id} type="button" role="option" aria-selected={i === idx} className={`palette-item${i === idx ? ' active' : ''}`} disabled={en !== true} onClick={() => exec(c)} onPointerEnter={() => setIdx(i)} data-testid={`palette-${c.id}`}>
                 <span>{t(`cmd.${c.id}`)}</span>
                 <span className="palette-menu">{t(`menu.${c.menu}`)}{en !== true ? ` · ${t(en)}` : ''}</span>
-                {c.shortcut && <kbd>{displayShortcut(c.shortcut)}</kbd>}
+                <CmdKey id={c.id} />
               </button>
             );
           })}
@@ -400,11 +400,18 @@ export function ContextMenu() {
             <button key={id} type="button" role="menuitem" className="menu-item" disabled={en !== true} onClick={() => { close(); runCommand(engine, id); }} data-testid={`ctx-${id}`}>
               <span className="check-mark" />
               <span className="menu-label">{t(`cmd.${id}`)}</span>
-              {c.shortcut && <kbd>{displayShortcut(c.shortcut)}</kbd>}
+              <CmdKey id={c.id} />
             </button>
           );
         })}
       </div>
     </div>
   );
+}
+
+/** The command's current key (follows the user's keymap). */
+function CmdKey({ id }: { id: string }) {
+  const km = useEditor((s) => s.keymap);
+  const k = commandShortcut(km, id);
+  return k ? <kbd>{displayShortcut(k)}</kbd> : null;
 }

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { freshApp, newDocument, tool, command, clickWorld, dragWorld, doc, nodesOfType, sample, engineEval, toScreen } from './helpers';
+import { FORMAT_VERSION } from '../../src/core/document/types';
 
 /**
  * End-to-end verification of features that previously had only unit tests
@@ -72,6 +73,44 @@ test.describe('Vector tools and commands (VEC-04, VEC-08, VEC-17, VEC-19)', () =
       await page.keyboard.press('Control+z');
       expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
     }
+  });
+
+  test('Pathfinder panel: Trim, Merge, Crop, Outline and Minus Back render the right pixels', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Pathfinder 2');
+    await tool(page, 'rect');
+    await dragWorld(page, 100, 100, 200, 200);
+    await dragWorld(page, 150, 150, 250, 250);
+    const [a, b] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, a, [200, 0, 0]);
+    await fill(page, b, [0, 0, 200]);
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, align: { collapsed: false, visible: true } } }))`);
+    const RED = [200, 0, 0];
+    const BLUE = [0, 0, 200];
+    const at = async () => [await rgb(page, 125, 125), await rgb(page, 175, 175), await rgb(page, 225, 225)];
+    const cases: Array<[string, number[][], number]> = [
+      ['trim', [RED, BLUE, BLUE], 2],
+      ['merge', [RED, BLUE, BLUE], 2],
+      ['crop', [WHITE, RED, WHITE], 1], // only the part of A inside B survives
+      ['minusBack', [WHITE, WHITE, BLUE], 1],
+    ];
+    for (const [op, expected, n] of cases) {
+      await select(page, [a, b]);
+      await page.getByTestId(`pathfinder-${op}`).click();
+      expect(await at(), op).toEqual(expected);
+      const paths = nodesOfType(await doc(page), 'path');
+      expect(paths, op).toHaveLength(n);
+      expect(paths.every((p) => op === 'minusBack' || !p.strokes?.length), op).toBe(true);
+      await page.keyboard.press('Control+z');
+      expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
+    }
+    // Outline: no fill anywhere inside, coloured edges on the face boundaries
+    await select(page, [a, b]);
+    await page.getByTestId('pathfinder-outline').click();
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(3);
+    expect(await rgb(page, 125, 125)).toEqual(WHITE);
+    expect(await rgb(page, 175, 175)).toEqual(WHITE);
+    expect(await rgb(page, 100, 125)).not.toEqual(WHITE);
   });
 
   test('compound path (Ctrl+8) makes a hole with even-odd; release (Ctrl+Alt+Shift+8) splits it again', async ({ page }) => {
@@ -221,7 +260,7 @@ test.describe('Files and preferences (IO-02, UI-09)', () => {
       await expect(page.getByTestId('home')).toBeHidden();
       await expect(page.locator('.toasts')).toContainText(/已從舊版格式升級|Upgraded from an older format/);
       const d = await doc(page);
-      expect(await engineEval<number>(page, `(e) => e.active().doc.formatVersion`)).toBe(3);
+      expect(await engineEval<number>(page, `(e) => e.active().doc.formatVersion`)).toBe(FORMAT_VERSION);
       expect(nodesOfType(d, 'path')).toHaveLength(paths);
       if (text) expect(nodesOfType(d, 'text').map((t) => t.runs![0].text)).toContain(text);
     }
@@ -352,12 +391,12 @@ test.describe('Filters and adjustment layers (FLT-02, FLT-03, FLT-04, MSK-05)', 
 });
 
 test.describe('About (UI-15)', () => {
-  test('Help › About shows version, commit, build date and native format version 3', async ({ page }) => {
+  test('Help › About shows version, commit, build date and the native format version', async ({ page }) => {
     await freshApp(page);
     await command(page, 'help.about');
     await expect(page.getByTestId('dialog-about')).toBeVisible();
     await expect(page.getByTestId('about-version')).toContainText('0.1.0');
-    await expect(page.getByTestId('about-format')).toContainText('3');
+    await expect(page.getByTestId('about-format')).toContainText(String(FORMAT_VERSION));
     await expect(page.getByTestId('about-commit')).toHaveText(/[0-9a-f]{7,40}|unknown/);
   });
 });
@@ -918,8 +957,13 @@ test.describe('Selection display (RAS-13)', () => {
       return xs.map((x) => Math.min(...[-1, 0, 1].map((dy) => { const o = ((y + dy) * img.width + x) * img.channels; return img.data[o] + img.data[o + 1] + img.data[o + 2]; })));
     };
     const a = await row();
-    await page.waitForTimeout(250);
-    const b = await row();
+    // the dash pattern repeats every 480 ms (8 px at 1 px per 60 ms): compare with frames taken after
+    // different waits, so that one wait landing on a whole period (slow screenshots) cannot hide the movement
+    const later: number[][] = [];
+    for (const wait of [250, 170, 110]) {
+      await page.waitForTimeout(wait);
+      later.push(await row());
+    }
     // the 1-px dashes are anti-aliased over two rows, so "dark" means clearly not white (channel sum < 600)
     const dark = (r: number[]) => r.filter((v) => v < 600).length;
     if (dark(a) <= xs.length * 0.25) {
@@ -939,7 +983,7 @@ test.describe('Selection display (RAS-13)', () => {
     expect(dark(a)).toBeGreaterThan(xs.length * 0.25);
     expect(dark(a)).toBeLessThan(xs.length * 0.75);
     // they move
-    expect(a.some((v, i) => (v < 600) !== (b[i] < 600))).toBe(true);
+    expect(later.some((b) => a.some((v, i) => (v < 600) !== (b[i] < 600)))).toBe(true);
     // the outline is an overlay: the document itself is untouched at the edge
     expect(await rgb(page, 200, top)).toEqual(WHITE);
   });
@@ -985,5 +1029,142 @@ test.describe('Traditional Chinese line breaking (TXT-06)', () => {
     expect(nodesOfType(await doc(page), 'text')[0].runs!.map((r) => r.text).join('')).toBe('ＡＢＣ　１２３　中文');
     await command(page, 'type.halfWidth');
     expect(nodesOfType(await doc(page), 'text')[0].runs!.map((r) => r.text).join('')).toBe('ABC 123 中文');
+  });
+});
+
+test.describe('Layer styles (FX-10)', () => {
+  test('stroke, colour overlay and bevel from the Effects panel: pixels, undo, save → reload, SVG export', async ({ page }) => {
+    test.setTimeout(180_000);
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Layer styles');
+    await tool(page, 'rect');
+    await dragWorld(page, 100, 80, 300, 220);
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await fill(page, id, [128, 128, 128]);
+    await select(page, [id]);
+    await engineEval(page, `(e) => e.store.set((s) => ({ panels: { ...s.panels, effects: { collapsed: false, visible: true } } }))`);
+    const addFx = page.getByTestId('effects-panel').getByTestId('add-effect');
+    // stroke outside, 6 px, red
+    await addFx.selectOption('layerStroke');
+    const strokeItem = page.getByTestId('effect-item').last();
+    await strokeItem.getByTestId('fx-size').fill('6');
+    await strokeItem.getByTestId('fx-size').press('Enter');
+    await strokeItem.getByTestId('fx-color').fill('#ff0000');
+    await expect.poll(() => rgb(page, 96, 150)).toEqual([255, 0, 0]); // 4 units outside the left edge
+    expect(await rgb(page, 90, 150)).toEqual(WHITE); // 10 units outside: beyond the stroke
+    // colour overlay, blue
+    await addFx.selectOption('colorOverlay');
+    await page.getByTestId('effect-item').last().getByTestId('fx-color').fill('#0000ff');
+    await expect.poll(() => rgb(page, 200, 150)).toEqual([0, 0, 255]);
+    // inner bevel: light from the upper left lights the left edge and shades the right edge
+    await addFx.selectOption('bevel');
+    await expect.poll(async () => { const l = await rgb(page, 103, 150), r = await rgb(page, 297, 150); return l[0] + l[1] + l[2] - (r[0] + r[1] + r[2]); }).toBeGreaterThan(60);
+    expect(await rgb(page, 200, 150)).toEqual([0, 0, 255]); // flat middle unchanged
+    const effects = () => engineEval<string[]>(page, `(e) => e.active().doc.nodes['${id}'].effects.map((x) => x.type)`);
+    expect(await effects()).toEqual(['layerStroke', 'colorOverlay', 'bevel']);
+    // the shape's own data is untouched (non-destructive)
+    expect(((await doc(page)).nodes[id] as unknown as { fills: Array<{ paint: { color: { r: number } } }> }).fills[0].paint.color.r).toBe(128);
+    // undo removes the bevel only
+    await page.keyboard.press('Control+z');
+    expect(await effects()).toEqual(['layerStroke', 'colorOverlay']);
+    await page.keyboard.press('Control+Shift+z');
+    // save → reload: the same styles and pixels
+    const before = [await rgb(page, 96, 150), await rgb(page, 200, 150), await rgb(page, 103, 150)];
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    expect(await effects()).toEqual(['layerStroke', 'colorOverlay', 'bevel']);
+    expect([await rgb(page, 96, 150), await rgb(page, 200, 150), await rgb(page, 103, 150)]).toEqual(before);
+    // SVG cannot express these styles: the object is embedded as pixels and the export says so
+    await page.keyboard.press('Control+Shift+e');
+    await page.getByTestId('export-format').selectOption('svg');
+    const dl = page.waitForEvent('download');
+    await page.getByTestId('do-export').click();
+    const svg = Buffer.concat(await (await (await dl).createReadStream())!.toArray()).toString('utf8');
+    expect(svg).toContain('<image');
+  });
+});
+
+test.describe('Photoshop blend modes (MSK-08)', () => {
+  test('Linear Burn from the Layers panel renders by its formula; PDF and SVG exports say they cannot express it', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Blend modes');
+    await tool(page, 'rect');
+    await dragWorld(page, 20, 20, 200, 180);
+    await dragWorld(page, 100, 20, 280, 180);
+    const [bg, fg] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, bg, [200, 160, 120]);
+    await fill(page, fg, [180, 100, 60]);
+    await select(page, [fg]);
+    await page.getByTestId('layer-blend').selectOption('linear-burn');
+    // Linear Burn: max(0, b + s − 255) per channel
+    expect(await rgb(page, 150, 100)).toEqual([125, 5, 0]);
+    expect(await rgb(page, 250, 100)).toEqual([180, 100, 60]); // over white: b + s − 255 = s
+    expect(((await doc(page)).nodes[fg] as unknown as { blendMode: string }).blendMode).toBe('linear-burn');
+    for (const format of ['pdf', 'svg']) {
+      await page.keyboard.press('Control+Shift+e');
+      await page.getByTestId('export-format').selectOption(format);
+      const dl = page.waitForEvent('download');
+      await page.getByTestId('do-export').click();
+      await dl;
+      await expect(page.getByTestId('export-report')).toContainText('linear-burn');
+      await page.keyboard.press('Escape');
+    }
+  });
+});
+
+test.describe('Fill opacity and Pass Through (MSK-10)', () => {
+  test('fill 0 % keeps the stroke style (outline look); opacity 0 hides everything; saved and reloaded', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Fill');
+    await tool(page, 'rect');
+    await dragWorld(page, 60, 50, 240, 150);
+    const id = nodesOfType(await doc(page), 'path')[0].id;
+    await fill(page, id, [40, 90, 200]);
+    await engineEval(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${id}']; s.execute('fx', (d) => ({ ...d, nodes: { ...d.nodes, [n.id]: { ...n, effects: [{ id: 'st', enabled: true, type: 'layerStroke', size: 5, position: 'outside', color: { r: 230, g: 0, b: 0, a: 1 }, opacity: 1 }], rev: n.rev + 1 } } })); e.select(['${id}']); }`);
+    expect(await rgb(page, 150, 100)).toEqual([40, 90, 200]);
+    await page.getByTestId('layer-fill').fill('0');
+    await expect.poll(() => rgb(page, 150, 100)).toEqual(WHITE); // the fill is gone…
+    expect(await rgb(page, 57, 100)).toEqual([230, 0, 0]); // …the stroke stays
+    await page.getByTestId('layer-fill').fill('100');
+    await page.getByTestId('layer-opacity').fill('0');
+    await expect.poll(() => rgb(page, 57, 100)).toEqual(WHITE); // opacity hides the style too
+    await page.getByTestId('layer-opacity').fill('100');
+    await page.getByTestId('layer-fill').fill('25');
+    await expect.poll(async () => (await rgb(page, 150, 100))[0]).toBeGreaterThan(180);
+    await page.keyboard.press('Control+s');
+    await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
+    await page.reload();
+    await page.getByTestId('project-card').first().locator('.project-thumb').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    expect(((await doc(page)).nodes[id] as unknown as { fillOpacity: number }).fillOpacity).toBe(0.25);
+    expect(await rgb(page, 57, 100)).toEqual([230, 0, 0]);
+  });
+
+  test('Pass Through lets an adjustment layer inside a group recolour what lies beneath the group', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Pass through');
+    await tool(page, 'rect');
+    await dragWorld(page, 10, 10, 290, 190);
+    await dragWorld(page, 200, 60, 260, 140);
+    const [bg, small] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, bg, [220, 40, 40]);
+    await fill(page, small, [20, 20, 200]);
+    await select(page, [small]);
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('Control+g');
+    await select(page, [small]);
+    await command(page, 'layer.adjustment.invert');
+    const g = nodesOfType(await doc(page), 'group').find((x) => x.children?.includes(small))!.id;
+    expect(nodesOfType(await doc(page), 'group').find((x) => x.id === g)!.children).toHaveLength(2); // the adjustment is inside the group
+    expect(await rgb(page, 100, 100)).toEqual([220, 40, 40]); // isolated: the background is untouched
+    expect(await rgb(page, 230, 100)).toEqual([235, 235, 55]); // the shape inside the group is inverted
+    await select(page, [g]);
+    await page.getByTestId('layer-pass-through').check();
+    await expect.poll(() => rgb(page, 100, 100)).toEqual([35, 215, 215]); // now the background is inverted too
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => rgb(page, 100, 100)).toEqual([220, 40, 40]);
   });
 });

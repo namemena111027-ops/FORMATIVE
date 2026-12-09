@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorEngine } from '../app/engine';
 import { EngineContext, useEditor } from './context';
 import { MenuBar, DocTabs, StatusBar, Toasts, CommandPalette, ContextMenu } from './Chrome';
@@ -17,9 +17,14 @@ import { renderScene } from '../engine/render/renderer';
 import { createCanvas, ctx2d } from '../engine/render/canvas';
 import type { EditorState } from '../app/types';
 import { tr } from '../app/i18n';
+import { effectiveBindings, sanitizeKeymap } from '../app/keymap';
+import { sanitizeLayouts } from '../app/panelLayout';
+import { sanitizeRefPoint } from '../app/ops/vector';
+
+const commandLog: string[] = [];
 
 const PREFS_KEY = 'formative.prefs.v1';
-type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth'>;
+type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth' | 'keymap' | 'layouts' | 'refPoint'>;
 
 function loadPrefs(): Partial<Prefs> {
   try {
@@ -32,7 +37,7 @@ function loadPrefs(): Partial<Prefs> {
 
 function savePrefs(s: EditorState) {
   try {
-    const p: Prefs = { theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth };
+    const p: Prefs = { theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, keymap: s.keymap, layouts: s.layouts, refPoint: s.refPoint };
     localStorage.setItem(PREFS_KEY, JSON.stringify(p));
   } catch {
     /* storage may be unavailable (private mode) — prefs are a convenience only */
@@ -47,7 +52,7 @@ function defaultLang(): 'zh-TW' | 'en' {
 export function App() {
   const engine = useMemo(() => {
     const prefs = loadPrefs();
-    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) } });
+    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), layouts: sanitizeLayouts(prefs.layouts), refPoint: sanitizeRefPoint(prefs.refPoint) });
     return e;
   }, []);
   const persistence = useMemo(() => new Persistence(engine), [engine]);
@@ -61,6 +66,14 @@ export function App() {
       engine,
       persistence,
       run: (id: string) => runCommand(engine, id),
+      /** effective key bindings of the current keymap */
+      keymap: () => effectiveBindings(engine.state.keymap),
+      /** record dispatched command ids instead of running them (shortcut tests) */
+      recordCommands: (on: boolean) => {
+        commandLog.length = 0;
+        engine.commandSpy = on ? (id: string) => (commandLog.push(id), true) : null;
+      },
+      commandLog: () => commandLog.splice(0),
       /** benchmark hook: full-viewport render time in ms (same code path as the editor) */
       renderTime: (w = 1280, h = 800) => {
         const s = engine.active();
@@ -79,9 +92,13 @@ export function App() {
     };
     void loadBuiltinFonts().then(() => engine.notify());
     setServices({
-      save: async () => {
-        const s = engine.active();
+      save: async (target) => {
+        const s = target ?? engine.active();
         if (s) await persistence.save(s);
+      },
+      revert: async () => {
+        const s = engine.active();
+        if (s) await persistence.revert(s);
       },
       saveAs: async () => {
         const s = engine.active();
@@ -141,7 +158,8 @@ function Shell() {
   const lang = useEditor((s) => s.lang);
   const focus = useEditor((s) => s.focusMode);
   const warn = useEditor((s) => s.storageWarning);
-  useEffect(() => {
+  // before the first paint: no flash of the other theme after a reload
+  useLayoutEffect(() => {
     const dark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.lang = lang;

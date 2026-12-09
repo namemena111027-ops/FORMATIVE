@@ -206,6 +206,8 @@ export interface ExportOptions {
   transparent: boolean;
   quality: number;
   ppi?: number;
+  /** PDF: include the document bleed (default true) */
+  bleed?: boolean;
 }
 
 export interface ExportedFile {
@@ -245,7 +247,7 @@ async function withPhys(png: Blob, ppi: number): Promise<Blob> {
   return new Blob([out], { type: 'image/png' });
 }
 
-function safeName(n: string): string {
+export function safeName(n: string): string {
   // strip path separators, reserved characters and control characters from file names
   // eslint-disable-next-line no-control-regex
   return (n.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim() || 'untitled').slice(0, 120);
@@ -266,7 +268,7 @@ export async function exportDocument(engine: EditorEngine, o: ExportOptions): Pr
   const s = engine.requireActive();
   if (o.format === 'formative') return [{ name: `${safeName(s.doc.name)}.formative`, blob: new Blob([(await packageBytes(s)) as BlobPart], { type: 'application/vnd.formative+zip' }), report: [] }];
   if (o.format === 'pdf') {
-    const r = await exportPdf(s, { artboardIds: o.target === 'all-artboards' ? s.doc.artboards.map((a) => a.id) : exportRegions(engine, o).map((x) => x.artboardId!).filter(Boolean) });
+    const r = await exportPdf(s, { artboardIds: o.target === 'all-artboards' ? s.doc.artboards.map((a) => a.id) : exportRegions(engine, o).map((x) => x.artboardId!).filter(Boolean), bleed: o.bleed !== false });
     return [{ name: `${safeName(s.doc.name)}.pdf`, blob: new Blob([r.bytes as BlobPart], { type: 'application/pdf' }), report: r.report }];
   }
   const out: ExportedFile[] = [];

@@ -1,0 +1,24 @@
+{
+  "formatVersion": 12,
+  "artboards": [
+    [
+      400,
+      300
+    ]
+  ],
+  "types": {
+    "group": 1,
+    "path": 1
+  },
+  "anchors": 4,
+  "text": [],
+  "masks": 0,
+  "effects": 0,
+  "blend": [],
+  "guides": [
+    "x 200",
+    "y 150",
+    "Panel 面板: 4 anchors, 1 fills, 1 strokes [132.269 40 132.372 92.783]",
+    "Curve: 2 anchors, 0 fills, 1 strokes [40 234.467 320 35.836]"
+  ]
+}

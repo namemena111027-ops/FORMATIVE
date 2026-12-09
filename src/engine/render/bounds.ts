@@ -4,18 +4,25 @@ import { geometryBounds } from '../../core/geometry/path';
 import { BoundsBuilder, type Rect, transformRect, inflateRect } from '../../core/geometry/rect';
 import { worldMatrix } from '../../core/document/tree';
 import { symbolView } from '../../core/document/symbols';
+import { layerStylePadding } from './layerStyles';
 import { liveView, type LiveView } from '../../core/document/live';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
+import { displayGeometry } from '../../core/document/pathEffects';
+import { arrowReach } from '../../core/geometry/arrowheads';
 
-/** Cache text layouts by node identity+revision (layout is the expensive part of text rendering). */
-const layoutCache = new WeakMap<TextNode, TextLayout>();
+/**
+ * Cache text layouts by node identity (layout is the expensive part of text
+ * rendering) and the measurer's epoch: a font that finished loading changes
+ * the layout of the same node.
+ */
+const layoutCache = new WeakMap<TextNode, { layout: TextLayout; epoch: number; m: Measurer }>();
 export function cachedLayout(node: TextNode, m: Measurer): TextLayout {
-  let l = layoutCache.get(node);
-  if (!l) {
-    l = layoutText(node, m);
-    layoutCache.set(node, l);
-  }
-  return l;
+  const epoch = m.epoch ?? 0;
+  const hit = layoutCache.get(node);
+  if (hit && hit.epoch === epoch && hit.m === m) return hit.layout;
+  const layout = layoutText(node, m);
+  layoutCache.set(node, { layout, epoch, m });
+  return layout;
 }
 
 /** Geometric bounds of a group's real children in the group's local space (the "tile" of a live Repeat). */
@@ -76,9 +83,14 @@ export function paintPadding(node: SceneNode): number {
   if (node.type === 'path')
     for (const s of node.strokes)
       if (s.enabled) {
+        if (s.brush) {
+          // a calligraphic nib reaches at most half the width from the line, whatever the alignment
+          pad = Math.max(pad, s.width / 2 + 1, arrowReach(s) + 1);
+          continue;
+        }
         const w = s.width * (s.widthProfile ? Math.max(...s.widthProfile.map((p) => p.w), 1) : 1);
         const k = s.join === 'miter' ? Math.max(1, s.miterLimit / 2) : 1;
-        pad = Math.max(pad, (s.align === 'outside' ? w : s.align === 'center' ? w / 2 : 0) * k + 1);
+        pad = Math.max(pad, (s.align === 'outside' ? w : s.align === 'center' ? w / 2 : 0) * k + 1, arrowReach(s) + 1);
       }
   if (node.type === 'text') pad = Math.max(pad, (node.runs[0]?.style.fontSize ?? 12) * 0.3);
   return pad;
@@ -92,6 +104,23 @@ export function effectPadding(node: SceneNode): number {
     else if (e.type === 'motionBlur') pad = Math.max(pad, e.distance);
     else if (e.type === 'dropShadow') pad = Math.max(pad, Math.hypot(e.dx, e.dy) + e.blur * 3);
     else if (e.type === 'outerGlow') pad = Math.max(pad, e.blur * 3);
+  }
+  return Math.max(pad, layerStylePadding(node.effects));
+}
+
+/**
+ * How far around a region the effects read pixels from: at least the visual
+ * padding, and more for effects that look at neighbours without drawing
+ * outside the object (Feather blurs the coverage with σ = radius / 2.5;
+ * Unsharp Mask blurs with its radius). A layer rendered for a small part of
+ * the canvas must include this much context, or the edges of the part fade.
+ */
+export function effectContextPadding(node: SceneNode): number {
+  let pad = effectPadding(node);
+  for (const e of node.effects) {
+    if (!e.enabled) continue;
+    if (e.type === 'feather') pad = Math.max(pad, (e.radius / 2.5) * 3);
+    else if (e.type === 'unsharpMask') pad = Math.max(pad, e.radius * 3);
   }
   return pad;
 }
@@ -122,7 +151,7 @@ export function worldBounds(doc: FormativeDocument, id: ID, m: Measurer, include
   if (!lb) return null;
   if (node.type === 'path' && !includePaint) return geometryBounds(node.geometry, wm);
   const pad = includePaint ? paintPadding(node) + effectPadding(node) : 0;
-  const base = node.type === 'path' ? geometryBounds(node.geometry, wm) : transformRect(lb, wm);
+  const base = node.type === 'path' ? geometryBounds(displayGeometry(node), wm) : transformRect(lb, wm);
   if (!base) return null;
   return pad ? inflateRect(base, pad * meanScale(wm)) : base;
 }

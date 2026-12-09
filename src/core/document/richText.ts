@@ -11,9 +11,24 @@ export function styleEqual(a: TextStyle, b: TextStyle): boolean {
     a.fontFamily === b.fontFamily && a.fontWeight === b.fontWeight && a.fontStyle === b.fontStyle && a.fontSize === b.fontSize &&
     a.color.r === b.color.r && a.color.g === b.color.g && a.color.b === b.color.b && a.color.a === b.color.a &&
     a.tracking === b.tracking && a.kerning === b.kerning && a.baselineShift === b.baselineShift &&
-    a.horizontalScale === b.horizontalScale && a.verticalScale === b.verticalScale && a.underline === b.underline && a.strikethrough === b.strikethrough
+    a.horizontalScale === b.horizontalScale && a.verticalScale === b.verticalScale && a.underline === b.underline && a.strikethrough === b.strikethrough &&
+    a.caps === b.caps && a.position === b.position && (a.features ?? []).join() === (b.features ?? []).join()
   );
 }
+
+/** a copy without unset optional fields (a cleared All Caps or Superscript leaves no `undefined` key behind) */
+function cleanStyle(s: TextStyle): TextStyle {
+  const out = { ...s, color: { ...s.color } };
+  if (out.caps === undefined) delete out.caps;
+  if (out.position === undefined) delete out.position;
+  if (!out.features?.length) delete out.features;
+  else out.features = [...new Set(out.features)].sort();
+  return out;
+}
+
+/** a fixed patch, or one computed from each run's style (e.g. size + 2 for every size in a mixed range) */
+export type StylePatch = Partial<TextStyle> | ((s: TextStyle) => Partial<TextStyle>);
+const patched = (s: TextStyle, p: StylePatch): TextStyle => ({ ...s, ...(typeof p === 'function' ? p(s) : p) });
 
 export function normalizeRuns(runs: TextRun[]): TextRun[] {
   const out: TextRun[] = [];
@@ -21,7 +36,7 @@ export function normalizeRuns(runs: TextRun[]): TextRun[] {
     if (!r.text) continue;
     const last = out[out.length - 1];
     if (last && styleEqual(last.style, r.style)) out[out.length - 1] = { text: last.text + r.text, style: last.style };
-    else out.push({ text: r.text, style: { ...r.style, color: { ...r.style.color } } });
+    else out.push({ text: r.text, style: cleanStyle(r.style) });
   }
   if (!out.length) out.push({ text: '', style: runs[runs.length - 1]?.style ?? runs[0]?.style });
   return out;
@@ -70,7 +85,7 @@ export function replaceRange(runs: TextRun[], start: number, end: number, text: 
 }
 
 /** Apply a style patch to [start, end). */
-export function applyStyle(runs: TextRun[], start: number, end: number, patch: Partial<TextStyle>): TextRun[] {
+export function applyStyle(runs: TextRun[], start: number, end: number, patch: StylePatch): TextRun[] {
   if (end <= start) return runs;
   const a = splitAt(runs, start);
   const b = splitAt(a.runs, end);
@@ -80,15 +95,15 @@ export function applyStyle(runs: TextRun[], start: number, end: number, patch: P
   const out = b.runs.map((r) => {
     const s = pos;
     pos += r.text.length;
-    return s >= start && pos <= end && r.text.length ? { text: r.text, style: { ...r.style, ...patch } } : r;
+    return s >= start && pos <= end && r.text.length ? { text: r.text, style: patched(r.style, patch) } : r;
   });
   void firstIdx;
   return normalizeRuns(out);
 }
 
 /** Apply a patch to every run (whole-object styling from the Typography panel). */
-export function applyStyleAll(runs: TextRun[], patch: Partial<TextStyle>): TextRun[] {
-  return normalizeRuns(runs.map((r) => ({ text: r.text, style: { ...r.style, ...patch } })));
+export function applyStyleAll(runs: TextRun[], patch: StylePatch): TextRun[] {
+  return normalizeRuns(runs.map((r) => ({ text: r.text, style: patched(r.style, patch) })));
 }
 
 /** Styles present in [start, end) — used to show "mixed" values in panels. */

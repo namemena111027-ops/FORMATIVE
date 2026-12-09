@@ -341,6 +341,33 @@ export function moveHandle(g: PathGeometry, sub: number, index: number, which: '
   });
 }
 
+/**
+ * Reshape a curved segment by dragging the point at parameter t by (dx, dy):
+ * the two handles of the segment move so that the curve passes through the
+ * dragged point (weights favour the nearer handle, as in Inkscape/Illustrator);
+ * the anchors stay put and smooth anchors stay smooth (their other handle
+ * rotates with them).
+ */
+export function reshapeSegment(g: PathGeometry, sub: number, seg: number, t: number, dx: number, dy: number): PathGeometry {
+  const sp = g.subpaths[sub];
+  const n = sp.points.length;
+  const ia = seg;
+  const ib = (seg + 1) % n;
+  const a = sp.points[ia];
+  const b = sp.points[ib];
+  const u = Math.min(0.9, Math.max(0.1, t));
+  let w: number;
+  if (u <= 1 / 6) w = 0;
+  else if (u <= 0.5) w = Math.pow((6 * u - 1) / 2, 3) / 2;
+  else if (u <= 5 / 6) w = (1 - Math.pow((6 * (1 - u) - 1) / 2, 3)) / 2 + 0.5;
+  else w = 1;
+  const k0 = (1 - w) / (3 * u * (1 - u) * (1 - u));
+  const k1 = w / (3 * u * u * (1 - u));
+  let out = moveHandle(g, sub, ia, 'out', a.outX + k0 * dx, a.outY + k0 * dy);
+  out = moveHandle(out, sub, ib, 'in', b.inX + k1 * dx, b.inY + k1 * dy);
+  return out;
+}
+
 /** Convert anchor between corner (handles retracted) and smooth (handles auto-generated). */
 export function convertAnchor(g: PathGeometry, sub: number, index: number, to: AnchorKind): PathGeometry {
   return updateSub(g, sub, (sp) => {
@@ -382,6 +409,30 @@ export function reverseSubPath(sp: SubPath): SubPath {
     .reverse()
     .map((p) => ({ ...p, inX: p.outX, inY: p.outY, outX: p.inX, outY: p.inY }));
   return { closed: sp.closed, points: pts };
+}
+
+/**
+ * Cut a subpath at an anchor (Scissors). A closed subpath opens there and
+ * becomes one open subpath that starts and ends at the cut; an open subpath
+ * splits into two. Returns null when there is nothing to cut (an open end).
+ */
+export function cutSubPathAt(sp: SubPath, index: number): SubPath[] | null {
+  const n = sp.points.length;
+  if (index < 0 || index >= n || n < 2) return null;
+  const retractIn = (p: PathPoint): PathPoint => ({ ...p, inX: p.x, inY: p.y, kind: 'corner' });
+  const retractOut = (p: PathPoint): PathPoint => ({ ...p, outX: p.x, outY: p.y, kind: 'corner' });
+  if (sp.closed) {
+    const pts = [...sp.points.slice(index), ...sp.points.slice(0, index)].map(clonePoint);
+    pts[0] = retractIn(pts[0]);
+    pts.push(retractOut(clonePoint(sp.points[index])));
+    return [{ closed: false, points: pts }];
+  }
+  if (index === 0 || index === n - 1) return null;
+  const a = sp.points.slice(0, index + 1).map(clonePoint);
+  a[a.length - 1] = retractOut(a[a.length - 1]);
+  const b = sp.points.slice(index).map(clonePoint);
+  b[0] = retractIn(b[0]);
+  return [{ closed: false, points: a }, { closed: false, points: b }];
 }
 
 export function subPathLength(sp: SubPath): number {

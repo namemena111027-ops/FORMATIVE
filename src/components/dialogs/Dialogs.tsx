@@ -2,12 +2,15 @@ import { blendPaths, repeatGrid, repeatRadial } from '../../app/ops/generate';
 import { makeLive } from '../../app/ops/live';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useEditor, useEngine, useSession, useTr } from '../context';
-import { Check, NumberField, Row, Select, Slider } from '../ui/controls';
+import { Check, NumberField, Row, Select, Slider, RefPointGrid } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { SIZE_PRESETS, toPx, fromPx } from '../../core/document/units';
 import type { Adjustment, Units } from '../../core/document/types';
 import { exportDocument, download, zipFiles, type ExportFormat, type ExportOptions } from '../../app/ops/io';
 import { imageSize, canvasSize } from '../../app/ops/document';
+import { arrangeArtboards, DEFAULT_ARRANGE, type ArrangeLayout, type ArrangeOptions } from '../../app/ops/arrangeArtboards';
+import { addGuides, DEFAULT_GUIDE_LAYOUT, layoutGuidePositions, type GuideLayout } from '../../app/ops/guides';
+import { exportForScreens, screenFiles, SCREEN_PRESETS, SCREEN_SCALES, type ScreenFileType, type ScreenFormat } from '../../app/ops/exportScreens';
 import { filterById, defaultParams } from '../../features/filterRegistry';
 import { jobs } from '../../app/jobs';
 import { paintTarget, activeArtboard } from '../../app/ops/raster';
@@ -15,8 +18,14 @@ import { commitPixels } from '../../app/ops/layers';
 import { defaultAdjustment } from '../../core/document/factory';
 import { AdjustmentControls } from '../panels/AdjustmentControls';
 import { offsetPathOp } from '../../app/ops/vector';
-import { COMMANDS } from '../../app/commands';
-import { displayShortcut, shortcutConflicts } from '../../app/shortcuts';
+import { type DialogOp, type DialogValues, DEFAULT_DIALOG_VALUES, applyMemory, matricesFor, memoryFor, scaleStylesOn, transformTargets } from '../../app/ops/transform';
+import { transformWorld } from '../../core/document/styleScale';
+import type { Mat } from '../../core/geometry/matrix';
+import { worldMatrix } from '../../core/document/tree';
+import type { FormativeDocument, ID } from '../../core/document/types';
+import { COMMANDS, MENUS } from '../../app/commands';
+import { comboOf, displayShortcut } from '../../app/shortcuts';
+import { type ActionId, type KeymapState, PRESETS, addBinding, bindingIndex, cmdAction, effectiveBindings, exportKeymap, importKeymap, isBrowserReserved, isCustomized, isValidCombo, keymapConflicts, removeBinding, resetAction, setPreset, toolAction } from '../../app/keymap';
 import { TOOLS } from '../../tools/registry';
 import { FORMAT_VERSION } from '../../core/document/types';
 import { createCanvas, ctx2d } from '../../engine/render/canvas';
@@ -111,6 +120,7 @@ function ExportDialog({ close }: { close: () => void }) {
   const [target, setTarget] = useState<ExportOptions['target']>('artboard');
   const [scale, setScale] = useState(1);
   const [transparent, setTransparent] = useState(false);
+  const [withBleed, setWithBleed] = useState(true);
   const [quality, setQuality] = useState(90);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<string[]>([]);
@@ -119,7 +129,7 @@ function ExportDialog({ close }: { close: () => void }) {
     if (busy) return; // Apply never double-submits (§61)
     setBusy(true);
     try {
-      const files = await exportDocument(engine, { format, target, scale, transparent, quality: quality / 100 });
+      const files = await exportDocument(engine, { format, target, scale, transparent, quality: quality / 100, bleed: withBleed });
       if (files.length > 1) download(await zipFiles(files), `${s.doc.name}-export.zip`);
       else if (files[0]) download(files[0].blob, files[0].name);
       const rep = files.flatMap((f) => f.report);
@@ -141,6 +151,7 @@ function ExportDialog({ close }: { close: () => void }) {
         {format !== 'formative' && format !== 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }, { value: 'selection', label: t('export.selection') }]} testId="export-target" />}
         {format === 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }]} />}
       </Row>
+      {format === 'pdf' && Object.values(s.doc.bleed).some((v) => v > 0) && <Check label={t('export.bleed')} checked={withBleed} onChange={setWithBleed} testId="export-bleed" />}
       {raster && (
         <>
           <Row>
@@ -283,6 +294,184 @@ function CanvasSizeDialog({ close }: { close: () => void }) {
   );
 }
 
+/** File ▸ Export ▸ Export for Screens: artboards × formats (scale, suffix, type), prefix, sub-folders; one download (a zip for several files) */
+function ExportScreensDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [ids, setIds] = useState<string[]>(() => s?.doc.artboards.map((a) => a.id) ?? []);
+  const [formats, setFormats] = useState<ScreenFormat[]>([{ scale: 1, suffix: '', type: 'png' }]);
+  const [prefix, setPrefix] = useState('');
+  const [subfolders, setSubfolders] = useState(false);
+  const [transparent, setTransparent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!s) return null;
+  const opts = { artboardIds: ids, formats, prefix, subfolders, transparent };
+  const planned = screenFiles(s.doc.artboards, opts);
+  const setRow = (i: number, p: Partial<ScreenFormat>) => setFormats((fs) => fs.map((f, k) => (k === i ? { ...f, ...p } : f)));
+  const run = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const files = await exportForScreens(engine, opts);
+      if (files.length > 1) download(await zipFiles(files), `${s.doc.name}-screens.zip`);
+      else if (files[0]) download(files[0].blob, files[0].name);
+      engine.toast('success', 'toast.exported', files.map((f) => f.name).join(', '));
+      close();
+    } catch (e) {
+      engine.toast('error', 'error.exportFailed', t((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const all = ids.length === s.doc.artboards.length;
+  return (
+    <Modal title={t('cmd.file.exportScreens')} onClose={close} testId="dialog-export-screens" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" disabled={busy || !planned.length} onClick={run} data-testid="screens-export">{busy ? t('action.working') : t('action.export')}</button></>}>
+      <div className="sub-title">{t('screens.artboards')}</div>
+      <Check label={t('screens.all')} checked={all} onChange={(v) => setIds(v ? s.doc.artboards.map((a) => a.id) : [])} testId="screens-all" />
+      <div className="screens-artboards">
+        {s.doc.artboards.map((a, i) => (
+          <Check key={a.id} label={`${i + 1}. ${a.name}`} checked={ids.includes(a.id)} onChange={(v) => setIds((x) => (v ? s.doc.artboards.map((b) => b.id).filter((id) => id === a.id || x.includes(id)) : x.filter((id) => id !== a.id)))} testId={`screens-ab-${i}`} />
+        ))}
+      </div>
+      <Row>
+        <div className="sub-title">{t('screens.formats')}</div>
+        <Select ariaLabel={t('screens.preset')} value={'' as string} onChange={(v) => v && setFormats(SCREEN_PRESETS[v as 'ios' | 'android'].map((f) => ({ ...f })))} options={[{ value: '', label: t('screens.preset') }, { value: 'ios', label: 'iOS' }, { value: 'android', label: 'Android' }]} testId="screens-preset" />
+      </Row>
+      {formats.map((f, i) => (
+        <Row key={i}>
+          <Select ariaLabel={t('screens.scale')} value={String(f.scale)} onChange={(v) => setRow(i, { scale: Number(v) })} options={SCREEN_SCALES.map((x) => ({ value: String(x), label: `${x}x` }))} testId={`screens-scale-${i}`} />
+          <input aria-label={t('screens.suffix')} placeholder={t('screens.suffix')} value={f.suffix} onChange={(e) => setRow(i, { suffix: e.target.value })} style={{ width: 110 }} data-testid={`screens-suffix-${i}`} />
+          <Select ariaLabel={t('screens.type')} value={f.type} onChange={(v: ScreenFileType) => setRow(i, { type: v })} options={(['png', 'jpeg', 'webp', 'svg', 'pdf'] as const).map((x) => ({ value: x, label: t(`format.${x}`) }))} testId={`screens-type-${i}`} />
+          <button type="button" className="btn" disabled={formats.length < 2} onClick={() => setFormats((fs) => fs.filter((_, k) => k !== i))} title={t('screens.remove')} aria-label={t('screens.remove')} data-testid={`screens-remove-${i}`}>✕</button>
+        </Row>
+      ))}
+      <button type="button" className="btn" onClick={() => setFormats((fs) => [...fs, { scale: 2, suffix: '@2x', type: 'png' }])} data-testid="screens-add">{t('screens.add')}</button>
+      <label className="field">
+        <span className="field-label">{t('screens.prefix')}</span>
+        <input value={prefix} onChange={(e) => setPrefix(e.target.value)} data-testid="screens-prefix" />
+      </label>
+      <Check label={t('screens.subfolders')} checked={subfolders} onChange={setSubfolders} testId="screens-subfolders" />
+      <Check label={t('export.transparent')} checked={transparent} onChange={setTransparent} testId="screens-transparent" />
+      <div className="muted" data-testid="screens-summary">{t('screens.files', String(planned.length))}{planned.length ? `: ${planned.slice(0, 4).map((p) => p.path).join(', ')}${planned.length > 4 ? '…' : ''}` : ''}</div>
+    </Modal>
+  );
+}
+
+/** Object ▸ Artboards ▸ Rearrange: layout, columns or rows, spacing, right to left, move artwork (one undo step on OK) */
+function ArrangeArtboardsDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [o, setO] = useState<ArrangeOptions>(DEFAULT_ARRANGE);
+  const set = (p: Partial<ArrangeOptions>) => setO((x) => ({ ...x, ...p }));
+  const grid = o.layout === 'gridByRow' || o.layout === 'gridByCol';
+  const apply = () => {
+    engine.guard(() => arrangeArtboards(engine, o));
+    close();
+  };
+  return (
+    <Modal title={t('cmd.object.artboard.arrange')} onClose={close} testId="dialog-arrange-artboards" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={apply} data-testid="arrange-ok">{t('action.ok')}</button></>}>
+      <Select label={t('arrange.layout')} value={o.layout} onChange={(v: ArrangeLayout) => set({ layout: v })} options={(['gridByRow', 'gridByCol', 'row', 'column'] as const).map((v) => ({ value: v, label: t(`arrange.${v}`) }))} testId="arrange-layout" />
+      <Row>
+        {grid && <NumberField label={t(o.layout === 'gridByRow' ? 'arrange.columns' : 'arrange.rows')} value={o.count} min={1} max={100} precision={0} onChange={(v) => set({ count: v })} width={120} testId="arrange-count" />}
+        <NumberField label={t('arrange.spacing')} value={o.spacing} min={0} max={10000} unit="px" onChange={(v) => set({ spacing: v })} width={120} testId="arrange-spacing" />
+      </Row>
+      <Check label={t('arrange.rtl')} checked={o.rtl} onChange={(v) => set({ rtl: v })} testId="arrange-rtl" />
+      <Check label={t('arrange.moveArtwork')} checked={o.moveArtwork} onChange={(v) => set({ moveArtwork: v })} testId="arrange-move" />
+    </Modal>
+  );
+}
+
+/**
+ * View ▸ Guides ▸ New Guides (Photoshop: New Guide, New Guide Layout): one
+ * guide at a position, or a layout of guides on the active artboard. Values
+ * are in the document's units; positions are measured like the rulers (from
+ * the document origin), a layout from the artboard's edges.
+ */
+let lastGuideLayout: GuideLayout | null = null;
+function NewGuidesDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const ab = activeArtboard(s);
+  const [kind, setKind] = useState<'single' | 'layout'>('single');
+  const [axis, setAxis] = useState<'x' | 'y'>('x');
+  const [pos, setPos] = useState(() => U(axis === 'x' ? ab.x + ab.width / 2 : ab.y + ab.height / 2));
+  const [l, setL] = useState<GuideLayout>(() => lastGuideLayout ?? DEFAULT_GUIDE_LAYOUT);
+  const [clear, setClear] = useState(false);
+  const setM = (p: Partial<GuideLayout['margin']>) => setL((x) => ({ ...x, margin: { ...x.margin, ...p } }));
+  // a layout in px from the fields in document units
+  const layoutPx = (): GuideLayout => ({ columns: l.columns, rows: l.rows, columnGutter: P(l.columnGutter), rowGutter: P(l.rowGutter), margin: { top: P(l.margin.top), right: P(l.margin.right), bottom: P(l.margin.bottom), left: P(l.margin.left) } });
+  let summary = '';
+  let error: string | null = null;
+  try {
+    if (kind === 'layout') {
+      const r = layoutGuidePositions(ab, layoutPx());
+      summary = t('guides.layoutSummary', String(r.x.length), String(r.y.length));
+    }
+  } catch (e) {
+    error = t((e as Error).message);
+  }
+  const apply = () => {
+    let ok = false;
+    engine.guard(() => {
+      if (kind === 'single') addGuides(engine, [{ axis, position: P(pos) }], clear);
+      else {
+        const r = layoutGuidePositions(ab, layoutPx());
+        addGuides(engine, [...r.x.map((position) => ({ axis: 'x' as const, position })), ...r.y.map((position) => ({ axis: 'y' as const, position }))], clear);
+        lastGuideLayout = l;
+      }
+      // new guides are shown
+      if (!engine.state.view.guides) engine.store.set((st) => ({ view: { ...st.view, guides: true } }));
+      ok = true;
+    });
+    if (ok) close();
+  };
+  const unit = units;
+  return (
+    <Modal
+      title={t('cmd.view.newGuides')}
+      onClose={close}
+      testId="dialog-new-guides"
+      footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={apply} disabled={!!error} data-testid="guides-ok">{t('action.ok')}</button></>}
+    >
+      <Select label={t('guides.kind')} value={kind} onChange={(v: 'single' | 'layout') => setKind(v)} options={[{ value: 'single', label: t('guides.single') }, { value: 'layout', label: t('guides.layout') }]} testId="guides-kind" />
+      {kind === 'single' ? (
+        <Row>
+          <Select label={t('guides.orientation')} value={axis} onChange={(v: 'x' | 'y') => setAxis(v)} options={[{ value: 'x', label: t('guides.vertical') }, { value: 'y', label: t('guides.horizontal') }]} testId="guides-axis" />
+          <NumberField label={t(axis === 'x' ? 'guides.positionX' : 'guides.positionY')} value={pos} unit={unit} precision={3} onChange={setPos} width={130} testId="guides-position" />
+        </Row>
+      ) : (
+        <>
+          <p className="muted small" data-testid="guides-artboard">{t('guides.onArtboard', ab.name)}</p>
+          <Row>
+            <NumberField label={t('guides.columns')} value={l.columns} min={0} max={100} precision={0} onChange={(columns) => setL((x) => ({ ...x, columns }))} width={110} testId="guides-columns" />
+            <NumberField label={t('guides.gutter')} value={l.columnGutter} min={0} unit={unit} precision={3} onChange={(columnGutter) => setL((x) => ({ ...x, columnGutter }))} width={110} testId="guides-column-gutter" />
+          </Row>
+          <Row>
+            <NumberField label={t('guides.rows')} value={l.rows} min={0} max={100} precision={0} onChange={(rows) => setL((x) => ({ ...x, rows }))} width={110} testId="guides-rows" />
+            <NumberField label={t('guides.gutter')} value={l.rowGutter} min={0} unit={unit} precision={3} onChange={(rowGutter) => setL((x) => ({ ...x, rowGutter }))} width={110} testId="guides-row-gutter" />
+          </Row>
+          <Row>
+            <NumberField label={t('guides.marginTop')} value={l.margin.top} min={0} unit={unit} precision={3} onChange={(top) => setM({ top })} width={100} testId="guides-margin-top" />
+            <NumberField label={t('guides.marginLeft')} value={l.margin.left} min={0} unit={unit} precision={3} onChange={(left) => setM({ left })} width={100} testId="guides-margin-left" />
+          </Row>
+          <Row>
+            <NumberField label={t('guides.marginBottom')} value={l.margin.bottom} min={0} unit={unit} precision={3} onChange={(bottom) => setM({ bottom })} width={100} testId="guides-margin-bottom" />
+            <NumberField label={t('guides.marginRight')} value={l.margin.right} min={0} unit={unit} precision={3} onChange={(right) => setM({ right })} width={100} testId="guides-margin-right" />
+          </Row>
+          {!error && <p className="muted small" data-testid="guides-summary">{summary}</p>}
+        </>
+      )}
+      <Check label={t('guides.clear')} checked={clear} onChange={setClear} testId="guides-clear" />
+      {error && <p className="error" role="alert" data-testid="guides-error">{error}</p>}
+    </Modal>
+  );
+}
+
 /**
  * Filter / adjustment dialog with live preview (§61): preview runs in a
  * worker on a copy and is shown via a render override — the document is not
@@ -314,6 +503,8 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
   useEffect(() => {
     if (!target || !rasterId) return;
     const src = target.surface.toBuffer();
+    // the result of the previous values is no longer what Apply would commit
+    result.current = null;
     setStatus(t('job.running'));
     const h = jobs.run(`dialog:${rasterId}`, src, f ? { filter: f.id, params } : { adjustment: adj });
     let alive = true;
@@ -342,6 +533,8 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
       });
     return () => {
       alive = false;
+      // new values or a closed dialog: this preview is not needed any more
+      h.cancel();
     };
   }, [params, adj, preview]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearPreview(), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -390,6 +583,179 @@ function OffsetPathDialog({ close }: { close: () => void }) {
   );
 }
 
+/** values of the last transform dialog (Illustrator remembers them) */
+let lastTransformValues: DialogValues | null = null;
+
+/**
+ * Object ▸ Transform ▸ Move / Rotate / Reflect / Scale / Shear / Transform Each.
+ * Preview applies the change inside an open transaction that Cancel discards;
+ * OK and Copy run it as one undo step and remember it for Transform Again.
+ */
+function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: number; y: number } | null; close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [v, setV] = useState<DialogValues>(() => lastTransformValues ?? DEFAULT_DIALOG_VALUES());
+  const [preview, setPreview] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const base = useRef<{ ids: ID[]; orig: Map<ID, Mat>; doc: FormativeDocument } | null>(null);
+  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
+  const scaleStrokesBox = <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={scaleStrokes} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, scaleStrokes: v } }))} testId="tf-scale-strokes" />;
+  const previewing = useRef(false);
+  const set = (patch: Partial<DialogValues>) => setV((x) => ({ ...x, ...patch }));
+  const setEach = (patch: Partial<DialogValues['each']>) => setV((x) => ({ ...x, each: { ...x.each, ...patch } }));
+  useEffect(() => {
+    const s = engine.active();
+    try {
+      const ids = transformTargets(engine);
+      if (s) base.current = { ids, orig: new Map(ids.map((id) => [id, worldMatrix(s.doc, id)])), doc: s.doc };
+      setReady(!!s);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    return () => {
+      const s2 = engine.active();
+      if (previewing.current && s2?.inTransaction) s2.cancel();
+      previewing.current = false;
+    };
+  }, [engine]);
+  const setAll = (M: Map<ID, Mat> | null) => {
+    const s = engine.active();
+    const b = base.current;
+    if (!s || !b) return;
+    // the preview keeps stroke and effect sizes as the result will (Scale Strokes & Effects)
+    s.update((doc) => transformWorld(doc, b.doc, b.orig, (id) => M?.get(id) ?? null, scaleStylesOn(engine)));
+  };
+  // live preview
+  useEffect(() => {
+    const s = engine.active();
+    if (!s || !base.current) return;
+    if (!preview) {
+      if (previewing.current) s.cancel();
+      previewing.current = false;
+      return;
+    }
+    let mem;
+    try {
+      mem = memoryFor(op, v, origin, false);
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+      return;
+    }
+    if (!previewing.current) {
+      s.begin(mem.label);
+      previewing.current = true;
+    }
+    setAll(null); // measure pivots on the untransformed objects
+    setAll(matricesFor(s, base.current.ids, mem));
+  }, [preview, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finish = (copy: boolean) => {
+    const s = engine.active();
+    if (previewing.current && s?.inTransaction) s.cancel();
+    previewing.current = false;
+    lastTransformValues = v;
+    let ok = false;
+    engine.guard(() => {
+      applyMemory(engine, memoryFor(op, v, origin, copy));
+      ok = true;
+    });
+    if (ok) close();
+  };
+  const axisFields = (
+    <>
+      <Select label={t('transform.axis')} value={v.axis} onChange={(axis) => set({ axis })} testId="tf-axis" options={(['horizontal', 'vertical', 'angle'] as const).map((a) => ({ value: a, label: t(`transform.axis.${a}`) }))} />
+      {v.axis === 'angle' && <NumberField label={t('transform.axisAngle')} value={v.axisAngle} unit="°" onChange={(axisAngle) => set({ axisAngle })} width={120} testId="tf-axis-angle" />}
+    </>
+  );
+  let body: ReactNode = null;
+  switch (op) {
+    case 'move':
+      body = (
+        <Row>
+          <NumberField label={t('transform.horizontal')} value={v.dx} unit="px" onChange={(dx) => set({ dx })} width={130} testId="tf-dx" />
+          <NumberField label={t('transform.vertical')} value={v.dy} unit="px" onChange={(dy) => set({ dy })} width={130} testId="tf-dy" />
+        </Row>
+      );
+      break;
+    case 'rotate':
+      body = <NumberField label={t('transform.angle')} value={v.angle} unit="°" onChange={(angle) => set({ angle })} width={130} testId="tf-angle" />;
+      break;
+    case 'reflect':
+      body = axisFields;
+      break;
+    case 'scale':
+      body = (
+        <>
+          <Check label={t('transform.uniform')} checked={v.uniform} onChange={(uniform) => set({ uniform })} testId="tf-uniform" />
+          {v.uniform ? (
+            <NumberField label={t('transform.scale')} value={v.scale} unit="%" onChange={(scale) => set({ scale })} width={130} testId="tf-scale" />
+          ) : (
+            <Row>
+              <NumberField label={t('transform.horizontal')} value={v.scaleX} unit="%" onChange={(scaleX) => set({ scaleX })} width={130} testId="tf-scale-x" />
+              <NumberField label={t('transform.vertical')} value={v.scaleY} unit="%" onChange={(scaleY) => set({ scaleY })} width={130} testId="tf-scale-y" />
+            </Row>
+          )}
+          {scaleStrokesBox}
+        </>
+      );
+      break;
+    case 'shear':
+      body = (
+        <>
+          <NumberField label={t('transform.shearAngle')} value={v.angle} unit="°" onChange={(angle) => set({ angle })} width={130} testId="tf-angle" />
+          {axisFields}
+        </>
+      );
+      break;
+    case 'each':
+      body = (
+        <>
+          <Row>
+            <NumberField label={t('transform.scaleH')} value={v.each.scaleX} unit="%" onChange={(scaleX) => setEach({ scaleX })} width={130} testId="tf-each-sx" />
+            <NumberField label={t('transform.scaleV')} value={v.each.scaleY} unit="%" onChange={(scaleY) => setEach({ scaleY })} width={130} testId="tf-each-sy" />
+          </Row>
+          <Row>
+            <NumberField label={t('transform.moveH')} value={v.each.moveX} unit="px" onChange={(moveX) => setEach({ moveX })} width={130} testId="tf-each-mx" />
+            <NumberField label={t('transform.moveV')} value={v.each.moveY} unit="px" onChange={(moveY) => setEach({ moveY })} width={130} testId="tf-each-my" />
+          </Row>
+          <NumberField label={t('transform.angle')} value={v.each.angle} unit="°" onChange={(angle) => setEach({ angle })} width={130} testId="tf-each-angle" />
+          <Row>
+            <Check label={t('transform.reflectX')} checked={v.each.reflectX} onChange={(reflectX) => setEach({ reflectX })} testId="tf-each-rx" />
+            <Check label={t('transform.reflectY')} checked={v.each.reflectY} onChange={(reflectY) => setEach({ reflectY })} testId="tf-each-ry" />
+          </Row>
+          {/* Random: each object its own values within the ones above; a new draw each time it is turned on */}
+          <Check label={t('transform.random')} title={t('transform.randomHint')} checked={!!v.each.random} onChange={(random) => setEach(random ? { random, seed: (Math.random() * 4294967296) >>> 0 } : { random })} testId="tf-each-random" />
+          {scaleStrokesBox}
+          <div className="field">
+            <span className="field-label">{t('transform.reference')}</span>
+            <RefPointGrid label={t('transform.reference')} value={v.each} onChange={setEach} pointLabel={(uu, vv) => t(`transform.ref.${vv * 2}${uu * 2}`)} testIdPrefix="tf-ref" />
+          </div>
+        </>
+      );
+      break;
+  }
+  return (
+    <Modal
+      title={t(op === 'each' ? 'cmd.object.transformEach' : `cmd.object.transform.${op}`)}
+      onClose={close}
+      testId="dialog-transform"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={close}>{t('action.cancel')}</button>
+          <button type="button" className="btn" onClick={() => finish(true)} disabled={!ready} data-testid="tf-copy">{t('transform.copy')}</button>
+          <button type="button" className="btn primary" onClick={() => finish(false)} disabled={!ready} data-testid="tf-ok">{t('action.ok')}</button>
+        </>
+      }
+    >
+      {body}
+      <p className="muted">{t(op === 'move' ? 'transform.note.move' : op === 'each' ? 'transform.note.each' : origin ? 'transform.note.origin' : 'transform.note.centre')}{op === 'rotate' || op === 'shear' ? ` ${t('transform.note.clockwise')}` : ''}</p>
+      <Check label={t('transform.preview')} checked={preview} onChange={setPreview} testId="tf-preview" />
+      {err && <p className="error" role="alert" data-testid="tf-error">{t(err)}</p>}
+    </Modal>
+  );
+}
+
 function AboutDialog({ close }: { close: () => void }) {
   const t = useTr();
   const sha = typeof __COMMIT_SHA__ !== 'undefined' ? __COMMIT_SHA__ : 'dev';
@@ -413,29 +779,151 @@ function AboutDialog({ close }: { close: () => void }) {
   );
 }
 
+type KmRow = { action: ActionId; label: string; cat: string };
+
+/** Keyboard Shortcuts (Edit menu, Ctrl/⌘+Alt+Shift+K): presets, search, rebind, remove, reset, conflicts, import/export. */
 function ShortcutsDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
   const t = useTr();
-  const conflicts = shortcutConflicts();
+  const km = useEditor((s) => s.keymap);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('all');
+  const [recording, setRecording] = useState<ActionId | null>(null);
+  const [pending, setPending] = useState<{ action: ActionId; combo: string; others: ActionId[] } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const bindings = useMemo(() => effectiveBindings(km), [km]);
+  const index = useMemo(() => bindingIndex(bindings), [bindings]);
+  const conflicts = useMemo(() => keymapConflicts(bindings), [bindings]);
+  const setKm = (k: KeymapState) => engine.store.set({ keymap: k });
+  const labelOf = (a: ActionId) => (a.startsWith('tool:') ? t(`tool.${a.slice(5)}`) : t(`cmd.${a.slice(4)}`));
+  const rows: KmRow[] = useMemo(
+    () => [
+      ...TOOLS.map((x) => ({ action: toolAction(x.meta.id), label: t(`tool.${x.meta.id}`), cat: 'tools' })),
+      ...COMMANDS.map((c) => ({ action: cmdAction(c.id), label: t(`cmd.${c.id}`), cat: c.menu as string })),
+    ],
+    [t],
+  );
+  const needle = q.trim().toLowerCase();
+  const shown = rows.filter(
+    (r) =>
+      (cat === 'all' || r.cat === cat || (cat === 'custom' && isCustomized(km, r.action)) || (cat === 'conflicts' && conflicts.some((c) => c.actions.includes(r.action)))) &&
+      (!needle || r.label.toLowerCase().includes(needle) || r.action.toLowerCase().includes(needle) || (bindings[r.action] ?? []).some((k) => displayShortcut(k).toLowerCase().includes(needle) || k.toLowerCase().includes(needle))),
+  );
+
+  // recording: the next key combination is captured before any other handler sees it
+  useEffect(() => {
+    if (!recording) return;
+    const k = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.isComposing || e.keyCode === 229) return;
+      if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)) return;
+      if (e.key === 'Escape') {
+        setRecording(null);
+        return;
+      }
+      const combo = comboOf(e);
+      if (!isValidCombo(combo)) {
+        setMsg(`shortcut.invalidKey:${displayShortcut(combo)}`);
+        return;
+      }
+      const others = (index.get(combo) ?? []).filter((a) => a !== recording);
+      setRecording(null);
+      if (others.length) setPending({ action: recording, combo, others });
+      else {
+        setKm(addBinding(km, recording, combo, false));
+        setMsg(isBrowserReserved(combo) ? `shortcut.browserReserved:${displayShortcut(combo)}` : null);
+      }
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  });
+
+  const exportFile = () => download(new Blob([exportKeymap(km)], { type: 'application/json' }), 'formative-shortcuts.json');
+  const importFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const { keymap, dropped } = importKeymap(await f.text());
+      setKm(keymap);
+      setMsg(dropped.length ? `shortcut.importDropped:${dropped.length}` : 'shortcut.imported');
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'error.keymapInvalid');
+    }
+  };
+  const cats = ['all', 'tools', ...MENUS, 'custom', 'conflicts'];
+
   return (
-    <Modal title={t('cmd.help.shortcuts')} onClose={close} wide testId="dialog-shortcuts">
-      {conflicts.length > 0 && <div className="warn">{conflicts.join('; ')}</div>}
-      <div className="shortcut-cols">
-        <div>
-          <div className="sub-title">{t('label.tools')}</div>
-          {TOOLS.filter((x) => x.meta.shortcut).map((x) => (
-            <div key={x.meta.id} className="kv-row"><span>{t(`tool.${x.meta.id}`)}</span><kbd>{displayShortcut(x.meta.shortcut!)}</kbd></div>
-          ))}
-          <div className="kv-row"><span>{t('shortcut.spacePan')}</span><kbd>Space</kbd></div>
-          <div className="kv-row"><span>{t('shortcut.brushSize')}</span><kbd>[ ]</kbd></div>
-          <div className="kv-row"><span>{t('label.swap')}</span><kbd>X</kbd></div>
+    <Modal
+      title={t('cmd.edit.keyboardShortcuts')}
+      onClose={close}
+      wide
+      testId="dialog-shortcuts"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={() => setKm(setPreset(km, km.preset))} disabled={!Object.keys(km.overrides).length} data-testid="km-reset-all">{t('shortcut.resetAll')}</button>
+          <button type="button" className="btn" onClick={exportFile} data-testid="km-export">{t('shortcut.export')}</button>
+          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{t('shortcut.import')}</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden data-testid="km-import" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; }} />
+          <button type="button" className="btn primary" onClick={close}>{t('action.close')}</button>
+        </>
+      }
+    >
+      <Row>
+        <Select label={t('shortcut.preset')} value={km.preset} onChange={(v) => setKm(setPreset(km, v))} options={PRESETS.map((p) => ({ value: p, label: t(`shortcut.preset.${p}`) }))} testId="km-preset" />
+        <label className="field">
+          <span className="field-label">{t('shortcut.search')}</span>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('shortcut.searchHint')} data-testid="km-search" style={{ width: 200 }} />
+        </label>
+        <Select label={t('shortcut.category')} value={cat} onChange={setCat} options={cats.map((c) => ({ value: c, label: c === 'all' ? t('shortcut.cat.all') : c === 'tools' ? t('label.tools') : c === 'custom' ? t('shortcut.cat.custom') : c === 'conflicts' ? t('shortcut.cat.conflicts') : t(`menu.${c}`) }))} testId="km-category" />
+      </Row>
+      <p className="muted">{t(`shortcut.presetNote.${km.preset}`)}</p>
+      {conflicts.length > 0 && (
+        <div className="warn" data-testid="km-conflicts">
+          {t('shortcut.conflicts')}: {conflicts.map((c) => `${displayShortcut(c.combo)} → ${c.actions.map(labelOf).join(' / ')}`).join('; ')}
         </div>
-        <div>
-          <div className="sub-title">{t('label.commands')}</div>
-          {COMMANDS.filter((c) => c.shortcut).map((c) => (
-            <div key={c.id} className="kv-row"><span>{t(`cmd.${c.id}`)}</span><kbd>{displayShortcut(c.shortcut!)}</kbd></div>
-          ))}
+      )}
+      {msg && <div className="banner" role="status" data-testid="km-message">{t(msg)}</div>}
+      {pending && (
+        <div className="banner warn" role="alert" data-testid="km-pending">
+          {t('shortcut.inUse', `${displayShortcut(pending.combo)} → ${pending.others.map(labelOf).join(' / ')}`)}
+          <button type="button" className="btn small primary" data-testid="km-replace" onClick={() => { setKm(addBinding(km, pending.action, pending.combo, true)); setPending(null); }}>{t('shortcut.replace')}</button>
+          <button type="button" className="btn small" data-testid="km-cancel" onClick={() => setPending(null)}>{t('action.cancel')}</button>
         </div>
+      )}
+      <div className="km-table" role="table" aria-label={t('cmd.edit.keyboardShortcuts')}>
+        {shown.map((r) => {
+          const keys = bindings[r.action] ?? [];
+          return (
+            <div key={r.action} className={`km-row${isCustomized(km, r.action) ? ' custom' : ''}`} role="row" data-testid={`km-row-${r.action}`}>
+              <span className="km-label" role="cell">{r.label}</span>
+              <span className="km-cat muted" role="cell">{r.cat === 'tools' ? t('label.tools') : t(`menu.${r.cat}`)}</span>
+              <span className="km-keys" role="cell">
+                {keys.map((k) => (
+                  <span key={k} className={`km-key${(index.get(k)?.length ?? 0) > 1 ? ' conflict' : ''}`} title={isBrowserReserved(k) ? t('shortcut.browserReserved', displayShortcut(k)) : undefined}>
+                    <kbd>{displayShortcut(k)}</kbd>
+                    {isBrowserReserved(k) && <span aria-hidden="true">⚠</span>}
+                    <button type="button" className="icon-btn" aria-label={t('shortcut.remove', displayShortcut(k))} data-testid={`km-remove-${r.action}-${k}`} onClick={() => setKm(removeBinding(km, r.action, k))}>×</button>
+                  </span>
+                ))}
+                {recording === r.action ? (
+                  <span className="km-recording" data-testid="km-recording">{t('shortcut.pressKeys')}</span>
+                ) : (
+                  <button type="button" className="btn small" data-testid={`km-add-${r.action}`} onClick={() => { setMsg(null); setPending(null); setRecording(r.action); }}>{t('shortcut.add')}</button>
+                )}
+                {isCustomized(km, r.action) && (
+                  <button type="button" className="btn small" data-testid={`km-reset-${r.action}`} onClick={() => setKm(resetAction(km, r.action))}>{t('shortcut.reset')}</button>
+                )}
+              </span>
+            </div>
+          );
+        })}
+        {!shown.length && <div className="empty">{t('palette.none')}</div>}
       </div>
+      <div className="sub-title">{t('shortcut.fixed')}</div>
+      <div className="kv-row"><span>{t('shortcut.spacePan')}</span><kbd>Space</kbd></div>
+      <div className="kv-row"><span>{t('shortcut.escape')}</span><kbd>Esc</kbd></div>
+      <div className="kv-row"><span>{t('shortcut.nudge')}</span><kbd>← → ↑ ↓</kbd></div>
     </Modal>
   );
 }
@@ -481,12 +969,20 @@ export function Dialogs() {
       return <RepeatDialog close={close} />;
     case 'canvas-size':
       return <CanvasSizeDialog close={close} />;
+    case 'arrange-artboards':
+      return <ArrangeArtboardsDialog close={close} />;
+    case 'new-guides':
+      return <NewGuidesDialog close={close} />;
+    case 'export-screens':
+      return <ExportScreensDialog close={close} />;
     case 'filter':
       return <PixelOpDialog close={close} filterId={d.filter} />;
     case 'adjustment':
       return <PixelOpDialog close={close} adjustmentKind={d.adjustment as Adjustment['kind']} />;
     case 'offset-path':
       return <OffsetPathDialog close={close} />;
+    case 'transform':
+      return <TransformDialog key={d.op} op={d.op} origin={d.origin} close={close} />;
     case 'about':
       return <AboutDialog close={close} />;
     case 'shortcuts':

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useEditor, useEngine, useTr } from './context';
 import type { ToolPointer } from '../tools/types';
-import { renderScene } from '../engine/render/renderer';
+import { renderOutline, renderScene } from '../engine/render/renderer';
+import { pixelPreviewRegion, renderPixelPreview } from '../engine/render/pixelPreview';
 import { compose, scaling, multiply, apply } from '../core/geometry/matrix';
 import { snapState } from '../tools/snap';
-import { drawSelectionFrame } from '../tools/select';
+import { drawSelectionFrame, selectHoverGuide } from '../tools/select';
 import { drawTextEditOverlay } from '../tools/typeTools';
 import { importFiles } from '../app/ops/io';
 import { applyTextInput, endTextEdit, setComposition, setTextSelection, verticalCaret } from '../app/ops/text';
@@ -12,10 +13,14 @@ import { plainText, caretAt } from '../engine/text/layout';
 import { cachedLayout } from '../engine/render/bounds';
 import { worldMatrix } from '../core/document/tree';
 import type { TextNode } from '../core/document/types';
-import { isMac } from '../app/shortcuts';
+import { isMac, textEditCommand } from '../app/shortcuts';
+import { runCommand } from '../app/commands';
+import { drawGuides } from '../tools/guides';
 import { addGuide, moveGuide } from '../app/ops/document';
 import { pasteFromSystem, copySelection } from '../app/ops/clipboard';
 import { previewMap } from '../app/preview';
+import { ISOLATION_DIM } from '../app/ops/isolation';
+import { IsolationBar } from './IsolationBar';
 
 const CHECKER = 8;
 
@@ -42,17 +47,37 @@ function TextInput() {
   const plain = node ? plainText(node.runs) : '';
   const composing = useRef(false);
   const lastPlain = useRef(plain);
+  /** the selection the textarea and the document last agreed on */
+  const agreed = useRef<{ start: number; end: number } | null>(null);
   // keep textarea in sync with the document (undo/redo, style changes)
   useEffect(() => {
     const ta = ref.current;
     if (!ta || !node || composing.current) return;
-    if (ta.value !== plain) {
-      ta.value = plain;
-      const te = s?.textEdit;
-      if (te) ta.setSelectionRange(Math.min(te.start, te.end), Math.max(te.start, te.end));
+    const te = s?.textEdit;
+    const valueChanged = ta.value !== plain;
+    if (valueChanged) ta.value = plain;
+    // the caret or selection moved without the textarea (a click in the text,
+    // the Glyphs panel, undo): arrow keys must continue from there. A change
+    // the textarea made itself and has not reported yet is left alone.
+    if (te && (valueChanged || te.start !== agreed.current?.start || te.end !== agreed.current?.end)) {
+      ta.setSelectionRange(Math.min(te.start, te.end), Math.max(te.start, te.end), te.start > te.end ? 'backward' : 'forward');
+      agreed.current = { start: te.start, end: te.end };
     }
     lastPlain.current = plain;
   });
+  // while typing, a click on a panel's button or check box (Subscript, an
+  // OpenType feature, a glyph) acts without taking the keyboard from the
+  // text: the next key goes to the text at once, not after a focus round trip
+  useEffect(() => {
+    if (!nodeId) return;
+    const keep = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (e.button !== 0 || !t?.closest('.panel-body') || document.activeElement !== ref.current) return;
+      if (t.closest('button, label.check, input[type="checkbox"], input[type="radio"]')) e.preventDefault();
+    };
+    document.addEventListener('mousedown', keep, true);
+    return () => document.removeEventListener('mousedown', keep, true);
+  }, [nodeId]);
   useEffect(() => {
     const ta = ref.current;
     if (!ta || !nodeId) return;
@@ -72,11 +97,16 @@ function TextInput() {
     let b = 0;
     while (b < old.length - a && b < nv.length - a && old[old.length - 1 - b] === nv[nv.length - 1 - b]) b++;
     lastPlain.current = nv;
+    agreed.current = { start: ta.selectionEnd, end: ta.selectionEnd }; // the caret applyTextInput leaves
     applyTextInput(engine, a, old.length - b, nv.slice(a, nv.length - b), ta.selectionEnd);
   };
   const sync = () => {
     const ta = ref.current;
-    if (ta && !composing.current) setTextSelection(engine, ta.selectionStart, ta.selectionEnd);
+    if (!ta || composing.current) return;
+    // start is the anchor, end the caret: a selection made leftwards keeps its caret on the left
+    const [start, end] = ta.selectionDirection === 'backward' ? [ta.selectionEnd, ta.selectionStart] : [ta.selectionStart, ta.selectionEnd];
+    agreed.current = { start, end };
+    setTextSelection(engine, start, end);
   };
   // place the textarea at the caret so the IME candidate window appears there
   const layout = cachedLayout(node, s.res.measurer);
@@ -113,6 +143,14 @@ function TextInput() {
       }}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        // type adjustment keys (size, tracking / kerning, leading, baseline shift, caps, superscript) act on the text being edited
+        const typeCmd = textEditCommand(engine, e.nativeEvent);
+        if (typeCmd) {
+          e.preventDefault();
+          e.stopPropagation();
+          runCommand(engine, typeCmd);
+          return;
+        }
         const mod = isMac() ? e.metaKey : e.ctrlKey;
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -135,8 +173,10 @@ function TextInput() {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           const ta = ref.current!;
-          const off = verticalCaret(engine, e.key === 'ArrowUp' ? -1 : 1, ta.selectionEnd);
-          if (e.shiftKey) ta.setSelectionRange(Math.min(ta.selectionStart, off), Math.max(ta.selectionStart, off), off < ta.selectionStart ? 'backward' : 'forward');
+          const back = ta.selectionDirection === 'backward';
+          const caret = back ? ta.selectionStart : ta.selectionEnd, anchor = back ? ta.selectionEnd : ta.selectionStart;
+          const off = verticalCaret(engine, e.key === 'ArrowUp' ? -1 : 1, caret);
+          if (e.shiftKey) ta.setSelectionRange(Math.min(anchor, off), Math.max(anchor, off), off < anchor ? 'backward' : 'forward');
           else ta.setSelectionRange(off, off);
           sync();
         }
@@ -249,7 +289,18 @@ export function Viewport() {
             g.restore();
           }
           try {
-            renderScene(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap });
+            const dim = s.isolated && s.doc.nodes[s.isolated] ? { keep: s.isolated, alpha: ISOLATION_DIM } : undefined;
+            const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
+            // Pixel Preview: the 1× pixels of a PNG export on the active artboard's grid, enlarged without smoothing
+            const px = !s.outlineView && s.pixelPreview ? pixelPreviewRegion(view, c.width, c.height, ab?.x ?? 0, ab?.y ?? 0) : null;
+            if (px) {
+              const img = renderPixelPreview(s.doc, s.res, px, `${s.id}:${s.version}`, { rasterOverride: previewMap, dim });
+              g.save();
+              g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
+              g.imageSmoothingEnabled = s.viewport.zoom * dpr < 1;
+              g.drawImage(img as CanvasImageSource, px.x, px.y);
+              g.restore();
+            } else (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr, dim });
           } catch (e) {
             // a rendering failure must never corrupt the document (§67)
             console.error(e);
@@ -273,11 +324,25 @@ export function Viewport() {
       const vm = s.viewMatrix();
       // artboard labels + outlines
       g.font = '11px system-ui, sans-serif';
+      const bl = s.doc.bleed;
+      const bleeds = bl.top > 0 || bl.right > 0 || bl.bottom > 0 || bl.left > 0;
       for (const ab of s.doc.artboards) {
         const p = apply(vm, { x: ab.x, y: ab.y });
         const q = apply(vm, { x: ab.x + ab.width, y: ab.y + ab.height });
+        if (bleeds) {
+          // the bleed: a red outline around the artboard (follows canvas rotation)
+          const x0 = ab.x - bl.left, y0 = ab.y - bl.top, x1 = ab.x + ab.width + bl.right, y1 = ab.y + ab.height + bl.bottom;
+          const cs = [apply(vm, { x: x0, y: y0 }), apply(vm, { x: x1, y: y0 }), apply(vm, { x: x1, y: y1 }), apply(vm, { x: x0, y: y1 })];
+          g.strokeStyle = 'rgba(230, 40, 40, 0.85)';
+          g.lineWidth = 1;
+          g.beginPath();
+          cs.forEach((c, i) => (i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y)));
+          g.closePath();
+          g.stroke();
+        }
+        const lp = bleeds ? apply(vm, { x: ab.x - bl.left, y: ab.y - bl.top }) : p;
         g.fillStyle = 'rgba(180,180,180,0.9)';
-        g.fillText(ab.name, p.x, p.y - 5);
+        g.fillText(ab.name, lp.x, lp.y - 5);
         g.strokeStyle = ab.id === s.artboardId ? '#2f8cff' : 'rgba(0,0,0,0.25)';
         g.lineWidth = 1;
         g.strokeRect(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, Math.round(q.x - p.x), Math.round(q.y - p.y));
@@ -323,21 +388,10 @@ export function Viewport() {
         g.stroke();
       }
       // guides
-      if (st.view.guides)
-        for (const gd of s.doc.guides) {
-          g.strokeStyle = 'rgba(0,200,255,0.85)';
-          g.beginPath();
-          if (gd.axis === 'x') {
-            const a = apply(vm, { x: gd.position, y: 0 });
-            g.moveTo(Math.round(a.x) + 0.5, 0);
-            g.lineTo(Math.round(a.x) + 0.5, o2().height);
-          } else {
-            const a = apply(vm, { x: 0, y: gd.position });
-            g.moveTo(0, Math.round(a.y) + 0.5);
-            g.lineTo(o2().width, Math.round(a.y) + 0.5);
-          }
-          g.stroke();
-        }
+      if (st.view.guides) {
+        const editable = !st.view.guidesLocked;
+        drawGuides(g, s, o2().width, o2().height, editable ? s.selectedGuide : null, editable && (st.tool === 'select' || st.tool === 'groupSelect') ? selectHoverGuide() : null);
+      }
       // pixel selection: marching ants
       if (s.rasterSelection) {
         const loops = selectionContours(s);
@@ -556,6 +610,8 @@ export function Viewport() {
     }
     if (e.button === 2) return;
     engine.tool().up?.(engine.toolContext(), toPointer(e));
+    // clicking into the text being edited after using a panel: the keyboard goes back to the text
+    if (engine.state.activeTextNode) wrap.current?.querySelector<HTMLTextAreaElement>('textarea.text-input')?.focus({ preventScroll: true });
     requestRender();
   };
 
@@ -684,6 +740,7 @@ export function Viewport() {
         <canvas ref={over} className="canvas-overlay" />
         {!activeId && <div className="viewport-empty">{t('viewport.empty')}</div>}
         <TextInput />
+        <IsolationBar />
       </div>
     </div>
   );

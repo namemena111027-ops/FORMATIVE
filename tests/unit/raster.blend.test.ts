@@ -32,8 +32,15 @@ describe('blend modes (W3C compositing spec)', () => {
       const r = blendColor(m, cb, cs);
       expect(r.every((v) => Number.isFinite(v) && v >= -1e-9 && v <= 1 + 1e-9)).toBe(true);
     }
-    const nonNormal = BLEND_MODES.filter((m) => m !== 'normal');
-    for (const m of nonNormal) expect(blendColor(m, cb, cs)).not.toEqual(cs);
+    // modes that pick a whole colour by definition: dissolve (its effect is on coverage) and darker / lighter colour
+    const picks = new Set(['dissolve', 'darker-color', 'lighter-color']);
+    const nonNormal = BLEND_MODES.filter((m) => m !== 'normal' && !picks.has(m));
+    for (const m of nonNormal) expect(blendColor(m, cb, cs), m).not.toEqual(cs);
+    for (const m of picks) {
+      const r = blendColor(m as never, cb, cs);
+      expect(r === cs || r === cb || JSON.stringify(r) === JSON.stringify(cs) || JSON.stringify(r) === JSON.stringify(cb), m).toBe(true);
+    }
+    expect(blendColor('darker-color', cb, cs)).not.toEqual(blendColor('lighter-color', cb, cs));
   });
 
   it('alpha compositing: over transparent backdrop returns source', () => {
