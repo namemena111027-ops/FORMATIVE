@@ -71,11 +71,11 @@ test('Pixel Preview: an edge pixel is one flat block in the colour of the 1× ex
   // View ▸ Pixel Preview: the whole block is the exported pixel
   await page.getByTestId('menu-view').click();
   await page.getByTestId('cmd-view.pixelPreview').click();
-  // WebKit draws the same scene on canvases of different sizes with slightly different
-  // antialiasing (the export canvas is the whole artboard, the preview only the visible
-  // part), so there the block is compared with the export more loosely; it must still be
-  // one flat block (nearest-neighbour enlargement) of an antialiased edge colour
-  const tol = browserName === 'webkit' ? 24 : 3;
+  // In WebKit the decoded Quick Export pixel differs from the preview by a few levels
+  // (CI, commit abdbf36: block 167,187,246 — the same as in Chromium — export 159,182,246),
+  // so there the block is compared with the export within 10; it must still be one flat
+  // block (nearest-neighbour enlargement) of an antialiased edge colour
+  const tol = browserName === 'webkit' ? 10 : 3;
   const flat = (cs: number[][]) => cs.every((c) => near(c, cs[0], 3));
   await expect.poll(async () => near(await screen(page, edge + 0.1, row + 0.5), exported, tol), { message: `screen ${await screen(page, edge + 0.1, row + 0.5)} vs export ${exported}` }).toBe(true);
   const block = [await screen(page, edge + 0.1, row + 0.5)];

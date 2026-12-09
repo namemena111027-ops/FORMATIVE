@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorEngine } from '../app/engine';
 import { EngineContext, useEditor } from './context';
 import { MenuBar, DocTabs, StatusBar, Toasts, CommandPalette, ContextMenu } from './Chrome';
@@ -158,7 +158,8 @@ function Shell() {
   const lang = useEditor((s) => s.lang);
   const focus = useEditor((s) => s.focusMode);
   const warn = useEditor((s) => s.storageWarning);
-  useEffect(() => {
+  // before the first paint: no flash of the other theme after a reload
+  useLayoutEffect(() => {
     const dark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.lang = lang;

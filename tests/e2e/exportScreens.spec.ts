@@ -59,7 +59,8 @@ test('Export for Screens: iOS preset, one of two artboards, prefix and sub-folde
   const dl2 = page.waitForEvent('download');
   await dlg.getByTestId('screens-export').click();
   const svg = await dl2;
-  expect(svg.suggestedFilename()).toBe(`${second.name}.svg`);
+  // WebKit turns spaces in download names into underscores
+  expect(svg.suggestedFilename().replace(/_/g, ' ')).toBe(`${second.name}.svg`);
   const text = (await bytes(svg)).toString('utf8');
   expect(text).toContain('<svg');
   expect(text).toContain('width="400"');
