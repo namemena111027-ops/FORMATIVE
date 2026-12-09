@@ -5,7 +5,7 @@ import { freshApp, newDocument, tool, clickWorld, dragWorld, doc, nodesOfType, e
 
 type Box = { x: number; y: number; w: number; h: number };
 /** world bounds of each path (from its geometry and world matrix), in document order */
-async function boxes(page: Page): Promise<Box[]> {
+async function boxes(page: Page, digits = 2): Promise<Box[]> {
   return engineEval<Box[]>(page, `(e) => {
     const s = e.active();
     const world = (id) => { let m = [1,0,0,1,0,0]; for (let n = s.doc.nodes[id]; n; n = n.parent ? s.doc.nodes[n.parent] : null) { const t = n.transform; m = [t[0]*m[0]+t[2]*m[1], t[1]*m[0]+t[3]*m[1], t[0]*m[2]+t[2]*m[3], t[1]*m[2]+t[3]*m[3], t[0]*m[4]+t[2]*m[5]+t[4], t[1]*m[4]+t[3]*m[5]+t[5]]; } return m; };
@@ -13,7 +13,7 @@ async function boxes(page: Page): Promise<Box[]> {
       const m = world(n.id);
       const pts = n.geometry.subpaths.flatMap((sp) => sp.points).map((p) => ({ x: m[0]*p.x + m[2]*p.y + m[4], y: m[1]*p.x + m[3]*p.y + m[5] }));
       const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-      const r = (v) => Math.round(v * 100) / 100 + 0;
+      const r = (v) => Math.round(v * 10 ** ${digits}) / 10 ** ${digits} + 0;
       return { x: r(Math.min(...xs)), y: r(Math.min(...ys)), w: r(Math.max(...xs) - Math.min(...xs)), h: r(Math.max(...ys) - Math.min(...ys)) };
     });
   }`);
@@ -155,6 +155,7 @@ test.describe('Transform (takeover §7)', () => {
   test('Transform Each Random: four squares get four different sizes between 50% and 100%, same proportions, about their centres; one undo step', async ({ page }) => {
     for (const x of [20, 140, 260, 380]) await rect(page, x, 40, x + 80, 120);
     const b0s = (await boxes(page)).sort((p, q) => p.x - q.x);
+    const exact0 = (await boxes(page, 12)).sort((p, q) => p.x - q.x);
     await page.keyboard.press(`${mod}+A`);
     await page.keyboard.press(`${mod}+Alt+Shift+D`);
     await page.getByTestId('tf-each-sx').fill('50');
@@ -177,7 +178,9 @@ test.describe('Transform (takeover §7)', () => {
       // about its own centre
       expect(Math.abs(b[i].x + b[i].w / 2 - (o.x + o.w / 2))).toBeLessThan(0.05);
     });
-    expect(new Set(b.map((x) => x.w.toFixed(1))).size).toBe(4);
+    // four different scale factors: compared at full precision, since two random sizes can round to the same 0.01
+    const exact = (await boxes(page, 12)).sort((p, q) => p.x - q.x);
+    expect(new Set(exact.map((x, i) => (x.w / exact0[i].w).toFixed(6))).size).toBe(4);
     await page.keyboard.press(`${mod}+z`);
     (await boxes(page)).sort((p, q) => p.x - q.x).forEach((x, i) => expectBox(x, b0s[i]));
   });

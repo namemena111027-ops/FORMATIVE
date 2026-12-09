@@ -113,9 +113,12 @@ export async function makePng(page: Page, w: number, h: number, color: [number, 
 }
 
 export async function engineEval<T>(page: Page, fn: string): Promise<T> {
-  return page.evaluate((src) => {
-    const f = (window as unknown as { __formative: { engine: unknown } }).__formative;
-    return new Function('engine', `return (${src})(engine)`)(f.engine);
+  return page.evaluate(async (src) => {
+    const w = window as unknown as { __formative?: { engine: unknown } };
+    // the hook is installed by an effect after the first paint: right after a (re)load, WebKit can get here first
+    for (let i = 0; i < 400 && !w.__formative; i++) await new Promise((r) => setTimeout(r, 25));
+    if (!w.__formative) throw new Error('the app did not start (no test hook after 10 s)');
+    return new Function('engine', `return (${src})(engine)`)(w.__formative.engine);
   }, fn) as Promise<T>;
 }
 
