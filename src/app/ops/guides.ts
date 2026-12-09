@@ -103,3 +103,59 @@ export function pathGuideWorld(g: PathGuide): PathGeometry {
   if (!w) worldCache.set(g, (w = transformGeometry(g.geometry, g.transform)));
   return w;
 }
+
+/**
+ * View ▸ Guides ▸ New Guides (Photoshop's New Guide and New Guide Layout):
+ * one guide at a position, or a layout of guides on the active artboard —
+ * margins, then columns and rows with gutters between them (Photoshop puts
+ * guides on both sides of every gutter, and on the margins).
+ */
+export interface GuideLayout {
+  /** 0–100 columns across the space inside the margins; 0: none */
+  columns: number;
+  columnGutter: number;
+  rows: number;
+  rowGutter: number;
+  margin: { top: number; right: number; bottom: number; left: number };
+}
+export const DEFAULT_GUIDE_LAYOUT: GuideLayout = { columns: 8, columnGutter: 20, rows: 0, rowGutter: 20, margin: { top: 0, right: 0, bottom: 0, left: 0 } };
+
+/** the edges of n bands with gutters g between them across [a, b] (deduplicated, in order) */
+function bands(a: number, b: number, n: number, g: number): number[] {
+  if (n <= 0) return [];
+  const w = (b - a - (n - 1) * g) / n;
+  if (!(w > 1e-9)) throw new Error('error.guideLayoutTooSmall');
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) out.push(a + i * (w + g), a + i * (w + g) + w);
+  return out;
+}
+const dedupe = (xs: number[]) => xs.filter((x, i) => xs.findIndex((y) => Math.abs(y - x) < 1e-6) === i).sort((p, q) => p - q);
+
+/** the positions (document px) of the guides a layout puts on an artboard */
+export function layoutGuidePositions(ab: { x: number; y: number; width: number; height: number }, l: GuideLayout): { x: number[]; y: number[] } {
+  const n = [l.columns, l.rows, l.columnGutter, l.rowGutter, l.margin.top, l.margin.right, l.margin.bottom, l.margin.left];
+  if (!n.every(Number.isFinite)) throw new Error('error.invalidNumber');
+  if (!Number.isInteger(l.columns) || !Number.isInteger(l.rows) || l.columns < 0 || l.rows < 0 || l.columns > 100 || l.rows > 100) throw new Error('error.guideLayoutCount');
+  if (n.slice(2).some((v) => v < 0)) throw new Error('error.guideLayoutNegative');
+  const left = ab.x + l.margin.left, right = ab.x + ab.width - l.margin.right;
+  const top = ab.y + l.margin.top, bottom = ab.y + ab.height - l.margin.bottom;
+  if (!(right - left > 1e-9) || !(bottom - top > 1e-9)) throw new Error('error.guideLayoutTooSmall');
+  const xs = [...(l.margin.left > 0 ? [left] : []), ...(l.margin.right > 0 ? [right] : []), ...bands(left, right, l.columns, l.columnGutter)];
+  const ys = [...(l.margin.top > 0 ? [top] : []), ...(l.margin.bottom > 0 ? [bottom] : []), ...bands(top, bottom, l.rows, l.rowGutter)];
+  return { x: dedupe(xs), y: dedupe(ys) };
+}
+
+/** add ruler guides in one undo step; `clear` removes the existing ruler guides first (path guides stay); returns how many were added */
+export function addGuides(engine: EditorEngine, guides: Array<{ axis: 'x' | 'y'; position: number }>, clear = false): number {
+  const s = engine.requireActive();
+  if (!guides.every((g) => Number.isFinite(g.position))) throw new Error('error.invalidNumber');
+  if (!guides.length && !clear) return 0;
+  s.execute('history.newGuides', (doc) => {
+    const kept = clear ? doc.guides.filter(isPathGuide) : doc.guides;
+    // a guide already at the same place is not added twice
+    const exists = (a: 'x' | 'y', p: number) => kept.some((g) => g.axis === a && Math.abs(g.position - p) < 1e-6);
+    const fresh = guides.filter((g) => !exists(g.axis, g.position)).map((g) => ({ id: newId('g'), axis: g.axis, position: g.position }));
+    return { ...doc, guides: [...kept, ...fresh] };
+  });
+  return guides.length;
+}

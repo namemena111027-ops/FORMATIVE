@@ -15,7 +15,7 @@ import { FORMAT_VERSION } from '../../src/core/document/types';
 import { rectSubPath } from '../../src/core/geometry/shapes';
 import { compose, scaling, translate } from '../../src/core/geometry/matrix';
 import { worldBounds } from '../../src/engine/render/bounds';
-import { makeGuides, movedGuide, pathGuideWorld, releaseGuides } from '../../src/app/ops/guides';
+import { addGuides, DEFAULT_GUIDE_LAYOUT, layoutGuidePositions, makeGuides, movedGuide, pathGuideWorld, releaseGuides } from '../../src/app/ops/guides';
 import { runCommand } from '../../src/app/commands';
 import { checkDocumentSchema } from '../../src/core/serialization/schema';
 import { migrate } from '../../src/core/serialization/migrations';
@@ -212,5 +212,57 @@ describe('guides in the file and the keymap', () => {
     const ai = presetBindings('illustrator');
     expect(ai['cmd:view.makeGuides']).toEqual(['Mod+5']);
     expect(ai['cmd:view.releaseGuides']).toEqual(['Mod+Alt+5']);
+  });
+});
+
+describe('New Guides (one guide, or a layout on the artboard)', () => {
+  const AB = { x: 100, y: 50, width: 400, height: 300 };
+  const L = (p: Partial<typeof DEFAULT_GUIDE_LAYOUT>) => ({ ...DEFAULT_GUIDE_LAYOUT, columns: 0, rows: 0, ...p });
+
+  it('columns with gutters: both sides of each gutter; no gutter: shared edges once; the artboard edges included', () => {
+    // 4 columns, 20 gutter in 400: column 85 wide
+    expect(layoutGuidePositions(AB, L({ columns: 4, columnGutter: 20 })).x).toEqual([100, 185, 205, 290, 310, 395, 415, 500]);
+    expect(layoutGuidePositions(AB, L({ columns: 2, columnGutter: 0 })).x).toEqual([100, 300, 500]);
+    expect(layoutGuidePositions(AB, L({ rows: 3, rowGutter: 0 })).y).toEqual([50, 150, 250, 350]);
+  });
+
+  it('margins move the columns inside them and add guides on the margins', () => {
+    const r = layoutGuidePositions(AB, L({ columns: 2, columnGutter: 10, margin: { top: 20, right: 30, bottom: 0, left: 30 } }));
+    // inside 130..470 (340): two columns of 165
+    expect(r.x).toEqual([130, 295, 305, 470]);
+    expect(r.y).toEqual([70]);
+    expect(layoutGuidePositions(AB, L({}))).toEqual({ x: [], y: [] });
+  });
+
+  it('impossible layouts are refused with a reason', () => {
+    expect(() => layoutGuidePositions(AB, L({ columns: 10, columnGutter: 50 }))).toThrow('error.guideLayoutTooSmall');
+    expect(() => layoutGuidePositions(AB, L({ margin: { top: 0, right: 200, bottom: 0, left: 200 } }))).toThrow('error.guideLayoutTooSmall');
+    expect(() => layoutGuidePositions(AB, L({ columns: 2.5 }))).toThrow('error.guideLayoutCount');
+    expect(() => layoutGuidePositions(AB, L({ rows: 101 }))).toThrow('error.guideLayoutCount');
+    expect(() => layoutGuidePositions(AB, L({ columns: 2, columnGutter: -1 }))).toThrow('error.guideLayoutNegative');
+    expect(() => layoutGuidePositions(AB, L({ columns: 2, columnGutter: NaN }))).toThrow('error.invalidNumber');
+  });
+
+  it('adding guides is one undo step; a guide already there is not doubled; Clear first keeps path guides', () => {
+    const doc: FormativeDocument = { ...createDocument({ width: 400, height: 300 }), guides: [{ id: 'g1', axis: 'x', position: 100 }, { id: 'pg', axis: 'path', geometry: { fillRule: 'nonzero', subpaths: [] }, transform: [1, 0, 0, 1, 0, 0] } as PathGuide] };
+    const e = new EditorEngine();
+    const s = e.openDocument(doc, new RenderResources(monoMeasurer));
+    const n0 = s.history.entries().past.length;
+    addGuides(e, [{ axis: 'x', position: 100 }, { axis: 'x', position: 200 }, { axis: 'y', position: 50 }]);
+    expect(s.doc.guides.filter((g) => g.axis !== 'path').map((g) => [g.axis, (g as { position: number }).position])).toEqual([['x', 100], ['x', 200], ['y', 50]]);
+    expect(s.history.entries().past.length).toBe(n0 + 1);
+    addGuides(e, [{ axis: 'y', position: 10 }], true);
+    expect(s.doc.guides.map((g) => (g.axis === 'path' ? 'path' : `${g.axis}${g.position}`))).toEqual(['path', 'y10']);
+    s.undo();
+    expect(s.doc.guides).toHaveLength(4);
+    expect(() => addGuides(e, [{ axis: 'x', position: Infinity }])).toThrow('error.invalidNumber');
+    expect(checkDocumentSchema(s.doc)).toEqual([]);
+  });
+
+  it('the command opens the dialog', () => {
+    const e = new EditorEngine();
+    e.openDocument(createDocument({ width: 100, height: 100 }), new RenderResources(monoMeasurer));
+    runCommand(e, 'view.newGuides');
+    expect(e.state.dialog).toEqual({ kind: 'new-guides' });
   });
 });

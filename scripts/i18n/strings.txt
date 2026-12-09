@@ -1604,3 +1604,26 @@ error.noFormats|沒有任何格式。|No formats.
 error.noArtboardChosen|沒有選擇任何畫板。|No artboard chosen.
 props.scaleStrokes|縮放筆畫和效果|Scale Strokes & Effects
 props.scaleStrokesHint|縮放物件時，筆畫寬度、虛線、效果的距離與大小一起縮放；取消時它們在頁面上維持原本的大小|When objects are scaled, stroke widths, dashes and effect distances and sizes scale too; off, they keep their size on the page
+cmd.view.newGuides|新增參考線…|New Guides…
+guides.kind|建立|Create
+guides.single|一條參考線|One guide
+guides.layout|參考線版面（欄、列、邊界）|Guide layout (columns, rows, margins)
+guides.orientation|方向|Orientation
+guides.vertical|垂直|Vertical
+guides.horizontal|水平|Horizontal
+guides.positionX|位置 X|Position X
+guides.positionY|位置 Y|Position Y
+guides.onArtboard|版面放在使用中的畫板「{0}」上|The layout goes on the active artboard “{0}”
+guides.columns|欄|Columns
+guides.rows|列|Rows
+guides.gutter|間距|Gutter
+guides.marginTop|上邊界|Top margin
+guides.marginLeft|左邊界|Left margin
+guides.marginBottom|下邊界|Bottom margin
+guides.marginRight|右邊界|Right margin
+guides.layoutSummary|將建立 {0} 條垂直、{1} 條水平參考線|{0} vertical and {1} horizontal guides will be made
+guides.clear|先清除現有的參考線（路徑參考線保留）|Clear existing guides first (path guides stay)
+history.newGuides|新增參考線|New guides
+error.guideLayoutTooSmall|邊界與間距加起來超過畫板的大小。|The margins and gutters do not fit on the artboard.
+error.guideLayoutCount|欄與列的數量須為 0 到 100 的整數。|Columns and rows must be whole numbers from 0 to 100.
+error.guideLayoutNegative|間距與邊界不能是負數。|Gutters and margins cannot be negative.

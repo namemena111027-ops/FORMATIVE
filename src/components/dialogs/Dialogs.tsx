@@ -9,6 +9,7 @@ import type { Adjustment, Units } from '../../core/document/types';
 import { exportDocument, download, zipFiles, type ExportFormat, type ExportOptions } from '../../app/ops/io';
 import { imageSize, canvasSize } from '../../app/ops/document';
 import { arrangeArtboards, DEFAULT_ARRANGE, type ArrangeLayout, type ArrangeOptions } from '../../app/ops/arrangeArtboards';
+import { addGuides, DEFAULT_GUIDE_LAYOUT, layoutGuidePositions, type GuideLayout } from '../../app/ops/guides';
 import { exportForScreens, screenFiles, SCREEN_PRESETS, SCREEN_SCALES, type ScreenFileType, type ScreenFormat } from '../../app/ops/exportScreens';
 import { filterById, defaultParams } from '../../features/filterRegistry';
 import { jobs } from '../../app/jobs';
@@ -377,6 +378,96 @@ function ArrangeArtboardsDialog({ close }: { close: () => void }) {
       </Row>
       <Check label={t('arrange.rtl')} checked={o.rtl} onChange={(v) => set({ rtl: v })} testId="arrange-rtl" />
       <Check label={t('arrange.moveArtwork')} checked={o.moveArtwork} onChange={(v) => set({ moveArtwork: v })} testId="arrange-move" />
+    </Modal>
+  );
+}
+
+/**
+ * View ▸ Guides ▸ New Guides (Photoshop: New Guide, New Guide Layout): one
+ * guide at a position, or a layout of guides on the active artboard. Values
+ * are in the document's units; positions are measured like the rulers (from
+ * the document origin), a layout from the artboard's edges.
+ */
+let lastGuideLayout: GuideLayout | null = null;
+function NewGuidesDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const ab = activeArtboard(s);
+  const [kind, setKind] = useState<'single' | 'layout'>('single');
+  const [axis, setAxis] = useState<'x' | 'y'>('x');
+  const [pos, setPos] = useState(() => U(axis === 'x' ? ab.x + ab.width / 2 : ab.y + ab.height / 2));
+  const [l, setL] = useState<GuideLayout>(() => lastGuideLayout ?? DEFAULT_GUIDE_LAYOUT);
+  const [clear, setClear] = useState(false);
+  const setM = (p: Partial<GuideLayout['margin']>) => setL((x) => ({ ...x, margin: { ...x.margin, ...p } }));
+  // a layout in px from the fields in document units
+  const layoutPx = (): GuideLayout => ({ columns: l.columns, rows: l.rows, columnGutter: P(l.columnGutter), rowGutter: P(l.rowGutter), margin: { top: P(l.margin.top), right: P(l.margin.right), bottom: P(l.margin.bottom), left: P(l.margin.left) } });
+  let summary = '';
+  let error: string | null = null;
+  try {
+    if (kind === 'layout') {
+      const r = layoutGuidePositions(ab, layoutPx());
+      summary = t('guides.layoutSummary', String(r.x.length), String(r.y.length));
+    }
+  } catch (e) {
+    error = t((e as Error).message);
+  }
+  const apply = () => {
+    let ok = false;
+    engine.guard(() => {
+      if (kind === 'single') addGuides(engine, [{ axis, position: P(pos) }], clear);
+      else {
+        const r = layoutGuidePositions(ab, layoutPx());
+        addGuides(engine, [...r.x.map((position) => ({ axis: 'x' as const, position })), ...r.y.map((position) => ({ axis: 'y' as const, position }))], clear);
+        lastGuideLayout = l;
+      }
+      // new guides are shown
+      if (!engine.state.view.guides) engine.store.set((st) => ({ view: { ...st.view, guides: true } }));
+      ok = true;
+    });
+    if (ok) close();
+  };
+  const unit = units;
+  return (
+    <Modal
+      title={t('cmd.view.newGuides')}
+      onClose={close}
+      testId="dialog-new-guides"
+      footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={apply} disabled={!!error} data-testid="guides-ok">{t('action.ok')}</button></>}
+    >
+      <Select label={t('guides.kind')} value={kind} onChange={(v: 'single' | 'layout') => setKind(v)} options={[{ value: 'single', label: t('guides.single') }, { value: 'layout', label: t('guides.layout') }]} testId="guides-kind" />
+      {kind === 'single' ? (
+        <Row>
+          <Select label={t('guides.orientation')} value={axis} onChange={(v: 'x' | 'y') => setAxis(v)} options={[{ value: 'x', label: t('guides.vertical') }, { value: 'y', label: t('guides.horizontal') }]} testId="guides-axis" />
+          <NumberField label={t(axis === 'x' ? 'guides.positionX' : 'guides.positionY')} value={pos} unit={unit} precision={3} onChange={setPos} width={130} testId="guides-position" />
+        </Row>
+      ) : (
+        <>
+          <p className="muted small" data-testid="guides-artboard">{t('guides.onArtboard', ab.name)}</p>
+          <Row>
+            <NumberField label={t('guides.columns')} value={l.columns} min={0} max={100} precision={0} onChange={(columns) => setL((x) => ({ ...x, columns }))} width={110} testId="guides-columns" />
+            <NumberField label={t('guides.gutter')} value={l.columnGutter} min={0} unit={unit} precision={3} onChange={(columnGutter) => setL((x) => ({ ...x, columnGutter }))} width={110} testId="guides-column-gutter" />
+          </Row>
+          <Row>
+            <NumberField label={t('guides.rows')} value={l.rows} min={0} max={100} precision={0} onChange={(rows) => setL((x) => ({ ...x, rows }))} width={110} testId="guides-rows" />
+            <NumberField label={t('guides.gutter')} value={l.rowGutter} min={0} unit={unit} precision={3} onChange={(rowGutter) => setL((x) => ({ ...x, rowGutter }))} width={110} testId="guides-row-gutter" />
+          </Row>
+          <Row>
+            <NumberField label={t('guides.marginTop')} value={l.margin.top} min={0} unit={unit} precision={3} onChange={(top) => setM({ top })} width={100} testId="guides-margin-top" />
+            <NumberField label={t('guides.marginLeft')} value={l.margin.left} min={0} unit={unit} precision={3} onChange={(left) => setM({ left })} width={100} testId="guides-margin-left" />
+          </Row>
+          <Row>
+            <NumberField label={t('guides.marginBottom')} value={l.margin.bottom} min={0} unit={unit} precision={3} onChange={(bottom) => setM({ bottom })} width={100} testId="guides-margin-bottom" />
+            <NumberField label={t('guides.marginRight')} value={l.margin.right} min={0} unit={unit} precision={3} onChange={(right) => setM({ right })} width={100} testId="guides-margin-right" />
+          </Row>
+          {!error && <p className="muted small" data-testid="guides-summary">{summary}</p>}
+        </>
+      )}
+      <Check label={t('guides.clear')} checked={clear} onChange={setClear} testId="guides-clear" />
+      {error && <p className="error" role="alert" data-testid="guides-error">{error}</p>}
     </Modal>
   );
 }
@@ -880,6 +971,8 @@ export function Dialogs() {
       return <CanvasSizeDialog close={close} />;
     case 'arrange-artboards':
       return <ArrangeArtboardsDialog close={close} />;
+    case 'new-guides':
+      return <NewGuidesDialog close={close} />;
     case 'export-screens':
       return <ExportScreensDialog close={close} />;
     case 'filter':
