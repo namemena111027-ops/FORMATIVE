@@ -4,7 +4,7 @@
  * point keeps the shape, toggling corner / smooth.
  */
 import { describe, expect, it } from 'vitest';
-import { autoHandles, insertCurvaturePoint, moveCurvaturePoint, recurve, toggleCurvatureCorner } from '../../src/core/geometry/curvatureEdit';
+import { autoHandles, closeCurvature, extendCurvature, insertCurvaturePoint, moveCurvaturePoint, recurve, toggleCurvatureCorner } from '../../src/core/geometry/curvatureEdit';
 import { corner, flattenGeometry, type PathPoint, type SubPath } from '../../src/core/geometry/path';
 import { curvatureGeometry } from '../../src/tools/pathTools';
 
@@ -82,5 +82,45 @@ describe('Curvature tool editing', () => {
     expect(r.points[0]).toEqual(autoHandles(tri, 0));
     const open: SubPath = { closed: false, points: [smooth(0, 0), smooth(60, 0)] };
     expect(recurve(open, [-1, 2])).toEqual(open);
+  });
+});
+
+describe('Curvature tool: continuing an open path from an end', () => {
+  const P = (x: number, y: number) => ({ x, y, corner: false });
+  const five = [P(0, 0), P(100, 0), P(200, 100), P(300, 0), P(400, 0)];
+
+  it('a point added after the last anchor gives the same path as drawing it with that point', () => {
+    const ext = extendCurvature(drawn(), false, { x: 500, y: 100 }, false);
+    expect(ext).toEqual(curvatureGeometry([...five, P(500, 100)], false).subpaths[0]);
+  });
+
+  it('from the first anchor: the same as drawing with the point first; the path keeps its direction', () => {
+    const ext = extendCurvature(drawn(), true, { x: -100, y: 80 }, false);
+    const want = curvatureGeometry([P(-100, 80), ...five], false).subpaths[0];
+    expect(ext.points).toHaveLength(6);
+    ext.points.forEach((p, i) => {
+      for (const k of ['x', 'y', 'inX', 'inY', 'outX', 'outY'] as const) expect(p[k], `${i}.${k}`).toBeCloseTo(want.points[i][k], 9);
+      expect(p.kind).toBe(want.points[i].kind);
+    });
+    expect(ext.points[1].x).toBe(0);
+  });
+
+  it('a sharp end (a line) stays a corner; Alt adds a corner with no handle', () => {
+    const line: SubPath = { closed: false, points: [corner(0, 0), corner(100, 0)] };
+    const ext = extendCurvature(line, false, { x: 200, y: 100 }, false);
+    expect(ext.points[1]).toEqual(corner(100, 0));
+    expect(ext.points[2]).toMatchObject({ x: 200, y: 100, kind: 'corner' });
+    expect(ext.points[2].inX).not.toBe(200);
+    const alt = extendCurvature(drawn(), false, { x: 500, y: 100 }, true);
+    expect(alt.points[5]).toEqual(corner(500, 100));
+    // the old end, now between two anchors, is smooth with automatic handles
+    expect(alt.points[4]).toMatchObject({ kind: 'smooth', inX: 400 - 200 / 6, inY: -100 / 6, outX: 400 + 200 / 6, outY: 100 / 6 });
+  });
+
+  it('closing: the same as drawing it closed; fewer than three anchors cannot close', () => {
+    expect(closeCurvature(drawn())).toEqual(curvatureGeometry(five, true).subpaths[0]);
+    const two: SubPath = { closed: false, points: [corner(0, 0), corner(100, 0)] };
+    expect(closeCurvature(two)).toBe(two);
+    expect(flattenGeometry({ subpaths: [closeCurvature(drawn())], fillRule: 'nonzero' }, 0.5)[0].closed).toBe(true);
   });
 });

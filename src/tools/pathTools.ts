@@ -3,7 +3,7 @@ import type { DocSession } from '../app/session';
 import type { ID, PathNode, SceneNode, TextNode } from '../core/document/types';
 import { type Mat, apply, applyLinear, invert, multiply } from '../core/geometry/matrix';
 import {
-  type PathGeometry, type PathPoint, corner, insertPointAt, deletePoint, moveAnchors, moveHandle, convertAnchor, nearestOnGeometry,
+  type PathGeometry, type PathPoint, type SubPath, corner, insertPointAt, deletePoint, moveAnchors, moveHandle, convertAnchor, nearestOnGeometry,
   reverseSubPath, hasIn, hasOut, getSegment, segmentCount, reshapeSegment,
 } from '../core/geometry/path';
 import type { Vec2 } from '../core/geometry/vec';
@@ -16,7 +16,7 @@ import { hitTest } from './common';
 import { snapPoint, clearSnap, constrain45 } from './snap';
 import { ACCENT, drawCircleHandle, drawDashedRect, drawSquareHandle, strokeGeometry } from './draw';
 import { cubicPoint } from '../core/geometry/bezier';
-import { insertCurvaturePoint, moveCurvaturePoint, toggleCurvatureCorner, withSubPath } from '../core/geometry/curvatureEdit';
+import { closeCurvature, extendCurvature, insertCurvaturePoint, moveCurvaturePoint, toggleCurvatureCorner, withSubPath } from '../core/geometry/curvatureEdit';
 
 // ── shared path-editing helpers ────────────────────────────────────────────
 
@@ -761,6 +761,42 @@ let curveHover: Vec2 | null = null;
 let cedit: { nodeId: ID; sub: number; index: number; orig: PathGeometry; from: Vec2; moved: boolean } | null = null;
 /** how far (screen px) the pointer moves before a press on an anchor becomes a drag */
 const CURVE_DRAG_PX = 2;
+/** continuing the selected open path from one of its ends (a click on the end anchor starts it) */
+let ccont: { nodeId: ID; sub: number; atStart: boolean } | null = null;
+
+/** the open sub-path being continued, or null (and the mode ends) when it is gone, closed or no longer selected */
+function continuedSubPath(s: DocSession): SubPath | null {
+  const c = ccont;
+  const n = c ? s.doc.nodes[c.nodeId] : null;
+  const sp = c && n?.type === 'path' && s.selection.length === 1 && s.selection[0] === c.nodeId ? n.geometry.subpaths[c.sub] : undefined;
+  if (!sp || sp.closed || !sp.points.length) {
+    ccont = null;
+    return null;
+  }
+  return sp;
+}
+
+/** a press while continuing: the other end closes the path, the end itself does nothing, anywhere else adds the next anchor (Alt: a corner) */
+function curvatureContinueDown(s: DocSession, e: ToolPointer, w: Vec2): boolean {
+  const sp = continuedSubPath(s);
+  const c = ccont;
+  if (!sp || !c) return false;
+  const g = (s.doc.nodes[c.nodeId] as PathNode).geometry;
+  const last = sp.points.length - 1;
+  const end = c.atStart ? 0 : last, other = c.atStart ? last : 0;
+  const hit = anchorAt(s, c.nodeId, e, false);
+  if (hit && hit.sub === c.sub && hit.index === end) return true;
+  if (hit && hit.sub === c.sub && hit.index === other && sp.points.length >= 3) {
+    s.execute('history.closePath', (doc) => setGeometry(doc, c.nodeId, withSubPath(g, c.sub, closeCurvature(sp))));
+    ccont = null;
+    s.pathEdit = null;
+    return true;
+  }
+  const ext = extendCurvature(sp, c.atStart, toLocal(s, c.nodeId, w), e.alt);
+  s.execute('history.curvature', (doc) => setGeometry(doc, c.nodeId, withSubPath(g, c.sub, ext)));
+  s.pathEdit = { nodeId: c.nodeId, points: [{ sub: c.sub, index: c.atStart ? 0 : ext.points.length - 1 }] };
+  return true;
+}
 
 /** the selected path the Curvature tool edits (not while drawing a new curve) */
 function curvatureTarget(s: DocSession): ID | null {
@@ -838,6 +874,11 @@ export const curvatureTool: Tool = {
     if (!s || e.button !== 0) return;
     const w = snapPoint(ctx.engine, s, e.world);
     if (curve && !s.doc.nodes[curve.nodeId]) curve = null;
+    // continuing the selected path from an end
+    if (!curve && ccont && ctx.engine.guard(() => curvatureContinueDown(s, e, w))) {
+      ctx.engine.ui.requestRender();
+      return;
+    }
     // not drawing: a press on the selected path edits it
     if (!curve && ctx.engine.guard(() => curvatureEditDown(ctx, s, e))) return;
     if (curve) {
@@ -880,12 +921,23 @@ export const curvatureTool: Tool = {
   up(ctx) {
     const s = ctx.session;
     if (!cedit || !s) return;
+    const c = cedit;
     cedit = null;
     ctx.engine.guard(() => s.commit());
+    // a click (no drag) on an end of an open sub-path: continue the path from there
+    const n = s.doc.nodes[c.nodeId];
+    const sp = n?.type === 'path' ? n.geometry.subpaths[c.sub] : undefined;
+    if (!c.moved && sp && !sp.closed && (c.index === 0 || c.index === sp.points.length - 1)) ccont = { nodeId: c.nodeId, sub: c.sub, atStart: c.index === 0 && sp.points.length > 1 };
     ctx.engine.ui.requestRender();
   },
   dblclick(ctx, e) {
     const s = ctx.session;
+    if (ccont) {
+      // a double-click ends continuing (its first click may have added the last anchor)
+      ccont = null;
+      ctx.engine.ui.requestRender();
+      return;
+    }
     if (curve || !s) {
       finishCurve(ctx);
       return;
@@ -905,6 +957,11 @@ export const curvatureTool: Tool = {
       finishCurve(ctx);
       return true;
     }
+    if (ccont && (e.key === 'Enter' || e.key === 'Escape')) {
+      ccont = null;
+      ctx.engine.ui.requestRender();
+      return true;
+    }
     return false;
   },
   cancel(ctx) {
@@ -912,6 +969,7 @@ export const curvatureTool: Tool = {
       cedit = null;
       ctx.session?.cancel();
     }
+    ccont = null;
     finishCurve(ctx);
   },
   deactivate(ctx) {
@@ -919,10 +977,36 @@ export const curvatureTool: Tool = {
       cedit = null;
       ctx.engine.guard(() => ctx.session?.commit());
     }
+    ccont = null;
     finishCurve(ctx);
   },
   overlay(ctx, g) {
     const s = ctx.session;
+    const sp = s && !curve && ccont ? continuedSubPath(s) : null;
+    if (s && sp && ccont && curveHover) {
+      // continuing: the path's anchors and a preview of the next segment from the end to the cursor
+      const c = ccont;
+      drawPathEdit(g, s, c.nodeId, new Set([`${c.sub}:${c.atStart ? 0 : sp.points.length - 1}`]));
+      const ext = extendCurvature(sp, c.atStart, toLocal(s, c.nodeId, curveHover), false);
+      const v = multiply(s.viewMatrix(), worldMatrix(s.doc, c.nodeId));
+      const n = segmentCount(ext);
+      const segs = c.atStart ? [0, 1] : [n - 2, n - 1];
+      g.beginPath();
+      for (const i of segs) {
+        if (i < 0 || i >= n) continue;
+        const cb = getSegment(ext, i);
+        for (let k = 0; k <= 16; k++) {
+          const q = apply(v, cubicPoint(cb, k / 16));
+          if (k === 0) g.moveTo(q.x, q.y);
+          else g.lineTo(q.x, q.y);
+        }
+      }
+      g.strokeStyle = ACCENT;
+      g.setLineDash([3, 3]);
+      g.stroke();
+      g.setLineDash([]);
+      return;
+    }
     if (s && !curve) {
       // the selected path's anchors, to drag, add to and convert
       const id = curvatureTarget(s);
