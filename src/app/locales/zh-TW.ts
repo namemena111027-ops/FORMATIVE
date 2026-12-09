@@ -1320,6 +1320,8 @@ export const zhTW: Record<string, string> = {
  "transform.moveV": "垂直移動",
  "transform.reflectX": "鏡射 X（上下翻轉）",
  "transform.reflectY": "鏡射 Y（左右翻轉）",
+ "transform.random": "隨機",
+ "transform.randomHint": "每個物件各自取 0（縮放為 100%）到上面數值之間的隨機值；比例不變",
  "transform.reference": "參考點",
  "transform.ref.00": "左上",
  "transform.ref.01": "上方中央",

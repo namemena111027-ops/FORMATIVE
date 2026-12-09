@@ -17,6 +17,7 @@ import { parentWorldMatrix, sortByRenderOrder, topLevelOnly, updateNode, worldMa
 import { selectionBounds, selectionFrame } from '../../tools/common';
 import { duplicateInDoc } from './layers';
 import { keepStyleSize, styleScaleOf } from '../../core/document/styleScale';
+import { mulberry32 } from '../../core/geometry/vectorEffects';
 
 /** Scale Strokes & Effects (Properties panel, Scale dialog; on unless turned off) */
 export const scaleStylesOn = (engine: EditorEngine): boolean => engine.state.view.scaleStrokes !== false;
@@ -51,6 +52,30 @@ export interface EachParams {
   /** reference point within each object's bounds: 0, 0.5 or 1 */
   u: number;
   v: number;
+  /**
+   * Random (Illustrator: Transform Each ▸ Random): every object gets its own
+   * values between no change and the ones given — scale between 100% and the
+   * value (the same fraction for both directions, so proportions stay),
+   * move and rotate between 0 and the value. Drawn from `seed` and the
+   * object's ID, so the preview, the result and Transform Again agree.
+   */
+  random?: boolean;
+  seed?: number;
+}
+
+/** a 32-bit hash of an object ID mixed with a seed (FNV-1a) */
+function seedFor(seed: number, id: ID): number {
+  let h = (0x811c9dc5 ^ seed) >>> 0;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193) >>> 0;
+  return h;
+}
+
+/** the values Transform Each uses for one object (the given ones, or random ones within them) */
+export function eachValuesFor(id: ID, p: EachParams): Pick<EachParams, 'scaleX' | 'scaleY' | 'moveX' | 'moveY' | 'angle'> {
+  if (!p.random) return p;
+  const r = mulberry32(seedFor(p.seed ?? 1, id));
+  const ks = r(), kx = r(), ky = r(), ka = r();
+  return { scaleX: 100 + (p.scaleX - 100) * ks, scaleY: 100 + (p.scaleY - 100) * ks, moveX: p.moveX * kx, moveY: p.moveY * ky, angle: p.angle * ka };
 }
 
 export const reflectAcross = (axisDeg: number): Mat => compose(rotation(axisDeg * RAD), scaling(1, -1), rotation(-axisDeg * RAD));
@@ -149,8 +174,9 @@ export function shearAbout(engine: EditorEngine, angleDeg: number, axisDeg = 0, 
 export function eachMatrix(s: DocSession, id: ID, p: EachParams): Mat {
   const b = selectionBounds(s, [id]);
   if (!b) return IDENTITY;
-  const L = compose(rotation(p.angle * RAD), scaling(p.reflectY ? -1 : 1, p.reflectX ? -1 : 1), scaling(p.scaleX / 100, p.scaleY / 100));
-  return multiply(translate(p.moveX, p.moveY), about(L, point(b, p.u, p.v)));
+  const q = eachValuesFor(id, p);
+  const L = compose(rotation(q.angle * RAD), scaling(p.reflectY ? -1 : 1, p.reflectX ? -1 : 1), scaling(q.scaleX / 100, q.scaleY / 100));
+  return multiply(translate(q.moveX, q.moveY), about(L, point(b, p.u, p.v)));
 }
 export function transformEach(engine: EditorEngine, params: EachParams, copy = false): ID[] {
   if (!(Math.abs(params.scaleX) >= 0.01 && Math.abs(params.scaleY) >= 0.01)) throw new Error('error.sizeZero');

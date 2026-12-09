@@ -633,6 +633,8 @@ function TransformDialog({ op, origin, close }: { op: DialogOp; origin: { x: num
             <Check label={t('transform.reflectX')} checked={v.each.reflectX} onChange={(reflectX) => setEach({ reflectX })} testId="tf-each-rx" />
             <Check label={t('transform.reflectY')} checked={v.each.reflectY} onChange={(reflectY) => setEach({ reflectY })} testId="tf-each-ry" />
           </Row>
+          {/* Random: each object its own values within the ones above; a new draw each time it is turned on */}
+          <Check label={t('transform.random')} title={t('transform.randomHint')} checked={!!v.each.random} onChange={(random) => setEach(random ? { random, seed: (Math.random() * 4294967296) >>> 0 } : { random })} testId="tf-each-random" />
           {scaleStrokesBox}
           <div className="field">
             <span className="field-label">{t('transform.reference')}</span>

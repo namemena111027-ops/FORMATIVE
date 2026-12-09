@@ -151,4 +151,34 @@ test.describe('Transform (takeover §7)', () => {
     const b = (await boxes(page)).sort((p, q) => p.x - q.x);
     b0s.forEach((o, i) => expectBox(b[i], { x: o.x + o.w / 4, y: o.y + o.h / 4, w: o.w / 2, h: o.h / 2 }));
   });
+
+  test('Transform Each Random: four squares get four different sizes between 50% and 100%, same proportions, about their centres; one undo step', async ({ page }) => {
+    for (const x of [20, 140, 260, 380]) await rect(page, x, 40, x + 80, 120);
+    const b0s = (await boxes(page)).sort((p, q) => p.x - q.x);
+    await page.keyboard.press(`${mod}+A`);
+    await page.keyboard.press(`${mod}+Alt+Shift+D`);
+    await page.getByTestId('tf-each-sx').fill('50');
+    await page.getByTestId('tf-each-sy').fill('50');
+    await page.getByTestId('tf-each-sy').press('Tab');
+    await page.getByTestId('tf-each-random').check();
+    // the preview shows the random sizes; OK gives the same ones
+    await page.getByTestId('tf-preview').check();
+    const preview = (await boxes(page)).sort((p, q) => p.x - q.x);
+    const n0 = await engineEval<number>(page, '(e) => e.active().history.entries().past.length');
+    await page.getByTestId('tf-ok').click();
+    const b = (await boxes(page)).sort((p, q) => p.x - q.x);
+    b.forEach((x, i) => expectBox(x, preview[i]));
+    expect(await engineEval<number>(page, '(e) => e.active().history.entries().past.length')).toBe(n0 + 1);
+    b0s.forEach((o, i) => {
+      expect(b[i].w).toBeGreaterThanOrEqual(o.w / 2 - 0.02);
+      expect(b[i].w).toBeLessThanOrEqual(o.w + 0.02);
+      // the same proportions (drawn squares are not exactly square: pointer positions are rounded)
+      expect(Math.abs(b[i].w / b[i].h - o.w / o.h)).toBeLessThan(0.002);
+      // about its own centre
+      expect(Math.abs(b[i].x + b[i].w / 2 - (o.x + o.w / 2))).toBeLessThan(0.05);
+    });
+    expect(new Set(b.map((x) => x.w.toFixed(1))).size).toBe(4);
+    await page.keyboard.press(`${mod}+z`);
+    (await boxes(page)).sort((p, q) => p.x - q.x).forEach((x, i) => expectBox(x, b0s[i]));
+  });
 });

@@ -1318,6 +1318,8 @@ transform.moveH|水平移動|Move horizontal
 transform.moveV|垂直移動|Move vertical
 transform.reflectX|鏡射 X（上下翻轉）|Reflect X (upside down)
 transform.reflectY|鏡射 Y（左右翻轉）|Reflect Y (left ↔ right)
+transform.random|隨機|Random
+transform.randomHint|每個物件各自取 0（縮放為 100%）到上面數值之間的隨機值；比例不變|Each object gets its own random values between none (100% for scale) and the ones above; proportions are kept
 transform.reference|參考點|Reference point
 transform.ref.00|左上|Top left
 transform.ref.01|上方中央|Top centre

@@ -10,7 +10,7 @@ import { insertNode, worldMatrix } from '../../src/core/document/tree';
 import { apply, rotation, scaling } from '../../src/core/geometry/matrix';
 import { worldBounds } from '../../src/engine/render/bounds';
 import {
-  DEFAULT_DIALOG_VALUES, applyMemory, memoryFor, moveBy, reflectAbout, reflectAcross, rotateAbout, scaleAbout, shearAbout, shearAlong, transformAgain, transformEach,
+  DEFAULT_DIALOG_VALUES, applyMemory, eachValuesFor, memoryFor, moveBy, reflectAbout, reflectAcross, rotateAbout, scaleAbout, shearAbout, shearAlong, transformAgain, transformEach,
 } from '../../src/app/ops/transform';
 import { dragMatrix } from '../../src/tools/transformTools';
 import { COMMANDS } from '../../src/app/commands';
@@ -122,6 +122,41 @@ describe('Object ▸ Transform', () => {
     transformAgain(e);
     expect(boxOf(box(ids[0]))).toEqual([20, 10, 80, 80]);
   });
+  it('Transform Each Random: each object its own values within the given ones (scale keeps proportions); seeded, so Transform Again repeats them', () => {
+    const rects: Array<[number, number, number, number]> = Array.from({ length: 12 }, (_, i) => [(i % 6) * 60, Math.floor(i / 6) * 60, 40, 40]);
+    const { e, ids, box } = scene(rects);
+    e.select(ids);
+    const p = { ...DEFAULT_DIALOG_VALUES().each, scaleX: 50, scaleY: 50, moveX: 20, moveY: -10, angle: 0, random: true, seed: 7 };
+    const v = ids.map((id) => eachValuesFor(id, p));
+    for (const q of v) {
+      expect(q.scaleX).toBeGreaterThanOrEqual(50);
+      expect(q.scaleX).toBeLessThanOrEqual(100);
+      expect(q.scaleY).toBe(q.scaleX);
+      expect(q.moveX).toBeGreaterThanOrEqual(0);
+      expect(q.moveX).toBeLessThanOrEqual(20);
+      expect(q.moveY).toBeLessThanOrEqual(0);
+      expect(q.moveY).toBeGreaterThanOrEqual(-10);
+    }
+    // the objects differ from each other; the same seed and ID always give the same values; another seed others
+    expect(new Set(v.map((q) => q.scaleX.toFixed(6))).size).toBe(12);
+    expect(eachValuesFor(ids[3], p)).toEqual(v[3]);
+    expect(eachValuesFor(ids[3], { ...p, seed: 8 })).not.toEqual(v[3]);
+    // off: exactly the given values
+    expect(eachValuesFor(ids[0], { ...p, random: false })).toMatchObject({ scaleX: 50, scaleY: 50, moveX: 20, moveY: -10, angle: 0 });
+    transformEach(e, p);
+    ids.forEach((id, i) => {
+      const b = box(id);
+      const k = v[i].scaleX / 100;
+      near(b.width, 40 * k, 1e-6);
+      // about its own centre, then moved
+      near(b.x, rects[i][0] + 20 - 20 * k + v[i].moveX, 1e-6);
+      near(b.y, rects[i][1] + 20 - 20 * k + v[i].moveY, 1e-6);
+    });
+    const w1 = ids.map((id) => box(id).width);
+    transformAgain(e);
+    ids.forEach((id, i) => near(box(id).width, w1[i] * (v[i].scaleX / 100), 1e-6));
+  });
+
   it("bounding-box scaling is remembered in the object's own axes", () => {
     const { e, s, ids, box } = scene([[0, 0, 40, 20], [100, 100, 40, 20]]);
     e.select([ids[1]]);

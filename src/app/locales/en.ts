@@ -1320,6 +1320,8 @@ export const en: Record<string, string> = {
  "transform.moveV": "Move vertical",
  "transform.reflectX": "Reflect X (upside down)",
  "transform.reflectY": "Reflect Y (left ↔ right)",
+ "transform.random": "Random",
+ "transform.randomHint": "Each object gets its own random values between none (100% for scale) and the ones above; proportions are kept",
  "transform.reference": "Reference point",
  "transform.ref.00": "Top left",
  "transform.ref.01": "Top centre",
