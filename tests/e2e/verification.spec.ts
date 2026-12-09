@@ -948,9 +948,12 @@ test.describe('Selection display (RAS-13)', () => {
     const top = await engineEval<number>(page, `(e) => { const m = e.active().rasterSelection; for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) if (m.data[y * m.width + x]) return m.y + y; return -1; }`);
     expect(top).toBeGreaterThanOrEqual(78);
     expect(top).toBeLessThanOrEqual(82);
-    const y = Math.round((await toScreen(page, 200, top)).y);
-    const xs: number[] = [];
-    for (let x = 130; x <= 270; x += 1) xs.push(Math.round((await toScreen(page, x, top)).x));
+    // the edge's screen positions in one round trip: 140 separate lookups while the outline animates
+    // took over the 60 s limit on a slow WebKit CI runner
+    const box = (await page.getByTestId('viewport').boundingBox())!;
+    const pts = await engineEval<{ x: number; y: number }[]>(page, `(e) => Array.from({ length: 141 }, (_, i) => e.active().worldToScreen({ x: 130 + i, y: ${top} }))`);
+    const y = Math.round(box.y + pts[70].y);
+    const xs = pts.map((p) => Math.round(box.x + p.x));
     const row = async () => {
       const img = parsePng(await page.screenshot({ scale: 'css' }));
       // darkest pixel within ±1 px of the edge, per column
