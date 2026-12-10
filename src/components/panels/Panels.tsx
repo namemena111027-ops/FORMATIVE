@@ -128,23 +128,32 @@ export function PropertiesPanel() {
       <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>
       {b && (
         <>
-          <Row>
-            <RefPointGrid compact label={t('props.reference')} value={ref} onChange={(r) => engine.store.set({ refPoint: r })} pointLabel={(u, v) => t(`transform.ref.${v * 2}${u * 2}`)} testIdPrefix="prop-ref" />
-            <NumberField label="X" value={U(rp!.x)} unit={units} onChange={(v) => g(() => setFrame(engine, { x: P(v) }, false, ref))} width={104} testId="prop-x" title={t('props.refX')} />
-            <NumberField label="Y" value={U(rp!.y)} unit={units} onChange={(v) => g(() => setFrame(engine, { y: P(v) }, false, ref))} width={104} testId="prop-y" title={t('props.refY')} />
+          {/* a fixed grid, so the fields line up and never wrap one by one in a narrow dock:
+              reference point | X Y | W H link | angle shear, with the flips under the reference point */}
+          {/* a fixed grid, so the fields line up and never wrap one by one in a narrow dock:
+              reference point (24 px pitch) | X Y | W H link | angle shear */}
+          <div className="xf-wrap">
+            <div className="xf-grid" data-testid="prop-transform-grid">
+              <div className="xf-ref">
+                <RefPointGrid compact label={t('props.reference')} value={ref} onChange={(r) => engine.store.set({ refPoint: r })} pointLabel={(u, v) => t(`transform.ref.${v * 2}${u * 2}`)} testIdPrefix="prop-ref" />
+              </div>
+              <NumberField label="X" value={U(rp!.x)} unit={units} onChange={(v) => g(() => setFrame(engine, { x: P(v) }, false, ref))} testId="prop-x" title={t('props.refX')} />
+              <NumberField label="Y" value={U(rp!.y)} unit={units} onChange={(v) => g(() => setFrame(engine, { y: P(v) }, false, ref))} testId="prop-y" title={t('props.refY')} />
+              <span />
+              <NumberField label="W" value={U(b.width)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { width: P(v) }, lock, ref))} testId="prop-w" />
+              <NumberField label="H" value={U(b.height)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { height: P(v) }, lock, ref))} testId="prop-h" />
+              <IconButton icon="link" small label={t('props.lockAspect')} active={lock} onClick={() => setLock(!lock)} />
+              <NumberField label="∠" value={single ? Math.round(rot * 100) / 100 : 0} unit="°" onChange={(v) => g(() => rotateBy(engine, v - rot, ref))} testId="prop-rotation" title={t('props.rotation')} />
+              <NumberField label="⧄" value={Math.round(shear * 100) / 100} unit="°" min={-89} max={89} onChange={(v) => g(() => shearTo(engine, v, ref))} testId="prop-shear" title={t('props.shear')} />
+            </div>
+          </div>
+          <Row className="xf-foot">
+            <span className="xf-flips">
+              <IconButton icon="swap" small label={t('cmd.object.flipH')} onClick={() => runCommand(engine, 'object.flipH')} />
+              <IconButton icon="swap" small label={t('cmd.object.flipV')} onClick={() => runCommand(engine, 'object.flipV')} />
+            </span>
+            <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={scaleStrokes} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, scaleStrokes: v } }))} testId="prop-scale-strokes" />
           </Row>
-          <Row>
-            <NumberField label="W" value={U(b.width)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { width: P(v) }, lock, ref))} width={120} testId="prop-w" />
-            <NumberField label="H" value={U(b.height)} unit={units} min={0.001} onChange={(v) => g(() => setFrame(engine, { height: P(v) }, lock, ref))} width={120} testId="prop-h" />
-            <IconButton icon="link" small label={t('props.lockAspect')} active={lock} onClick={() => setLock(!lock)} />
-          </Row>
-          <Row>
-            <NumberField label="∠" value={single ? Math.round(rot * 100) / 100 : 0} unit="°" onChange={(v) => g(() => rotateBy(engine, v - rot, ref))} width={96} testId="prop-rotation" title={t('props.rotation')} />
-            <NumberField label="⧄" value={Math.round(shear * 100) / 100} unit="°" min={-89} max={89} onChange={(v) => g(() => shearTo(engine, v, ref))} width={96} testId="prop-shear" title={t('props.shear')} />
-            <IconButton icon="swap" small label={t('cmd.object.flipH')} onClick={() => runCommand(engine, 'object.flipH')} />
-            <IconButton icon="swap" small label={t('cmd.object.flipV')} onClick={() => runCommand(engine, 'object.flipV')} />
-          </Row>
-          <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={scaleStrokes} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, scaleStrokes: v } }))} testId="prop-scale-strokes" />
         </>
       )}
       {single && <NodeSpecific />}

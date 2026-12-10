@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { COMMANDS, MENUS, isEnabled, runCommand, type Command, type MenuId } from '../app/commands';
 import { commandShortcut, displayShortcut } from '../app/shortcuts';
 import { useEditor, useEngine, useSession, useTr } from './context';
@@ -68,7 +68,27 @@ function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
 export function MenuBar() {
   const engine = useEngine();
   const t = useTr();
-  const [open, setOpen] = useState<MenuId | null>(null);
+  const [open, setOpenState] = useState<MenuId | null>(null);
+  // menus open in a fixed layer under their title, so the title row can scroll sideways on a narrow
+  // window (every menu stays reachable) without clipping the open menu
+  const [at, setAt] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
+  const popRef = useRef<HTMLDivElement>(null);
+  const setOpen = (m: MenuId | null, title?: HTMLElement) => {
+    if (m && title) {
+      const r = title.getBoundingClientRect();
+      setAt({ left: r.left, top: r.bottom });
+    }
+    setOpenState(m);
+  };
+  // keep the open menu inside the window: shift it left when it would run past the right edge
+  useLayoutEffect(() => {
+    const el = popRef.current;
+    if (!el) return;
+    const room = window.innerWidth - el.offsetWidth - 4;
+    el.style.left = `${Math.max(4, Math.min(at.left, room))}px`;
+    // the room below the title; a phone-width menu scrolls within it (see app.css)
+    el.style.setProperty('--menu-room', `${Math.max(120, window.innerHeight - at.top - 8)}px`);
+  }, [open, at]);
   const workspace = useEditor((s) => s.workspace);
   const theme = useEditor((s) => s.theme);
   const lang = useEditor((s) => s.lang);
@@ -76,14 +96,18 @@ export function MenuBar() {
   useEffect(() => {
     if (!open) return;
     const h = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(null);
+      if (!ref.current?.contains(e.target as Node)) setOpenState(null);
     };
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpenState(null);
+    // the menu is placed for the window size it opened in
+    const r = () => setOpenState(null);
     window.addEventListener('pointerdown', h);
     window.addEventListener('keydown', k);
+    window.addEventListener('resize', r);
     return () => {
       window.removeEventListener('pointerdown', h);
       window.removeEventListener('keydown', k);
+      window.removeEventListener('resize', r);
     };
   }, [open]);
   const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, COMMANDS.filter((c) => c.menu === m && !c.hidden)])), []);
@@ -103,14 +127,14 @@ export function MenuBar() {
             aria-haspopup="menu"
             aria-expanded={open === m}
             data-testid={`menu-${m}`}
-            onClick={() => setOpen(open === m ? null : m)}
-            onPointerEnter={() => open && setOpen(m)}
+            onClick={(e) => setOpen(open === m ? null : m, e.currentTarget)}
+            onPointerEnter={(e) => open && open !== m && setOpen(m, e.currentTarget)}
           >
             {t(`menu.${m}`)}
           </button>
           {open === m && (
-            <div className="menu-pop" role="menu">
-              <MenuItems items={byMenu[m]} close={() => setOpen(null)} />
+            <div className="menu-pop top" role="menu" ref={popRef} style={{ left: at.left, top: at.top }} data-testid={`menu-pop-${m}`}>
+              <MenuItems items={byMenu[m]} close={() => setOpenState(null)} />
             </div>
           )}
         </div>

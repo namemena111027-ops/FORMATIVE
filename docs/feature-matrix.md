@@ -204,8 +204,8 @@
 | UI-08 | e2e:coverage（文字／空白畫布選單不同） | – | VERIFIED |
 | UI-09 | 深色／淺色主題、繁中／英文 | u:registry（語系完整性）, e2e:verification（切換主題與語言、重新載入後保留） | VERIFIED |
 | UI-10 | e2e:input（CDP 模擬：捏合、筆壓、手掌誤觸） | – | VERIFIED（模擬；未在真機測試） |
-| UI-11 | e2e:coverage（390×844 手機檢視、無水平溢出、可繪圖） | 人工截圖 | VERIFIED（模擬檢視） |
-| UI-12 | e2e:a11y（axe-core WCAG 2.1 AA，深／淺色主題，所有主要畫面與對話框） | – | VERIFIED（自動檢查；未做螢幕閱讀器實測） |
+| UI-11 | e2e:coverage（390×844 手機檢視、無水平溢出、可繪圖）, e2e:uiFoundation（320–1920 共 9 種寬度首頁與編輯器都無水平溢出；375／768／1280 每個選單在視窗內且可點、手機寬度子選單在項目下方展開；面板標題按鈕在標題列內；260 px 停靠區變形數值完整；`pointer: coarse` 時工具 ≥ 40 px） | 人工截圖（`phase1-ui-report.md`） | VERIFIED（模擬檢視；未在真機測試） |
+| UI-12 | e2e:a11y（axe-core WCAG 2.1 AA，深／淺色主題，所有主要畫面與對話框）, e2e:uiFoundation（axe-core WCAG 2.2 AA 含 target-size，深／淺色編輯畫面；自訂 2.5.8 檢查含間距例外，滑鼠與觸控模擬；減少動態時無 transition；設計 token 兩種主題皆有值，見 `design-system.md`） | – | VERIFIED（自動檢查；未做螢幕閱讀器與 forced-colors 實測） |
 | UI-13 | e2e:PWA（離線啟動、所有已載入資源皆在快取；修正 Vary: Origin 造成快取失誤） | e2e:PWA | VERIFIED |
 | UI-14 | e2e:features（每個範本保存→重開內容相同）, e2e:external | e2e:F（hybrid） | VERIFIED |
 | UI-15 | 版本資訊（版本、Commit、建置日期、格式版本） | smoke, e2e:verification（關於對話框：版本、Commit、格式版本 3） | VERIFIED |
