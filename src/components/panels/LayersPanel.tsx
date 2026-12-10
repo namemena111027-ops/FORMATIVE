@@ -165,6 +165,7 @@ export function LayersPanel() {
             className={`layer-row${sel.has(n.id) ? ' selected' : ''}${!n.visible ? ' hidden' : ''}${outside ? ' outside-isolation' : ''}${drag?.over === n.id ? ` drop-${drag.pos}` : ''}`}
             style={{ paddingLeft: 4 + depth * 14 }}
             data-testid="layer-row"
+            data-id={n.id}
             data-name={n.name}
             data-type={n.type}
             draggable={false}

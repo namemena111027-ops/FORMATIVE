@@ -151,6 +151,35 @@ test.describe('UI foundation (phase 1)', () => {
     expect(cut, 'Opacity label not cut off').toBe(false);
   });
 
+  test('status-bar zoom field: typing a value applies it (Enter, Tab), "%" is optional, Escape cancels', async ({ page }) => {
+    await openHybrid(page);
+    const f = page.getByTestId('zoom-input');
+    const zoom = () => page.evaluate(() => (window as unknown as { __formative: { engine: { active(): { viewport: { zoom: number } } } } }).__formative.engine.active().viewport.zoom);
+    await f.fill('400');
+    await f.press('Enter');
+    expect(await zoom()).toBe(4);
+    await expect(f).toHaveValue('400%');
+    // the whole value is selected after Enter: the next typed number replaces it
+    await page.keyboard.type('75%');
+    await page.keyboard.press('Tab');
+    expect(await zoom()).toBe(0.75);
+    await expect(f).toHaveValue('75%');
+    // clicking selects the value, so typing replaces rather than appends
+    await f.click();
+    await page.keyboard.type('250');
+    await page.keyboard.press('Enter');
+    expect(await zoom()).toBe(2.5);
+    await f.fill('900');
+    await f.press('Escape');
+    expect(await zoom()).toBe(2.5);
+    await expect(f).toHaveValue('250%');
+    await expect(f).not.toBeFocused();
+    // nonsense is ignored
+    await f.fill('abc');
+    await f.press('Enter');
+    expect(await zoom()).toBe(2.5);
+  });
+
   test('design tokens exist in both themes; colour tokens change with the theme', async ({ page }) => {
     await openHybrid(page);
     const read = () =>

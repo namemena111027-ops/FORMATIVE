@@ -227,11 +227,59 @@ export function DocTabs() {
   );
 }
 
+/**
+ * The zoom level in the status bar. While the field has focus it keeps what is typed (it used to be
+ * bound to the zoom with a change handler that ignored input, so typing was undone on every key);
+ * Enter or leaving the field applies it, Escape leaves the zoom as it was.
+ */
+/** Status-bar zoom field. Shows the live zoom ("43%"); typing a number (with or without
+ *  "%") and pressing Enter or leaving the field applies it, Escape cancels. The value is
+ *  never rewritten on focus, so the browser's select-all-on-focus survives and the first
+ *  keystroke replaces the whole number. */
+function ZoomField({ zoom }: { zoom: number }) {
+  const engine = useEngine();
+  const t = useTr();
+  // null = not editing: show the live zoom
+  const [text, setText] = useState<string | null>(null);
+  const cancelled = useRef(false);
+  const apply = (v: string) => {
+    const n = parseFloat(v);
+    if (n > 0 && Number.isFinite(n)) engine.setZoom(n / 100);
+  };
+  return (
+    <input
+      className="zoom-input"
+      aria-label={t('label.zoom')}
+      inputMode="decimal"
+      value={text ?? `${Math.round(zoom * 100)}%`}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          if (text !== null) apply(text);
+          setText(null);
+          const el = e.currentTarget;
+          requestAnimationFrame(() => el.select());
+        } else if (e.key === 'Escape') {
+          cancelled.current = true;
+          setText(null);
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={() => {
+        if (text !== null && !cancelled.current) apply(text);
+        cancelled.current = false;
+        setText(null);
+      }}
+      data-testid="zoom-input"
+    />
+  );
+}
+
 export function StatusBar() {
   const s = useSession();
   const t = useTr();
   const tool = useEditor((x) => x.tool);
-  const engine = useEngine();
   if (!s) return <div className="statusbar" />;
   const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
   const sel = s.selection.length;
@@ -239,23 +287,7 @@ export function StatusBar() {
   return (
     <div className="statusbar" data-testid="statusbar">
       <span>
-        <input
-          className="zoom-input"
-          aria-label={t('label.zoom')}
-          value={`${Math.round(s.viewport.zoom * 100)}%`}
-          onChange={() => {}}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              const v = parseFloat((e.target as HTMLInputElement).value);
-              if (v > 0) engine.setZoom(v / 100);
-            }
-          }}
-          onBlur={(e) => {
-            const v = parseFloat(e.target.value);
-            if (v > 0) engine.setZoom(v / 100);
-          }}
-          data-testid="zoom-input"
-        />
+        <ZoomField zoom={s.viewport.zoom} />
       </span>
       <span>{ab ? `${ab.name} · ${Math.round(ab.width)} × ${Math.round(ab.height)} px · ${s.doc.ppi} ppi` : ''}</span>
       <span>{t('status.tool')}: {t(`tool.${tool}`)}</span>
