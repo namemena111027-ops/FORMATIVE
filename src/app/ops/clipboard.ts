@@ -1,5 +1,5 @@
 import type { EditorEngine } from '../engine';
-import type { AssetMeta, GroupNode, ID, SceneNode, FormativeDocument, RasterMeta, SymbolDef } from '../../core/document/types';
+import type { AssetMeta, GroupNode, ID, Paint, SceneNode, FormativeDocument, RasterMeta, Swatch, SymbolDef } from '../../core/document/types';
 import type { DocSession } from '../session';
 import { ancestors, cloneSubtrees, insertSubtree, worldMatrix, topLevelOnly, sortByRenderOrder, isEffectivelyLocked } from '../../core/document/tree';
 import { invert, multiply, translate, IDENTITY } from '../../core/geometry/matrix';
@@ -25,6 +25,8 @@ interface ClipData {
   assets: Map<string, { meta: AssetMeta; bytes: Uint8Array }>;
   /** definitions of copied symbol instances, so pasting into another document works */
   symbols: Map<string, SymbolDef>;
+  /** global swatches the copied paints are linked to, so the links survive a paste into another document */
+  swatches: Map<string, Swatch>;
   bounds: { x: number; y: number; width: number; height: number } | null;
   time: number;
   /** text written to the system clipboard; used to detect whether it changed since */
@@ -73,8 +75,24 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
   const symbols = new Map<string, SymbolDef>();
   for (const list of roots) for (const n of list) if (n.type === 'symbol' && s.doc.symbols[n.symbolId]) symbols.set(n.symbolId, structuredClone(s.doc.symbols[n.symbolId]));
   const scan: SceneNode[][] = [...roots, ...[...symbols.values()].map((d) => Object.values(d.nodes))];
+  // opacity mask artwork travels inside its object and can use patterns, swatches and fonts too
+  for (const list of scan.slice()) for (const n of list) if (n.opacityMask) scan.push(Object.values(n.opacityMask.nodes));
+  const swatches = new Map<string, Swatch>();
+  const families = new Set<string>();
+  const collectPaint = (p: Paint) => {
+    if (p.type === 'pattern') {
+      const bytes = s.res.imageBytes(p.assetId);
+      if (bytes && s.doc.assets[p.assetId]) assets.set(p.assetId, { meta: s.doc.assets[p.assetId], bytes });
+    }
+    if (p.type === 'solid' && p.swatchId) {
+      const sw = s.doc.swatches.find((x) => x.id === p.swatchId);
+      if (sw) swatches.set(sw.id, structuredClone(sw));
+    }
+  };
   for (const list of scan)
     for (const n of list) {
+      if (n.type === 'path') for (const x of [...n.fills, ...n.strokes]) collectPaint(x.paint);
+      if (n.type === 'text') for (const r of n.runs) for (const f of r.style.fontFamily.split(',')) families.add(f.trim().replace(/^["']|["']$/g, '').toLowerCase());
       if (n.type === 'raster') {
         const surf = s.res.rasters.get(n.rasterId);
         if (surf) rasters.set(n.rasterId, { meta: s.doc.rasters[n.rasterId], surface: surf.clone() });
@@ -88,6 +106,12 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
         if (bytes) assets.set(n.assetId, { meta: s.doc.assets[n.assetId], bytes });
       }
     }
+  // fonts imported into this document that the copied text uses (else the paste would fall back to another font)
+  for (const a of Object.values(s.doc.assets))
+    if (a.kind === 'font' && a.fontFamily && families.has(a.fontFamily.toLowerCase())) {
+      const bytes = s.res.imageBytes(a.id);
+      if (bytes) assets.set(a.id, { meta: a, bytes });
+    }
   const bounds = selectionBounds(s, ids);
   let svgText = '';
   const root = s.doc.nodes[s.doc.rootId];
@@ -100,7 +124,7 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
       svgText = '';
     }
   }
-  clip = { roots, worlds: ids.map((id) => worldMatrix(s.doc, id)), rasters, assets, symbols, bounds, time: Date.now(), systemText: svgText };
+  clip = { roots, worlds: ids.map((id) => worldMatrix(s.doc, id)), rasters, assets, symbols, swatches, bounds, time: Date.now(), systemText: svgText };
   if (cut) (await import('./layers')).deleteSelection(engine);
   return { text: svgText };
 }
@@ -168,11 +192,23 @@ export function pasteInternal(engine: EditorEngine, inPlace = false, stack?: 'fr
       d = { ...d, rasters: { ...d.rasters, [id]: { ...r.meta, id } } };
     }
     for (const [aid, a] of c.assets) {
-      if (!d.assets[aid]) {
+      if (d.assets[aid]) continue;
+      if (a.meta.kind === 'font') {
+        // the same font file is already in this document under another id: the text finds it by family
+        if (Object.values(d.assets).some((x) => x.kind === 'font' && x.sha256 === a.meta.sha256)) continue;
         d = { ...d, assets: { ...d.assets, [aid]: a.meta } };
-        if (!s.res.images.has(aid)) void s.res.addImage(aid, a.bytes, a.meta.mime);
+        if (!s.res.images.has(aid)) {
+          s.res.images.set(aid, { bytes: a.bytes, mime: a.meta.mime, source: null, status: 'ready' });
+          if (a.meta.fontFamily) void s.res.registerFont(aid, a.meta.fontFamily, a.bytes, { weight: String(a.meta.fontWeight ?? 400), style: a.meta.fontStyle ?? 'normal' }).catch(() => undefined);
+        }
+        continue;
       }
+      d = { ...d, assets: { ...d.assets, [aid]: a.meta } };
+      if (!s.res.images.has(aid)) void s.res.addImage(aid, a.bytes, a.meta.mime);
     }
+    // linked global swatches this document does not have yet (a swatch with the same id stays as it is here)
+    const missingSwatches = [...c.swatches.values()].filter((sw) => !d.swatches.some((x) => x.id === sw.id));
+    if (missingSwatches.length) d = { ...d, swatches: [...d.swatches, ...missingSwatches.map((sw) => structuredClone(sw))] };
     // symbol definitions the target document does not have yet (pixels remapped like above)
     for (const [sid, def] of c.symbols) {
       if (d.symbols[sid]) continue;
