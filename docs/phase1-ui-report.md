@@ -110,7 +110,7 @@ D 類為 0 是盤點結果，不是保證：自動化測試只能覆蓋列出的
 | Vitest | 已測試通過（637／637） |
 | `uiFoundation.spec.ts`（Chromium，本機） | 已測試通過（12／12） |
 | 完整 Chromium E2E（本機，正式建置） | 已測試通過（220／220，7.6 分鐘；第一次完整執行時 7 項因狀態列加高失敗，修正後重跑全部通過，見 §3.1） |
-| Firefox、WebKit | 由 GitHub Actions 執行，結果見 `DEVELOPMENT_STATUS.md` |
+| GitHub Actions（commit 6954e52） | 已測試通過：Chromium 220／220（含 Vitest 637／637、建置）；Firefox 215 通過、5 跳過；WebKit 215 通過、5 跳過；三者都沒有重試。跳過的 5 項與先前相同（需要 Chrome DevTools Protocol 的測試） |
 | 實體手機、平板、觸控筆 | **無法驗證**（沒有實機；觸控只以 Playwright 模擬） |
 | 螢幕閱讀器 | **尚未驗證** |
 | Windows 高對比（forced-colors） | **尚未驗證** |
