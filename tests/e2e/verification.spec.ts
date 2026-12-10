@@ -208,6 +208,8 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     await command(page, 'select.invert');
     // expand by 10 px
     await command(page, 'select.expand');
+    // the field opens with the default already in it (no empty first frame that typing could race with)
+    await expect(page.getByTestId('prompt-input')).toHaveValue('4');
     await page.getByTestId('prompt-input').fill('10');
     await page.getByTestId('prompt-ok').click();
     expect(await selAt(page, 205, 150)).toBe(255);
