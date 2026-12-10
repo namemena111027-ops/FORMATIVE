@@ -176,3 +176,87 @@ test('pen acceptance: straight path, curves, anchor and handle edits, smooth →
   sp = (await paths(page))[0].subs[0];
   expect(sp.points.some((p) => Math.abs(p.x - 260) <= TOL && Math.abs(p.y - 80) <= TOL)).toBe(true);
 });
+
+test('pen joins the end of another open path; Direct Selection Delete breaks the path when the option is on (spec 1.1)', async ({ page }) => {
+  test.setTimeout(60_000);
+  await freshApp(page);
+  await newDocument(page, 800, 600, 'Pen join');
+  const key = (p: Pt) => `${Math.round(p.x)},${Math.round(p.y)}`;
+
+  // two open paths: A, then B, and while drawing B click an end of A — one path, A is gone, B keeps its identity
+  await tool(page, 'pen');
+  await clickWorld(page, 100, 100);
+  await clickWorld(page, 300, 100);
+  await page.keyboard.press('Enter');
+  const aGeom = (await paths(page))[0].subs[0];
+  await clickWorld(page, 100, 300);
+  await clickWorld(page, 300, 300);
+  let ps = await paths(page);
+  expect(ps).toHaveLength(2);
+  const bId = ps.find((p) => p.subs[0].points.length === 2 && Math.round(p.subs[0].points[0].y) === 300)!.id;
+  const bBefore = ps.find((p) => p.id === bId)!.subs[0];
+  await clickWorld(page, 300, 100);
+  ps = await paths(page);
+  expect(ps).toHaveLength(1);
+  expect(ps[0].id).toBe(bId);
+  let sp = ps[0].subs[0];
+  expect(sp.closed).toBe(false);
+  expect(sp.points.map(key)).toEqual(['100,300', '300,300', '300,100', '100,100']);
+  // a click (no drag) leaves the joining segment straight
+  expect(retracted(sp.points[2])).toBe(true);
+  const joined = sp;
+
+  // the join is one undo step: undo gives back both paths unchanged; redo joins again
+  await page.keyboard.press(`${mod}+z`);
+  ps = await paths(page);
+  expect(ps).toHaveLength(2);
+  expect(ps.find((p) => p.id === bId)!.subs[0]).toEqual(bBefore);
+  expect(ps.find((p) => p.id !== bId)!.subs[0]).toEqual(aGeom);
+  await page.keyboard.press(`${mod}+Shift+z`);
+  ps = await paths(page);
+  expect(ps).toHaveLength(1);
+  expect(ps[0].subs[0]).toEqual(joined);
+
+  // a drag on the end being joined makes it a smooth anchor (like closing a path)
+  await clickWorld(page, 500, 100);
+  await clickWorld(page, 500, 300);
+  await dragWorld(page, 100, 100, 60, 100, 6);
+  ps = await paths(page);
+  expect(ps).toHaveLength(1);
+  sp = ps[0].subs[0];
+  expect(sp.points.map(key)).toEqual(['500,100', '500,300', '100,100', '300,100', '300,300', '100,300']);
+  near(sp.points[2].outX, 60);
+  near(sp.points[2].outY, 100);
+  near(sp.points[2].inX, 2 * sp.points[2].x - sp.points[2].outX, 1e-6);
+  near(sp.points[2].inY, 2 * sp.points[2].y - sp.points[2].outY, 1e-6);
+  expect(sp.points[2].kind).toBe('symmetric');
+  const six = sp;
+  await page.keyboard.press('Escape');
+
+  // Direct Selection: with the FORMATIVE preset the option starts off; turn it on in the options bar
+  await tool(page, 'direct');
+  const opt = page.getByTestId('opt-delete-splits');
+  await expect(opt).not.toBeChecked();
+  await opt.check();
+  await clickWorld(page, 300, 100);
+  await page.keyboard.press('Delete');
+  ps = await paths(page);
+  expect(ps.map((p) => p.subs[0].points.map(key)).sort((a, b) => b.length - a.length)).toEqual([['500,100', '500,300', '100,100'], ['300,300', '100,300']]);
+  expect(ps.every((p) => !p.subs[0].closed)).toBe(true);
+  const d = await doc(page);
+  const styles = nodesOfType(d, 'path').map((n) => JSON.stringify([(n as unknown as { fills: unknown }).fills, n.strokes]));
+  expect(new Set(styles).size).toBe(1);
+  // one undo step back to the single path
+  await page.keyboard.press(`${mod}+z`);
+  ps = await paths(page);
+  expect(ps).toHaveLength(1);
+  expect(ps[0].subs[0]).toEqual(six);
+
+  // option off: Delete bridges the gap and the path stays one piece
+  await opt.uncheck();
+  await clickWorld(page, 300, 100);
+  await page.keyboard.press('Delete');
+  ps = await paths(page);
+  expect(ps).toHaveLength(1);
+  expect(ps[0].subs[0].points.map(key)).toEqual(['500,100', '500,300', '100,100', '300,300', '100,300']);
+});
