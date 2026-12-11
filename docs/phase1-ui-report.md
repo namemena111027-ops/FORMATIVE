@@ -138,4 +138,4 @@ D 類為 0 是盤點結果，不是保證：自動化測試只能覆蓋列出的
 | 4 筆刷引擎深度 | 尚未開始 | — | — |
 | 5 token 全面套用 | 部分（修改到的元件改用 token） | — | — |
 
-Firefox、WebKit 的結果以 CI 為準，記錄在 `DEVELOPMENT_STATUS.md`。
+CI（e9a962c）：項目 1–3 的 12 項 E2E 在 Chromium、Firefox、WebKit 都通過；縮放欄測試在各瀏覽器分別找到三個問題（debug-log #118、#120、#121），已修正，結果記錄在 `DEVELOPMENT_STATUS.md`。

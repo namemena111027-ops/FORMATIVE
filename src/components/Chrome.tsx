@@ -246,6 +246,8 @@ function ZoomField({ zoom }: { zoom: number }) {
   // after Enter the new value is selected so the next entry replaces it; this happens when the new value is
   // rendered (in the same event, before the next key is handled), and again if the shown zoom changes later
   const selectNext = useRef(false);
+  // the field was just focused: the mouseup of a focusing click must not undo the selection
+  const focusClick = useRef(false);
   useLayoutEffect(() => {
     const el = input.current;
     if (selectNext.current && el && document.activeElement === el) el.select();
@@ -262,17 +264,35 @@ function ZoomField({ zoom }: { zoom: number }) {
       inputMode="decimal"
       value={text ?? `${Math.round(zoom * 100)}%`}
       onFocus={(e) => e.currentTarget.select()}
+      // Safari / WebKit place the caret on the mouseup of the click that focused the field, undoing the selection
+      // made on focus (typing would then append to the old value): keep the whole value selected for that click
+      onMouseDown={(e) => {
+        focusClick.current = document.activeElement !== e.currentTarget;
+      }}
+      onMouseUp={(e) => {
+        if (!focusClick.current) return;
+        focusClick.current = false;
+        e.preventDefault();
+        e.currentTarget.select();
+      }}
       onChange={(e) => {
         selectNext.current = false;
         setText(e.target.value);
       }}
       onKeyDown={(e) => {
+        focusClick.current = false;
         if (e.key === 'Enter') {
           if (text !== null) apply(text);
           selectNext.current = true;
           setText(null);
           // the value may not change (same zoom): select now as well — only while the field has focus
           e.currentTarget.select();
+        } else if (e.key === 'Tab') {
+          // Tab applies the value as Enter does, whether or not focus can leave the field (it is the last
+          // control on the page; in Firefox, Tab from the last control may keep the field focused)
+          if (text !== null) apply(text);
+          selectNext.current = false;
+          setText(null);
         } else if (e.key === 'Escape') {
           cancelled.current = true;
           selectNext.current = false;
@@ -281,6 +301,7 @@ function ZoomField({ zoom }: { zoom: number }) {
         }
       }}
       onBlur={() => {
+        focusClick.current = false;
         if (text !== null && !cancelled.current) apply(text);
         cancelled.current = false;
         selectNext.current = false;

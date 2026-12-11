@@ -152,13 +152,15 @@ test.describe('UI foundation (phase 1)', () => {
   });
 
   test('status-bar zoom field: typing a value applies it (Enter, Tab), "%" is optional, Escape cancels', async ({ page }) => {
-    // as on a slow machine, the next animation frame comes late: typing right after Enter must not depend on it
-    // (debug-log #118: the value used to be selected in the next frame, so the first typed key was lost on CI)
-    await page.addInitScript(() => {
+    await openHybrid(page);
+    // let the first fit-to-window settle, then make animation frames come late, as on a slow machine: typing right
+    // after Enter must not depend on the next frame (debug-log #118: the value used to be selected in the next
+    // frame, so on CI the first typed key was lost)
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    await page.evaluate(() => {
       const raf = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (cb) => raf(() => setTimeout(() => cb(performance.now()), 60));
     });
-    await openHybrid(page);
     const f = page.getByTestId('zoom-input');
     const zoom = () => page.evaluate(() => (window as unknown as { __formative: { engine: { active(): { viewport: { zoom: number } } } } }).__formative.engine.active().viewport.zoom);
     await f.fill('400');
@@ -170,10 +172,37 @@ test.describe('UI foundation (phase 1)', () => {
     await page.keyboard.press('Tab');
     expect(await zoom()).toBe(0.75);
     await expect(f).toHaveValue('75%');
-    // clicking selects the value, so typing replaces rather than appends
+    // clicking selects the value, so typing replaces rather than appends — also where the mouseup of the focusing
+    // click puts the caret at the end, as WebKit does (debug-log #121); simulated here in every browser
+    await page.evaluate(() => {
+      const collapse = (e: MouseEvent) => {
+        const el = e.target as HTMLInputElement;
+        if (el?.dataset?.testid === 'zoom-input') el.setSelectionRange(el.value.length, el.value.length);
+        document.removeEventListener('mouseup', collapse, true);
+      };
+      document.addEventListener('mouseup', collapse, true);
+    });
     await f.click();
     await page.keyboard.type('250');
     await page.keyboard.press('Enter');
+    expect(await zoom()).toBe(2.5);
+    // Tab applies the value even when focus stays in the field (debug-log #120: Firefox, where the field is the
+    // last control on the page); here the Tab's default action is cancelled so focus stays in every browser
+    await page.evaluate(() => {
+      const keep = (e: KeyboardEvent) => {
+        if (e.key !== 'Tab') return;
+        e.preventDefault();
+        document.removeEventListener('keydown', keep, true);
+      };
+      document.addEventListener('keydown', keep, true);
+    });
+    await page.keyboard.type('300');
+    await page.keyboard.press('Tab');
+    expect(await zoom()).toBe(3);
+    await expect(f).toBeFocused();
+    await expect(f).toHaveValue('300%');
+    await f.fill('250');
+    await f.press('Enter');
     expect(await zoom()).toBe(2.5);
     await f.fill('900');
     await f.press('Escape');
