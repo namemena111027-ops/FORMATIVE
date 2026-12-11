@@ -2,6 +2,7 @@ import type { Fill, FormativeDocument, GroupNode, ID, LiveGenerator, Paint, Path
 import type { Rect } from '../geometry/rect';
 import { compose, multiply, rotation, translate, IDENTITY, type Mat } from '../geometry/matrix';
 import { transformGeometry } from '../geometry/path';
+import { renamedOrder } from './appearance';
 import { matchGeometries, lerpGeometry } from '../geometry/blend';
 import { shapeBuilderRegions, polygonHit, type DividePiece } from '../geometry/boolean';
 import type { Polygon } from '../geometry/polyclip';
@@ -41,13 +42,14 @@ export function lerpPaint(a: Paint, b: Paint, t: number): Paint {
 }
 
 /** Interpolated appearance of a blend step (fills, strokes, opacity). `id` names the k-th fill/stroke. */
-export function lerpAppearance(A: PathNode, B: PathNode, t: number, id: (kind: 'f' | 's', i: number) => string): { fills: Fill[]; strokes: Stroke[]; opacity: number } {
+export function lerpAppearance(A: PathNode, B: PathNode, t: number, id: (kind: 'f' | 's', i: number) => string): { fills: Fill[]; strokes: Stroke[]; appearance?: PathNode['appearance']; opacity: number } {
   const fills: Fill[] = A.fills.map((f, i) => ({ ...f, id: id('f', i), paint: B.fills[i] ? lerpPaint(f.paint, B.fills[i].paint, t) : structuredClone(f.paint), opacity: lerp(f.opacity, B.fills[i]?.opacity ?? f.opacity, t) }));
   const strokes: Stroke[] = A.strokes.map((st, i) => {
     const o = B.strokes[i];
     return { ...structuredClone(st), id: id('s', i), paint: o ? lerpPaint(st.paint, o.paint, t) : structuredClone(st.paint), width: lerp(st.width, o?.width ?? st.width, t), opacity: lerp(st.opacity, o?.opacity ?? st.opacity, t) };
   });
-  return { fills, strokes, opacity: lerp(A.opacity, B.opacity, t) };
+  // the steps draw their fills and strokes in A's order (v20)
+  return { fills, strokes, appearance: renamedOrder(A, fills, strokes), opacity: lerp(A.opacity, B.opacity, t) };
 }
 
 /** Group-local placement of copy k (k ≥ 1) for a repeat generator around the sources' bounds `tile`. */

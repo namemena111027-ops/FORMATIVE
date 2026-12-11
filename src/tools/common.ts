@@ -1,18 +1,41 @@
 import type { DocSession } from '../app/session';
-import type { FormativeDocument, ID, SceneNode, GroupNode } from '../core/document/types';
+import type { Fill, FormativeDocument, ID, SceneNode, GroupNode, Stroke } from '../core/document/types';
 import { isEffectivelyLocked, worldMatrix, ancestors } from '../core/document/tree';
 import { type Mat, apply, invert, meanScale, multiply } from '../core/geometry/matrix';
-import { distanceToOutline, pointInGeometry } from '../core/geometry/path';
+import { distanceToOutline, pointInGeometry, type PathGeometry } from '../core/geometry/path';
 import { type Rect, BoundsBuilder, rectContainsPoint, rectsIntersect, rectContainsRect, transformRect } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
 import { TOL } from '../core/geometry/tolerance';
 import { symbolView } from '../core/document/symbols';
 import { isolationScope } from '../app/ops/isolation';
 import { liveViewOf, localBounds, worldBounds } from '../engine/render/bounds';
-import { displayGeometry } from '../core/document/pathEffects';
+import { displayGeometry, paintGeometry } from '../core/document/pathEffects';
+import { hasPaintEffects } from '../core/document/appearance';
 import { cachedArrowParts, hasArrowheads } from '../core/geometry/arrowheads';
 import { locateOnPath, profileAt, sortedProfile } from '../core/geometry/widthPoints';
 import { cachedCalligraphicOutline } from '../core/geometry/calligraphic';
+
+/** does the point hit these fills / strokes drawn on outline `g` (local units)? */
+function hitPaints(g: PathGeometry, fills: Fill[], strokes: Stroke[], lp: Vec2, ltol: number): boolean {
+  const hasFill = fills.some((f) => f.enabled && f.paint.type !== 'none');
+    if (hasFill && pointInGeometry(g, lp)) return true;
+    const sw = Math.max(0, ...strokes.filter((x) => x.enabled && !x.widthProfile?.length && !x.brush).map((x) => x.width));
+    if (distanceToOutline(g, lp) <= sw / 2 + ltol) return true;
+    // a variable-width stroke: as wide as its width points make it where the pointer is closest
+    const varying = strokes.filter((x) => x.enabled && x.width > 0 && x.widthProfile?.length);
+    if (varying.length) {
+      const loc = locateOnPath(g, lp);
+      if (loc && varying.some((x) => loc.distance <= (x.width * profileAt(sortedProfile(x.widthProfile), loc.t)) / 2 + ltol)) return true;
+    }
+    // a calligraphic brush: inside the area its nib sweeps (or within the tolerance of the line)
+    for (const x of strokes) {
+      if (!x.enabled || x.width <= 0 || !x.brush) continue;
+      const line = hasArrowheads(x) ? cachedArrowParts(g, x).line : g;
+      if (distanceToOutline(line, lp) <= ltol || pointInGeometry(cachedCalligraphicOutline(line, x), lp)) return true;
+    }
+    // arrowheads are painted, so they can be clicked
+    return strokes.some((x) => x.enabled && x.width > 0 && hasArrowheads(x) && pointInGeometry(cachedArrowParts(g, x).heads, lp));
+}
 
 /** Hit test a single (leaf) node at a world point. tol is in world units. */
 export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?: Mat, doc = s.doc): boolean {
@@ -25,25 +48,13 @@ export function hitNode(s: DocSession, n: SceneNode, wp: Vec2, tol: number, wm?:
     case 'path': {
       // Outline view shows no fill or stroke width: only the path line itself is hit
       if (s.outlineView) return distanceToOutline(n.geometry, lp) <= ltol;
-      const g = displayGeometry(n);
-      const hasFill = n.fills.some((f) => f.enabled && f.paint.type !== 'none');
-      if (hasFill && pointInGeometry(g, lp)) return true;
-      const sw = Math.max(0, ...n.strokes.filter((x) => x.enabled && !x.widthProfile?.length && !x.brush).map((x) => x.width));
-      if (distanceToOutline(g, lp) <= sw / 2 + ltol) return true;
-      // a variable-width stroke: as wide as its width points make it where the pointer is closest
-      const varying = n.strokes.filter((x) => x.enabled && x.width > 0 && x.widthProfile?.length);
-      if (varying.length) {
-        const loc = locateOnPath(g, lp);
-        if (loc && varying.some((x) => loc.distance <= (x.width * profileAt(sortedProfile(x.widthProfile), loc.t)) / 2 + ltol)) return true;
+      // v20: a fill or stroke with vector effects of its own is hit on its own outline
+      if (n.fills.some(hasPaintEffects) || n.strokes.some(hasPaintEffects)) {
+        const plain = { fills: n.fills.filter((p) => !hasPaintEffects(p)), strokes: n.strokes.filter((p) => !hasPaintEffects(p)) };
+        if (hitPaints(displayGeometry(n), plain.fills, plain.strokes, lp, ltol)) return true;
+        return n.fills.some((f) => hasPaintEffects(f) && hitPaints(paintGeometry(n, f), [f], [], lp, ltol)) || n.strokes.some((x) => hasPaintEffects(x) && hitPaints(paintGeometry(n, x), [], [x], lp, ltol));
       }
-      // a calligraphic brush: inside the area its nib sweeps (or within the tolerance of the line)
-      for (const x of n.strokes) {
-        if (!x.enabled || x.width <= 0 || !x.brush) continue;
-        const line = hasArrowheads(x) ? cachedArrowParts(g, x).line : g;
-        if (distanceToOutline(line, lp) <= ltol || pointInGeometry(cachedCalligraphicOutline(line, x), lp)) return true;
-      }
-      // arrowheads are painted, so they can be clicked
-      return n.strokes.some((x) => x.enabled && x.width > 0 && hasArrowheads(x) && pointInGeometry(cachedArrowParts(g, x).heads, lp));
+      return hitPaints(displayGeometry(n), n.fills, n.strokes, lp, ltol);
     }
     case 'text':
     case 'image': {

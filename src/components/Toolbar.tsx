@@ -8,6 +8,7 @@ import { displayShortcut, toolShortcut } from '../app/shortcuts';
 import { ColorPicker, swatchStyle } from './ColorPicker';
 import type { RGBA } from '../core/document/types';
 import { cropToRect } from '../app/ops/document';
+import { anchorDeleteSplits } from '../app/ops/layers';
 import { activeArtboard } from '../app/ops/raster';
 import { addArtboard, deleteArtboard } from '../app/ops/document';
 import { ArtboardFields } from './ArtboardFields';
@@ -112,6 +113,8 @@ export function OptionsBar() {
   const tool = useEditor((s) => s.tool);
   const o = useEditor((s) => s.options);
   const strokeWidth = useEditor((s) => s.strokeWidth);
+  // re-render when the keyboard preset changes: it sets the default of Direct Selection's Delete option
+  useEditor((s) => s.keymap.preset);
   const s = useSession();
   const set = engine.setOptions.bind(engine);
   const brushKey = tool === 'eraser' ? 'eraser' : tool === 'clone' || tool === 'heal' ? 'clone' : tool === 'dodge' || tool === 'burn' || tool === 'sponge' ? 'tone' : 'brush';
@@ -289,6 +292,14 @@ export function OptionsBar() {
       break;
     case 'scissors':
       body = <span className="muted">{t(`tooldesc.${tool}`)}</span>;
+      break;
+    case 'direct':
+      body = (
+        <>
+          <Check label={t('opt.deleteSplits')} title={t('opt.deleteSplitsHint')} checked={anchorDeleteSplits(engine)} onChange={(v) => set({ direct: { ...o.direct, deleteSplits: v } })} testId="opt-delete-splits" />
+          <span className="muted">{t('tooldesc.direct')}</span>
+        </>
+      );
       break;
     case 'vectorWand': {
       const w = o.vectorWand;

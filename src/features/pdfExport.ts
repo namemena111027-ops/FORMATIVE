@@ -9,7 +9,8 @@ import { worldBounds } from '../engine/render/bounds';
 import { worldMatrix } from '../core/document/tree';
 import { expandForExport } from '../engine/render/expand';
 import { ctx2d } from '../engine/render/canvas';
-import { displayGeometry } from '../core/document/pathEffects';
+import { paintGeometry } from '../core/document/pathEffects';
+import { hasPaintBlend, paintStack } from '../core/document/appearance';
 import { hasArrowheads, strokeWithArrowheads } from '../core/geometry/arrowheads';
 import type { PathGeometry } from '../core/geometry/path';
 import { cachedCalligraphicOutline } from '../core/geometry/calligraphic';
@@ -87,9 +88,6 @@ const f = (v: number) => {
   return Object.is(r, -0) ? '0' : String(r);
 };
 
-function pathOps(n: PathNode, m: Mat): string {
-  return geometryOps(displayGeometry(n), m);
-}
 
 function geometryOps(g: PathGeometry, m: Mat): string {
   const ops: string[] = [];
@@ -118,6 +116,8 @@ function pdfSimplePath(n: SceneNode): n is PathNode {
   if (n.mask || n.vectorMask || n.opacityMask?.enabled || n.effects.some((e) => e.enabled) || n.clipped) return false;
   if (n.fills.some((x) => x.enabled && x.paint.type !== 'solid' && x.paint.type !== 'none')) return false;
   if (n.strokes.some((x) => x.enabled && (x.paint.type !== 'solid' || x.align !== 'center' || x.widthProfile))) return false;
+  // v20: a fill or stroke with a blend mode of its own blends inside the object (an isolated group): drawn as an image
+  if (hasPaintBlend(n)) return false;
   return true;
 }
 
@@ -206,16 +206,21 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[];
             continue;
           }
           if (pdfSimplePath(n) && !nextClipped) {
-            const geo = pathOps(n, m);
-            for (const fl of n.fills) {
-              const c = fl.enabled ? solidColor(fl.paint) : null;
-              if (!c) continue;
-              content.push('q');
-              const a = c[3] * fl.opacity * n.opacity;
-              if (a < 1 || n.blendMode !== 'normal') content.push(`/${gs(a, a, n.blendMode)} gs`);
-              content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`, geo, n.geometry.fillRule === 'evenodd' ? 'f*' : 'f', 'Q');
-            }
-            for (const st of n.strokes) {
+            // the Appearance stack (v20): fills and strokes bottom to top, each on its own outline
+            for (const layer of paintStack(n)) {
+              const pg = paintGeometry(n, layer.paint);
+              const geo = geometryOps(pg, m);
+              if (layer.kind === 'fill') {
+                const fl = layer.paint;
+                const c = fl.enabled ? solidColor(fl.paint) : null;
+                if (!c) continue;
+                content.push('q');
+                const a = c[3] * fl.opacity * n.opacity;
+                if (a < 1 || n.blendMode !== 'normal') content.push(`/${gs(a, a, n.blendMode)} gs`);
+                content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`, geo, pg.fillRule === 'evenodd' ? 'f*' : 'f', 'Q');
+                continue;
+              }
+              const st = layer.paint;
               const c = st.enabled && st.width > 0 ? solidColor(st.paint) : null;
               if (!c) continue;
               const sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
@@ -224,8 +229,8 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[];
               if (a < 1 || n.blendMode !== 'normal') content.push(`/${gs(a, a, n.blendMode)} gs`);
               if (st.brush) {
                 // a calligraphic brush: the area its nib sweeps, filled with the stroke colour (as drawn)
-                const parts = hasArrowheads(st) ? strokeWithArrowheads(displayGeometry(n), st) : null;
-                const outline = cachedCalligraphicOutline(parts ? parts.line : displayGeometry(n), st);
+                const parts = hasArrowheads(st) ? strokeWithArrowheads(pg, st) : null;
+                const outline = cachedCalligraphicOutline(parts ? parts.line : pg, st);
                 content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`);
                 if (parts?.heads.subpaths.length) content.push(geometryOps(parts.heads, m), 'f');
                 if (outline.subpaths.length) content.push(geometryOps(outline, m), 'f');
@@ -239,17 +244,17 @@ export async function exportPdf(session: DocSession, opts: { artboardIds?: ID[];
               const dashed = (line: PathGeometry) => (aligned ? geometryOps(cachedAlignedDashes(line, st), m) : null);
               if (hasArrowheads(st)) {
                 // arrowheads: filled in the stroke colour; the line is shortened under them
-                const parts = strokeWithArrowheads(displayGeometry(n), st);
+                const parts = strokeWithArrowheads(pg, st);
                 if (parts.heads.subpaths.length) content.push(`${f(c[0])} ${f(c[1])} ${f(c[2])} rg`, geometryOps(parts.heads, m), 'f');
                 if (parts.line.subpaths.length) content.push(dashed(parts.line) ?? geometryOps(parts.line, m), 'S');
                 content.push('Q');
-              } else content.push(dashed(displayGeometry(n)) ?? geo, 'S', 'Q');
+              } else content.push(dashed(pg) ?? geo, 'S', 'Q');
             }
             continue;
           }
           if (n.type === 'adjustment') continue;
           // fallback: this object (and its clipping set) as a 2× image
-          const why = n.type === 'text' ? 'Text was converted to images in PDF (fonts are not embedded).' : n.type === 'path' ? 'Gradients, patterns, masks or effects on vector objects were exported as images in PDF.' : n.type === 'image' || n.type === 'raster' ? 'Images and pixel layers are embedded as images.' : 'Groups with opacity, blending, masks or effects were exported as images in PDF.';
+          const why = n.type === 'text' ? 'Text was converted to images in PDF (fonts are not embedded).' : n.type === 'path' && hasPaintBlend(n) ? 'Objects whose fills or strokes have blend modes of their own were exported as images in PDF.' : n.type === 'path' ? 'Gradients, patterns, masks or effects on vector objects were exported as images in PDF.' : n.type === 'image' || n.type === 'raster' ? 'Images and pixel layers are embedded as images.' : 'Groups with opacity, blending, masks or effects were exported as images in PDF.';
           report.add(why);
           let j = i + 1;
           while (j < ids.length && doc.nodes[ids[j]]?.clipped) j++;

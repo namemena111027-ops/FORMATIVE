@@ -5,20 +5,61 @@
  */
 import type { PanelState, Workspace } from './types';
 
-export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'artboards', 'opentype', 'glyphs', 'graphicStyles'] as const;
+export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'adjustments', 'artboards', 'opentype', 'glyphs', 'graphicStyles'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && (PANEL_IDS as readonly string[]).includes(x);
 
-/** Which panels each workspace shows by default (§3, §60). */
-export const WORKSPACE_PANELS: Record<Workspace, PanelId[]> = {
-  essentials: ['properties', 'color', 'layers', 'history'],
-  vector: ['properties', 'appearance', 'align', 'color', 'swatches', 'symbols', 'layers'],
-  raster: ['properties', 'color', 'brush', 'effects', 'layers', 'history'],
-  photo: ['properties', 'effects', 'color', 'brush', 'layers', 'history'],
-  hybrid: ['properties', 'appearance', 'typography', 'effects', 'align', 'color', 'layers', 'history', 'brush', 'swatches', 'symbols'],
-  typography: ['properties', 'typography', 'color', 'swatches', 'layers'],
-  illustration: ['properties', 'appearance', 'color', 'swatches', 'symbols', 'brush', 'align', 'layers'],
+/**
+ * Each workspace's default dock, top to bottom: one entry per docked group,
+ * its tabs in order (the first tab is the one shown). Layers alone in a group
+ * is pinned: at the top of the dock when it is the first group, otherwise at
+ * the bottom.
+ *
+ * - Vector: Properties, Appearance, Swatches and Layers in front; Align,
+ *   Artboards, Graphic Styles, Effects, Color and Symbols as tabs behind them.
+ * - Raster: Brush, Adjustments, Color and Layers in front; Properties,
+ *   Effects and Swatches behind them; History on its own.
+ * - Hybrid: both sets, Layers first (pinned at the top), then the vector set,
+ *   then the raster set, then the rest — every panel its own group, so all of
+ *   them can be open at once.
+ */
+export const WORKSPACE_LAYOUTS: Record<Workspace, PanelId[][]> = {
+  essentials: [['properties'], ['color'], ['layers'], ['history']],
+  vector: [['properties', 'align', 'artboards'], ['appearance', 'graphicStyles', 'effects'], ['swatches', 'color', 'symbols'], ['layers']],
+  raster: [['brush', 'properties'], ['adjustments', 'effects'], ['color', 'swatches'], ['history'], ['layers']],
+  photo: [['properties'], ['adjustments'], ['effects'], ['color'], ['brush'], ['layers'], ['history']],
+  hybrid: [['layers'], ['properties'], ['appearance'], ['swatches'], ['brush'], ['adjustments'], ['color'], ['typography'], ['effects'], ['align'], ['symbols'], ['history']],
+  typography: [['properties'], ['typography'], ['color'], ['swatches'], ['layers']],
+  illustration: [['properties'], ['appearance'], ['color'], ['swatches'], ['symbols'], ['brush'], ['align'], ['layers']],
 };
+
+export const isWorkspace = (x: unknown): x is Workspace => typeof x === 'string' && Object.prototype.hasOwnProperty.call(WORKSPACE_LAYOUTS, x);
+
+/** Which panels each workspace shows by default (§3, §60): every tab of its default layout. */
+export const WORKSPACE_PANELS: Record<Workspace, PanelId[]> = Object.fromEntries(
+  Object.entries(WORKSPACE_LAYOUTS).map(([ws, groups]) => [ws, groups.flat()]),
+) as Record<Workspace, PanelId[]>;
+
+/** Panels that start collapsed (only their title shows) in each workspace. */
+const WORKSPACE_COLLAPSED: Record<Workspace, PanelId[]> = {
+  essentials: ['history', 'swatches', 'brush', 'symbols'],
+  vector: [],
+  raster: ['history'],
+  photo: ['history', 'swatches', 'brush', 'symbols'],
+  hybrid: ['history', 'swatches', 'brush', 'adjustments', 'symbols'],
+  typography: ['history', 'swatches', 'brush', 'symbols'],
+  illustration: ['history', 'swatches', 'brush', 'symbols'],
+};
+
+/**
+ * A workspace's panel states before the user changes anything. Panel states
+ * (collapsed, hidden) are kept per workspace like the layout, so collapsing
+ * or closing a panel in one workspace leaves the others as they were.
+ */
+export function defaultPanelStates(ws: Workspace): Record<string, PanelState> {
+  const collapsed = WORKSPACE_COLLAPSED[ws] ?? [];
+  return Object.fromEntries(PANEL_IDS.map((id) => [id, { collapsed: collapsed.includes(id), visible: true }]));
+}
 
 export interface PanelGroup {
   tabs: PanelId[];
@@ -44,7 +85,7 @@ export type DropTarget =
   | { kind: 'float'; x: number; y: number }; // a new floating window
 
 export function defaultLayout(ws: Workspace): WorkspaceLayout {
-  return { dock: WORKSPACE_PANELS[ws].map((id) => ({ tabs: [id] })), floating: [] };
+  return { dock: (WORKSPACE_LAYOUTS[ws] ?? WORKSPACE_LAYOUTS.essentials).map((tabs) => ({ tabs: tabs.slice(), active: tabs[0] })), floating: [] };
 }
 
 const clone = (l: WorkspaceLayout): WorkspaceLayout => ({ dock: l.dock.map((g) => ({ ...g, tabs: g.tabs.slice() })), floating: l.floating.map((g) => ({ ...g, tabs: g.tabs.slice() })) });
@@ -164,7 +205,7 @@ export function sanitizeLayouts(v: unknown): Layouts {
   if (!v || typeof v !== 'object') return {};
   const out: Layouts = {};
   const num = (x: unknown, lo: number, hi: number, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d);
-  for (const ws of Object.keys(WORKSPACE_PANELS) as Workspace[]) {
+  for (const ws of Object.keys(WORKSPACE_LAYOUTS) as Workspace[]) {
     const l = (v as Record<string, unknown>)[ws] as { dock?: unknown; floating?: unknown } | undefined;
     if (!l || typeof l !== 'object' || !Array.isArray(l.dock) || !Array.isArray(l.floating)) continue;
     const seen = new Set<PanelId>();
@@ -185,6 +226,29 @@ export function sanitizeLayouts(v: unknown): Layouts {
       })
       .filter((g): g is FloatingGroup => !!g);
     out[ws] = { dock, floating };
+  }
+  return out;
+}
+
+/** Saved panel states are untrusted too: known panels, boolean flags. */
+export function sanitizePanelStates(v: unknown): Record<string, PanelState> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: Record<string, PanelState> = {};
+  for (const [id, st] of Object.entries(v as Record<string, unknown>)) {
+    if (!isPanelId(id) || !st || typeof st !== 'object') continue;
+    const { collapsed, visible } = st as Partial<PanelState>;
+    out[id] = { collapsed: collapsed === true, visible: visible !== false };
+  }
+  return out;
+}
+
+/** Per-workspace panel states of the workspaces not in use (saved with the preferences). */
+export function sanitizeWorkspacePanelStates(v: unknown): Partial<Record<Workspace, Record<string, PanelState>>> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const out: Partial<Record<Workspace, Record<string, PanelState>>> = {};
+  for (const ws of Object.keys(WORKSPACE_LAYOUTS) as Workspace[]) {
+    const p = sanitizePanelStates((v as Record<string, unknown>)[ws]);
+    if (p) out[ws] = p;
   }
   return out;
 }

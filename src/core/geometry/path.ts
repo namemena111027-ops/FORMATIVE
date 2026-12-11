@@ -435,6 +435,46 @@ export function cutSubPathAt(sp: SubPath, index: number): SubPath[] | null {
   return [{ closed: false, points: a }, { closed: false, points: b }];
 }
 
+/**
+ * Delete anchors together with the segments on both sides of each (Illustrator's
+ * Direct Selection + Delete). An open subpath breaks into the runs of anchors left
+ * between deleted ones; a closed subpath opens. The new ends lose the handles of the
+ * removed segments. Runs of fewer than two anchors are dropped (no stray points).
+ */
+export function deleteAnchorsSplitting(sp: SubPath, indices: Iterable<number>): SubPath[] {
+  const n = sp.points.length;
+  const del = new Set([...indices].filter((i) => i >= 0 && i < n));
+  if (!del.size) return [sp];
+  let order = sp.points.map((_, i) => i);
+  if (sp.closed) {
+    // walk the loop starting just after a deleted anchor, so no run wraps around
+    const d = [...del][0];
+    order = order.map((k) => (d + 1 + k) % n);
+  }
+  const runs: number[][] = [];
+  let run: number[] = [];
+  for (const i of order) {
+    if (del.has(i)) {
+      if (run.length) runs.push(run);
+      run = [];
+    } else run.push(i);
+  }
+  if (run.length) runs.push(run);
+  return runs
+    .filter((r) => r.length >= 2)
+    .map((r) => {
+      const pts = r.map((i) => clonePoint(sp.points[i]));
+      const fi = r[0], li = r[r.length - 1];
+      // a run end whose neighbouring anchor was deleted lost that segment: retract its handle there
+      const lostBefore = sp.closed || fi > 0;
+      const lostAfter = sp.closed || li < n - 1;
+      if (lostBefore) pts[0] = { ...pts[0], inX: pts[0].x, inY: pts[0].y, kind: 'corner' };
+      const L = pts.length - 1;
+      if (lostAfter) pts[L] = { ...pts[L], outX: pts[L].x, outY: pts[L].y, kind: 'corner' };
+      return { closed: false, points: pts };
+    });
+}
+
 export function subPathLength(sp: SubPath): number {
   let l = 0;
   const n = segmentCount(sp);

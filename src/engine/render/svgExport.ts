@@ -12,7 +12,8 @@ import { dataUrl, encodePng } from '../raster/png';
 import { expandForExport } from './expand';
 import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { cssFamily } from './resources';
-import { displayGeometry } from '../../core/document/pathEffects';
+import { displayGeometry, paintGeometry } from '../../core/document/pathEffects';
+import { hasPaintBlend, hasPaintEffects, paintStack } from '../../core/document/appearance';
 import { renderStops } from '../../core/document/gradients';
 
 export interface SvgExportOptions {
@@ -117,60 +118,73 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
 
   const pathEl = (n: PathNode): string => {
     stats.paths++;
-    const geo = displayGeometry(n);
-    const d = toSvgPathData(geo, p);
-    const rule = geo.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
+    const base = displayGeometry(n);
     const parts: string[] = [];
-    for (const f of n.fills) {
-      if (!f.enabled) continue;
-      const pr = paintRef(f.paint, f.opacity);
-      if (!pr) continue;
-      parts.push(`<path d="${d}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}${rule}/>`);
-    }
-    for (const s of n.strokes) {
-      if (!s.enabled || s.width <= 0) continue;
+    // the Appearance stack (v20): one element per fill / stroke, bottom to top
+    for (const layer of paintStack(n)) {
+      const pa = layer.paint;
+      if (!pa.enabled) continue;
+      const geo = hasPaintEffects(pa) ? paintGeometry(n, pa) : base;
+      if (geo !== base) report.add('Vector effects on individual fills and strokes were exported as the resulting outlines.');
+      const d = toSvgPathData(geo, p);
+      const rule = geo.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
+      // a paint's own blend mode: it blends with the paints beneath it in the same object (the object is isolated)
+      const blend = pa.blendMode && pa.blendMode !== 'normal' ? ` style="mix-blend-mode:${pa.blendMode}"` : '';
+      if (layer.kind === 'fill') {
+        const pr = paintRef(pa.paint, pa.opacity);
+        if (!pr) continue;
+        parts.push(`<path d="${d}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}${rule}${blend}/>`);
+        continue;
+      }
+      const s = layer.paint;
+      if (s.width <= 0) continue;
       const pr = paintRef(s.paint, s.opacity);
       if (!pr) continue;
+      // arrowheads, brushes and variable widths become several shapes: they blend as one
+      const out: string[] = [];
       // arrowheads: filled shapes in the stroke's paint; the line is shortened under them
       const arrows = hasArrowheads(s) ? strokeWithArrowheads(geo, s) : null;
       const line = arrows ? arrows.line : geo;
       let ld = arrows ? toSvgPathData(line, p) : d;
       if (arrows && arrows.heads.subpaths.length) {
-        parts.push(`<path d="${toSvgPathData(arrows.heads, p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+        out.push(`<path d="${toSvgPathData(arrows.heads, p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
         report.add('Arrowheads were exported as filled shapes.');
       }
-      if (!line.subpaths.length) continue;
-      if (s.brush) {
-        parts.push(`<path d="${toSvgPathData(calligraphicOutline(line, s.width, s.brush), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
-        report.add('Calligraphic brush strokes were exported as filled outlines.');
-        continue;
+      if (line.subpaths.length) {
+        if (s.brush) {
+          out.push(`<path d="${toSvgPathData(calligraphicOutline(line, s.width, s.brush), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+          report.add('Calligraphic brush strokes were exported as filled outlines.');
+        } else if (s.widthProfile?.length) {
+          const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
+          const fn = (t: number) => {
+            for (let i = 0; i < prof.length - 1; i++) if (t <= prof[i + 1].t) return (prof[i].w + ((prof[i + 1].w - prof[i].w) * (t - prof[i].t)) / Math.max(1e-9, prof[i + 1].t - prof[i].t)) * s.width;
+            return prof[prof.length - 1].w * s.width;
+          };
+          out.push(`<path d="${toSvgPathData(variableWidthOutline(line, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
+          report.add('Variable-width strokes were exported as filled outlines.');
+        } else {
+          const op = pr.opacity < 1 ? ` stroke-opacity="${num(pr.opacity, 4)}"` : '';
+          // dashes fitted to corners and ends: the dashes themselves as the path, stroked solid
+          if (hasAlignedDashes(s)) {
+            ld = toSvgPathData(cachedAlignedDashes(line, s), p);
+            report.add('Dashes aligned to corners and path ends were exported as separate dash segments.');
+          }
+          if (s.align === 'center') out.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width)}/>`);
+          else if (s.align === 'inside') {
+            const cid = uid('c');
+            defs.push(`<clipPath id="${cid}"><path d="${d}"${rule}/></clipPath>`);
+            out.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} clip-path="url(#${cid})"/>`);
+          } else {
+            const mid = uid('m');
+            defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/><path d="${d}" fill="#000"${rule}/></mask>`);
+            out.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} mask="url(#${mid})"/>`);
+          }
+        }
       }
-      if (s.widthProfile?.length) {
-        const prof = s.widthProfile.slice().sort((a, b) => a.t - b.t);
-        const fn = (t: number) => {
-          for (let i = 0; i < prof.length - 1; i++) if (t <= prof[i + 1].t) return (prof[i].w + ((prof[i + 1].w - prof[i].w) * (t - prof[i].t)) / Math.max(1e-9, prof[i + 1].t - prof[i].t)) * s.width;
-          return prof[prof.length - 1].w * s.width;
-        };
-        parts.push(`<path d="${toSvgPathData(variableWidthOutline(line, fn), p)}" fill="${pr.value}"${pr.opacity < 1 ? ` fill-opacity="${num(pr.opacity, 4)}"` : ''}/>`);
-        report.add('Variable-width strokes were exported as filled outlines.');
-        continue;
-      }
-      const op = pr.opacity < 1 ? ` stroke-opacity="${num(pr.opacity, 4)}"` : '';
-      // dashes fitted to corners and ends: the dashes themselves as the path, stroked solid
-      if (hasAlignedDashes(s)) {
-        ld = toSvgPathData(cachedAlignedDashes(line, s), p);
-        report.add('Dashes aligned to corners and path ends were exported as separate dash segments.');
-      }
-      if (s.align === 'center') parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width)}/>`);
-      else if (s.align === 'inside') {
-        const cid = uid('c');
-        defs.push(`<clipPath id="${cid}"><path d="${d}"${rule}/></clipPath>`);
-        parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} clip-path="url(#${cid})"/>`);
-      } else {
-        const mid = uid('m');
-        defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/><path d="${d}" fill="#000"${rule}/></mask>`);
-        parts.push(`<path d="${ld}" fill="none" stroke="${pr.value}"${op}${strokeAttrs(s, s.width * 2)} mask="url(#${mid})"/>`);
-      }
+      if (!out.length) continue;
+      if (!blend) parts.push(...out);
+      else if (out.length === 1) parts.push(out[0].replace(/\/>$/, `${blend}/>`));
+      else parts.push(`<g${blend}>${out.join('')}</g>`);
     }
     return parts.join('');
   };
@@ -382,7 +396,9 @@ export async function exportSvg(docIn: FormativeDocument, src: SvgSources, opts:
     for (const a of maskAttrs(n).reverse()) body = `<g${a}>${body}</g>`;
     const omRoot = maskRoot.get(n.id);
     if (omRoot && n.opacityMask) body = `<g mask="url(#${await opacityMaskDef(n.opacityMask, omRoot)})">${body}</g>`;
-    return `<g${matAttr(n.transform)}${bare ? '' : compositing(n, n.type === 'group')}${nm}>${body}</g>`;
+    // fills / strokes with blend modes of their own blend inside the object: isolate it (as the renderer does)
+    const iso = n.type === 'path' && hasPaintBlend(n);
+    return `<g${matAttr(n.transform)}${bare ? (iso ? ' style="isolation:isolate"' : '') : compositing(n, n.type === 'group' || iso)}${nm}>${body}</g>`;
   };
 
   /** An opacity mask as an SVG luminance mask in the object's local space: artwork over black (Clip) or white; Invert inverts its colours. */

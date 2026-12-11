@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { COMMANDS, MENUS, isEnabled, runCommand, type Command, type MenuId } from '../app/commands';
 import { commandShortcut, displayShortcut } from '../app/shortcuts';
 import { useEditor, useEngine, useSession, useTr } from './context';
@@ -68,7 +68,27 @@ function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
 export function MenuBar() {
   const engine = useEngine();
   const t = useTr();
-  const [open, setOpen] = useState<MenuId | null>(null);
+  const [open, setOpenState] = useState<MenuId | null>(null);
+  // menus open in a fixed layer under their title, so the title row can scroll sideways on a narrow
+  // window (every menu stays reachable) without clipping the open menu
+  const [at, setAt] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
+  const popRef = useRef<HTMLDivElement>(null);
+  const setOpen = (m: MenuId | null, title?: HTMLElement) => {
+    if (m && title) {
+      const r = title.getBoundingClientRect();
+      setAt({ left: r.left, top: r.bottom });
+    }
+    setOpenState(m);
+  };
+  // keep the open menu inside the window: shift it left when it would run past the right edge
+  useLayoutEffect(() => {
+    const el = popRef.current;
+    if (!el) return;
+    const room = window.innerWidth - el.offsetWidth - 4;
+    el.style.left = `${Math.max(4, Math.min(at.left, room))}px`;
+    // the room below the title; a phone-width menu scrolls within it (see app.css)
+    el.style.setProperty('--menu-room', `${Math.max(120, window.innerHeight - at.top - 8)}px`);
+  }, [open, at]);
   const workspace = useEditor((s) => s.workspace);
   const theme = useEditor((s) => s.theme);
   const lang = useEditor((s) => s.lang);
@@ -76,14 +96,18 @@ export function MenuBar() {
   useEffect(() => {
     if (!open) return;
     const h = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(null);
+      if (!ref.current?.contains(e.target as Node)) setOpenState(null);
     };
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpenState(null);
+    // the menu is placed for the window size it opened in
+    const r = () => setOpenState(null);
     window.addEventListener('pointerdown', h);
     window.addEventListener('keydown', k);
+    window.addEventListener('resize', r);
     return () => {
       window.removeEventListener('pointerdown', h);
       window.removeEventListener('keydown', k);
+      window.removeEventListener('resize', r);
     };
   }, [open]);
   const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, COMMANDS.filter((c) => c.menu === m && !c.hidden)])), []);
@@ -103,14 +127,14 @@ export function MenuBar() {
             aria-haspopup="menu"
             aria-expanded={open === m}
             data-testid={`menu-${m}`}
-            onClick={() => setOpen(open === m ? null : m)}
-            onPointerEnter={() => open && setOpen(m)}
+            onClick={(e) => setOpen(open === m ? null : m, e.currentTarget)}
+            onPointerEnter={(e) => open && open !== m && setOpen(m, e.currentTarget)}
           >
             {t(`menu.${m}`)}
           </button>
           {open === m && (
-            <div className="menu-pop" role="menu">
-              <MenuItems items={byMenu[m]} close={() => setOpen(null)} />
+            <div className="menu-pop top" role="menu" ref={popRef} style={{ left: at.left, top: at.top }} data-testid={`menu-pop-${m}`}>
+              <MenuItems items={byMenu[m]} close={() => setOpenState(null)} />
             </div>
           )}
         </div>
@@ -203,11 +227,96 @@ export function DocTabs() {
   );
 }
 
+/**
+ * The zoom level in the status bar. While the field has focus it keeps what is typed (it used to be
+ * bound to the zoom with a change handler that ignored input, so typing was undone on every key);
+ * Enter or leaving the field applies it, Escape leaves the zoom as it was.
+ */
+/** Status-bar zoom field. Shows the live zoom ("43%"); typing a number (with or without
+ *  "%") and pressing Enter or leaving the field applies it, Escape cancels. The value is
+ *  never rewritten on focus, so the browser's select-all-on-focus survives and the first
+ *  keystroke replaces the whole number. */
+function ZoomField({ zoom }: { zoom: number }) {
+  const engine = useEngine();
+  const t = useTr();
+  // null = not editing: show the live zoom
+  const [text, setText] = useState<string | null>(null);
+  const cancelled = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  // after Enter the new value is selected so the next entry replaces it; this happens when the new value is
+  // rendered (in the same event, before the next key is handled), and again if the shown zoom changes later
+  const selectNext = useRef(false);
+  // the field was just focused: the mouseup of a focusing click must not undo the selection
+  const focusClick = useRef(false);
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (selectNext.current && el && document.activeElement === el) el.select();
+  }, [text, zoom]);
+  const apply = (v: string) => {
+    const n = parseFloat(v);
+    if (n > 0 && Number.isFinite(n)) engine.setZoom(n / 100);
+  };
+  return (
+    <input
+      ref={input}
+      className="zoom-input"
+      aria-label={t('label.zoom')}
+      inputMode="decimal"
+      value={text ?? `${Math.round(zoom * 100)}%`}
+      onFocus={(e) => e.currentTarget.select()}
+      // Safari / WebKit place the caret on the mouseup of the click that focused the field, undoing the selection
+      // made on focus (typing would then append to the old value): keep the whole value selected for that click
+      onMouseDown={(e) => {
+        focusClick.current = document.activeElement !== e.currentTarget;
+      }}
+      onMouseUp={(e) => {
+        if (!focusClick.current) return;
+        focusClick.current = false;
+        e.preventDefault();
+        e.currentTarget.select();
+      }}
+      onChange={(e) => {
+        selectNext.current = false;
+        setText(e.target.value);
+      }}
+      onKeyDown={(e) => {
+        focusClick.current = false;
+        if (e.key === 'Enter') {
+          if (text !== null) apply(text);
+          selectNext.current = true;
+          setText(null);
+          // the value may not change (same zoom): select now as well — only while the field has focus
+          e.currentTarget.select();
+        } else if (e.key === 'Tab') {
+          // Tab applies the value as Enter does, whether or not focus can leave the field (it is the last
+          // control on the page; in Firefox, Tab from the last control may keep the field focused); if focus
+          // stays, the new value is selected as after Enter
+          if (text !== null) apply(text);
+          selectNext.current = true;
+          setText(null);
+        } else if (e.key === 'Escape') {
+          cancelled.current = true;
+          selectNext.current = false;
+          setText(null);
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={() => {
+        focusClick.current = false;
+        if (text !== null && !cancelled.current) apply(text);
+        cancelled.current = false;
+        selectNext.current = false;
+        setText(null);
+      }}
+      data-testid="zoom-input"
+    />
+  );
+}
+
 export function StatusBar() {
   const s = useSession();
   const t = useTr();
   const tool = useEditor((x) => x.tool);
-  const engine = useEngine();
   if (!s) return <div className="statusbar" />;
   const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
   const sel = s.selection.length;
@@ -215,23 +324,7 @@ export function StatusBar() {
   return (
     <div className="statusbar" data-testid="statusbar">
       <span>
-        <input
-          className="zoom-input"
-          aria-label={t('label.zoom')}
-          value={`${Math.round(s.viewport.zoom * 100)}%`}
-          onChange={() => {}}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              const v = parseFloat((e.target as HTMLInputElement).value);
-              if (v > 0) engine.setZoom(v / 100);
-            }
-          }}
-          onBlur={(e) => {
-            const v = parseFloat(e.target.value);
-            if (v > 0) engine.setZoom(v / 100);
-          }}
-          data-testid="zoom-input"
-        />
+        <ZoomField zoom={s.viewport.zoom} />
       </span>
       <span>{ab ? `${ab.name} · ${Math.round(ab.width)} × ${Math.round(ab.height)} px · ${s.doc.ppi} ppi` : ''}</span>
       <span>{t('status.tool')}: {t(`tool.${tool}`)}</span>

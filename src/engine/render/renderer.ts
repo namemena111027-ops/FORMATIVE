@@ -18,7 +18,8 @@ import { applyEffectChain } from './effects';
 import { NATIVE_BLEND_MODES } from '../../core/document/types';
 import { ancestors } from '../../core/document/tree';
 import { compositeSoftware } from '../compositing/blend';
-import { displayGeometry } from '../../core/document/pathEffects';
+import { paintGeometry } from '../../core/document/pathEffects';
+import { hasPaintBlend, paintStack } from '../../core/document/appearance';
 import type { Glyph } from '../text/layout';
 import type { OTFace } from '../text/opentype';
 import { renderStops } from '../../core/document/gradients';
@@ -200,6 +201,8 @@ function needsLayer(rc: RC, n: SceneNode): boolean {
   if ((n.fillOpacity ?? 1) < 1) return true;
   if (n.mask?.enabled || n.vectorMask?.enabled || n.opacityMask?.enabled) return true;
   if (n.effects.some((e) => e.enabled)) return true;
+  // fills / strokes with blend modes of their own blend inside the object (an isolated group)
+  if (n.type === 'path' && hasPaintBlend(n)) return true;
   if (n.type === 'group') return n.children.some((c) => rc.doc.nodes[c]?.type === 'adjustment' || rc.doc.nodes[c]?.clipped);
   return false;
 }
@@ -524,18 +527,24 @@ function pathOf(rc: RC, g: PathGeometry): Path2D {
 const outlineCache = new WeakMap<object, PathGeometry>();
 
 function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
-  const geo = displayGeometry(n);
-  const path = pathOf(rc, geo);
-  for (const f of n.fills) {
-    if (!f.enabled) continue;
-    const st = paintToStyle(ctx, f.paint, rc.res);
-    if (!st) continue;
-    ctx.globalAlpha = f.opacity;
-    ctx.fillStyle = st;
-    ctx.fill(path, geo.fillRule);
-  }
-  for (const s of n.strokes) {
-    if (!s.enabled || s.width <= 0) continue;
+  const op0 = ctx.globalCompositeOperation;
+  // the Appearance stack (v20): fills and strokes bottom to top, each on its own outline and in its own blend mode
+  for (const layer of paintStack(n)) {
+    const p = layer.paint;
+    if (!p.enabled) continue;
+    ctx.globalCompositeOperation = p.blendMode && p.blendMode !== 'normal' ? blendOp(p.blendMode) : op0;
+    const geo = paintGeometry(n, p);
+    const path = pathOf(rc, geo);
+    if (layer.kind === 'fill') {
+      const st = paintToStyle(ctx, p.paint, rc.res);
+      if (!st) continue;
+      ctx.globalAlpha = p.opacity;
+      ctx.fillStyle = st;
+      ctx.fill(path, geo.fillRule);
+      continue;
+    }
+    const s = layer.paint;
+    if (s.width <= 0) continue;
     const st = paintToStyle(ctx, s.paint, rc.res);
     if (!st) continue;
     ctx.globalAlpha = s.opacity;
@@ -579,6 +588,7 @@ function drawPath(rc: RC, ctx: Ctx2D, n: PathNode): void {
     else strokePath(ctx, linePath, s, st);
   }
   ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = op0;
 }
 
 /** stroke `path`; `dashes`: it is already the dashes (draw it solid), clipped for inside / outside by `shape` */

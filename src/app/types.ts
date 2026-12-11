@@ -38,6 +38,8 @@ export interface ToolOptions {
   crop: { ratio: 'free' | '1:1' | '4:3' | '3:2' | '16:9' | 'original'; deletePixels: boolean };
   eyedropper: { sample: 'merged' | 'layer' };
   pen: { rubberBand: boolean };
+  /** Direct Selection: Delete on anchors removes the segments around them so the path breaks (Illustrator); absent = follow the keyboard preset */
+  direct?: { deleteSplits?: boolean };
   /** fidelity: curve-fit tolerance in screen px (higher = smoother, fewer anchors) */
   /** editSelected (default on) and within (screen px, default 12): Edit selected paths; absent in older saved preferences */
   pencil: { fidelity: number; closeNearStart: boolean; fillNew: boolean; editSelected?: boolean; within?: number };
@@ -114,7 +116,10 @@ export interface EditorState {
   dockWidth: number;
   /** Properties ▸ Transform reference point within the selection bounds (0, 0.5 or 1 each; Illustrator's default is the centre) */
   refPoint: { u: number; v: number };
+  /** panel states (collapsed, hidden) of the current workspace */
   panels: Record<string, PanelState>;
+  /** panel states of the other workspaces, put back when switching to them */
+  panelStates: Partial<Record<Workspace, Record<string, PanelState>>>;
   panelOrder: string[];
   /** per-workspace panel arrangement: docked groups (tabs) and floating windows */
   layouts: Layouts;

@@ -4,7 +4,7 @@ import type { ID, PathNode, SceneNode, TextNode } from '../core/document/types';
 import { type Mat, apply, applyLinear, invert, multiply } from '../core/geometry/matrix';
 import {
   type PathGeometry, type PathPoint, type SubPath, corner, insertPointAt, deletePoint, moveAnchors, moveHandle, convertAnchor, nearestOnGeometry,
-  reverseSubPath, hasIn, hasOut, getSegment, segmentCount, reshapeSegment,
+  reverseSubPath, hasIn, hasOut, getSegment, segmentCount, reshapeSegment, deleteAnchorsSplitting, transformGeometry,
 } from '../core/geometry/path';
 import type { Vec2 } from '../core/geometry/vec';
 import { rectFromPoints, rectContainsPoint } from '../core/geometry/rect';
@@ -13,6 +13,7 @@ import { worldMatrix, updateNode, parentWorldMatrix } from '../core/document/tre
 import { createPath, makeFill, makeStroke, solid } from '../core/document/factory';
 import { TOL } from '../core/geometry/tolerance';
 import { hitTest } from './common';
+import { isolationScope } from '../app/ops/isolation';
 import { snapPoint, clearSnap, constrain45 } from './snap';
 import { ACCENT, drawCircleHandle, drawDashedRect, drawSquareHandle, strokeGeometry } from './draw';
 import { cubicPoint } from '../core/geometry/bezier';
@@ -318,13 +319,18 @@ export const directTool: Tool = {
   },
 };
 
-/** Delete selected anchors (Delete key while direct-selecting). Returns true if handled. */
-export function deleteSelectedAnchors(s: DocSession): boolean {
+/**
+ * Delete selected anchors (Delete key while direct-selecting). Returns true if handled.
+ * With `split` (Illustrator behaviour) the segments on both sides go too, so the path
+ * breaks there; otherwise the neighbours are joined by a new segment.
+ */
+export function deleteSelectedAnchors(s: DocSession, split = false): boolean {
   const pe = s.pathEdit;
   if (!pe?.points.length) return false;
   const n = s.doc.nodes[pe.nodeId];
   const g = editableGeometry(n);
   if (!g) return false;
+  if (split && n.type === 'path') return deleteAnchorsBreaking(s, n, pe.points);
   s.execute('history.deleteAnchors', (doc) => {
     let geom = g;
     const sorted = pe.points.slice().sort((a, b) => b.sub - a.sub || b.index - a.index);
@@ -340,6 +346,44 @@ export function deleteSelectedAnchors(s: DocSession): boolean {
   return true;
 }
 
+/**
+ * Illustrator's Delete: remove the anchors and the segments touching them. A path with
+ * one subpath that falls apart becomes separate objects (the first piece keeps the
+ * object, the others are copies stacked right above it, as Scissors does); pieces of a
+ * compound path stay subpaths of it. Nothing drawable left → the object is deleted.
+ */
+function deleteAnchorsBreaking(s: DocSession, n: PathNode, points: ReadonlyArray<{ sub: number; index: number }>): boolean {
+  const g = n.geometry;
+  const bySub = new Map<number, number[]>();
+  for (const p of points) bySub.set(p.sub, [...(bySub.get(p.sub) ?? []), p.index]);
+  const subs = g.subpaths.flatMap((sp, i) => (bySub.has(i) ? deleteAnchorsSplitting(sp, bySub.get(i)!) : [sp]));
+  const kept = subs.filter((sp) => sp.points.length >= 2);
+  const copies: PathNode[] = [];
+  if (g.subpaths.length === 1)
+    for (const sp of kept.slice(1)) {
+      const c = tree.cloneSubtrees(s.doc, [n.id]).roots[0][0] as PathNode;
+      c.geometry = { ...g, subpaths: [sp] };
+      copies.push(c);
+    }
+  s.execute('history.deleteAnchors', (doc) => {
+    if (!kept.length) return tree.removeNodes(doc, [n.id]);
+    let d = setGeometry(doc, n.id, { ...g, subpaths: g.subpaths.length === 1 ? [kept[0]] : kept });
+    const parent = d.nodes[n.parent!] as { children: ID[] };
+    const at = parent.children.indexOf(n.id) + 1;
+    copies.forEach((c, k) => (d = tree.insertNode(d, c, n.parent!, at + k)));
+    return d;
+  });
+  if (s.doc.nodes[n.id]) {
+    s.setSelection([n.id, ...copies.map((c) => c.id)]);
+    s.pathEdit = { nodeId: n.id, points: [] };
+  } else {
+    s.setSelection([]);
+    s.pathEdit = null;
+  }
+  s.touch();
+  return true;
+}
+
 
 // ── Pen ────────────────────────────────────────────────────────────────────
 
@@ -351,7 +395,7 @@ type PState =
 
 let pstate: PState = { kind: 'idle' };
 let penHover: Vec2 | null = null;
-let penHint: 'close' | 'add' | 'delete' | 'continue' | null = null;
+let penHint: 'close' | 'join' | 'add' | 'delete' | 'continue' | null = null;
 
 function newPathStyle(ctx: ToolCtx) {
   const st = ctx.engine.state;
@@ -384,6 +428,67 @@ function finishPen(ctx: ToolCtx): void {
   ctx.engine.ui.requestRender();
 }
 
+/**
+ * The end of another open path (or of another open subpath of the path being drawn)
+ * under the pointer: visible, unlocked paths only, the nearest within the anchor
+ * tolerance. Path text is not a candidate.
+ */
+function openEndAt(s: DocSession, e: ToolPointer, drawing: { nodeId: ID; sub: number }): { nodeId: ID; sub: number; index: number } | null {
+  let best: { nodeId: ID; sub: number; index: number } | null = null;
+  let bestD: number = TOL.anchorScreenPx;
+  tree.walk(s.doc, (n) => {
+    if (!n.visible) return false;
+    if (n.type !== 'path' || tree.isEffectivelyLocked(s.doc, n.id)) return;
+    const v = multiply(s.viewMatrix(), worldMatrix(s.doc, n.id));
+    n.geometry.subpaths.forEach((sp, si) => {
+      if (sp.closed || !sp.points.length || (n.id === drawing.nodeId && si === drawing.sub)) return;
+      for (const index of new Set([0, sp.points.length - 1])) {
+        const q = apply(v, sp.points[index]);
+        const d = Math.hypot(q.x - e.screen.x, q.y - e.screen.y);
+        if (d <= bestD) {
+          bestD = d;
+          best = { nodeId: n.id, sub: si, index };
+        }
+      }
+    });
+  }, isolationScope(s));
+  return best;
+}
+
+/**
+ * Pen: join the path being drawn to the end of another open path. The other subpath is
+ * appended (reversed when its last anchor was clicked), keeping its shape on the page;
+ * the joined anchor's handle on the new segment is retracted. The other object goes
+ * away when that was its only subpath. Returns the merged geometry and where the joined
+ * anchor is, for the drag that may follow.
+ */
+function joinToOpenEnd(doc: Parameters<typeof updateNode>[0], st: { nodeId: ID; sub: number }, hit: { nodeId: ID; sub: number; index: number }) {
+  const cur = doc.nodes[st.nodeId] as PathNode;
+  const other = doc.nodes[hit.nodeId] as PathNode;
+  const inv = invert(worldMatrix(doc, cur.id));
+  const toCur = inv ? multiply(inv, worldMatrix(doc, other.id)) : worldMatrix(doc, other.id);
+  let b = transformGeometry({ subpaths: [other.geometry.subpaths[hit.sub]], fillRule: 'nonzero' }, toCur).subpaths[0];
+  if (hit.index !== 0) b = reverseSubPath(b);
+  const e0 = b.points[0];
+  b = { ...b, points: [{ ...e0, inX: e0.x, inY: e0.y, kind: 'corner' as const }, ...b.points.slice(1)] };
+  const a = cur.geometry.subpaths[st.sub];
+  const merged: SubPath = { closed: false, points: [...a.points, ...b.points] };
+  const index = a.points.length;
+  let subs = cur.geometry.subpaths.map((x, i) => (i === st.sub ? merged : x));
+  let sub = st.sub;
+  if (other.id === cur.id) {
+    subs = subs.filter((_, i) => i !== hit.sub);
+    if (hit.sub < st.sub) sub--;
+  }
+  const geometry: PathGeometry = { ...cur.geometry, subpaths: subs };
+  let d = setGeometry(doc, cur.id, geometry);
+  if (other.id !== cur.id) {
+    const rest = other.geometry.subpaths.filter((_, i) => i !== hit.sub);
+    d = rest.length ? updateNode<PathNode>(d, other.id, { geometry: { ...other.geometry, subpaths: rest }, shape: null }) : tree.removeNodes(d, [other.id]);
+  }
+  return { doc: d, geometry, sub, index };
+}
+
 /** Backspace while drawing: remove the last placed anchor (the whole path when it was the only one). */
 function penBackspace(ctx: ToolCtx): void {
   const s = ctx.session;
@@ -411,7 +516,7 @@ function penBackspace(ctx: ToolCtx): void {
 
 export const penTool: Tool = {
   meta: { id: 'pen', icon: 'pen', shortcut: 'P', group: 'pen', workspaces: ['vector', 'hybrid', 'essentials', 'illustration', 'typography'], maturity: 'stable' },
-  cursor: () => (penHint === 'close' ? 'cell' : penHint === 'add' ? 'copy' : penHint === 'delete' ? 'not-allowed' : 'crosshair'),
+  cursor: () => (penHint === 'close' || penHint === 'join' ? 'cell' : penHint === 'add' ? 'copy' : penHint === 'delete' ? 'not-allowed' : 'crosshair'),
   down(ctx, e) {
     const s = ctx.session;
     if (!s || e.button !== 0) return;
@@ -450,6 +555,16 @@ export const penTool: Tool = {
         s.begin('history.closePath');
         s.update((doc) => setGeometry(doc, st.nodeId, { ...g, subpaths: g.subpaths.map((x, i) => (i === st.sub ? { ...x, closed: true } : x)) }));
         pstate = { kind: 'edit', nodeId: st.nodeId, sub: st.sub, index: 0, orig: editableGeometry(s.doc.nodes[st.nodeId])!, anchor: apply(worldMatrix(s.doc, st.nodeId), first) };
+        return;
+      }
+      // join to the end of another open path (Illustrator); a drag then shapes the joined anchor like closing does
+      const end = n.type === 'path' && sp.points.length ? openEndAt(s, e, st) : null;
+      if (end) {
+        const j = joinToOpenEnd(s.doc, st, end);
+        s.begin('history.join');
+        s.update(() => j.doc);
+        s.selection = [st.nodeId];
+        pstate = { kind: 'edit', nodeId: st.nodeId, sub: j.sub, index: j.index, orig: j.geometry, anchor: apply(worldMatrix(s.doc, st.nodeId), j.geometry.subpaths[j.sub].points[j.index]) };
         return;
       }
       const lp = toLocal(s, st.nodeId, w);
@@ -563,6 +678,7 @@ export const penTool: Tool = {
         const fs = s.worldToScreen(apply(worldMatrix(s.doc, pstate.nodeId), sp.points[0]));
         if (Math.hypot(fs.x - e.screen.x, fs.y - e.screen.y) <= TOL.anchorScreenPx) penHint = 'close';
       }
+      if (!penHint && sp?.points.length && s.doc.nodes[pstate.nodeId]?.type === 'path' && openEndAt(s, e, pstate)) penHint = 'join';
     } else {
       const target = s.selection.length === 1 && editableGeometry(s.doc.nodes[s.selection[0]]) ? s.selection[0] : null;
       if (target) {

@@ -507,6 +507,8 @@ opt.ratio|比例|Ratio
 opt.ratio.free|自由|Free
 opt.ratio.original|原始比例|Original
 opt.rubberBand|橡皮筋預覽|Rubber band
+opt.deleteSplits|刪除錨點時斷開路徑|Delete breaks the path
+opt.deleteSplitsHint|開啟：按 Delete 會連同兩側的線段一起刪除，路徑在該處斷開（Illustrator 的做法）。關閉：前後錨點以新線段相連。未設定時，Illustrator 快捷鍵預設為開啟。|On: Delete removes the segments on both sides too, so the path breaks there (as in Illustrator). Off: the anchors either side are joined by a new segment. Until set, it is on with the Illustrator shortcut preset.
 opt.sample|取樣|Sample
 opt.sampleLayer|目前圖層|Current layer
 opt.sampleMerged|所有圖層|All layers
@@ -1226,7 +1228,7 @@ shortcut.preset|快捷鍵組合|Set
 shortcut.preset.formative|FORMATIVE 預設|FORMATIVE defaults
 shortcut.preset.illustrator|Illustrator 風格|Illustrator style
 shortcut.presetNote.formative|FORMATIVE 預設：向量工具採 Illustrator 慣例，點陣工具與影像調整採 Photoshop 慣例（例如 U 矩形、M 選取框、C 裁切、Ctrl+J 拷貝圖層）。|FORMATIVE defaults: vector tools follow Illustrator conventions, pixel tools and adjustments follow Photoshop (e.g. U Rectangle, M Marquee, C Crop, Ctrl+J Layer via Copy).
-shortcut.presetNote.illustrator|Illustrator 風格：採用 Illustrator 的預設按鍵（例如 M 矩形、L 橢圓、Q 套索、Y 魔術棒、C 剪刀、R 旋轉、O 鏡射、S 縮放、E 任意變形、Shift+W 寬度、Shift+F5 繪圖樣式、Ctrl+D 再次變形、Ctrl+J 連接、Ctrl+U 智慧型參考線、Ctrl+Y 外框檢視、Shift+X 交換顏色）。本產品尚未實作的 Illustrator 功能（例如 U 網格、W 漸變工具、Shift+R 彎曲工具、Ctrl+L 新增圖層、Ctrl+Shift+E 套用上次效果）不指定按鍵，以免誤導。|Illustrator style: Illustrator's default keys (e.g. M Rectangle, L Ellipse, Q Lasso, Y Magic Wand, C Scissors, R Rotate, O Reflect, S Scale, E Free Transform, Shift+W Width, Shift+F5 Graphic Styles, Ctrl+D Transform Again, Ctrl+J Join, Ctrl+U Smart Guides, Ctrl+Y Outline view, Shift+X swap colours). Illustrator features this product does not have yet (e.g. U Mesh, W Blend tool, Shift+R Warp tool, Ctrl+L New Layer, Ctrl+Shift+E Apply Last Effect) are left unbound rather than pointing elsewhere.
+shortcut.presetNote.illustrator|Illustrator 風格：採用 Illustrator 的預設按鍵（例如 M 矩形、L 橢圓、Q 套索、Y 魔術棒、C 剪刀、R 旋轉、O 鏡射、S 縮放、E 任意變形、Shift+W 寬度、Shift+F5 繪圖樣式、Ctrl+D 再次變形、Ctrl+J 連接、Ctrl+U 智慧型參考線、Ctrl+Y 外框檢視、Shift+X 交換顏色）。直接選取時按 Delete 刪錨點也預設改為斷開路徑（可在工具選項列關閉）。本產品尚未實作的 Illustrator 功能（例如 U 網格、W 漸變工具、Shift+R 彎曲工具、Ctrl+L 新增圖層、Ctrl+Shift+E 套用上次效果）不指定按鍵，以免誤導。|Illustrator style: Illustrator's default keys (e.g. M Rectangle, L Ellipse, Q Lasso, Y Magic Wand, C Scissors, R Rotate, O Reflect, S Scale, E Free Transform, Shift+W Width, Shift+F5 Graphic Styles, Ctrl+D Transform Again, Ctrl+J Join, Ctrl+U Smart Guides, Ctrl+Y Outline view, Shift+X swap colours). Delete on anchors chosen with Direct Selection breaks the path by default too (it can be turned off in the options bar). Illustrator features this product does not have yet (e.g. U Mesh, W Blend tool, Shift+R Warp tool, Ctrl+L New Layer, Ctrl+Shift+E Apply Last Effect) are left unbound rather than pointing elsewhere.
 shortcut.search|搜尋|Search
 shortcut.searchHint|名稱或按鍵|Name or key
 shortcut.category|分類|Category
@@ -1266,6 +1268,7 @@ cmd.window.panel.layers|圖層|Layers
 cmd.window.panel.history|歷史記錄|History
 cmd.window.panel.align|對齊與路徑管理員|Align & Pathfinder
 cmd.window.panel.brush|筆刷|Brush
+cmd.window.panel.adjustments|調整|Adjustments
 panelui.drag|拖曳 {0} 面板（放到其他面板標題成為分頁、放到面板之間調整順序、放到畫布上成為浮動視窗）|Drag the {0} panel (onto another panel's title to make a tab, between panels to reorder, onto the canvas to float)
 panelui.dragHint|拖曳以移動、組成分頁或浮動|Drag to move, group as tabs or float
 panelui.menu|{0} 面板選單|{0} panel menu
@@ -1628,3 +1631,21 @@ history.newGuides|新增參考線|New guides
 error.guideLayoutTooSmall|邊界與間距加起來超過畫板的大小。|The margins and gutters do not fit on the artboard.
 error.guideLayoutCount|欄與列的數量須為 0 到 100 的整數。|Columns and rows must be whole numbers from 0 to 100.
 error.guideLayoutNegative|間距與邊界不能是負數。|Gutters and margins cannot be negative.
+history.appearanceOrder|調整外觀順序|Reorder appearance
+history.paintBlend|填色／筆畫混合模式|Fill / stroke blend mode
+history.duplicatePaint|複製外觀項目|Duplicate appearance item
+error.noPaint|找不到這個填色或筆畫。|That fill or stroke no longer exists.
+appearance.stack|外觀堆疊（上方的項目畫在上面）|Appearance stack (items higher in the list are drawn on top)
+appearance.fillItem|填色 {0}|Fill {0}
+appearance.strokeItem|筆畫 {0}|Stroke {0}
+appearance.moveUp|往上移（畫在更上層）|Move up (draw higher)
+appearance.moveDown|往下移（畫在更下層）|Move down (draw lower)
+appearance.duplicate|複製此項目|Duplicate item
+appearance.effects|此項目的向量效果|Vector effects of this item
+appearance.blend|此項目的混合模式|Blend mode of this item
+appearance.dragHint|拖曳以調整順序，或使用上移／下移按鈕。|Drag to reorder, or use the Move up / Move down buttons.
+appearance.moved|{0} 移到第 {1} 層（共 {2} 層，由下往上數）|{0} moved to position {1} of {2} (counting from the bottom)
+panel.adjustments|調整|Adjustments
+adjustments.add|新增調整圖層|Add an adjustment layer
+adjustments.addKind|新增「{0}」調整圖層|Add a {0} adjustment layer
+adjustments.hint|調整圖層會改變它下方、同一個群組內的所有內容，不修改原本的像素，可隨時再編輯、隱藏或刪除。選取一個調整圖層即可在這裡編輯它的設定。|An adjustment layer changes everything below it in the same group without changing the original pixels; you can edit, hide or delete it at any time. Select an adjustment layer to edit its settings here.

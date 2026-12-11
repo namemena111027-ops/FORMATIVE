@@ -7,7 +7,9 @@ import { symbolView } from '../../core/document/symbols';
 import { layerStylePadding } from './layerStyles';
 import { liveView, type LiveView } from '../../core/document/live';
 import { layoutText, type Measurer, type TextLayout } from '../text/layout';
-import { displayGeometry } from '../../core/document/pathEffects';
+import { displayGeometry, paintGeometry } from '../../core/document/pathEffects';
+import { hasPaintEffects } from '../../core/document/appearance';
+import type { PathNode } from '../../core/document/types';
 import { arrowReach } from '../../core/geometry/arrowheads';
 
 /**
@@ -151,7 +153,21 @@ export function worldBounds(doc: FormativeDocument, id: ID, m: Measurer, include
   if (!lb) return null;
   if (node.type === 'path' && !includePaint) return geometryBounds(node.geometry, wm);
   const pad = includePaint ? paintPadding(node) + effectPadding(node) : 0;
-  const base = node.type === 'path' ? geometryBounds(displayGeometry(node), wm) : transformRect(lb, wm);
+  const base = node.type === 'path' ? drawnPathBounds(node, wm) : transformRect(lb, wm);
   if (!base) return null;
   return pad ? inflateRect(base, pad * meanScale(wm)) : base;
+}
+
+/** the drawn outline's bounds, with the outlines of fills and strokes that have vector effects of their own (v20) */
+function drawnPathBounds(node: PathNode, wm: Mat): Rect | null {
+  const base = geometryBounds(displayGeometry(node), wm);
+  let b: BoundsBuilder | null = null;
+  for (const p of [...node.fills, ...node.strokes])
+    if (p.enabled && hasPaintEffects(p)) {
+      b ??= new BoundsBuilder();
+      b.addRect(geometryBounds(paintGeometry(node, p), wm));
+    }
+  if (!b) return base;
+  b.addRect(base);
+  return b.rect();
 }

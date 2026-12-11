@@ -15,9 +15,14 @@ import { worldMatrix, parentWorldMatrix } from '../../core/document/tree';
 import type { RGBA } from '../../core/document/types';
 import { ungroupKeepingLive } from './live';
 
+/** Delete on selected anchors breaks the path (Illustrator) or bridges the gap; unset, it follows the keyboard preset. */
+export function anchorDeleteSplits(engine: EditorEngine): boolean {
+  return engine.state.options.direct?.deleteSplits ?? engine.state.keymap.preset === 'illustrator';
+}
+
 export function deleteSelection(engine: EditorEngine): void {
   const s = engine.requireActive();
-  if (s.pathEdit?.points.length && deleteSelectedAnchors(s)) return;
+  if (s.pathEdit?.points.length && deleteSelectedAnchors(s, anchorDeleteSplits(engine))) return;
   if (s.rasterSelection) {
     // Delete with a pixel selection clears pixels (Photoshop behaviour)
     try {

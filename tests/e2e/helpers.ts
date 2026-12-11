@@ -86,7 +86,13 @@ export async function tool(page: Page, id: string) {
 
 /** Run a registered command by id (same path as menus and shortcuts). */
 export async function command(page: Page, id: string) {
-  await page.evaluate((cid) => (window as unknown as { __formative: { run(id: string): void } }).__formative.run(cid), id);
+  await page.evaluate(async (cid) => {
+    const w = window as unknown as { __formative?: { run(id: string): void } };
+    // as in engineEval: right after a (re)load the test hook may not be installed yet (seen on WebKit)
+    for (let i = 0; i < 400 && !w.__formative; i++) await new Promise((r) => setTimeout(r, 25));
+    if (!w.__formative) throw new Error('the app did not start (no test hook after 10 s)');
+    w.__formative.run(cid);
+  }, id);
 }
 
 export const mod = process.platform === 'darwin' ? 'Meta' : 'Control';

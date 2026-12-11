@@ -952,9 +952,13 @@ export function Dialogs() {
   const d = useEditor((s) => s.dialog);
   const close = () => engine.dialog(null);
   const [val, setVal] = useState('');
-  useEffect(() => {
-    if (d?.kind === 'prompt') setVal(d.value);
-  }, [d]);
+  // a new prompt starts from its value in the same render (an effect would show an empty field first, and typing
+  // in that moment could be merged with the value set afterwards)
+  const [promptOf, setPromptOf] = useState<typeof d>(null);
+  if (d?.kind === 'prompt' && promptOf !== d) {
+    setPromptOf(d);
+    setVal(d.value);
+  }
   if (!d) return null;
   switch (d.kind) {
     case 'new-document':

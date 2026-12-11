@@ -270,7 +270,8 @@ export function Viewport() {
         g.fillRect(0, 0, c.width, c.height);
         if (s) {
           const view = compose(scaling(dpr), s.viewMatrix());
-          const pat = checkerPattern(g, theme !== 'light');
+          // the resolved theme (the 'system' setting resolves to light or dark on <html data-theme>)
+          const pat = checkerPattern(g, document.documentElement.dataset.theme !== 'light');
           for (const ab of s.doc.artboards) {
             g.save();
             g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
@@ -324,6 +325,7 @@ export function Viewport() {
       const vm = s.viewMatrix();
       // artboard labels + outlines
       g.font = '11px system-ui, sans-serif';
+      const labelInk = document.documentElement.dataset.theme === 'light' ? '#45474f' : 'rgba(205, 207, 214, 0.92)';
       const bl = s.doc.bleed;
       const bleeds = bl.top > 0 || bl.right > 0 || bl.bottom > 0 || bl.left > 0;
       for (const ab of s.doc.artboards) {
@@ -341,7 +343,8 @@ export function Viewport() {
           g.stroke();
         }
         const lp = bleeds ? apply(vm, { x: ab.x - bl.left, y: ab.y - bl.top }) : p;
-        g.fillStyle = 'rgba(180,180,180,0.9)';
+        // artboard name in the theme's label colour: the old fixed light grey had almost no contrast on the light pasteboard
+        g.fillStyle = labelInk;
         g.fillText(ab.name, lp.x, lp.y - 5);
         g.strokeStyle = ab.id === s.artboardId ? '#2f8cff' : 'rgba(0,0,0,0.25)';
         g.lineWidth = 1;
@@ -493,7 +496,9 @@ export function Viewport() {
             g.lineTo(major ? 4 : 14, p);
             if (major) {
               g.save();
-              g.translate(10, p + 2);
+              // the label reads upwards and starts just above its tick, so the first character
+              // (a minus sign on negative values) is not drawn on top of the tick line
+              g.translate(10, p - 2);
               g.rotate(-Math.PI / 2);
               g.fillText(String(Math.round(v)), 0, 0);
               g.restore();

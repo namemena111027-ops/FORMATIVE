@@ -27,11 +27,13 @@ import { gradientColorAt, hasMidpoints } from '../../src/core/document/gradients
 import { calligraphicOutline } from '../../src/core/geometry/calligraphic';
 import { alignedDashes, hasAlignedDashes } from '../../src/core/geometry/dashAlign';
 import { tintedColor } from '../../src/app/ops/swatches';
+import { paintStack } from '../../src/core/document/appearance';
+import { paintGeometry } from '../../src/core/document/pathEffects';
 
 /**
  * Standard fixtures (§68) and backward compatibility (§82.3). Fixtures are
  * committed .formative files (the first five were written by format v1,
- * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16, `calligraphic-v17` by v17, `dash-align-v18` by v18, `swatch-tint-v19` by v19); every future build must keep
+ * `symbols-v2` by v2, `live-v3` by v3, `styles-v4` by v4, `print-v5` by v5, `vfx-v6` by v6, `swatches-v7` by v7, `effects-v8` by v8, `warp-v9` by v9, `opentype-v10` by v10, `arrowheads-v11` by v11, `guides-v12` by v12, `opacity-mask-v13` by v13, `graphic-styles-v14` by v14, `live-corners-v15` by v15, `gradient-midpoints-v16` by v16, `calligraphic-v17` by v17, `dash-align-v18` by v18, `swatch-tint-v19` by v19, `appearance-stack-v20` by v20); every future build must keep
  * reading them.
  * Missing fixtures are generated. UPDATE_FIXTURES=1 regenerates only
  * fixtures already at the current format version: files written by an older
@@ -371,6 +373,19 @@ async function build(name: string): Promise<Built> {
       doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 320, cy: 60, rx: 50, ry: 40 }, { name: 'Coral 70%', fills: [makeFill(at('swCoral', coral, 70))], strokes: [] }));
       break;
     }
+    case 'appearance-stack-v20': {
+      // format v20: the Appearance stack — a fill drawn between two strokes, a stroke on top in Multiply, a roughened outer
+      // stroke (fixed seed), a fill with its own Round Corners, and an object in the default order for comparison
+      const fill = { ...makeFill(solid(rgba(240, 200, 60))), id: 'fA' };
+      const outer = { ...makeStroke(solid(rgba(30, 60, 160)), 24), id: 'sOuter', pathEffects: [{ id: 'vR', enabled: true, type: 'roughen' as const, size: 6, detail: 8, smooth: false, seed: 12345 }] };
+      const inner = { ...makeStroke(solid(rgba(200, 40, 90)), 8), id: 'sInner', blendMode: 'multiply' as const };
+      const stacked = createShape({ kind: 'rect', x: 40, y: 40, width: 140, height: 110, radius: 0 }, { name: 'Stack 外觀堆疊', fills: [fill], strokes: [outer, inner] });
+      doc = insertNode(doc, { ...stacked, appearance: [{ kind: 'stroke', id: 'sOuter' }, { kind: 'fill', id: 'fA' }, { kind: 'stroke', id: 'sInner' }] });
+      const rounded = { ...makeFill(solid(rgba(60, 170, 120))), id: 'fR', pathEffects: [{ id: 'vC', enabled: true, type: 'roundCorners' as const, radius: 18 }] };
+      doc = insertNode(doc, createShape({ kind: 'rect', x: 230, y: 40, width: 130, height: 110, radius: 0 }, { name: 'Rounded fill', fills: [rounded], strokes: [{ ...makeStroke(solid(rgba(20, 20, 20)), 3), id: 'sR' }] }));
+      doc = insertNode(doc, createShape({ kind: 'ellipse', cx: 200, cy: 230, rx: 80, ry: 45 }, { name: 'Default order', fills: [makeFill(solid(rgba(250, 250, 250)))], strokes: [makeStroke(solid(rgba(0, 0, 0)), 4)] }));
+      break;
+    }
     case 'symbols-v2': {
       // a definition holding a vector shape and a pixel layer, placed three times
       const s = new Surface(20, 20);
@@ -392,7 +407,7 @@ async function build(name: string): Promise<Built> {
   return { doc, rasters, assets };
 }
 
-const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16', 'calligraphic-v17', 'dash-align-v18', 'swatch-tint-v19'];
+const NAMES = ['vector-basic', 'vector-complex', 'raster-masks', 'typography-cjk', 'hybrid-document', 'symbols-v2', 'live-v3', 'styles-v4', 'print-v5', 'vfx-v6', 'swatches-v7', 'effects-v8', 'warp-v9', 'opentype-v10', 'arrowheads-v11', 'guides-v12', 'opacity-mask-v13', 'graphic-styles-v14', 'live-corners-v15', 'gradient-midpoints-v16', 'calligraphic-v17', 'dash-align-v18', 'swatch-tint-v19', 'appearance-stack-v20'];
 
 /** Stable semantic summary used as the golden expectation. */
 function summary(doc: FormativeDocument) {
@@ -421,6 +436,25 @@ function summary(doc: FormativeDocument) {
     ...(doc.swatches.some((w) => w.global)
       ? {
           globalSwatches: doc.swatches.filter((w) => w.global).map((w) => [w.name, Object.values(doc.nodes).reduce((k, n) => k + (n.type === 'path' ? [...n.fills, ...n.strokes].filter((f) => f.paint.type === 'solid' && f.paint.swatchId === w.id).length : 0), 0)]),
+        }
+      : {}),
+    // the Appearance stack (format v20): each object with a stored order or per-paint blend / effects — its paints bottom to top,
+    // and the bounds of every outline a paint's own effects draw
+    ...(Object.values(doc.nodes).some((n) => n.type === 'path' && (n.appearance || [...n.fills, ...n.strokes].some((p) => p.blendMode || p.pathEffects)))
+      ? {
+          appearanceStack: Object.values(doc.nodes).flatMap((n) =>
+            n.type === 'path' && (n.appearance || [...n.fills, ...n.strokes].some((p) => p.blendMode || p.pathEffects))
+              ? [
+                  `${n.name}: ${paintStack(n)
+                    .map((l) => {
+                      const p = l.paint;
+                      const b = p.pathEffects?.length ? geometryBounds(paintGeometry(n, p)) : null;
+                      return `${l.kind}${l.kind === 'fill' ? n.fills.indexOf(p as never) : n.strokes.indexOf(p as never)}${p.blendMode ? `(${p.blendMode})` : ''}${p.pathEffects?.length ? `[${p.pathEffects.map((e) => e.type).join('+')} ${[b!.x, b!.y, b!.width, b!.height].map((v) => +v.toFixed(2)).join(' ')}]` : ''}`;
+                    })
+                    .join(' < ')}`,
+                ]
+              : [],
+          ),
         }
       : {}),
     // swatch tints (format v19): each tinted paint's swatch, tint and the colour it draws
