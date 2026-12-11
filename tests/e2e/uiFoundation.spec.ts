@@ -172,8 +172,10 @@ test.describe('UI foundation (phase 1)', () => {
     await page.keyboard.press('Tab');
     expect(await zoom()).toBe(0.75);
     await expect(f).toHaveValue('75%');
-    // clicking selects the value, so typing replaces rather than appends — also where the mouseup of the focusing
-    // click puts the caret at the end, as WebKit does (debug-log #121); simulated here in every browser
+    // clicking the field selects the value, so typing replaces rather than appends — also where the mouseup of the
+    // focusing click puts the caret at the end, as WebKit does (debug-log #121); simulated here in every browser.
+    // The field must not have focus before the click (in Firefox, Tab from the last control on the page keeps it)
+    await f.blur();
     await page.evaluate(() => {
       const collapse = (e: MouseEvent) => {
         const el = e.target as HTMLInputElement;
@@ -201,8 +203,9 @@ test.describe('UI foundation (phase 1)', () => {
     expect(await zoom()).toBe(3);
     await expect(f).toBeFocused();
     await expect(f).toHaveValue('300%');
-    await f.fill('250');
-    await f.press('Enter');
+    // focus stayed: the new value is selected as after Enter, so typing replaces it
+    await page.keyboard.type('250');
+    await page.keyboard.press('Enter');
     expect(await zoom()).toBe(2.5);
     await f.fill('900');
     await f.press('Escape');

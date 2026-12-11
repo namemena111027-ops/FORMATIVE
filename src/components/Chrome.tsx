@@ -289,9 +289,10 @@ function ZoomField({ zoom }: { zoom: number }) {
           e.currentTarget.select();
         } else if (e.key === 'Tab') {
           // Tab applies the value as Enter does, whether or not focus can leave the field (it is the last
-          // control on the page; in Firefox, Tab from the last control may keep the field focused)
+          // control on the page; in Firefox, Tab from the last control may keep the field focused); if focus
+          // stays, the new value is selected as after Enter
           if (text !== null) apply(text);
-          selectNext.current = false;
+          selectNext.current = true;
           setText(null);
         } else if (e.key === 'Escape') {
           cancelled.current = true;
