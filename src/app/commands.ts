@@ -21,7 +21,7 @@ import { endTextEdit, currentTextStyle, toggleTextOption, nudgeText } from './op
 import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
 import { chosenGuide, deleteGuide, guideablePaths, isPathGuide, makeGuides, releaseGuides } from './ops/guides';
 import { canMakeOpacityMask, makeOpacityMask, releaseOpacityMask } from './ops/opacityMask';
-import { PANEL_IDS, type PanelId, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
+import { PANEL_IDS, type PanelId, defaultPanelStates, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 import { createTrimMarks } from './ops/trimMarks';
 import { releasableGroup, releaseToLayers } from './ops/releaseLayers';
 
@@ -145,7 +145,7 @@ const single = (e: EditorEngine) => {
 
 const run = (e: EditorEngine, f: () => unknown) => e.guard(f);
 const dialog = (e: EditorEngine, d: Parameters<EditorEngine['dialog']>[0]) => e.dialog(d);
-const ADJ: Adjustment['kind'][] = ['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'];
+export const ADJUSTMENT_KINDS: Adjustment['kind'][] = ['brightnessContrast', 'levels', 'curves', 'exposure', 'hueSaturation', 'vibrance', 'colorBalance', 'blackWhite', 'invert', 'threshold', 'posterize'];
 /** keyboard type adjustments: id, key, value, direction, steps (Illustrator: Ctrl+Alt+→ is 5 × the tracking step) */
 const TYPE_KEYS: Array<[string, string, 'size' | 'tracking' | 'leading' | 'baseline', 1 | -1, number]> = [
   ['sizeUp', 'Mod+Shift+.', 'size', 1, 1],
@@ -262,7 +262,7 @@ export const COMMANDS: Command[] = [
     }),
   },
   { id: 'image.rasterize', menu: 'image', keywords: 'rasterize 點陣化', enabled: single, run: (e) => run(e, () => rasterizeNode(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
-  ...ADJ.map<Command>((k, i) => ({
+  ...ADJUSTMENT_KINDS.map<Command>((k, i) => ({
     id: `image.adjust.${k}`, menu: 'image', sub: 'menu.adjustments', sep: i === 0, shortcut: k === 'invert' ? 'Mod+I' : k === 'levels' ? 'Mod+L' : k === 'curves' ? 'Mod+M' : k === 'hueSaturation' ? 'Mod+U' : undefined,
     keywords: `adjust ${k} 調整`, enabled: pixelTarget,
     run: (e) => (k === 'invert' ? run(e, () => lay.applyAdjustmentNow(e, { kind: 'invert' })) : dialog(e, { kind: 'adjustment', adjustment: k, destructive: true })),
@@ -335,7 +335,7 @@ export const COMMANDS: Command[] = [
   { id: 'layer.mask.invert', menu: 'layer', sub: 'menu.layerMask', keywords: 'invert mask 反轉遮色片', enabled: hasMask, run: (e) => run(e, () => lay.patchLayerMask(e, { inverted: !e.selectedNodes().find((n) => n.mask)?.mask?.inverted })) },
   { id: 'layer.mask.apply', menu: 'layer', sub: 'menu.layerMask', keywords: 'apply mask 套用遮色片', enabled: hasMask, run: (e) => run(e, () => lay.applyLayerMask(e)) },
   { id: 'layer.mask.delete', menu: 'layer', sub: 'menu.layerMask', keywords: 'delete mask 刪除遮色片', enabled: hasMask, run: (e) => run(e, () => lay.deleteLayerMask(e)) },
-  ...ADJ.map<Command>((k, i) => ({ id: `layer.adjustment.${k}`, menu: 'layer', sub: 'menu.newAdjustment', sep: i === 0, keywords: `adjustment layer ${k} 調整圖層`, enabled: writable, run: (e) => run(e, () => lay.addAdjustmentLayer(e, k)) })),
+  ...ADJUSTMENT_KINDS.map<Command>((k, i) => ({ id: `layer.adjustment.${k}`, menu: 'layer', sub: 'menu.newAdjustment', sep: i === 0, keywords: `adjustment layer ${k} 調整圖層`, enabled: writable, run: (e) => run(e, () => lay.addAdjustmentLayer(e, k)) })),
   { id: 'layer.clip', menu: 'layer', shortcut: 'Mod+Alt+G', sep: true, keywords: 'clipping mask 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => lay.toggleClipping(e)) },
   { id: 'layer.rasterize', menu: 'layer', keywords: 'rasterize 點陣化', enabled: single, run: (e) => run(e, () => rasterizeNode(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
   { id: 'layer.delete', menu: 'layer', keywords: 'delete layer 刪除圖層', enabled: hasSel, run: (e) => run(e, () => lay.deleteSelection(e)) },
@@ -409,7 +409,7 @@ export const COMMANDS: Command[] = [
   // Window
   ...WORKSPACES.map<Command>((w, i) => ({ id: `window.workspace.${w}`, menu: 'window', sub: 'menu.workspace', sep: i === 0, keywords: `workspace ${w} 工作區`, checked: (e) => e.state.workspace === w, run: (e) => e.setWorkspace(w) })),
   ...PANEL_IDS.map<Command>((p, i) => ({ id: `window.panel.${p}`, menu: 'window', sep: i === 0, keywords: `panel ${p} 面板`, checked: (e) => isPanelShown(layoutFor(e.state.layouts, e.state.workspace), e.state.panels, p), run: (e) => togglePanel(e, p) })),
-  { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set((s) => ({ panels: Object.fromEntries(Object.keys(e.state.panels).map((k) => [k, { collapsed: false, visible: true }])), dockWidth: 300, layouts: { ...s.layouts, [s.workspace]: undefined } })) },
+  { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set((s) => ({ panels: defaultPanelStates(s.workspace), dockWidth: 300, layouts: { ...s.layouts, [s.workspace]: undefined } })) },
   { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },
   // Help
   { id: 'edit.keyboardShortcuts', menu: 'edit', shortcut: 'Mod+Alt+Shift+K', sep: true, keywords: 'keyboard shortcuts customize preset illustrator 鍵盤快速鍵 自訂', run: (e) => dialog(e, { kind: 'shortcuts' }) },

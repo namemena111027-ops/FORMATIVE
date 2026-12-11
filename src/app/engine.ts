@@ -13,6 +13,7 @@ import { fitView } from './viewportOps';
 import type { SameKind } from './ops/selectSame';
 import type { TransformMemory } from './ops/transform';
 import { DEFAULT_VECTOR_WAND } from './ops/vectorSelect';
+import { defaultPanelStates } from './panelLayout';
 
 export const DEFAULT_OPTIONS = (): ToolOptions => ({
   brush: { ...defaultBrush({ r: 0, g: 0, b: 0, a: 1 }), size: 20 },
@@ -83,7 +84,8 @@ export class EditorEngine {
       lang: 'zh-TW',
       dockWidth: 300,
       refPoint: { u: 0.5, v: 0.5 },
-      panels: Object.fromEntries(DEFAULT_PANELS.map((p) => [p, { collapsed: ['history', 'swatches', 'brush', 'symbols'].includes(p), visible: true }])),
+      panels: defaultPanelStates(initial?.workspace ?? 'hybrid'),
+      panelStates: {},
       panelOrder: DEFAULT_PANELS,
       layouts: {},
       view: { rulers: true, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
@@ -239,8 +241,17 @@ export class EditorEngine {
     if (fill) this.setOptions((o) => ({ brush: { ...o.brush, color: fill } }));
   }
 
+  /**
+   * Switch workspace. Each workspace keeps its own layout and panel states:
+   * the current ones are put aside and the new workspace's come back (its
+   * defaults the first time).
+   */
   setWorkspace(w: Workspace): void {
-    this.store.set({ workspace: w });
+    this.store.set((s) =>
+      s.workspace === w
+        ? {}
+        : { workspace: w, panelStates: { ...s.panelStates, [s.workspace]: s.panels, [w]: undefined }, panels: s.panelStates[w] ?? defaultPanelStates(w) },
+    );
     this.notify();
   }
 

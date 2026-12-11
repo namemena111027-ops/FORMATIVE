@@ -152,6 +152,12 @@ test.describe('UI foundation (phase 1)', () => {
   });
 
   test('status-bar zoom field: typing a value applies it (Enter, Tab), "%" is optional, Escape cancels', async ({ page }) => {
+    // as on a slow machine, the next animation frame comes late: typing right after Enter must not depend on it
+    // (debug-log #118: the value used to be selected in the next frame, so the first typed key was lost on CI)
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (cb) => raf(() => setTimeout(() => cb(performance.now()), 60));
+    });
     await openHybrid(page);
     const f = page.getByTestId('zoom-input');
     const zoom = () => page.evaluate(() => (window as unknown as { __formative: { engine: { active(): { viewport: { zoom: number } } } } }).__formative.engine.active().viewport.zoom);

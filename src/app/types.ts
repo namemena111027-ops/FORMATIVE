@@ -116,7 +116,10 @@ export interface EditorState {
   dockWidth: number;
   /** Properties ▸ Transform reference point within the selection bounds (0, 0.5 or 1 each; Illustrator's default is the centre) */
   refPoint: { u: number; v: number };
+  /** panel states (collapsed, hidden) of the current workspace */
   panels: Record<string, PanelState>;
+  /** panel states of the other workspaces, put back when switching to them */
+  panelStates: Partial<Record<Workspace, Record<string, PanelState>>>;
   panelOrder: string[];
   /** per-workspace panel arrangement: docked groups (tabs) and floating windows */
   layouts: Layouts;

@@ -242,29 +242,40 @@ function ZoomField({ zoom }: { zoom: number }) {
   // null = not editing: show the live zoom
   const [text, setText] = useState<string | null>(null);
   const cancelled = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  // after Enter the new value is selected so the next entry replaces it; this happens when the new value is
+  // rendered (in the same event, before the next key is handled), and again if the shown zoom changes later
+  const selectNext = useRef(false);
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (selectNext.current && el && document.activeElement === el) el.select();
+  }, [text, zoom]);
   const apply = (v: string) => {
     const n = parseFloat(v);
     if (n > 0 && Number.isFinite(n)) engine.setZoom(n / 100);
   };
   return (
     <input
+      ref={input}
       className="zoom-input"
       aria-label={t('label.zoom')}
       inputMode="decimal"
       value={text ?? `${Math.round(zoom * 100)}%`}
       onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => {
+        selectNext.current = false;
+        setText(e.target.value);
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           if (text !== null) apply(text);
+          selectNext.current = true;
           setText(null);
-          // select the new value for the next entry — only if the field still has focus (select() would take it back)
-          const el = e.currentTarget;
-          requestAnimationFrame(() => {
-            if (document.activeElement === el) el.select();
-          });
+          // the value may not change (same zoom): select now as well — only while the field has focus
+          e.currentTarget.select();
         } else if (e.key === 'Escape') {
           cancelled.current = true;
+          selectNext.current = false;
           setText(null);
           e.currentTarget.blur();
         }
@@ -272,6 +283,7 @@ function ZoomField({ zoom }: { zoom: number }) {
       onBlur={() => {
         if (text !== null && !cancelled.current) apply(text);
         cancelled.current = false;
+        selectNext.current = false;
         setText(null);
       }}
       data-testid="zoom-input"

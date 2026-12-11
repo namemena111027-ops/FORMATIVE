@@ -1270,6 +1270,7 @@ export const zhTW: Record<string, string> = {
  "cmd.window.panel.history": "歷史記錄",
  "cmd.window.panel.align": "對齊與路徑管理員",
  "cmd.window.panel.brush": "筆刷",
+ "cmd.window.panel.adjustments": "調整",
  "panelui.drag": "拖曳 {0} 面板（放到其他面板標題成為分頁、放到面板之間調整順序、放到畫布上成為浮動視窗）",
  "panelui.dragHint": "拖曳以移動、組成分頁或浮動",
  "panelui.menu": "{0} 面板選單",
@@ -1645,5 +1646,9 @@ export const zhTW: Record<string, string> = {
  "appearance.effects": "此項目的向量效果",
  "appearance.blend": "此項目的混合模式",
  "appearance.dragHint": "拖曳以調整順序，或使用上移／下移按鈕。",
- "appearance.moved": "{0} 移到第 {1} 層（共 {2} 層，由下往上數）"
+ "appearance.moved": "{0} 移到第 {1} 層（共 {2} 層，由下往上數）",
+ "panel.adjustments": "調整",
+ "adjustments.add": "新增調整圖層",
+ "adjustments.addKind": "新增「{0}」調整圖層",
+ "adjustments.hint": "調整圖層會改變它下方、同一個群組內的所有內容，不修改原本的像素，可隨時再編輯、隱藏或刪除。選取一個調整圖層即可在這裡編輯它的設定。"
 };

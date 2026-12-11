@@ -1270,6 +1270,7 @@ export const en: Record<string, string> = {
  "cmd.window.panel.history": "History",
  "cmd.window.panel.align": "Align & Pathfinder",
  "cmd.window.panel.brush": "Brush",
+ "cmd.window.panel.adjustments": "Adjustments",
  "panelui.drag": "Drag the {0} panel (onto another panel's title to make a tab, between panels to reorder, onto the canvas to float)",
  "panelui.dragHint": "Drag to move, group as tabs or float",
  "panelui.menu": "{0} panel menu",
@@ -1645,5 +1646,9 @@ export const en: Record<string, string> = {
  "appearance.effects": "Vector effects of this item",
  "appearance.blend": "Blend mode of this item",
  "appearance.dragHint": "Drag to reorder, or use the Move up / Move down buttons.",
- "appearance.moved": "{0} moved to position {1} of {2} (counting from the bottom)"
+ "appearance.moved": "{0} moved to position {1} of {2} (counting from the bottom)",
+ "panel.adjustments": "Adjustments",
+ "adjustments.add": "Add an adjustment layer",
+ "adjustments.addKind": "Add a {0} adjustment layer",
+ "adjustments.hint": "An adjustment layer changes everything below it in the same group without changing the original pixels; you can edit, hide or delete it at any time. Select an adjustment layer to edit its settings here."
 };

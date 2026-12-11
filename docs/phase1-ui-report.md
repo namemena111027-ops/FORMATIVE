@@ -127,3 +127,15 @@ D 類為 0 是盤點結果，不是保證：自動化測試只能覆蓋列出的
 5. **token 全面套用**：修改到的元件改用 token；加入 `forced-colors` 樣式；「跟隨系統」即時切換。
 
 每一輪都依同樣格式更新本文件（或新增下一階段報告），並把結果寫入 `DEVELOPMENT_STATUS.md`。
+
+### 6.1 進度（2026-12-11）
+
+| 項目 | 狀態 | commit | 證據 |
+|---|---|---|---|
+| 1 核心五項驗收 E2E 總表 | 已實作 | ff14f74 | `tests/e2e/coreAcceptance.spec.ts`（5 項，`npm run test:e2e:core`）；本機 Chromium 重複 3 次通過；整合時發現並修正縮放欄無法輸入（debug-log #114、#116、#118） |
+| 2 規格 1.2 外觀堆疊（v20） | 已實作 | 064fdc0 | 見 `ai-ps-gap-audit.md` §4 1.2 的狀態 |
+| 3 工作區預設版面 | 已實作 | 本輪 | 向量／點陣／混合三組預設、版面與面板狀態依工作區保存、新增「調整」面板；`panelLayout` 單元測試、`workspaceLayouts` E2E |
+| 4 筆刷引擎深度 | 尚未開始 | — | — |
+| 5 token 全面套用 | 部分（修改到的元件改用 token） | — | — |
+
+Firefox、WebKit 的結果以 CI 為準，記錄在 `DEVELOPMENT_STATUS.md`。

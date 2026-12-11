@@ -1268,6 +1268,7 @@ cmd.window.panel.layers|圖層|Layers
 cmd.window.panel.history|歷史記錄|History
 cmd.window.panel.align|對齊與路徑管理員|Align & Pathfinder
 cmd.window.panel.brush|筆刷|Brush
+cmd.window.panel.adjustments|調整|Adjustments
 panelui.drag|拖曳 {0} 面板（放到其他面板標題成為分頁、放到面板之間調整順序、放到畫布上成為浮動視窗）|Drag the {0} panel (onto another panel's title to make a tab, between panels to reorder, onto the canvas to float)
 panelui.dragHint|拖曳以移動、組成分頁或浮動|Drag to move, group as tabs or float
 panelui.menu|{0} 面板選單|{0} panel menu
@@ -1644,3 +1645,7 @@ appearance.effects|此項目的向量效果|Vector effects of this item
 appearance.blend|此項目的混合模式|Blend mode of this item
 appearance.dragHint|拖曳以調整順序，或使用上移／下移按鈕。|Drag to reorder, or use the Move up / Move down buttons.
 appearance.moved|{0} 移到第 {1} 層（共 {2} 層，由下往上數）|{0} moved to position {1} of {2} (counting from the bottom)
+panel.adjustments|調整|Adjustments
+adjustments.add|新增調整圖層|Add an adjustment layer
+adjustments.addKind|新增「{0}」調整圖層|Add a {0} adjustment layer
+adjustments.hint|調整圖層會改變它下方、同一個群組內的所有內容，不修改原本的像素，可隨時再編輯、隱藏或刪除。選取一個調整圖層即可在這裡編輯它的設定。|An adjustment layer changes everything below it in the same group without changing the original pixels; you can edit, hide or delete it at any time. Select an adjustment layer to edit its settings here.

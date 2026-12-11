@@ -6,6 +6,7 @@ import { LayersPanel } from './panels/LayersPanel';
 import { ArtboardsPanel } from './panels/ArtboardsPanel';
 import { GlyphsPanel, OpenTypePanel } from './panels/TypePanels';
 import { GraphicStylesPanel } from './panels/GraphicStylesPanel';
+import { AdjustmentsPanel } from './panels/AdjustmentsPanel';
 import { PropertiesPanel, AppearancePanel, ColorPanel, SwatchesPanel, SymbolsPanel, TypographyPanel, EffectsPanel, HistoryPanel, AlignPanel, BrushPanel } from './panels/Panels';
 import {
   type DropTarget, type FloatingGroup, type GroupRef, type PanelGroup, type PanelId, type WorkspaceLayout,
@@ -26,6 +27,7 @@ const PANELS: Record<PanelId, React.ComponentType> = {
   history: HistoryPanel,
   align: AlignPanel,
   brush: BrushPanel,
+  adjustments: AdjustmentsPanel,
   artboards: ArtboardsPanel,
   opentype: OpenTypePanel,
   glyphs: GlyphsPanel,
@@ -187,8 +189,15 @@ export function PanelDock() {
     );
   };
 
-  // Layers alone in its group is pinned to the bottom of the dock with its own scroll area
+  // Layers alone in its group is pinned with its own scroll area: at the top of the dock when it is the
+  // first group (the Hybrid workspace puts Layers first), otherwise at the bottom
   const pinnedIdx = layout.dock.findIndex((g) => g.tabs.filter(visible).length === 1 && g.tabs.filter(visible)[0] === 'layers');
+  const pinnedTop = pinnedIdx === 0 && layout.dock.length > 1;
+  const pinned = pinnedIdx >= 0 && (
+    <div className={`dock-pinned ${pinnedTop ? 'dock-top' : 'dock-bottom'}${panels.layers?.collapsed ? ' collapsed' : ''}`} data-testid="dock-pinned">
+      {groupView(layout.dock[pinnedIdx], { area: 'dock', index: pinnedIdx }, true)}
+    </div>
+  );
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
 
@@ -209,6 +218,7 @@ export function PanelDock() {
           }}
           onPointerUp={() => (resize.current = null)}
         />
+        {pinnedTop && pinned}
         <div className="dock-scroll">
           {layout.dock.map((g, i) =>
             i === pinnedIdx ? null : (
@@ -219,9 +229,7 @@ export function PanelDock() {
           )}
           <div className={`dock-end${isTarget(drag?.target, `slot:${layout.dock.length}`) ? ' insert-before' : ''}`} data-drop="dockend" />
         </div>
-        {pinnedIdx >= 0 && (
-          <div className={`dock-bottom${panels.layers?.collapsed ? ' collapsed' : ''}`}>{groupView(layout.dock[pinnedIdx], { area: 'dock', index: pinnedIdx }, true)}</div>
-        )}
+        {!pinnedTop && pinned}
       </aside>
       {layout.floating.map((g0, i) => {
         if (!g0.tabs.some(visible)) return null;

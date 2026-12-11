@@ -129,7 +129,7 @@ export function Slider(props: { label?: string; value: number; min: number; max:
         onPointerUp={() => props.onCommit?.()}
         onKeyUp={() => props.onCommit?.()}
       />
-      <NumberField value={props.value} min={props.min} max={props.max} step={props.step ?? 1} precision={props.precision ?? 0} onChange={props.onChange} onCommit={props.onCommit} unit={props.unit} width={68} testId={props.testId} />
+      <NumberField value={props.value} min={props.min} max={props.max} step={props.step ?? 1} precision={props.precision ?? 0} onChange={props.onChange} onCommit={props.onCommit} unit={props.unit} width={68} testId={props.testId} ariaLabel={props.label} />
     </div>
   );
 }
