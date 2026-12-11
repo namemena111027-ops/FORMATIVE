@@ -8,7 +8,7 @@ import { hasArrowheads, strokeWithArrowheads } from '../../core/geometry/arrowhe
 import { offsetPath, outlineStroke, type LineJoin } from '../../core/geometry/offset';
 import { calligraphicOutline } from '../../core/geometry/calligraphic';
 import { transformGeometry, flattenGeometry, cleanGeometry, geometryBounds, joinOpenSubpaths, reverseSubPath, type PathGeometry } from '../../core/geometry/path';
-import { displayGeometry } from '../../core/document/pathEffects';
+import { displayGeometry, paintGeometry } from '../../core/document/pathEffects';
 import { fitPolylineToSubPath } from '../../core/geometry/fit';
 import { createGroup, createPath, makeFill, makeStroke, solid } from '../../core/document/factory';
 import { insertNode, removeNodes, updateNode, worldMatrix, parentWorldMatrix, sortByRenderOrder, moveNode, topLevelOnly, groupNodes } from '../../core/document/tree';
@@ -182,6 +182,7 @@ function replaceGeometry(engine: EditorEngine, label: string, fn: (g: PathGeomet
         const st = n.strokes.find((x) => x.enabled);
         patch.fills = st ? [makeFill(structuredClone(st.paint), st.opacity)] : n.fills;
         patch.strokes = [];
+        patch.appearance = undefined;
       }
       d = updateNode<PathNode>(d, id, patch);
     }
@@ -199,7 +200,7 @@ export function offsetPathOp(engine: EditorEngine, distance: number, join: LineJ
       const n = d.nodes[id] as PathNode;
       const g = offsetPath(n.geometry, distance, join, miterLimit);
       if (!g.subpaths.length) continue;
-      const copy = createPath(g, { name: `${n.name} offset`, fills: structuredClone(n.fills), strokes: structuredClone(n.strokes), transform: n.transform });
+      const copy = { ...createPath(g, { name: `${n.name} offset`, fills: structuredClone(n.fills), strokes: structuredClone(n.strokes), transform: n.transform }), ...(n.appearance ? { appearance: structuredClone(n.appearance) } : {}) };
       const p = d.nodes[n.parent ?? d.rootId] as GroupNode;
       d = insertNode(d, copy, p.id, p.children.indexOf(id) + 1);
       created.push(copy.id);
@@ -407,11 +408,14 @@ export function paintedBounds(s: DocSession, doc: FormativeDocument, id: ID): Re
   }
   if (n.type !== 'path') return worldBounds(doc, id, s.res.measurer, false);
   const W = worldMatrix(doc, id);
-  const g = displayGeometry(n);
+  const g0 = displayGeometry(n);
   const bb = new BoundsBuilder();
-  bb.addRect(geometryBounds(g, W));
+  bb.addRect(geometryBounds(g0, W));
+  // v20: fills with vector effects of their own paint their own outline
+  for (const f of n.fills) if (f.enabled && f.paint.type !== 'none') bb.addRect(geometryBounds(paintGeometry(n, f), W));
   for (const st of n.strokes) {
     if (!st.enabled || !(st.width > 0)) continue;
+    const g = paintGeometry(n, st);
     if (st.brush) {
       bb.addRect(geometryBounds(calligraphicOutline(g, st.width, st.brush), W));
       continue;

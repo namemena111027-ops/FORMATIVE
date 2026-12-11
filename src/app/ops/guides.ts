@@ -46,7 +46,7 @@ export function makeGuides(engine: EditorEngine): number {
   s.execute('history.makeGuides', (doc) => {
     const guides: Guide[] = ids.map((id) => {
       const n = doc.nodes[id] as PathNode;
-      return { id: newId('g'), axis: 'path', geometry: n.geometry, transform: worldMatrix(doc, id), name: n.name, fills: n.fills, strokes: n.strokes };
+      return { id: newId('g'), axis: 'path', geometry: n.geometry, transform: worldMatrix(doc, id), name: n.name, fills: n.fills, strokes: n.strokes, ...(n.appearance ? { appearance: n.appearance } : {}) };
     });
     return { ...removeNodes(doc, ids), guides: [...doc.guides, ...guides] };
   });
@@ -64,7 +64,7 @@ export function releaseGuides(engine: EditorEngine): number {
   s.execute('history.releaseGuides', (doc) => {
     let d: FormativeDocument = { ...doc, guides: doc.guides.filter((g) => !gone.has(g.id)) };
     for (const g of which) {
-      const p = createPath(g.geometry, { name: g.name, fills: g.fills ?? [], strokes: g.strokes ?? [], transform: g.transform });
+      const p = { ...createPath(g.geometry, { name: g.name, fills: g.fills ?? [], strokes: g.strokes ?? [], transform: g.transform }), ...(g.appearance ? { appearance: g.appearance } : {}) };
       d = insertNode(d, p);
       created.push(p.id);
     }

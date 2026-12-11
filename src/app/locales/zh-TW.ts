@@ -1631,5 +1631,19 @@ export const zhTW: Record<string, string> = {
  "history.newGuides": "新增參考線",
  "error.guideLayoutTooSmall": "邊界與間距加起來超過畫板的大小。",
  "error.guideLayoutCount": "欄與列的數量須為 0 到 100 的整數。",
- "error.guideLayoutNegative": "間距與邊界不能是負數。"
+ "error.guideLayoutNegative": "間距與邊界不能是負數。",
+ "history.appearanceOrder": "調整外觀順序",
+ "history.paintBlend": "填色／筆畫混合模式",
+ "history.duplicatePaint": "複製外觀項目",
+ "error.noPaint": "找不到這個填色或筆畫。",
+ "appearance.stack": "外觀堆疊（上方的項目畫在上面）",
+ "appearance.fillItem": "填色 {0}",
+ "appearance.strokeItem": "筆畫 {0}",
+ "appearance.moveUp": "往上移（畫在更上層）",
+ "appearance.moveDown": "往下移（畫在更下層）",
+ "appearance.duplicate": "複製此項目",
+ "appearance.effects": "此項目的向量效果",
+ "appearance.blend": "此項目的混合模式",
+ "appearance.dragHint": "拖曳以調整順序，或使用上移／下移按鈕。",
+ "appearance.moved": "{0} 移到第 {1} 層（共 {2} 層，由下往上數）"
 };

@@ -2,6 +2,7 @@ import type { EditorEngine } from '../engine';
 import type { FormativeDocument, GraphicStyle, ID, SceneNode } from '../../core/document/types';
 import { sortByRenderOrder, updateNode, walk } from '../../core/document/tree';
 import { newId } from '../../core/document/ids';
+import { paintStack, renamedOrder } from '../../core/document/appearance';
 
 /**
  * Graphic Styles (Illustrator's Graphic Styles panel, takeover §12.5): a
@@ -25,6 +26,15 @@ export const graphicStyles = (doc: FormativeDocument): GraphicStyle[] => doc.gra
 
 const noIds = <T extends { id: ID }>(xs: readonly T[]): Omit<T, 'id'>[] => xs.map(({ id: _id, ...rest }) => rest);
 const freshIds = <T extends { id: ID }>(xs: readonly T[], prefix: string): T[] => xs.map((x) => ({ ...structuredClone(x), id: newId(prefix) }));
+/** fills and strokes with fresh ids, and their drawing order (v20) following them */
+const freshPaints = (x: Pick<Appearance, 'fills' | 'strokes' | 'appearance'>): Pick<Appearance, 'fills' | 'strokes' | 'appearance'> => {
+  const fills = freshIds(x.fills, 'f');
+  const strokes = freshIds(x.strokes, 's');
+  return { fills, strokes, appearance: renamedOrder(x, fills, strokes) };
+};
+/** the drawing order without ids: each layer as its kind and index (fill 0, stroke 1, …) */
+const orderKey = (x: Pick<Appearance, 'fills' | 'strokes' | 'appearance'>): string[] =>
+  paintStack(x).map((l) => `${l.kind}${l.kind === 'fill' ? x.fills.indexOf(l.paint) : x.strokes.indexOf(l.paint)}`);
 
 /** the appearance of an object, as a style would hold it */
 export function appearanceOf(n: SceneNode): Appearance {
@@ -33,6 +43,7 @@ export function appearanceOf(n: SceneNode): Appearance {
     fills: path ? n.fills : [],
     strokes: path ? n.strokes : [],
     pathEffects: path ? (n.pathEffects ?? []) : [],
+    ...(path && n.appearance ? { appearance: n.appearance } : {}),
     effects: n.effects,
     opacity: n.opacity,
     blendMode: n.blendMode,
@@ -44,7 +55,7 @@ export function appearanceOf(n: SceneNode): Appearance {
 export function hasAppearance(n: SceneNode, st: Appearance): boolean {
   const a = appearanceOf(n);
   const key = (x: Appearance, path: boolean) =>
-    JSON.stringify([path ? noIds(x.fills) : 0, path ? noIds(x.strokes) : 0, path ? noIds(x.pathEffects) : 0, noIds(x.effects), x.opacity, x.blendMode, x.fillOpacity]);
+    JSON.stringify([path ? noIds(x.fills) : 0, path ? noIds(x.strokes) : 0, path ? noIds(x.pathEffects) : 0, path ? orderKey(x) : 0, noIds(x.effects), x.opacity, x.blendMode, x.fillOpacity]);
   return key(a, n.type === 'path') === key(st, n.type === 'path');
 }
 
@@ -62,7 +73,7 @@ export function styleTargets(doc: FormativeDocument, ids: ID[]): ID[] {
 function styled(n: SceneNode, st: GraphicStyle): Partial<SceneNode> {
   const common = { effects: freshIds(st.effects, 'fx'), opacity: st.opacity, blendMode: st.blendMode, fillOpacity: st.fillOpacity, graphicStyle: st.id };
   if (n.type !== 'path') return common as Partial<SceneNode>;
-  return { ...common, fills: freshIds(st.fills, 'f'), strokes: freshIds(st.strokes, 's'), pathEffects: freshIds(st.pathEffects, 'pe') } as Partial<SceneNode>;
+  return { ...common, ...freshPaints(st), pathEffects: freshIds(st.pathEffects, 'pe') } as Partial<SceneNode>;
 }
 
 const find = (doc: FormativeDocument, id: ID): GraphicStyle => {
@@ -81,8 +92,8 @@ export function newGraphicStyle(engine: EditorEngine, name?: string): ID {
   const id = newId('gs');
   const count = graphicStyles(s.doc).length + 1;
   const st: GraphicStyle = { id, name: name?.trim() || `Graphic Style ${count}`, ...structuredClone(appearanceOf(src)) };
-  st.fills = freshIds(st.fills, 'f');
-  st.strokes = freshIds(st.strokes, 's');
+  Object.assign(st, freshPaints(st));
+  if (!st.appearance) delete st.appearance;
   st.pathEffects = freshIds(st.pathEffects, 'pe');
   st.effects = freshIds(st.effects, 'fx');
   s.execute('history.newGraphicStyle', (doc) => updateNode(withStyles(doc, [...graphicStyles(doc), st]), src.id, { graphicStyle: id }));
@@ -145,8 +156,8 @@ export function duplicateGraphicStyle(engine: EditorEngine, styleId: ID, suffix 
   const st = find(s.doc, styleId);
   const id = newId('gs');
   const copy: GraphicStyle = { ...structuredClone(st), id, name: `${st.name} ${suffix}` };
-  copy.fills = freshIds(copy.fills, 'f');
-  copy.strokes = freshIds(copy.strokes, 's');
+  Object.assign(copy, freshPaints(copy));
+  if (!copy.appearance) delete copy.appearance;
   copy.pathEffects = freshIds(copy.pathEffects, 'pe');
   copy.effects = freshIds(copy.effects, 'fx');
   s.execute('history.duplicateGraphicStyle', (doc) => {

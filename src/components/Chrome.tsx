@@ -258,8 +258,11 @@ function ZoomField({ zoom }: { zoom: number }) {
         if (e.key === 'Enter') {
           if (text !== null) apply(text);
           setText(null);
+          // select the new value for the next entry — only if the field still has focus (select() would take it back)
           const el = e.currentTarget;
-          requestAnimationFrame(() => el.select());
+          requestAnimationFrame(() => {
+            if (document.activeElement === el) el.select();
+          });
         } else if (e.key === 'Escape') {
           cancelled.current = true;
           setText(null);

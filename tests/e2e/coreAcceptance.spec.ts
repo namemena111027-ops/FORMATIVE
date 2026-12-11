@@ -355,6 +355,8 @@ test.describe('Core acceptance', () => {
     await page.getByTestId('project-card').first().locator('.project-thumb').click();
     await expect(page.getByTestId('home')).toBeHidden();
     await expect(page.getByTestId('viewport')).toBeVisible();
+    // opening reads the project from IndexedDB: the editor frame can show before the document is there
+    await expect.poll(() => engineEval<boolean>(page, '(e) => !!e.active()')).toBe(true);
 
     const after = await doc(page);
     expect(Object.keys(after.nodes).sort()).toEqual(Object.keys(before.nodes).sort());

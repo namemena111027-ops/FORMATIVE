@@ -1,4 +1,4 @@
-import type { Effect, FormativeDocument, ID, PathEffect, SceneNode, Stroke } from './types';
+import type { Effect, Fill, FormativeDocument, ID, PathEffect, SceneNode, Stroke } from './types';
 import { determinant, invert, multiply, type Mat } from '../geometry/matrix';
 import { parentWorldMatrix, updateNode } from './tree';
 
@@ -24,7 +24,15 @@ export function styleScaleOf(D: Mat): number {
 const r = (v: number, f: number) => v * f;
 
 export function scaleStroke(s: Stroke, f: number): Stroke {
-  return { ...s, width: r(s.width, f), dash: s.dash.map((d) => r(d, f)), dashOffset: r(s.dashOffset, f) };
+  const out = { ...s, width: r(s.width, f), dash: s.dash.map((d) => r(d, f)), dashOffset: r(s.dashOffset, f) };
+  // v20: the stroke's own vector effects scale with it
+  if (s.pathEffects) out.pathEffects = s.pathEffects.map((e) => scalePathEffect(e, f));
+  return out;
+}
+
+/** a fill with its own vector effects (v20) scaled by f */
+export function scaleFill(fl: Fill, f: number): Fill {
+  return fl.pathEffects ? { ...fl, pathEffects: fl.pathEffects.map((e) => scalePathEffect(e, f)) } : fl;
 }
 
 /** an effect with its lengths multiplied by f */
@@ -69,12 +77,13 @@ export function scalePathEffect(e: PathEffect, f: number): PathEffect {
   }
 }
 
-type Styled = SceneNode & { strokes?: Stroke[]; effects?: Effect[]; pathEffects?: PathEffect[] };
-const KEYS = ['strokes', 'effects', 'pathEffects'] as const;
+type Styled = SceneNode & { fills?: Fill[]; strokes?: Stroke[]; effects?: Effect[]; pathEffects?: PathEffect[] };
+const KEYS = ['fills', 'strokes', 'effects', 'pathEffects'] as const;
 
 /** the appearance of `b` with its lengths multiplied by f (f = 1: the same arrays) */
 function scaledStyle(b: Styled, f: number): Partial<Styled> {
   const p: Partial<Styled> = {};
+  if (b.fills?.some((x) => x.pathEffects?.length)) p.fills = f === 1 ? b.fills : b.fills.map((x) => scaleFill(x, f));
   if (b.strokes) p.strokes = f === 1 ? b.strokes : b.strokes.map((s) => scaleStroke(s, f));
   if (b.effects) p.effects = f === 1 ? b.effects : b.effects.map((e) => scaleEffect(e, f));
   if (b.pathEffects) p.pathEffects = f === 1 ? b.pathEffects : b.pathEffects.map((e) => scalePathEffect(e, f));

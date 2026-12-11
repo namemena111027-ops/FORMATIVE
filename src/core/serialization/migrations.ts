@@ -63,6 +63,12 @@ import { FORMAT_VERSION } from '../document/types';
  *          swatch). Identity migration (absent means 100 %); v18 builds
  *          refuse v19 files instead of turning the tints into plain
  *          colours on the next swatch edit.
+ * v19 → v20: the Appearance stack — `appearance` (the drawing order of a
+ *          path's fills and strokes) and, on each fill and stroke, its own
+ *          `blendMode` and vector effects (`pathEffects`). Identity
+ *          migration (absent means fills under strokes, normal, none);
+ *          v19 builds refuse v20 files instead of drawing the paints in
+ *          the wrong order without their effects.
  * Migrations never touch the caller's object.
  */
 type RawDoc = Record<string, unknown>;
@@ -85,6 +91,7 @@ export const migrations: Record<number, (doc: RawDoc) => RawDoc> = {
   16: (doc) => ({ ...doc }),
   17: (doc) => ({ ...doc }),
   18: (doc) => ({ ...doc }),
+  19: (doc) => ({ ...doc }),
 };
 
 export class FutureFormatError extends Error {

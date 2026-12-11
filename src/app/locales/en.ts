@@ -1631,5 +1631,19 @@ export const en: Record<string, string> = {
  "history.newGuides": "New guides",
  "error.guideLayoutTooSmall": "The margins and gutters do not fit on the artboard.",
  "error.guideLayoutCount": "Columns and rows must be whole numbers from 0 to 100.",
- "error.guideLayoutNegative": "Gutters and margins cannot be negative."
+ "error.guideLayoutNegative": "Gutters and margins cannot be negative.",
+ "history.appearanceOrder": "Reorder appearance",
+ "history.paintBlend": "Fill / stroke blend mode",
+ "history.duplicatePaint": "Duplicate appearance item",
+ "error.noPaint": "That fill or stroke no longer exists.",
+ "appearance.stack": "Appearance stack (items higher in the list are drawn on top)",
+ "appearance.fillItem": "Fill {0}",
+ "appearance.strokeItem": "Stroke {0}",
+ "appearance.moveUp": "Move up (draw higher)",
+ "appearance.moveDown": "Move down (draw lower)",
+ "appearance.duplicate": "Duplicate item",
+ "appearance.effects": "Vector effects of this item",
+ "appearance.blend": "Blend mode of this item",
+ "appearance.dragHint": "Drag to reorder, or use the Move up / Move down buttons.",
+ "appearance.moved": "{0} moved to position {1} of {2} (counting from the bottom)"
 };

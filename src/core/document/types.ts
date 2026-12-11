@@ -9,7 +9,7 @@ import type { CalligraphicBrush } from '../geometry/calligraphic';
 export type ID = string;
 
 /** Native format version written by this build. Bump + add a migration when the schema changes. */
-export const FORMAT_VERSION = 19;
+export const FORMAT_VERSION = 20;
 
 export type Units = 'px' | 'mm' | 'cm' | 'pt' | 'in';
 
@@ -23,6 +23,9 @@ export const BLEND_MODES = [
 /** The 16 W3C modes that Canvas 2D, CSS (SVG) and PDF implement natively. */
 export const NATIVE_BLEND_MODES: ReadonlySet<string> = new Set(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity']);
 export type BlendMode = (typeof BLEND_MODES)[number];
+/** v20: the modes one fill or stroke may use on its own (Appearance panel) — the ones Canvas 2D, SVG and PDF all draw natively */
+export const PAINT_BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'] as const;
+export type PaintBlendMode = (typeof PAINT_BLEND_MODES)[number];
 
 /** sRGB colour: r,g,b in 0..255, a in 0..1 (straight alpha). */
 export interface RGBA {
@@ -57,11 +60,33 @@ export type Paint =
   | { type: 'radial'; stops: GradientStop[]; cx: number; cy: number; r: number; fx: number; fy: number }
   | { type: 'pattern'; assetId: ID; scale: number; rotation: number; offsetX: number; offsetY: number };
 
-export interface Fill {
+/**
+ * v20 (Appearance stack): what one fill or stroke may carry of its own.
+ * `blendMode` blends this paint with what is drawn beneath it (absent:
+ * normal); `pathEffects` are vector effects applied, in order, to the
+ * object's drawn outline for this paint only (after the object's own vector
+ * effects; absent: none).
+ */
+export interface PaintAppearance {
+  blendMode?: PaintBlendMode;
+  pathEffects?: PathEffect[];
+}
+
+export interface Fill extends PaintAppearance {
   id: ID;
   paint: Paint;
   opacity: number;
   enabled: boolean;
+}
+
+/**
+ * v20: one entry of an object's appearance stack — a fill or a stroke by id,
+ * listed bottom (drawn first) to top. See core/document/appearance.ts for how
+ * a stack that misses or repeats ids is read.
+ */
+export interface AppearanceRef {
+  kind: 'fill' | 'stroke';
+  id: ID;
 }
 
 export type StrokeAlign = 'center' | 'inside' | 'outside';
@@ -69,7 +94,7 @@ export type StrokeAlign = 'center' | 'inside' | 'outside';
 /** where the dash pattern goes: exactly as given from the path's start, or fitted to corners and path ends */
 export type DashAlign = 'exact' | 'corners';
 
-export interface Stroke {
+export interface Stroke extends PaintAppearance {
   id: ID;
   paint: Paint;
   width: number;
@@ -269,6 +294,12 @@ export interface PathNode extends NodeBase {
    * exported and hit-tested. `geometry` keeps the editable anchors.
    */
   pathEffects?: PathEffect[];
+  /**
+   * v20: the order fills and strokes are drawn in, bottom to top, so they
+   * can interleave (a stroke under a fill, a fill between two strokes).
+   * Absent: every fill, then every stroke, in array order.
+   */
+  appearance?: AppearanceRef[];
 }
 
 export type PathEffect = { id: ID; enabled: boolean } & PathEffectBody;
@@ -448,6 +479,8 @@ export interface PathGuide {
   name?: string;
   fills?: Fill[];
   strokes?: Stroke[];
+  /** v20 */
+  appearance?: AppearanceRef[];
 }
 
 export interface Swatch {
@@ -468,6 +501,8 @@ export interface GraphicStyle {
   fills: Fill[];
   strokes: Stroke[];
   pathEffects: PathEffect[];
+  /** v20: the drawing order of the fills and strokes (absent: fills, then strokes) */
+  appearance?: AppearanceRef[];
   effects: Effect[];
   opacity: number;
   blendMode: BlendMode;

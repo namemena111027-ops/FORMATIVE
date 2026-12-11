@@ -12,7 +12,7 @@
 import { MAX_TRANSFORM_COPIES, WARP_STYLES } from '../geometry/vectorEffects';
 import { ARROW_SHAPES } from '../geometry/arrowheads';
 import { CORNER_TYPES } from '../geometry/shapes';
-import { BLEND_MODES, OT_FEATURES } from '../document/types';
+import { BLEND_MODES, OT_FEATURES, PAINT_BLEND_MODES } from '../document/types';
 import { ROUNDNESS_MIN } from '../geometry/calligraphic';
 
 /** Pixel surfaces are limited by area (same limit as Surface), not by side. */
@@ -398,12 +398,29 @@ function effect(c: Checker, v: unknown, p: string) {
   }
 }
 
+/** v20: a fill's or stroke's own blend mode and vector effects */
+function paintAppearance(c: Checker, v: Obj, p: string) {
+  if (v.blendMode !== undefined) c.oneOf(v.blendMode, `${p}.blendMode`, PAINT_BLEND_MODES);
+  if (v.pathEffects !== undefined && c.arr(v.pathEffects, `${p}.pathEffects`, 100)) v.pathEffects.forEach((e, i) => pathEffect(c, e, `${p}.pathEffects[${i}]`));
+}
+
+/** v20: the drawing order of fills and strokes (ids that name nothing are skipped when drawing) */
+function appearanceStack(c: Checker, v: unknown, p: string) {
+  if (v === undefined || !c.arr(v, p, 2000)) return;
+  v.forEach((r, i) => {
+    if (!c.obj(r, `${p}[${i}]`)) return;
+    c.oneOf(r.kind, `${p}[${i}].kind`, ['fill', 'stroke'] as const);
+    c.str(r.id, `${p}[${i}].id`, 200);
+  });
+}
+
 function fill(c: Checker, v: unknown, p: string) {
   if (!c.obj(v, p)) return;
   c.str(v.id, `${p}.id`, 200);
   paint(c, v.paint, `${p}.paint`);
   c.num(v.opacity, `${p}.opacity`, 0, 1);
   c.bool(v.enabled, `${p}.enabled`);
+  paintAppearance(c, v, p);
 }
 
 function stroke(c: Checker, v: unknown, p: string) {
@@ -441,6 +458,7 @@ function stroke(c: Checker, v: unknown, p: string) {
   if (v.arrowPlacement !== undefined) c.oneOf(v.arrowPlacement, `${p}.arrowPlacement`, ['extend', 'atEnd'] as const);
   // v18: dashes aligned to corners and path ends
   if (v.dashAlign !== undefined) c.oneOf(v.dashAlign, `${p}.dashAlign`, ['exact', 'corners'] as const);
+  paintAppearance(c, v, p);
 }
 
 function textStyle(c: Checker, v: unknown, p: string) {
@@ -545,6 +563,7 @@ function node(c: Checker, v: unknown, p: string, inMask = false) {
       if (c.arr(v.fills, `${p}.fills`, 1000)) v.fills.forEach((f, i) => fill(c, f, `${p}.fills[${i}]`));
       if (c.arr(v.strokes, `${p}.strokes`, 1000)) v.strokes.forEach((s, i) => stroke(c, s, `${p}.strokes[${i}]`));
       if (v.pathEffects !== undefined && c.arr(v.pathEffects, `${p}.pathEffects`, 100)) v.pathEffects.forEach((e, i) => pathEffect(c, e, `${p}.pathEffects[${i}]`));
+      appearanceStack(c, v.appearance, `${p}.appearance`);
       return;
     case 'text':
       if (c.arr(v.runs, `${p}.runs`))
@@ -639,6 +658,7 @@ export function checkDocumentSchema(doc: unknown): string[] {
       if (g.name !== undefined) c.str(g.name, `guides[${i}].name`, 10000);
       if (g.fills !== undefined && c.arr(g.fills, `guides[${i}].fills`, 1000)) g.fills.forEach((f, j) => fill(c, f, `guides[${i}].fills[${j}]`));
       if (g.strokes !== undefined && c.arr(g.strokes, `guides[${i}].strokes`, 1000)) g.strokes.forEach((f, j) => stroke(c, f, `guides[${i}].strokes[${j}]`));
+      appearanceStack(c, g.appearance, `guides[${i}].appearance`);
     });
   if (c.arr(d.swatches, 'swatches', 100000))
     d.swatches.forEach((s, i) => {
@@ -657,6 +677,7 @@ export function checkDocumentSchema(doc: unknown): string[] {
       if (c.arr(s.fills, `${p}.fills`, 1000)) s.fills.forEach((f, j) => fill(c, f, `${p}.fills[${j}]`));
       if (c.arr(s.strokes, `${p}.strokes`, 1000)) s.strokes.forEach((f, j) => stroke(c, f, `${p}.strokes[${j}]`));
       if (c.arr(s.pathEffects, `${p}.pathEffects`, 100)) s.pathEffects.forEach((f, j) => pathEffect(c, f, `${p}.pathEffects[${j}]`));
+      appearanceStack(c, s.appearance, `${p}.appearance`);
       if (c.arr(s.effects, `${p}.effects`, 100)) s.effects.forEach((f, j) => effect(c, f, `${p}.effects[${j}]`));
       c.num(s.opacity, `${p}.opacity`, 0, 1);
       c.oneOf(s.blendMode, `${p}.blendMode`, BLEND_MODES);
