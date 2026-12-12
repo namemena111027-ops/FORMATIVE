@@ -316,6 +316,19 @@ export class EditorEngine {
     return s.selection.filter((id) => s.doc.nodes[id] && !isEffectivelyLocked(s.doc, id) && isEffectivelyVisible(s.doc, id));
   }
 
+  /**
+   * The layers a Layer-menu command acts on: the editable selection, or, with nothing selected,
+   * the active layer (Photoshop: Layer ▸ Layer Mask ▸ Disable works on the highlighted layer after
+   * Deselect, which clears the object selection but keeps the active layer).
+   */
+  layerTargets(): ID[] {
+    const ids = this.editableSelection();
+    if (ids.length) return ids;
+    const s = this.active();
+    const a = s?.activeLayer;
+    return s && a && s.doc.nodes[a] && !isEffectivelyLocked(s.doc, a) && isEffectivelyVisible(s.doc, a) ? [a] : [];
+  }
+
   select(ids: ID[]): void {
     const s = this.active();
     if (!s) return;

@@ -235,7 +235,7 @@ function multiplyMask(m: ReturnType<typeof maskWorldMatrix>) {
 
 export function deleteLayerMask(engine: EditorEngine): void {
   const s = engine.requireActive();
-  const ids = engine.editableSelection().filter((id) => s.doc.nodes[id]?.mask);
+  const ids = engine.layerTargets().filter((id) => s.doc.nodes[id]?.mask);
   if (!ids.length) throw new Error('error.noMask');
   s.execute('history.deleteMask', (doc) => {
     let d = doc;
@@ -247,7 +247,7 @@ export function deleteLayerMask(engine: EditorEngine): void {
 
 export function patchLayerMask(engine: EditorEngine, patch: Partial<{ enabled: boolean; inverted: boolean }>): void {
   const s = engine.requireActive();
-  const ids = engine.editableSelection().filter((id) => s.doc.nodes[id]?.mask);
+  const ids = engine.layerTargets().filter((id) => s.doc.nodes[id]?.mask);
   if (!ids.length) throw new Error('error.noMask');
   s.execute(patch.enabled !== undefined ? 'history.toggleMask' : 'history.invertMask', (doc) => {
     let d = doc;
@@ -259,7 +259,7 @@ export function patchLayerMask(engine: EditorEngine, patch: Partial<{ enabled: b
 /** Apply mask: bake mask into pixel alpha (raster layers only; destructive, undoable). */
 export function applyLayerMask(engine: EditorEngine): void {
   const s = engine.requireActive();
-  const id = s.selection.find((x) => s.doc.nodes[x]?.mask && s.doc.nodes[x]?.type === 'raster');
+  const id = engine.layerTargets().find((x) => s.doc.nodes[x]?.mask && s.doc.nodes[x]?.type === 'raster');
   if (!id) throw new Error('error.applyMaskRaster');
   const n = s.doc.nodes[id] as RasterNode;
   const surf = s.res.rasters.get(n.rasterId)!;
