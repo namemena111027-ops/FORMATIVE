@@ -59,6 +59,24 @@ test.describe('Accessibility (axe-core, WCAG 2.1 AA)', () => {
     await audit(page, 'home');
   });
 
+  test('home screen, audited before the viewport has been sized', async ({ page }) => {
+    // The state the WebKit failures pointed to, made certain: ResizeObserver callbacks are held back,
+    // so the viewport canvases keep their default 300 × 150 and the hidden "no document open" text has
+    // the bare viewport behind it. Without the inert editor this fails with the same single
+    // color-contrast node (.viewport-empty) as those runs did.
+    await page.addInitScript(() => {
+      (window as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    });
+    await freshApp(page);
+    const [canvasWidth, viewportWidth] = await page.evaluate(() => ['.canvas-main', '[data-testid="viewport"]'].map((s) => document.querySelector(s)!.getBoundingClientRect().width));
+    expect(canvasWidth, 'canvas not yet sized to the viewport').toBeLessThan(viewportWidth);
+    await audit(page, 'home (viewport not sized yet)');
+  });
+
   test('the editor behind the start screen is inert only while the start screen is up', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 300, 200, 'Inert');
