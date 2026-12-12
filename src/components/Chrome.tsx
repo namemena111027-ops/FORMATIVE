@@ -543,6 +543,7 @@ export function contextEntries(engine: ReturnType<typeof useEngine>): CtxEntry[]
     out.push({ sub: 'menu.arrange', ids: ['object.front', 'object.forward', 'object.backward', 'object.back'] });
     out.push('object.lock', 'object.hide', '-');
     if (types.has('image') || types.has('text') || types.has('path')) out.push('layer.rasterize');
+    out.push('layer.merge');
     out.push('layer.mask.reveal', 'layer.clip', 'effect.dropShadow');
   }
   if (s.rasterSelection) out.push('-', 'select.invert', 'select.feather', 'image.cropToSelection', 'layer.mask.selection');

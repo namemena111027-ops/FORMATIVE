@@ -5,6 +5,7 @@ import type { EditorState, Workspace } from './types';
 import { FILTERS } from '../features/filterRegistry';
 import * as vec from './ops/vector';
 import * as lay from './ops/layers';
+import { flattenImage, mergeCandidates, mergeLayers, mergeVisible } from './ops/merge';
 import * as docOps from './ops/document';
 import * as sel from './ops/selection';
 import { SAME_KINDS, selectSame, reselect } from './ops/selectSame';
@@ -378,6 +379,13 @@ export const COMMANDS: Command[] = [
   // Release to Layers: each object of the selected group into a group of its own (Build: with copies of those below)
   ...(['sequence', 'build'] as const).map<Command>((m) => ({ id: `layer.release.${m}`, menu: 'layer', keywords: `release to layers ${m} sublayers frames animation 釋放至圖層 ${m === 'build' ? '建立 累加' : '順序'} 動畫 影格`, enabled: (e) => { const r = releasableGroup(e); return 'reason' in r ? r.reason : true; }, run: (e) => run(e, () => releaseToLayers(e, m)) })),
   { id: 'layer.viaCopy', menu: 'layer', shortcut: 'Mod+J', keywords: 'layer via copy duplicate 拷貝的圖層', enabled: hasSel, run: (e) => run(e, () => (e.active()?.rasterSelection ? lay.layerViaCopy(e) : lay.duplicateSelection(e, 0))) },
+  {
+    id: 'layer.merge', menu: 'layer', shortcut: 'Mod+E', keywords: 'merge down merge layers combine 向下合併 合併圖層',
+    enabled: (e) => { const s = e.active(); if (!s) return 'reason.noDocument'; const c = mergeCandidates(s); return typeof c === 'string' ? c : writable(e); },
+    run: (e) => run(e, () => mergeLayers(e)),
+  },
+  { id: 'layer.mergeVisible', menu: 'layer', keywords: 'merge visible 合併可見圖層', enabled: writable, run: (e) => run(e, () => mergeVisible(e)) },
+  { id: 'layer.flatten', menu: 'layer', keywords: 'flatten image 影像平面化 平面化', enabled: writable, run: (e) => run(e, () => flattenImage(e)) },
   { id: 'layer.mask.reveal', menu: 'layer', sub: 'menu.layerMask', sep: true, keywords: 'layer mask reveal all 圖層遮色片 全部顯示', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'reveal')) },
   { id: 'layer.mask.hide', menu: 'layer', sub: 'menu.layerMask', keywords: 'layer mask hide all 全部隱藏', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'hide')) },
   { id: 'layer.mask.selection', menu: 'layer', sub: 'menu.layerMask', keywords: 'mask from selection 從選取範圍', enabled: (e) => (e.active()?.rasterSelection ? single(e) : 'reason.noPixelSelection'), run: (e) => run(e, () => lay.addLayerMask(e, 'selection')) },

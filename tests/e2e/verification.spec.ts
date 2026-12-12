@@ -18,6 +18,64 @@ const selAt = (page: Page, x: number, y: number) =>
   engineEval<number>(page, `(e) => { const m = e.active().rasterSelection; if (!m) return 0; const ix = Math.floor(${x} - m.x), iy = Math.floor(${y} - m.y); return ix < 0 || iy < 0 || ix >= m.width || iy >= m.height ? 0 : m.data[iy * m.width + ix]; }`);
 const points = async (page: Page, id: string) => (await doc(page)).nodes[id].geometry!.subpaths[0].points;
 
+test.describe('Layer merging (Photoshop Layer menu)', () => {
+  /** a pixel layer with a red stripe, a blue rectangle above it (50 % opacity, Multiply) and a hidden green one on top */
+  async function stack(page: Page) {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Merge');
+    await command(page, 'layer.newPixel');
+    await tool(page, 'brush');
+    await engineEval(page, `(e) => { e.setColors({ fill: { r: 220, g: 20, b: 20, a: 1 } }); e.setOptions({ brush: { ...e.state.options.brush, size: 30, hardness: 1 } }); }`);
+    await dragWorld(page, 60, 80, 340, 80, 16);
+    await tool(page, 'rect');
+    await dragWorld(page, 150, 50, 250, 150);
+    await dragWorld(page, 20, 200, 80, 260);
+    const [blue, green] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, blue, [0, 0, 255]);
+    await fill(page, green, [0, 200, 0]);
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('p', (d) => ({ ...d, nodes: { ...d.nodes, ['${blue}']: { ...d.nodes['${blue}'], opacity: 0.5, blendMode: 'multiply', rev: d.nodes['${blue}'].rev + 1 }, ['${green}']: { ...d.nodes['${green}'], visible: false, rev: d.nodes['${green}'].rev + 1 } } })); }`);
+    return { blue, green };
+  }
+  const probe = async (page: Page) => [await rgb(page, 100, 80), await rgb(page, 200, 80), await rgb(page, 200, 120), await rgb(page, 300, 200), await rgb(page, 50, 230)];
+
+  test('Merge Down (Ctrl+E) keeps the picture: blend mode and opacity act as before; one undo step', async ({ page }) => {
+    const { blue } = await stack(page);
+    const before = await probe(page);
+    expect(before[1][2]).toBeLessThan(200); // the multiply over red is not plain blue
+    await select(page, [blue]);
+    await page.keyboard.press('Control+e');
+    await expect.poll(async () => nodesOfType(await doc(page), 'path').length).toBe(1); // only the hidden green rectangle is left
+    const merged = nodesOfType(await doc(page), 'raster');
+    expect(merged).toHaveLength(1);
+    expect(merged[0].name).toBe('Pixel Layer');
+    const after = await probe(page);
+    for (let i = 0; i < before.length; i++) for (let k = 0; k < 3; k++) expect(Math.abs(after[i][k] - before[i][k]), `probe ${i}`).toBeLessThanOrEqual(2);
+    await page.keyboard.press('Control+z');
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
+  });
+
+  test('Merge Visible keeps hidden layers; Flatten Image puts everything on the white background and discards hidden layers', async ({ page }) => {
+    const { green } = await stack(page);
+    const before = await probe(page);
+    await command(page, 'layer.mergeVisible');
+    let d = await doc(page);
+    expect(nodesOfType(d, 'raster')).toHaveLength(1);
+    expect(nodesOfType(d, 'path').map((n) => n.id)).toEqual([green]); // the hidden one stays
+    const after = await probe(page);
+    for (let i = 0; i < before.length; i++) for (let k = 0; k < 3; k++) expect(Math.abs(after[i][k] - before[i][k]), `probe ${i}`).toBeLessThanOrEqual(2);
+    await page.keyboard.press('Control+z');
+    await command(page, 'layer.flatten');
+    d = await doc(page);
+    expect(nodesOfType(d, 'path')).toHaveLength(0);
+    const [bg] = nodesOfType(d, 'raster');
+    expect(bg.name).toBe('Background');
+    // the empty area is now opaque white pixels in the layer itself
+    const alpha = await engineEval<number>(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${bg.id}']; return s.res.rasters.get(n.rasterId).readRect(350, 280, 1, 1)[3]; }`);
+    expect(alpha).toBe(255);
+    expect(await rgb(page, 50, 230)).toEqual(WHITE); // the hidden green rectangle was discarded
+  });
+});
+
 test.describe('Vector tools and commands (VEC-04, VEC-08, VEC-17, VEC-19)', () => {
   test('add / delete / convert anchor tools edit the path where clicked', async ({ page }) => {
     await freshApp(page);
