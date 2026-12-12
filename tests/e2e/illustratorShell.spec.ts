@@ -158,7 +158,7 @@ test.describe('Desktop editor shell', () => {
     expect(Math.abs(c.y - (vb.y + vb.height / 2))).toBeLessThan(2);
   });
 
-  test('icon-strip flyout closes on a press elsewhere and on Esc; at phone width nothing runs under the status bar', async ({ page }) => {
+  test('icon-strip flyout closes on a press elsewhere and on Esc; at phone width nothing runs under the status bar (the dock is icons)', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 400, 300, 'Shell');
     await page.getByTestId('workspace-select').selectOption('vector');
@@ -178,10 +178,12 @@ test.describe('Desktop editor shell', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     const m = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      return { scroll: document.documentElement.scrollHeight, h: window.innerHeight, dock: r('aside.dock').bottom, status: r('.statusbar').top, statusBottom: r('.statusbar').bottom };
+      // at phone width the dock is shown as icons on the right (no expanded dock)
+      return { scroll: document.documentElement.scrollHeight, h: window.innerHeight, dock: !!document.querySelector('aside.dock'), strip: r('.panel-strip').bottom, status: r('.statusbar').top, statusBottom: r('.statusbar').bottom };
     });
     expect(m.scroll).toBeLessThanOrEqual(m.h);
-    expect(m.dock).toBeLessThanOrEqual(m.status + 0.5);
+    expect(m.dock).toBe(false);
+    expect(m.strip).toBeLessThanOrEqual(m.status + 0.5);
     expect(m.statusBottom).toBeLessThanOrEqual(m.h + 0.5);
   });
 });

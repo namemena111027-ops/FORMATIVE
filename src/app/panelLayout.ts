@@ -59,7 +59,7 @@ export const WORKSPACE_STRIPS: Record<Workspace, PanelId[][]> = {
   vector: [['appearance', 'graphicStyles'], ['color', 'swatches'], ['symbols'], ['align', 'pathfinder', 'transform'], ['stroke', 'gradient', 'transparency'], ['character', 'paragraph'], ['artboards'], ['effects']],
   raster: [['history']],
   photo: [],
-  hybrid: [['stroke', 'gradient', 'transparency'], ['transform'], ['opentype', 'glyphs'], ['artboards', 'graphicStyles']],
+  hybrid: [['stroke', 'gradient', 'transparency'], ['transform']],
   typography: [['opentype', 'glyphs']],
   illustration: [['properties'], ['transform'], ['opentype', 'glyphs'], ['effects', 'adjustments'], ['history']],
 };
