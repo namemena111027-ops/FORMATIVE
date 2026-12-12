@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ToolId } from '../app/types';
 import type { PathNode, SceneNode } from '../core/document/types';
 import { getTool } from '../tools/registry';
-import { useEditor, useEngine, useSession, useTr } from './context';
+import { useCoveredByHome, useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
 import { Badge, IconButton, NumberField, Select } from './ui/controls';
 import { ColorPicker, swatchStyle } from './ColorPicker';
@@ -67,8 +67,9 @@ export function ControlBar() {
   const mode = controlMode(tool);
   const kind = selectionKind(engine);
   const meta = getTool(tool).meta;
+  const covered = useCoveredByHome();
   return (
-    <div className={`optionsbar controlbar mode-${mode}`} data-testid="optionsbar" data-mode={mode}>
+    <div className={`optionsbar controlbar mode-${mode}`} data-testid="optionsbar" data-mode={mode} inert={covered}>
       {mode === 'object' ? (
         <span className="opt-tool ctl-selection" data-testid="ctl-selection" data-kind={kind.key}>
           {t(kind.key)}
