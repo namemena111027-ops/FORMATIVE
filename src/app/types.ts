@@ -8,7 +8,7 @@ import type { SelectionOp } from '../core/selections/selectionMask';
 export type ToolId =
   | 'select' | 'direct' | 'pen' | 'addAnchor' | 'deleteAnchor' | 'convertAnchor' | 'curvature'
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
-  | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
+  | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge' | 'smudge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
   | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'join' | 'scissors' | 'knife' | 'width' | 'rectGrid' | 'polarGrid' | 'freeTransform' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
 
@@ -19,6 +19,8 @@ export interface ToolOptions {
   eraser: BrushSettings;
   clone: BrushSettings & { aligned: boolean };
   tone: BrushSettings & { range: 'shadows' | 'midtones' | 'highlights'; exposure: number; saturate: boolean };
+  /** Smudge tool: strength 0..1, start with the foreground colour, read colours from all visible layers */
+  smudge: BrushSettings & { strength: number; fingerPainting: boolean; sampleAll: boolean };
   liquify: { size: number; pressure: number; mode: 'push' | 'restore' };
   distort: { mode: 'distort' | 'perspective' };
   warp: { grid: 2 | 3 | 4 | 5 };

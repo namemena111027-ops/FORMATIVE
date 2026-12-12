@@ -252,6 +252,36 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     const sat = (c: number[]) => Math.max(...c) - Math.min(...c);
     expect(sat(sp)).toBeLessThan(sat(before));
   });
+
+  test('smudge drags the stripe colour into the white below; strength sets how far; one undo step', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    await tool(page, 'smudge');
+    await expect(page.getByTestId('opt-smudge-strength')).toBeVisible();
+    const pinkness = async (x: number) => {
+      // how far below the stripe red reaches: sum of (255 − green) down the column
+      let sum = 0;
+      for (let y = 100; y <= 150; y += 5) sum += 255 - (await rgb(page, x, y))[1];
+      return sum;
+    };
+    expect(await pinkness(120)).toBe(0);
+    await engineEval(page, `(e) => e.setOptions({ smudge: { ...e.state.options.smudge, size: 24, strength: 0.4 } })`);
+    await dragWorld(page, 120, 80, 120, 150, 14);
+    const weak = await pinkness(120);
+    await engineEval(page, `(e) => e.setOptions({ smudge: { ...e.state.options.smudge, size: 24, strength: 0.85 } })`);
+    await dragWorld(page, 280, 80, 280, 150, 14);
+    const strong = await pinkness(280);
+    expect(weak).toBeGreaterThan(0);
+    expect(strong).toBeGreaterThan(weak);
+    // the colour is a mix of the stripe and the white (not the brush colour, not black)
+    const mid = await rgb(page, 280, 110);
+    expect(mid[0]).toBeGreaterThan(200);
+    expect(mid[1]).toBeGreaterThan(20);
+    expect(mid[1]).toBeLessThan(250);
+    // each stroke is one undo step
+    await command(page, 'edit.undo');
+    expect(await pinkness(280)).toBe(0);
+    expect(await pinkness(120)).toBe(weak);
+  });
 });
 
 test.describe('Files and preferences (IO-02, UI-09)', () => {

@@ -20,6 +20,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   eraser: { ...defaultBrush(), size: 40, hardness: 0.6 },
   clone: { ...defaultBrush(), size: 40, hardness: 0.5, aligned: true },
   tone: { ...defaultBrush(), size: 60, hardness: 0.3, range: 'midtones', exposure: 0.5, saturate: false },
+  smudge: { ...defaultBrush(), size: 30, hardness: 0.5, strength: 0.5, fingerPainting: false, sampleAll: false },
   liquify: { size: 80, pressure: 0.5, mode: 'push' },
   distort: { mode: 'distort' },
   warp: { grid: 3 },

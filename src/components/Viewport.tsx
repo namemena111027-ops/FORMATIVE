@@ -595,7 +595,7 @@ export function Viewport() {
     const tool = engine.tool();
     // coalesced events give brushes the full input resolution (§41)
     const events = e.buttons && 'getCoalescedEvents' in e.nativeEvent ? (e.nativeEvent as PointerEvent).getCoalescedEvents() : [];
-    if (events.length > 1 && ['brush', 'eraser', 'clone', 'heal', 'dodge', 'burn', 'sponge', 'lasso'].includes(engine.state.tool)) for (const ce of events) tool.move?.(engine.toolContext(), toPointer(ce));
+    if (events.length > 1 && ['brush', 'eraser', 'clone', 'heal', 'dodge', 'burn', 'sponge', 'smudge', 'lasso'].includes(engine.state.tool)) for (const ce of events) tool.move?.(engine.toolContext(), toPointer(ce));
     else tool.move?.(engine.toolContext(), toPointer(e));
     if (wrap.current) wrap.current.style.cursor = tool.cursor?.(engine.toolContext(), toPointer(e)) ?? 'default';
     dirty.current.overlay = true;

@@ -517,7 +517,7 @@ export function togglePanel(e: EditorEngine, id: PanelId, show?: boolean): void 
 
 function brushSize(e: EditorEngine, k: number): void {
   const f = (v: number) => Math.max(1, Math.min(2000, v * k));
-  e.setOptions((o) => ({ brush: { ...o.brush, size: f(o.brush.size) }, eraser: { ...o.eraser, size: f(o.eraser.size) }, clone: { ...o.clone, size: f(o.clone.size) }, tone: { ...o.tone, size: f(o.tone.size) } }));
+  e.setOptions((o) => ({ brush: { ...o.brush, size: f(o.brush.size) }, eraser: { ...o.eraser, size: f(o.eraser.size) }, clone: { ...o.clone, size: f(o.clone.size) }, tone: { ...o.tone, size: f(o.tone.size) }, smudge: { ...o.smudge, size: f(o.smudge.size) } }));
 }
 
 export function runCommand(e: EditorEngine, id: string): void {

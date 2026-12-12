@@ -368,6 +368,7 @@ history.heal|修復筆刷|Healing
 history.dodge|加亮|Dodge
 history.burn|加深|Burn
 history.sponge|海綿|Sponge
+history.smudge|塗抹|Smudge
 history.arrange.forward|上移一層|Bring forward
 history.arrange.backward|下移一層|Send backward
 history.arrange.front|移至最前|Bring to front
@@ -512,6 +513,9 @@ opt.deleteSplitsHint|開啟：按 Delete 會連同兩側的線段一起刪除，
 opt.sample|取樣|Sample
 opt.sampleLayer|目前圖層|Current layer
 opt.sampleMerged|所有圖層|All layers
+opt.sampleAll|取樣所有圖層|Sample all layers
+opt.strength|強度|Strength
+opt.fingerPainting|手指繪畫|Finger painting
 opt.selHint|Shift 增加、Alt 減去、Shift+Alt 交集|Shift adds, Alt subtracts, Shift+Alt intersects
 opt.selectionMode|選取模式|Selection mode
 opt.sel.replace|新選取範圍|New selection
@@ -798,6 +802,7 @@ tool.heal|修復筆刷工具|Healing Brush
 tool.dodge|加亮工具|Dodge
 tool.burn|加深工具|Burn
 tool.sponge|海綿工具|Sponge
+tool.smudge|塗抹工具|Smudge
 tool.liquify|液化（推移）|Liquify (push)
 tool.gradient|漸層工具|Gradient
 tool.eyedropper|滴管工具|Eyedropper
@@ -835,6 +840,7 @@ tooldesc.heal|像仿製印章，但會配合目標周圍色調（基本修復）
 tooldesc.dodge|提亮指定的色調範圍。|Lighten a tonal range.
 tooldesc.burn|加深指定的色調範圍。|Darken a tonal range.
 tooldesc.sponge|增加或降低飽和度。|Saturate or desaturate.
+tooldesc.smudge|拖曳時把筆尖下的顏色推開、混合，像用手指塗抹未乾的顏料。|Drag to push and blend colour, like a finger through wet paint.
 tooldesc.liquify|推移像素變形（實驗性）。|Push pixels to warp (experimental).
 tooldesc.gradient|在向量物件上拖曳設定漸層方向；選取的漸層在畫布上可拖曳起點、終點與色標，點按漸層列新增色標，把色標拖離漸層列或按 Delete 刪除；在像素圖層上拖曳繪製漸層。|Drag on a vector object to set its gradient; on the selected gradient drag the start, the end and the colour stops, click the bar to add a stop, drag a stop off the bar or press Delete to remove it; on a pixel layer, drag to paint a gradient.
 tooldesc.eyedropper|點按取樣顏色為填色；Alt 點按為筆畫色。|Click to sample the fill colour; Alt-click for stroke.
