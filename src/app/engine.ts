@@ -77,6 +77,7 @@ export class EditorEngine {
       groupTool: {},
       stripOpen: null,
       dockCollapsed: false,
+      taskBar: true,
       narrow: false,
       colorTarget: 'fill',
       toolbarColumns: 2,

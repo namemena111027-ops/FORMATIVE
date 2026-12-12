@@ -160,6 +160,10 @@ const P: Record<string, string> = {
   snapPoint: 'M4 16l6-6 M10 10m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0 M14 4l2 2 M4 4h4 M4 4v4',
   snapPixel: 'M3 3h14v14H3z M3 10h14 M10 3v14 M10 10l5 5 M15 11v4h-4',
   snapSmart: 'M3 10h14 M10 3v14 M6 6l8 8',
+  snapObject: 'M3 4h7v6H3z M10 10h7v6h-7z M10 2v16',
+  snapGuide: 'M2 6h16 M5 9h6v6H5z M5 9V6',
+  snapGrid: 'M3 3h14v14H3z M8 3v14 M13 3v14 M3 8h14 M3 13h14 M8 8m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0',
+  snapArtboard: 'M3 3h14v14H3z M6 6h5v5H6z M6 6l-3-3',
   artboardEdit: 'M5 2v13h13 M2 5h13v13 M11 9l3-3 2 2-3 3z',
 };
 

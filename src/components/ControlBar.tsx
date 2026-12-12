@@ -27,6 +27,7 @@ import { COMMON_FAMILIES } from '../app/ops/fonts';
 import { selectionBounds } from '../tools/common';
 import { fromPx, toPx } from '../core/document/units';
 import type { EditorEngine } from '../app/engine';
+import { togglePanel } from '../app/commands';
 
 /** Tools whose Control bar is about the selection (as with the Selection tool). */
 const OBJECT_TOOLS = new Set<ToolId>(['select', 'groupSelect', 'direct', 'vectorLasso', 'hand', 'zoom', 'rotate', 'reflect', 'scale', 'shear', 'freeTransform', 'shapeBuilder', 'livePaint', 'width', 'scissors', 'knife', 'join', 'smooth', 'pathEraser', 'addAnchor', 'deleteAnchor', 'convertAnchor']);
@@ -88,7 +89,7 @@ export function ControlBar() {
 }
 
 /** Fill and stroke (swatches and a colour picker in a drop-down) and stroke weight. */
-function PaintControls() {
+function PaintControls({ prefix = 'ctl' }: { prefix?: string }) {
   const engine = useEngine();
   const t = useTr();
   useEditor((st) => st.fill);
@@ -109,18 +110,18 @@ function PaintControls() {
             const r = e.currentTarget.getBoundingClientRect();
             // the bar clips what overflows it, so the drop-down is fixed under the button (kept inside the window)
             setOpen(open?.target === which ? null : { target: which, left: Math.max(4, Math.min(r.left, window.innerWidth - 264)), top: r.bottom + 4 });
-          }} data-testid={`ctl-${which}`}>
+          }} data-testid={`${prefix}-${which}`}>
           <span className="ctl-swatch">
             <ProxySwatch v={v} stroke={which === 'stroke'} />
           </span>
           <Icon name="chevronDown" size={10} />
         </button>
-        {open?.target === which && <PaintPopover target={which} left={open.left} top={open.top} close={() => setOpen(null)} />}
+        {open?.target === which && <PaintPopover target={which} left={open.left} top={open.top} close={() => setOpen(null)} prefix={prefix} />}
       </span>
     );
   };
   return (
-    <span className="ctl-group" data-testid="ctl-paint">
+    <span className="ctl-group" data-testid={`${prefix}-paint`}>
       {well('fill')}
       {well('stroke')}
       <NumberField
@@ -132,7 +133,7 @@ function PaintControls() {
         precision={2}
         unit="px"
         width={104}
-        testId="ctl-stroke-weight"
+        testId={`${prefix}-stroke-weight`}
         onChange={(v) =>
           engine.guard(() => {
             engine.setColors({ strokeWidth: v });
@@ -145,7 +146,7 @@ function PaintControls() {
 }
 
 /** The fill or stroke drop-down: the document's swatches, None, and a colour picker. */
-function PaintPopover({ target, left, top, close }: { target: ProxyTarget; left: number; top: number; close: () => void }) {
+function PaintPopover({ target, left, top, close, prefix }: { target: ProxyTarget; left: number; top: number; close: () => void; prefix: string }) {
   const engine = useEngine();
   const t = useTr();
   const s = engine.active()!;
@@ -173,15 +174,40 @@ function PaintPopover({ target, left, top, close }: { target: ProxyTarget; left:
   }, [close]);
   const swatches = s.doc.swatches ?? [];
   return (
-    <div className="popover ctl-pop" ref={ref} style={{ left, top }} role="dialog" aria-label={t(target === 'fill' ? 'label.fill' : 'label.stroke')} data-testid={`ctl-${target}-pop`}>
+    <div className="popover ctl-pop" ref={ref} style={{ left, top }} role="dialog" aria-label={t(target === 'fill' ? 'label.fill' : 'label.stroke')} data-testid={`${prefix}-${target}-pop`}>
       <div className="ctl-swatches">
-        <button type="button" className="swatch none-swatch" aria-label={t('label.none')} title={t('label.none')} onClick={() => applyProxyColor(engine, target, null, null)} data-testid={`ctl-${target}-none`} />
+        <button type="button" className="swatch none-swatch" aria-label={t('label.none')} title={t('label.none')} onClick={() => applyProxyColor(engine, target, null, null)} data-testid={`${prefix}-${target}-none`} />
         {swatches.map((x) => (
-          <button key={x.id} type="button" className="swatch" style={swatchStyle(tintedColor(x.color, undefined))} aria-label={x.name} title={x.name} onClick={() => engine.guard(() => void applySwatch(engine, x.id, target))} data-testid={`ctl-${target}-swatch-${x.id}`} />
+          <button key={x.id} type="button" className="swatch" style={swatchStyle(tintedColor(x.color, undefined))} aria-label={x.name} title={x.name} onClick={() => engine.guard(() => void applySwatch(engine, x.id, target))} data-testid={`${prefix}-${target}-swatch-${x.id}`} />
         ))}
       </div>
       <ColorPicker value={color} onChange={(c) => applyProxyColor(engine, target, c, `ctl-${target}`)} />
     </div>
+  );
+}
+
+/**
+ * Properties ▸ Appearance for a selection: fill, stroke and weight (the same
+ * drop-downs as the Control bar), opacity, and the Appearance panel for more.
+ */
+export function AppearanceSection() {
+  const engine = useEngine();
+  const t = useTr();
+  useEditor((st) => st.rev);
+  const s = engine.active();
+  const ids = engine.editableSelection();
+  if (!s || !ids.length) return null;
+  const nodes = ids.map((id) => s.doc.nodes[id]).filter((n): n is SceneNode => !!n);
+  const opacities = [...new Set(nodes.map((n) => Math.round(n.opacity * 100)))];
+  return (
+    <>
+      <div className="sub-title">{t('props.appearance')}</div>
+      <div className="props-appearance" data-testid="props-appearance">
+        <PaintControls prefix="prop" />
+        <NumberField label={t('opt.opacity')} value={opacities.length === 1 ? opacities[0] : null} min={0} max={100} precision={0} unit="%" width={118} testId="prop-opacity" onChange={(v) => engine.guard(() => setNodeProps(engine, ids, { opacity: v / 100 }, 'prop-opacity'))} />
+        <IconButton icon="more" small label={t('props.moreAppearance')} onClick={() => togglePanel(engine, 'appearance', true)} testId="prop-more-appearance" />
+      </div>
+    </>
   );
 }
 

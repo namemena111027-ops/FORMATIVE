@@ -12,7 +12,8 @@ export interface DocSnapshot {
 
 /**
  * A fresh app: no projects, no saved preferences. Feature tests reach many
- * panels at once, so they run in the Hybrid workspace (every panel docked);
+ * panels at once, so they run in the Hybrid workspace (every panel docked)
+ * with the contextual task bar hidden (it floats over the canvas);
  * `{ defaults: true }` keeps the first-run defaults (Essentials, the desktop
  * illustration editor's arrangement) for the tests of the layout itself.
  */
@@ -28,7 +29,12 @@ export async function freshApp(page: Page, opts: { defaults?: boolean } = {}): P
   });
   await page.goto('./');
   await expect(page.getByTestId('home')).toBeVisible();
-  if (!opts.defaults) await page.evaluate(() => (window as unknown as { __formative: { engine: { setWorkspace(w: string): void } } }).__formative.engine.setWorkspace('hybrid'));
+  if (!opts.defaults)
+    await page.evaluate(() => {
+      const e = (window as unknown as { __formative: { engine: { setWorkspace(w: string): void; store: { set(p: object): void } } } }).__formative.engine;
+      e.setWorkspace('hybrid');
+      e.store.set({ taskBar: false });
+    });
 }
 
 export async function newDocument(page: Page, w = 800, h = 600, name = 'Test'): Promise<void> {

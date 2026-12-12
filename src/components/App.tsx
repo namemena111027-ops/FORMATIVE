@@ -3,6 +3,7 @@ import { EditorEngine } from '../app/engine';
 import { EngineContext, useEditor } from './context';
 import { MenuBar, DocTabs, StatusBar, Toasts, CommandPalette, ContextMenu } from './Chrome';
 import { ControlBar } from './ControlBar';
+import { TaskBar } from './TaskBar';
 import { Toolbar } from './Tools';
 import { Viewport } from './Viewport';
 import { PanelDock } from './PanelDock';
@@ -25,7 +26,7 @@ import { sanitizeRefPoint } from '../app/ops/vector';
 const commandLog: string[] = [];
 
 const PREFS_KEY = 'formative.prefs.v1';
-type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'panelStates' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth' | 'keymap' | 'layouts' | 'refPoint' | 'toolbarColumns' | 'dockCollapsed'> & { shell?: number };
+type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'panelStates' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth' | 'keymap' | 'layouts' | 'refPoint' | 'toolbarColumns' | 'dockCollapsed' | 'taskBar'> & { shell?: number };
 
 function loadPrefs(): Partial<Prefs> {
   try {
@@ -38,7 +39,7 @@ function loadPrefs(): Partial<Prefs> {
 
 function savePrefs(s: EditorState) {
   try {
-    const p: Prefs = { shell: SHELL_VERSION, theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, panelStates: s.panelStates, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, keymap: s.keymap, layouts: s.layouts, refPoint: s.refPoint, toolbarColumns: s.toolbarColumns, dockCollapsed: s.dockCollapsed };
+    const p: Prefs = { shell: SHELL_VERSION, theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, panelStates: s.panelStates, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, keymap: s.keymap, layouts: s.layouts, refPoint: s.refPoint, toolbarColumns: s.toolbarColumns, dockCollapsed: s.dockCollapsed, taskBar: s.taskBar };
     localStorage.setItem(PREFS_KEY, JSON.stringify(p));
   } catch {
     /* storage may be unavailable (private mode) — prefs are a convenience only */
@@ -64,7 +65,7 @@ function narrowQuery(): MediaQueryList | null {
 export function App() {
   const engine = useMemo(() => {
     const prefs = loadPrefs();
-    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), workspace: isWorkspace(prefs.workspace) ? prefs.workspace : 'essentials', layouts: sanitizeLayouts(prefs.layouts), panels: savedPanels(prefs), panelStates: sanitizeWorkspacePanelStates(prefs.panelStates), refPoint: sanitizeRefPoint(prefs.refPoint), toolbarColumns: prefs.toolbarColumns === 1 ? 1 : 2, dockCollapsed: prefs.dockCollapsed === true, narrow: narrowQuery()?.matches ?? false });
+    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), workspace: isWorkspace(prefs.workspace) ? prefs.workspace : 'essentials', layouts: sanitizeLayouts(prefs.layouts), panels: savedPanels(prefs), panelStates: sanitizeWorkspacePanelStates(prefs.panelStates), refPoint: sanitizeRefPoint(prefs.refPoint), toolbarColumns: prefs.toolbarColumns === 1 ? 1 : 2, dockCollapsed: prefs.dockCollapsed === true, taskBar: prefs.taskBar !== false, narrow: narrowQuery()?.matches ?? false });
     return e;
   }, []);
   // phone-narrow windows keep the desktop arrangement (tools left, panels right) with the dock shown as icons
@@ -194,6 +195,7 @@ function Shell() {
         <main className="center">
           <DocTabs />
           <Viewport />
+          {!focus && <TaskBar />}
         </main>
         {!focus && <PanelDock />}
       </div>

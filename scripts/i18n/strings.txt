@@ -1709,11 +1709,11 @@ panelui.iconize|收合為圖示|Collapse to icons
 props.rulersGrids|尺標和格點|Rulers & Grids
 props.guides|參考線|Guides
 props.snapOptions|靠齊選項|Snap Options
-props.snap.objects|物件|Objects
-props.snap.guides|參考線|Guides
-props.snap.grid|格點|Grid
-props.snap.artboards|工作區域|Artboards
-props.snap.points|錨點|Points
+props.snap.objects|靠齊物件|Snap to Objects
+props.snap.guides|靠齊參考線|Snap to Guides
+props.snap.grid|靠齊格點|Snap to Grid
+props.snap.artboards|靠齊工作區域|Snap to Artboards
+props.snap.points|靠齊錨點|Snap to Points
 prefs.title|偏好設定|Preferences
 props.quickActions|快速動作|Quick Actions
 menu.context|右鍵選單|Context menu
@@ -1757,3 +1757,13 @@ stroke.weight|寬度|Weight
 stroke.none|這個物件沒有筆畫；輸入寬度就會加上筆畫。|This object has no stroke; enter a weight to add one.
 transparency.select|選取物件以設定混合模式與不透明度。|Select an object to set its blending mode and opacity.
 transform.select|選取物件以變形。|Select an object to transform it.
+props.exitArtboards|結束|Exit
+props.appearance|外觀|Appearance
+props.moreAppearance|更多外觀選項|More appearance options
+cmd.window.taskBar|內容相關工作列|Contextual Task Bar
+taskbar.title|內容相關工作列|Contextual task bar
+taskbar.move|移動工作列|Move the task bar
+taskbar.more|更多選項|More options
+taskbar.reset|重設工作列位置|Reset bar position
+taskbar.hide|隱藏工作列|Hide bar
+taskbar.drawPencil|繪製（鉛筆）|Draw (Pencil)

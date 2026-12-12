@@ -457,6 +457,7 @@ export const COMMANDS: Command[] = [
   ...BRIGHTNESS.map<Command>((b, i) => ({ id: `view.brightness.${b}`, menu: 'view', sub: 'menu.brightness', sep: i === 0, keywords: `ui brightness theme ${b} 使用者介面 亮度 主題 深色 淺色`, checked: (e) => resolvedBrightness(e.state.theme) === b, run: (e) => e.store.set({ theme: b }) })),
   // Window
   ...WORKSPACES.map<Command>((w, i) => ({ id: `window.workspace.${w}`, menu: 'window', sub: 'menu.workspace', sep: i === 0, keywords: `workspace ${w} 工作區`, checked: (e) => e.state.workspace === w, run: (e) => e.setWorkspace(w) })),
+  { id: 'window.taskBar', menu: 'window', sep: true, keywords: 'contextual task bar 內容相關工作列', checked: (e) => e.state.taskBar, run: (e) => e.store.set((s) => ({ taskBar: !s.taskBar })) },
   ...PANEL_IDS.map<Command>((p, i) => ({ id: `window.panel.${p}`, menu: 'window', sep: i === 0, keywords: `panel ${p} 面板`, checked: (e) => isPanelShown(layoutFor(e.state.layouts, e.state.workspace), e.state.panels, p), run: (e) => togglePanel(e, p) })),
   { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set((s) => ({ panels: defaultPanelStates(s.workspace), dockWidth: 300, stripOpen: null, layouts: { ...s.layouts, [s.workspace]: undefined } })) },
   { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },

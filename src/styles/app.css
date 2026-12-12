@@ -240,7 +240,19 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 @media (max-width: 1280px) { .controlbar .ctl-align { display: none; } }
 
 .workarea { display: flex; min-height: 0; }
-.center { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* contextual task bar: floats over the bottom of the canvas until moved by its grip */
+.task-bar { position: absolute; z-index: 20; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; flex-wrap: wrap; width: max-content; max-width: calc(100% - 16px); padding: 3px 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
+.task-bar.moved { bottom: auto; transform: none; }
+.task-grip { display: grid; place-items: center; width: 20px; height: 28px; padding: 0; background: none; border: 0; border-radius: var(--r-xs); color: var(--muted); cursor: grab; touch-action: none; }
+.task-grip:active { cursor: grabbing; }
+.task-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 9px; background: none; border: 0; border-radius: 6px; color: var(--text); font-size: 12px; white-space: nowrap; }
+.task-btn.icon { padding: 0; width: 28px; justify-content: center; }
+.task-btn:hover:not(:disabled) { background: var(--hover); }
+.task-btn:disabled { opacity: 0.45; }
+.task-more-wrap { position: relative; }
+.task-menu { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 180px; }
+.task-bar.moved .task-menu.below { bottom: auto; top: calc(100% + 8px); }
 
 /* toolbar: tool buttons in two columns (or one), sections separated by a rule; every target is at least
    24 × 24 CSS px (WCAG 2.2 AA 2.5.8), which makes the two-column toolbar a little wider than the usual 70 px */
@@ -771,6 +783,12 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .statusbar .status-btn:disabled { opacity: 0.35; }
 .statusbar .status-select { height: 22px; max-width: 160px; font-size: 11px; padding: 0 4px; margin: 0 2px; }
 @media (max-width: 760px) { .statusbar .status-ab, .statusbar .status-hint { display: none; } }
+/* Properties: rows of icon toggles (rulers and grids, guides, snapping) and the Appearance row */
+.icon-row { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 2px; }
+.icon-row-item { display: contents; }
+.icon-row .icon-btn { min-width: 28px; height: 28px; }
+.props-appearance { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.props-appearance .ctl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* compact on/off buttons in Properties (rulers, guides, snapping) */
 .chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip-row > span { display: contents; }
