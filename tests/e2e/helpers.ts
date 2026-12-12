@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /** Minimal typed view of the in-page engine used to verify real document data (not just UI). */
 export interface DocSnapshot {
@@ -154,32 +154,55 @@ export async function engineEval<T>(page: Page, fn: string): Promise<T> {
  * event comes. So wait for an active worker, then reload once if needed.
  */
 export async function swControlled(page: Page): Promise<void> {
-  // `ready` occasionally never resolves on a first load in WebKit (seen in CI): wait a bounded time and reload
-  const trace: string[] = [];
+  // `ready` occasionally never resolves on a first load in WebKit (seen in CI): wait a bounded time and reload.
+  // Each step is logged as it happens and every probe has its own time limit, so the log says where it stopped
+  // even when the test then runs out of time (a probe that never settled once ate the rest of the test).
+  const log = (line: string) => console.log(`[swControlled ${test.info().project.name}] ${line}`);
   for (let attempt = 0; attempt < 4; attempt++) {
     const ready = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 15_000))]));
-    if (ready && (await page.evaluate(() => !!navigator.serviceWorker.controller))) return;
-    trace.push(`attempt ${attempt}: ready=${ready} ${await swState(page)}`);
+    if (ready && (await page.evaluate(() => !!navigator.serviceWorker.controller))) {
+      if (attempt > 0) log(`controlled after ${attempt} reload(s)`);
+      return;
+    }
+    log(`attempt ${attempt}: ready=${ready}; ${await swState(page)}`);
     await page.reload();
   }
   try {
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 20_000 }).toBe(true);
   } catch (e) {
-    // say why: is there a registration at all, in which state, can the worker script be fetched, does registering again fail?
-    const probe = await page.evaluate(async () => {
-      const url = new URL('sw.js', document.baseURI).href;
-      const res = await fetch(url, { cache: 'no-store' }).then((r) => `${r.status} ${r.headers.get('content-type')}`, (err) => `fetch failed: ${err}`);
-      const reg = await navigator.serviceWorker.register(url).then((r) => `registered (scope ${r.scope})`, (err) => `register failed: ${err}`);
-      return `sw.js ${res}; ${reg}`;
-    });
-    throw new Error(`the service worker never controlled the page\n  ${trace.join('\n  ')}\n  final: ${await swState(page)}\n  ${probe}\n${(e as Error).message}`);
+    log(`final: ${await swState(page)}`);
+    // the server, outside the browser: does it answer for the worker script at all?
+    const server = await page.request.get(new URL('sw.js', page.url()).href, { timeout: 4_000 }).then(
+      async (r) => `${r.status()} ${(await r.body()).length} bytes`,
+      (err: Error) => `no answer: ${err.message.split('\n')[0]}`,
+    );
+    log(`server sw.js: ${server}`);
+    // the page: can it fetch the script, which caches exist, does registering again settle?
+    for (const probe of ['fetch', 'caches', 'register'] as const) {
+      const out = await page.evaluate(
+        async ({ probe }) => {
+          const url = new URL('sw.js', document.baseURI).href;
+          const run = async () => {
+            if (probe === 'fetch') return fetch(url, { cache: 'no-store' }).then((r) => `${r.status} ${r.headers.get('content-type')}`);
+            if (probe === 'caches') return (await caches.keys()).join(', ') || '(none)';
+            return navigator.serviceWorker.register(url).then((r) => `registered, scope ${r.scope}`);
+          };
+          return Promise.race([run().catch((err) => `failed: ${err}`), new Promise<string>((r) => setTimeout(() => r('did not settle in 4 s'), 4_000))]);
+        },
+        { probe },
+      );
+      log(`page ${probe}: ${out}`);
+    }
+    throw new Error(`the service worker never controlled the page (see the [swControlled] lines above)\n${(e as Error).message}`);
   }
 }
 
+/** The page's service-worker state in one line; bounded, since getRegistration() can hang too. */
 async function swState(page: Page): Promise<string> {
   return page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.getRegistration();
     const st = (w: ServiceWorker | null | undefined) => w?.state ?? '-';
-    return `doc=${document.readyState} controller=${!!navigator.serviceWorker.controller} registration=${reg ? `installing:${st(reg.installing)} waiting:${st(reg.waiting)} active:${st(reg.active)}` : 'none'}`;
+    const reg = await Promise.race([navigator.serviceWorker.getRegistration(), new Promise<'hung'>((r) => setTimeout(() => r('hung'), 3_000))]);
+    const regText = reg === 'hung' ? 'getRegistration did not settle in 3 s' : reg ? `installing:${st(reg.installing)} waiting:${st(reg.waiting)} active:${st(reg.active)}` : 'none';
+    return `doc=${document.readyState} controller=${!!navigator.serviceWorker.controller} registration=${regText}`;
   });
 }
