@@ -28,13 +28,19 @@ export async function freshApp(page: Page, opts: { defaults?: boolean } = {}): P
     });
   });
   await page.goto('./');
-  await expect(page.getByTestId('home')).toBeVisible();
+  await waitForApp(page);
   if (!opts.defaults)
     await page.evaluate(() => {
       const e = (window as unknown as { __formative: { engine: { setWorkspace(w: string): void; store: { set(p: object): void } } } }).__formative.engine;
       e.setWorkspace('hybrid');
       e.store.set({ taskBar: false });
     });
+}
+
+/** After a load or reload: the start screen is up and the engine's test hook is set (it is set just after the first render). */
+export async function waitForApp(page: Page): Promise<void> {
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.waitForFunction(() => !!(window as unknown as { __formative?: unknown }).__formative);
 }
 
 export async function newDocument(page: Page, w = 800, h = 600, name = 'Test'): Promise<void> {

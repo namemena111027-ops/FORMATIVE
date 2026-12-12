@@ -724,6 +724,9 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
   /* phone: the desktop arrangement stays — tools on the left in one column, the panels as icons on the
      right that open as a drawer over the canvas; nothing is stacked above or below the canvas */
   .strip-flyout.drawer { width: min(320px, calc(100vw - 96px)); max-height: none !important; border-radius: 0; border-top: 0; border-bottom: 0; }
+  /* the docked column is never shown at this width (the app switches to icons); hiding it here too keeps the
+     frame between a resize and that switch from pushing the page sideways */
+  aside.dock { display: none; }
   .toolbar-head { display: none; }
   .shortcut-cols { grid-template-columns: 1fr; }
   .statusbar span:nth-child(n + 3):not(.save-state) { display: none; }

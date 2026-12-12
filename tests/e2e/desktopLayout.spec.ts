@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, dragWorld, clickWorld, command, engineEval, mod } from './helpers';
+import { freshApp, newDocument, tool, dragWorld, clickWorld, command, engineEval, mod, waitForApp } from './helpers';
 
 /**
  * The first-run arrangement is a desktop illustration editor's: menu bar,
@@ -116,9 +116,10 @@ test('the dock collapses to icons from its bar and expands again; the choice is 
   await expect(page.getByTestId('strip-flyout').getByTestId('properties-panel')).toBeVisible();
   // kept after a reload
   await page.reload();
-  expect(await engineEval<boolean>(page, '(e) => e.state.dockCollapsed')).toBe(true);
+  await waitForApp(page);
   await newDocument(page, 400, 300, 'Again');
   await expect(page.getByTestId('dock')).toHaveCount(0);
+  expect(await engineEval<boolean>(page, '(e) => e.state.dockCollapsed')).toBe(true);
   await page.getByTestId('dock-expand').click();
   await expect(page.getByTestId('dock').getByTestId('panel-tab-properties')).toBeVisible();
 });
