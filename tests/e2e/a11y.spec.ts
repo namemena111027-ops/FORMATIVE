@@ -31,6 +31,10 @@ async function expectEditorInert(page: Page, inert: boolean) {
       const ctl = el.querySelector<HTMLElement>('button:not(:disabled)') ?? el.querySelector<HTMLElement>('select:not(:disabled), input:not(:disabled)');
       let focus = '';
       if (ctl) {
+        // start from nothing focused: a control that had focus when its region turned inert (the menu
+        // bar's Projects button, just clicked) keeps it until the browser's next focus fixup, which runs
+        // with a rendering update; without this blur it would read as "takes focus" now and then
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         ctl.focus();
         focus = document.activeElement === ctl ? ', takes focus' : ', no focus';
         ctl.blur();
