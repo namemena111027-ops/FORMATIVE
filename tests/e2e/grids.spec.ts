@@ -3,12 +3,12 @@ import { freshApp, newDocument, engineEval, sample, doc, toScreen, mod } from '.
 
 /**
  * Rectangular Grid and Polar Grid tools (takeover §6) with the real mouse and
- * keyboard: chosen from the shape tools' flyout, dragged out, the arrow keys
+ * keyboard: chosen from the line tools' flyout, dragged out, the arrow keys
  * pressed during the drag, checked on the drawn pixels and in the document.
  */
 
 async function fromFlyout(page: Page, id: string) {
-  await page.getByTestId('tool-rect').click({ button: 'right' });
+  await page.getByTestId('tool-line').click({ button: 'right' });
   await page.getByTestId(`tool-${id}`).click();
   expect(await engineEval<string>(page, '(e) => e.state.tool')).toBe(id);
 }

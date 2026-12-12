@@ -127,6 +127,22 @@ const P: Record<string, string> = {
   swap: 'M5 7h10l-3-3 M15 13H5l3 3',
   link: 'M8 12l4-4 M7 9l-2 2a2.8 2.8 0 0 0 4 4l2-2 M13 11l2-2a2.8 2.8 0 0 0-4-4L9 7',
   formative: 'M4 3h12v3H7v3h7v3H7v5H4z',
+  chevronsLeft: 'M10 5l-5 5 5 5 M15 5l-5 5 5 5',
+  chevronsRight: 'M5 5l5 5-5 5 M10 5l5 5-5 5',
+  screenMode: 'M3 4h14v10H3z M7 17h6 M10 14v3 M6 7h8v4H6z',
+  swapCurve: 'M4 6h7a5 5 0 0 1 5 5v5 M8 3L4 6l4 3 M13 13l3 3 3-3',
+  home: 'M3 9.5L10 3.5l7 6 M5 8v8.5h3.8v-5h2.4v5H15V8',
+  // panels (icon strip)
+  pProperties: 'M4 5h12 M4 10h12 M4 15h12 M7 3.5v3 M13 8.5v3 M9 13.5v3',
+  pLayers: 'M10 3l7 3.5-7 3.5-7-3.5z M3 10l7 3.5 7-3.5 M3 13.5l7 3.5 7-3.5',
+  pAppearance: 'M3 3h9v9H3z M8 8h9v9H8z M10 10h5v5h-5z',
+  pColor: 'M10 3c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9z',
+  pSwatches: 'M3 3h6v6H3z M11 3h6v6h-6z M3 11h6v6H3z M11 11h6v6h-6z',
+  pHistory: 'M10 3a7 7 0 1 1-6.5 4.4 M3 3v4.5h4.5 M10 6.5V10l2.5 2',
+  pGlyphs: 'M3 3h14v14H3z M7 14l3-8 3 8 M8 11.5h4',
+  pOpentype: 'M10 4a5.5 6 0 1 1-.01 0z M3 17h14',
+  pStyles: 'M3 3h6v6H3z M11 11h6v6h-6z M11 3h6v6h-6z M3 11h6v6H3z M5 5h2v2H5z M13 13h2v2h-2z',
+  pBrush: 'M14 3l3 3-7 7-3-3z M7 10c-2 0-3 1.5-3 3s-1 2.5-2 3c3 .5 6-.5 6-3',
 };
 
 export function Icon({ name, size = 18, title }: { name: string; size?: number; title?: string }) {

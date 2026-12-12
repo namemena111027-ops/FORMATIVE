@@ -22,22 +22,37 @@ export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && 
  * - Hybrid: both sets, Layers first (pinned at the top), then the vector set,
  *   then the raster set, then the rest — every panel its own group, so all of
  *   them can be open at once.
+ *
+ * Vector is laid out like a desktop illustration editor: Properties and
+ * Layers expanded, the other panels as icons in a strip beside them
+ * (WORKSPACE_STRIPS); an icon opens its panel next to the strip.
  */
 export const WORKSPACE_LAYOUTS: Record<Workspace, PanelId[][]> = {
   essentials: [['properties'], ['color'], ['layers'], ['history']],
-  vector: [['properties', 'align', 'artboards'], ['appearance', 'graphicStyles', 'effects'], ['swatches', 'color', 'symbols'], ['layers']],
-  raster: [['brush', 'properties'], ['adjustments', 'effects'], ['color', 'swatches'], ['history'], ['layers']],
+  vector: [['properties'], ['layers']],
+  raster: [['brush', 'properties'], ['adjustments', 'effects'], ['color', 'swatches'], ['layers']],
   photo: [['properties'], ['adjustments'], ['effects'], ['color'], ['brush'], ['layers'], ['history']],
   hybrid: [['layers'], ['properties'], ['appearance'], ['swatches'], ['brush'], ['adjustments'], ['color'], ['typography'], ['effects'], ['align'], ['symbols'], ['history']],
   typography: [['properties'], ['typography'], ['color'], ['swatches'], ['layers']],
   illustration: [['properties'], ['appearance'], ['color'], ['swatches'], ['symbols'], ['brush'], ['align'], ['layers']],
 };
 
+/** Each workspace's default icon strip, top to bottom: one entry per group of icons (a group opens as one tabbed panel). */
+export const WORKSPACE_STRIPS: Record<Workspace, PanelId[][]> = {
+  essentials: [],
+  vector: [['appearance', 'graphicStyles'], ['color', 'swatches'], ['symbols'], ['align'], ['artboards'], ['effects']],
+  raster: [['history']],
+  photo: [],
+  hybrid: [],
+  typography: [],
+  illustration: [],
+};
+
 export const isWorkspace = (x: unknown): x is Workspace => typeof x === 'string' && Object.prototype.hasOwnProperty.call(WORKSPACE_LAYOUTS, x);
 
 /** Which panels each workspace shows by default (§3, §60): every tab of its default layout. */
 export const WORKSPACE_PANELS: Record<Workspace, PanelId[]> = Object.fromEntries(
-  Object.entries(WORKSPACE_LAYOUTS).map(([ws, groups]) => [ws, groups.flat()]),
+  Object.entries(WORKSPACE_LAYOUTS).map(([ws, groups]) => [ws, [...groups.flat(), ...(WORKSPACE_STRIPS[ws as Workspace] ?? []).flat()]]),
 ) as Record<Workspace, PanelId[]>;
 
 /** Panels that start collapsed (only their title shows) in each workspace. */
@@ -75,25 +90,33 @@ export interface FloatingGroup extends PanelGroup {
 export interface WorkspaceLayout {
   dock: PanelGroup[];
   floating: FloatingGroup[];
+  /** collapsed to icons in the strip beside the dock (absent in layouts saved before the strip existed) */
+  strip?: PanelGroup[];
 }
 export type Layouts = Partial<Record<Workspace, WorkspaceLayout>>;
 
-export type GroupRef = { area: 'dock' | 'floating'; index: number };
+export type GroupArea = 'dock' | 'floating' | 'strip';
+export type GroupRef = { area: GroupArea; index: number };
 export type DropTarget =
   | { kind: 'dock'; index: number } // a new docked group at this position
+  | { kind: 'strip'; index: number } // a new group of icons in the strip at this position
   | { kind: 'tab'; group: GroupRef } // join a group as a tab
   | { kind: 'float'; x: number; y: number }; // a new floating window
 
 export function defaultLayout(ws: Workspace): WorkspaceLayout {
-  return { dock: (WORKSPACE_LAYOUTS[ws] ?? WORKSPACE_LAYOUTS.essentials).map((tabs) => ({ tabs: tabs.slice(), active: tabs[0] })), floating: [] };
+  const groups = (list: PanelId[][]) => list.map((tabs) => ({ tabs: tabs.slice(), active: tabs[0] }));
+  return { dock: groups(WORKSPACE_LAYOUTS[ws] ?? WORKSPACE_LAYOUTS.essentials), floating: [], strip: groups(WORKSPACE_STRIPS[ws] ?? []) };
 }
 
-const clone = (l: WorkspaceLayout): WorkspaceLayout => ({ dock: l.dock.map((g) => ({ ...g, tabs: g.tabs.slice() })), floating: l.floating.map((g) => ({ ...g, tabs: g.tabs.slice() })) });
+const clone = (l: WorkspaceLayout): WorkspaceLayout => ({ dock: l.dock.map((g) => ({ ...g, tabs: g.tabs.slice() })), floating: l.floating.map((g) => ({ ...g, tabs: g.tabs.slice() })), strip: (l.strip ?? []).map((g) => ({ ...g, tabs: g.tabs.slice() })) });
+
+/** The groups of one area of a layout. */
+export const groupsIn = <L extends WorkspaceLayout>(l: L, area: GroupArea): PanelGroup[] => (area === 'dock' ? l.dock : area === 'floating' ? l.floating : (l.strip ?? []));
 
 /** Drop empty groups and fix active tabs. */
 function tidy(l: WorkspaceLayout): WorkspaceLayout {
   const fix = <G extends PanelGroup>(g: G): G => ({ ...g, active: g.active && g.tabs.includes(g.active) ? g.active : g.tabs[0] });
-  return { dock: l.dock.filter((g) => g.tabs.length).map(fix), floating: l.floating.filter((g) => g.tabs.length).map(fix) };
+  return { dock: l.dock.filter((g) => g.tabs.length).map(fix), floating: l.floating.filter((g) => g.tabs.length).map(fix), strip: (l.strip ?? []).filter((g) => g.tabs.length).map(fix) };
 }
 
 export function layoutFor(layouts: Layouts, ws: Workspace): WorkspaceLayout {
@@ -105,7 +128,9 @@ export function findPanel(l: WorkspaceLayout, id: PanelId): GroupRef | null {
   const d = l.dock.findIndex((g) => g.tabs.includes(id));
   if (d >= 0) return { area: 'dock', index: d };
   const f = l.floating.findIndex((g) => g.tabs.includes(id));
-  return f >= 0 ? { area: 'floating', index: f } : null;
+  if (f >= 0) return { area: 'floating', index: f };
+  const st = (l.strip ?? []).findIndex((g) => g.tabs.includes(id));
+  return st >= 0 ? { area: 'strip', index: st } : null;
 }
 
 /** Panels the user sees: placed in the layout and not hidden. */
@@ -115,7 +140,7 @@ export function isPanelShown(l: WorkspaceLayout, panels: Record<string, PanelSta
 
 export function removePanel(l: WorkspaceLayout, id: PanelId): WorkspaceLayout {
   const out = clone(l);
-  for (const g of [...out.dock, ...out.floating]) g.tabs = g.tabs.filter((t) => t !== id);
+  for (const g of [...out.dock, ...out.floating, ...(out.strip ?? [])]) g.tabs = g.tabs.filter((t) => t !== id);
   return tidy(out);
 }
 
@@ -125,29 +150,26 @@ export function removePanel(l: WorkspaceLayout, id: PanelId): WorkspaceLayout {
  */
 export function movePanel(l: WorkspaceLayout, id: PanelId, to: DropTarget, size = { w: 280, h: 360 }): WorkspaceLayout {
   const from = findPanel(l, id);
-  const fromGroup = from ? (from.area === 'dock' ? l.dock : l.floating)[from.index] : null;
+  const fromGroup = from ? groupsIn(l, from.area)[from.index] : null;
   // dropping a lone panel on its own group or right next to itself changes nothing
   if (from && to.kind === 'tab' && to.group.area === from.area && to.group.index === from.index) return l;
-  if (from?.area === 'dock' && fromGroup?.tabs.length === 1 && to.kind === 'dock' && (to.index === from.index || to.index === from.index + 1)) return l;
+  if (from && from.area === to.kind && fromGroup?.tabs.length === 1 && (to.kind === 'dock' || to.kind === 'strip') && (to.index === from.index || to.index === from.index + 1)) return l;
   const out = clone(l);
   // take it out, remembering whether its group disappears (shifts later indices)
-  let removedDockIndex = -1;
-  let removedFloatIndex = -1;
+  let removed: GroupRef | null = null;
   if (from) {
-    const arr = from.area === 'dock' ? out.dock : out.floating;
+    const arr = groupsIn(out, from.area);
     arr[from.index].tabs = arr[from.index].tabs.filter((t) => t !== id);
-    if (!arr[from.index].tabs.length) {
-      if (from.area === 'dock') removedDockIndex = from.index;
-      else removedFloatIndex = from.index;
-    }
+    if (!arr[from.index].tabs.length) removed = from;
   }
-  const shift = (area: 'dock' | 'floating', i: number) => i - ((area === 'dock' ? removedDockIndex : removedFloatIndex) >= 0 && i > (area === 'dock' ? removedDockIndex : removedFloatIndex) ? 1 : 0);
-  const kept: WorkspaceLayout = { dock: out.dock.filter((g) => g.tabs.length), floating: out.floating.filter((g) => g.tabs.length) };
-  if (to.kind === 'dock') {
-    const i = Math.max(0, Math.min(kept.dock.length, shift('dock', to.index)));
-    kept.dock.splice(i, 0, { tabs: [id], active: id });
+  const shift = (area: GroupArea, i: number) => i - (removed && removed.area === area && i > removed.index ? 1 : 0);
+  const kept: WorkspaceLayout = { dock: out.dock.filter((g) => g.tabs.length), floating: out.floating.filter((g) => g.tabs.length), strip: (out.strip ?? []).filter((g) => g.tabs.length) };
+  if (to.kind === 'dock' || to.kind === 'strip') {
+    const arr = to.kind === 'dock' ? kept.dock : kept.strip!;
+    const i = Math.max(0, Math.min(arr.length, shift(to.kind, to.index)));
+    arr.splice(i, 0, { tabs: [id], active: id });
   } else if (to.kind === 'tab') {
-    const arr = to.group.area === 'dock' ? kept.dock : kept.floating;
+    const arr = groupsIn(kept, to.group.area);
     const g = arr[shift(to.group.area, to.group.index)];
     if (!g) return tidy({ ...kept, dock: [...kept.dock, { tabs: [id], active: id }] });
     g.tabs.push(id);
@@ -172,8 +194,29 @@ export function setActiveTab(l: WorkspaceLayout, id: PanelId): WorkspaceLayout {
   const at = findPanel(l, id);
   if (!at) return l;
   const out = clone(l);
-  (at.area === 'dock' ? out.dock : out.floating)[at.index].active = id;
+  groupsIn(out, at.area)[at.index].active = id;
   return out;
+}
+
+/** Collapse a whole group (docked or floating) to icons at the end of the strip. */
+export function iconizeGroup(l: WorkspaceLayout, ref: GroupRef): WorkspaceLayout {
+  if (ref.area === 'strip') return l;
+  const out = clone(l);
+  const g = groupsIn(out, ref.area).splice(ref.index, 1)[0];
+  if (!g) return l;
+  out.strip!.push({ tabs: g.tabs, active: g.active });
+  return tidy(out);
+}
+
+/** Expand a group of icons into the dock (above Layers when that is docked last, as a panel shown from the Window menu). */
+export function expandStripGroup(l: WorkspaceLayout, index: number): WorkspaceLayout {
+  const out = clone(l);
+  const g = out.strip!.splice(index, 1)[0];
+  if (!g) return l;
+  const last = out.dock[out.dock.length - 1];
+  const at = last && last.tabs.length === 1 && last.tabs[0] === 'layers' ? out.dock.length - 1 : out.dock.length;
+  out.dock.splice(at, 0, { tabs: g.tabs, active: g.active });
+  return tidy(out);
 }
 
 export function moveFloating(l: WorkspaceLayout, index: number, rect: Partial<Pick<FloatingGroup, 'x' | 'y' | 'w' | 'h'>>): WorkspaceLayout {
@@ -206,7 +249,7 @@ export function sanitizeLayouts(v: unknown): Layouts {
   const out: Layouts = {};
   const num = (x: unknown, lo: number, hi: number, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d);
   for (const ws of Object.keys(WORKSPACE_LAYOUTS) as Workspace[]) {
-    const l = (v as Record<string, unknown>)[ws] as { dock?: unknown; floating?: unknown } | undefined;
+    const l = (v as Record<string, unknown>)[ws] as { dock?: unknown; floating?: unknown; strip?: unknown } | undefined;
     if (!l || typeof l !== 'object' || !Array.isArray(l.dock) || !Array.isArray(l.floating)) continue;
     const seen = new Set<PanelId>();
     const group = (g: unknown): PanelGroup | null => {
@@ -225,7 +268,8 @@ export function sanitizeLayouts(v: unknown): Layouts {
         return { ...base, x: num(f.x, -2000, 10000, 80), y: num(f.y, -2000, 10000, 80), w: num(f.w, 200, 2000, 280), h: num(f.h, 120, 2000, 360) };
       })
       .filter((g): g is FloatingGroup => !!g);
-    out[ws] = { dock, floating };
+    const strip = Array.isArray(l.strip) ? l.strip.slice(0, 20).map(group).filter((g): g is PanelGroup => !!g) : [];
+    out[ws] = { dock, floating, strip };
   }
   return out;
 }

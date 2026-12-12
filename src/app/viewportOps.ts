@@ -20,7 +20,8 @@ export function fitRectView(r: { x: number; y: number; width: number; height: nu
   return {
     zoom,
     rotation: 0,
-    panX: size.width / 2 - (r.x + r.width / 2) * zoom,
-    panY: size.height / 2 - (r.y + r.height / 2) * zoom,
+    // whole screen pixels, so the artboard edges stay crisp at any window size
+    panX: Math.round(size.width / 2 - (r.x + r.width / 2) * zoom),
+    panY: Math.round(size.height / 2 - (r.y + r.height / 2) * zoom),
   };
 }

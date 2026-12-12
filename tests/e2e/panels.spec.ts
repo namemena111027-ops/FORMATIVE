@@ -32,7 +32,7 @@ async function essentials(page: Page) {
 
 test.describe('Panel system', () => {
   // every docked panel fits without scrolling the dock, so drags start and end on visible headers
-  test.use({ viewport: { width: 1440, height: 1200 } });
+  test.use({ viewport: { width: 1440, height: 1600 } });
   test('drag a panel onto another to make tabs, out onto the canvas to float it, move, resize, reload, dock back', async ({ page }) => {
     await essentials(page);
     // 1. history onto the Color header → one group with two tabs

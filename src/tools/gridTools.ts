@@ -107,7 +107,7 @@ function redraw(ctx: ToolCtx, kind: Kind, e: ToolPointer) {
 function gridTool(id: ToolId, kind: Kind): Tool {
   const countKeys = kind === 'rectGrid' ? (['hDividers', 'vDividers'] as const) : (['concentric', 'radial'] as const);
   return {
-    meta: { id, icon: id, group: 'shape', workspaces: 'all', maturity: 'stable' },
+    meta: { id, icon: id, group: 'line', workspaces: 'all', maturity: 'stable' },
     cursor: () => 'crosshair',
     down(ctx, e) {
       const s = ctx.session;

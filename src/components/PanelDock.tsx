@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditor, useEngine, useTr } from './context';
 import { Section } from './ui/controls';
 import { Icon } from './ui/Icon';
@@ -10,7 +10,7 @@ import { AdjustmentsPanel } from './panels/AdjustmentsPanel';
 import { PropertiesPanel, AppearancePanel, ColorPanel, SwatchesPanel, SymbolsPanel, TypographyPanel, EffectsPanel, HistoryPanel, AlignPanel, BrushPanel } from './panels/Panels';
 import {
   type DropTarget, type FloatingGroup, type GroupRef, type PanelGroup, type PanelId, type WorkspaceLayout,
-  clampFloating, dockFloating, findPanel, layoutFor, moveFloating, movePanel, setActiveTab,
+  clampFloating, dockFloating, expandStripGroup, findPanel, groupsIn, iconizeGroup, layoutFor, moveFloating, movePanel, setActiveTab,
 } from '../app/panelLayout';
 import { togglePanel } from '../app/commands';
 import type { EditorEngine } from '../app/engine';
@@ -32,6 +32,26 @@ const PANELS: Record<PanelId, React.ComponentType> = {
   opentype: OpenTypePanel,
   glyphs: GlyphsPanel,
   graphicStyles: GraphicStylesPanel,
+};
+
+/** Each panel's icon in the strip (original icons). */
+export const PANEL_ICONS: Record<PanelId, string> = {
+  properties: 'pProperties',
+  appearance: 'pAppearance',
+  color: 'pColor',
+  swatches: 'pSwatches',
+  symbols: 'symbol',
+  typography: 'type',
+  effects: 'fx',
+  layers: 'pLayers',
+  history: 'pHistory',
+  align: 'alignLeft',
+  brush: 'pBrush',
+  adjustments: 'adjust',
+  artboards: 'artboard',
+  opentype: 'pOpentype',
+  glyphs: 'pGlyphs',
+  graphicStyles: 'pStyles',
 };
 
 /** a panel tab being dragged (pointer-based, so pen and touch work too) */
@@ -83,6 +103,9 @@ export function PanelDock() {
   dragRef.current = drag;
   const layout = layoutFor(layouts, ws);
   const visible = (id: PanelId) => panels[id]?.visible !== false;
+  const stripOpen = useEditor((s) => s.stripOpen) as PanelId | null;
+  const stripGroups = (layout.strip ?? []).map((g, i) => ({ i, tabs: g.tabs.filter(visible) })).filter((x) => x.tabs.length);
+  const openAt = stripOpen && visible(stripOpen) ? findPanel(layout, stripOpen) : null;
 
   // panel drag: follow the pointer on the window, drop on release
   useEffect(() => {
@@ -100,7 +123,7 @@ export function PanelDock() {
       if (!d.started) {
         // a click on a tab (a click on a lone panel's grip does nothing)
         const at = findPanel(layout, d.id);
-        if (at && (at.area === 'dock' ? layout.dock : layout.floating)[at.index].tabs.length > 1) activateTab(engine, layout, d.id);
+        if (at && groupsIn(layout, at.area)[at.index].tabs.length > 1) activateTab(engine, layout, d.id);
         return;
       }
       // the click that follows the release would hit whatever is under the pointer now (a collapse toggle, a tab): swallow it
@@ -203,6 +226,20 @@ export function PanelDock() {
 
   return (
     <>
+      {stripGroups.length > 0 && (
+        <nav className="panel-strip" aria-label={t('panelui.strip')} data-testid="panel-strip">
+          {stripGroups.map(({ tabs }) => (
+            <div key={tabs.join('-')} className="strip-group">
+              {tabs.map((id) => (
+                <button key={id} type="button" className={`strip-btn${stripOpen === id ? ' active' : ''}`} aria-label={t(`panel.${id}`)} title={t(`panel.${id}`)} aria-expanded={stripOpen === id} onClick={() => togglePanel(engine, id)} data-testid={`strip-${id}`}>
+                  <Icon name={PANEL_ICONS[id]} size={18} />
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+      )}
+      {openAt?.area === 'strip' && stripOpen && <StripFlyout index={openAt.index} active={stripOpen} layout={layout} />}
       <aside className="dock" style={{ width }} aria-label={t('label.panels')} data-testid="dock">
         <div
           className="dock-resize"
@@ -242,6 +279,99 @@ export function PanelDock() {
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * A group of icons opened beside the strip: its tabs, Expand (into the dock)
+ * and Collapse. It stays open while you work on the canvas (as with iconic
+ * panels that do not auto-collapse) until its icon is clicked again,
+ * Collapse is chosen, or Escape is pressed in it.
+ */
+function StripFlyout({ index, active, layout }: { index: number; active: PanelId; layout: WorkspaceLayout }) {
+  const engine = useEngine();
+  const t = useTr();
+  const panels = useEditor((s) => s.panels);
+  const dockWidth = useEditor((s) => s.dockWidth);
+  const g = (layout.strip ?? [])[index];
+  const [top, setTop] = useState(80);
+  useLayoutEffect(() => {
+    const b = document.querySelector<HTMLElement>(`[data-testid="strip-${active}"]`);
+    if (b) setTop(Math.max(40, Math.min(b.getBoundingClientRect().top, window.innerHeight - 260)));
+  }, [active]);
+  // like an iconic panel in a desktop editor: a press anywhere else (the canvas, the dock) closes it,
+  // and so does Esc when focus is not in a field or a dialog
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || el.closest('.strip-flyout, .panel-strip, .overlay-backdrop, .popover, .menu-pop, [role="dialog"]')) return;
+      engine.store.set({ stripOpen: null });
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el?.closest('input, select, textarea, .strip-flyout, [role="dialog"], .menu-pop') || document.querySelector('.overlay-backdrop')) return;
+      engine.store.set({ stripOpen: null });
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('keydown', key);
+    };
+  }, [engine]);
+  if (!g) return null;
+  const tabs = g.tabs.filter((id) => panels[id]?.visible !== false);
+  const P = PANELS[active];
+  const close = (focusIcon: boolean) => {
+    engine.store.set({ stripOpen: null });
+    if (focusIcon) document.querySelector<HTMLElement>(`[data-testid="strip-${active}"]`)?.focus();
+  };
+  return (
+    <div
+      className="strip-flyout"
+      role="dialog"
+      aria-label={t(`panel.${active}`)}
+      style={{ right: dockWidth + 41, top, maxHeight: `calc(100vh - ${top + 32}px)` }}
+      onKeyDown={(e) => {
+        const el = e.target as HTMLElement;
+        if (e.key === 'Escape' && !e.defaultPrevented && !el.closest('input, select, textarea')) {
+          e.stopPropagation();
+          close(true);
+        }
+      }}
+      data-testid="strip-flyout"
+    >
+      <header className="panel-head strip-head">
+        <div className="panel-tabs" role="tablist">
+          {tabs.map((id) => (
+            <button key={id} type="button" role="tab" aria-selected={id === active} className={`panel-tab${id === active ? ' active' : ''}`} onClick={() => togglePanel(engine, id, true)} data-testid={`strip-tab-${id}`}>
+              {t(`panel.${id}`)}
+            </button>
+          ))}
+        </div>
+        <div className="panel-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('panelui.expand')}
+            title={t('panelui.expand')}
+            onClick={() => {
+              engine.store.set((s) => ({ layouts: { ...s.layouts, [s.workspace]: expandStripGroup(layout, index) }, stripOpen: null, panels: { ...s.panels, [active]: { ...(s.panels[active] ?? { visible: true }), collapsed: false } } }));
+            }}
+            data-testid="strip-expand"
+          >
+            <Icon name="dockIn" size={14} />
+          </button>
+          <button type="button" className="icon-btn" aria-label={t('panelui.collapseFlyout')} title={t('panelui.collapseFlyout')} onClick={() => close(true)} data-testid="strip-close">
+            <Icon name="chevronsRight" size={14} />
+          </button>
+        </div>
+      </header>
+      <div className="panel-body strip-body" role="tabpanel" data-testid={`panel-${active}`}>
+        <P />
+      </div>
+    </div>
   );
 }
 
@@ -323,6 +453,7 @@ function PanelMenu({ id, ref_, layout }: { id: PanelId; ref_: GroupRef; layout: 
     ['panelui.moveDown', () => act(movePanel(layout, id, { kind: 'dock', index: ref_.index + 2 })), docked && ref_.index < layout.dock.length - 1],
     ['panelui.groupWithAbove', () => act(movePanel(layout, id, { kind: 'tab', group: { area: 'dock', index: ref_.index - 1 } }), true), docked && ref_.index > 0],
     ['panelui.ungroup', () => act(movePanel(layout, id, { kind: 'dock', index: ref_.index + 1 })), (docked ? layout.dock : layout.floating)[ref_.index]?.tabs.length > 1 && docked],
+    ['panelui.iconize', () => act(iconizeGroup(layout, ref_)), true],
     ['panelui.close', () => { togglePanel(engine, id, false); setOpen(false); }, true],
   ];
   return (

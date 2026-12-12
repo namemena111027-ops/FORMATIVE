@@ -23,7 +23,7 @@ test.describe('Accessibility (axe-core, WCAG 2.1 AA)', () => {
     await audit(page, 'home');
   });
 
-  for (const theme of ['dark', 'light'] as const) {
+  for (const theme of ['medium', 'dark', 'light'] as const) {
     test(`editor with a document, panels and status bar (${theme} theme)`, async ({ page }) => {
       await freshApp(page);
       await page.getByTestId('home-template-hybrid').click();

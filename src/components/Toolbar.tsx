@@ -1,12 +1,7 @@
-import { useRef, useState, useSyncExternalStore } from 'react';
-import { TOOLBAR, getTool } from '../tools/registry';
+import { useSyncExternalStore } from 'react';
 import type { ToolId } from '../app/types';
 import { useEditor, useEngine, useSession, useTr } from './context';
-import { Icon } from './ui/Icon';
 import { Check, NumberField, Select, Slider, Badge } from './ui/controls';
-import { displayShortcut, toolShortcut } from '../app/shortcuts';
-import { ColorPicker, swatchStyle } from './ColorPicker';
-import type { RGBA } from '../core/document/types';
 import { cropToRect } from '../app/ops/document';
 import { anchorDeleteSplits } from '../app/ops/layers';
 import { activeArtboard } from '../app/ops/raster';
@@ -15,102 +10,14 @@ import { ArtboardFields } from './ArtboardFields';
 import { COMMON_FAMILIES } from '../app/ops/fonts';
 import { mlStatus, onMlStatus } from '../features/mlSelect';
 
-function visibleIn(id: ToolId, ws: string): boolean {
-  const w = getTool(id).meta.workspaces;
-  return w === 'all' || ws === 'hybrid' || ws === 'essentials' || (w as string[]).includes(ws);
-}
-
-export function Toolbar() {
+/**
+ * The current tool's own options (brush size, selection mode, shape sides, …),
+ * shown in the Control bar. `paintShown`: the Control bar already shows the
+ * fill, stroke and stroke weight, so the stroke weight is not repeated here.
+ */
+export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: boolean }) {
   const engine = useEngine();
   const t = useTr();
-  const tool = useEditor((s) => s.tool);
-  const groupTool = useEditor((s) => s.groupTool);
-  const ws = useEditor((s) => s.workspace);
-  const fill = useEditor((s) => s.fill);
-  const stroke = useEditor((s) => s.stroke);
-  const [flyout, setFlyout] = useState<string | null>(null);
-  const [colorEdit, setColorEdit] = useState<'fill' | 'stroke' | null>(null);
-  const keymap = useEditor((s) => s.keymap);
-  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const groups = TOOLBAR.map((g) => ({ ...g, tools: g.tools.filter((id) => visibleIn(id, ws)) })).filter((g) => g.tools.length);
-  const key = (id: ToolId) => toolShortcut(keymap, id);
-  return (
-    <nav className="toolbar" aria-label={t('label.tools')} data-testid="toolbar">
-      {groups.map((g) => {
-        const shown = (groupTool[g.group] && g.tools.includes(groupTool[g.group]) ? groupTool[g.group] : g.tools[0]) as ToolId;
-        const active = g.tools.includes(tool);
-        const meta = getTool(shown).meta;
-        return (
-          <div key={g.group} className="tool-slot">
-            <button
-              type="button"
-              className={`tool${active ? ' active' : ''}`}
-              aria-pressed={active}
-              aria-label={t(`tool.${shown}`)}
-              data-testid={`tool-${shown}`}
-              title={`${t(`tool.${shown}`)}${key(shown) ? ` (${displayShortcut(key(shown)!)})` : ''}\n${t(`tooldesc.${shown}`)}${meta.maturity !== 'stable' ? `\n[${meta.maturity}]` : ''}${g.tools.length > 1 ? `\n${t('tooltip.holdForMore')}` : ''}`}
-              onClick={() => engine.setTool(shown)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                if (g.tools.length > 1) setFlyout(g.group);
-              }}
-              onPointerDown={() => {
-                if (g.tools.length > 1) press.current = setTimeout(() => setFlyout(g.group), 400);
-              }}
-              onPointerUp={() => press.current && clearTimeout(press.current)}
-              onPointerLeave={() => press.current && clearTimeout(press.current)}
-            >
-              <Icon name={meta.icon} />
-              {g.tools.length > 1 && <span className="tool-corner" />}
-            </button>
-            {flyout === g.group && (
-              <div className="tool-flyout" role="menu" onPointerLeave={() => setFlyout(null)}>
-                {g.tools.map((id) => {
-                  const m = getTool(id).meta;
-                  return (
-                    <button key={id} type="button" role="menuitem" className={`menu-item${id === tool ? ' active' : ''}`} data-testid={`tool-${id}`} onClick={() => { engine.setTool(id); setFlyout(null); }}>
-                      <Icon name={m.icon} size={16} />
-                      <span className="menu-label">{t(`tool.${id}`)}<Badge kind={m.maturity} /></span>
-                      {key(id) && <kbd>{displayShortcut(key(id)!)}</kbd>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <div className="color-wells">
-        <button type="button" className="well fill" style={swatchStyle(fill)} aria-label={t('label.fill')} title={t('label.fill')} onClick={() => setColorEdit(colorEdit === 'fill' ? null : 'fill')} data-testid="well-fill" />
-        <button type="button" className="well stroke" style={swatchStyle(stroke)} aria-label={t('label.stroke')} title={t('label.stroke')} onClick={() => setColorEdit(colorEdit === 'stroke' ? null : 'stroke')} data-testid="well-stroke" />
-        <div className="well-actions">
-          <button type="button" className="icon-btn small" title={`${t('label.swap')} (X)`} aria-label={t('label.swap')} onClick={() => engine.setColors({ fill: stroke, stroke: fill })}>
-            <Icon name="swap" size={13} />
-          </button>
-          <button type="button" className="icon-btn small" title={t('label.none')} aria-label={t('label.none')} onClick={() => engine.setColors(colorEdit === 'stroke' ? { stroke: null } : { fill: null })}>
-            ⊘
-          </button>
-        </div>
-        {colorEdit && (
-          <div className="popover left" onPointerDown={(e) => e.stopPropagation()}>
-            <div className="popover-head">
-              <span>{t(colorEdit === 'fill' ? 'label.fill' : 'label.stroke')}</span>
-              <button type="button" className="icon-btn small" aria-label={t('action.close')} onClick={() => setColorEdit(null)}>
-                <Icon name="close" size={12} />
-              </button>
-            </div>
-            <ColorPicker value={(colorEdit === 'fill' ? fill : stroke) ?? { r: 0, g: 0, b: 0, a: 1 }} onChange={(c: RGBA) => engine.setColors(colorEdit === 'fill' ? { fill: c } : { stroke: c })} />
-          </div>
-        )}
-      </div>
-    </nav>
-  );
-}
-
-export function OptionsBar() {
-  const engine = useEngine();
-  const t = useTr();
-  const tool = useEditor((s) => s.tool);
   const o = useEditor((s) => s.options);
   const strokeWidth = useEditor((s) => s.strokeWidth);
   // re-render when the keyboard preset changes: it sets the default of Direct Selection's Delete option
@@ -140,7 +47,8 @@ export function OptionsBar() {
       ))}
     </div>
   );
-  let body: React.ReactNode = <span className="muted">{t(`tooldesc.${tool}`)}</span>;
+  // tools without options: the Control bar shows the selection (the status bar describes the tool)
+  let body: React.ReactNode = paintShown ? null : <span className="muted">{t(`tooldesc.${tool}`)}</span>;
   switch (tool) {
     case 'brush':
     case 'eraser':
@@ -227,7 +135,7 @@ export function OptionsBar() {
     case 'curvature':
       body = (
         <>
-          <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />
+          {!paintShown && <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />}
           {tool === 'roundRect' && <NumberField label={t('opt.radius')} value={o.shape.cornerRadius} min={0} max={10000} unit="px" onChange={(v) => set({ shape: { ...o.shape, cornerRadius: v } })} width={110} />}
           {tool === 'polygon' && <NumberField label={t('opt.sides')} value={o.shape.sides} min={3} max={100} precision={0} onChange={(v) => set({ shape: { ...o.shape, sides: v } })} width={90} />}
           {tool === 'star' && (
@@ -276,7 +184,7 @@ export function OptionsBar() {
     case 'pencil':
       body = (
         <>
-          <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />
+          {!paintShown && <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />}
           <span title={t('opt.fidelityHint')}>
             <NumberField label={t('opt.fidelity')} value={o.pencil.fidelity} min={0.5} max={20} step={0.5} precision={1} unit="px" onChange={(v) => set({ pencil: { ...o.pencil, fidelity: v } })} width={110} testId="opt-fidelity" />
           </span>
@@ -433,16 +341,7 @@ export function OptionsBar() {
       break;
     }
   }
-  return (
-    <div className="optionsbar" data-testid="optionsbar">
-      <span className="opt-tool">
-        <Icon name={getTool(tool).meta.icon} size={16} />
-        {t(`tool.${tool}`)}
-        <Badge kind={getTool(tool).meta.maturity} />
-      </span>
-      {body}
-    </div>
-  );
+  return <>{body}</>;
 }
 
 /** Object Selection model status: not loaded yet / loading / ready (local) / failed. */

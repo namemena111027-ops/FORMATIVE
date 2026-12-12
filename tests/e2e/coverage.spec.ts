@@ -585,7 +585,7 @@ test.describe('Workspace chrome', () => {
     await freshApp(page);
     await newDocument(page, 200, 200, 'Tools');
     await page.getByTestId('tool-rect').click({ button: 'right' });
-    await expect(page.locator('.tool-flyout [role="menuitem"]')).toHaveCount(10);
+    await expect(page.locator('.tool-flyout [role="menuitem"]')).toHaveCount(5);
     await page.getByTestId('tool-star').click();
     expect(await engineEval<string>(page, `(e) => e.state.tool`)).toBe('star');
     await expect(page.getByTestId('tool-star')).toHaveAttribute('title', /\n/);

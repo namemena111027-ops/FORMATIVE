@@ -120,6 +120,7 @@ export function PropertiesPanel() {
           </>
         )}
         <BleedFields />
+        <DocumentViewSections />
       </div>
     );
   }
@@ -162,7 +163,100 @@ export function PropertiesPanel() {
       )}
       {single && <NodeSpecific />}
       {single && (single.mask || single.vectorMask || single.opacityMask) && <MaskSection />}
+      <SelectionQuickActions />
     </div>
+  );
+}
+
+/**
+ * Properties with nothing selected, after the document and artboard (as in a
+ * desktop illustration editor): rulers and grids, guides, snapping, a few
+ * preferences and quick actions. Every control is the same as its View menu
+ * command or Preferences field.
+ */
+function DocumentViewSections() {
+  const engine = useEngine();
+  const t = useTr();
+  const view = useEditor((st) => st.view);
+  const s = useSession();
+  if (!s) return null;
+  const cmd = (id: string) => runCommand(engine, id);
+  const setView = (patch: Partial<typeof view>) => engine.store.set((st) => ({ view: { ...st.view, ...patch } }));
+  const setSnap = (patch: Partial<typeof view.snap>) => engine.store.set((st) => ({ view: { ...st.view, snap: { ...st.view.snap, ...patch } } }));
+  const units = s.doc.units;
+  const inc = fromPx(view.keyIncrement ?? 1, units, s.doc.ppi);
+  /** a compact on/off button (aria-pressed) */
+  const toggle = (label: string, on: boolean, onClick: () => void, testId: string, title?: string) => (
+    <button type="button" className={`chip-toggle${on ? ' on' : ''}`} aria-pressed={on} title={title ?? label} onClick={onClick} data-testid={testId}>
+      {label}
+    </button>
+  );
+  return (
+    <>
+      <div className="sub-title">{t('props.rulersGrids')}</div>
+      <div className="chip-row">
+        {toggle(t('cmd.view.rulers'), view.rulers, () => cmd('view.rulers'), 'props-rulers')}
+        {toggle(t('cmd.view.grid'), view.grid, () => cmd('view.grid'), 'props-grid')}
+        {toggle(t('cmd.view.pixelGrid'), view.pixelGrid, () => cmd('view.pixelGrid'), 'props-pixel-grid')}
+      </div>
+      <div className="sub-title">{t('props.guides')}</div>
+      <div className="chip-row">
+        {toggle(t('cmd.view.guides'), view.guides, () => cmd('view.guides'), 'props-guides')}
+        {toggle(t('cmd.view.lockGuides'), view.guidesLocked, () => cmd('view.lockGuides'), 'props-lock-guides')}
+        <button type="button" className="chip-toggle" onClick={() => cmd('view.newGuides')} data-testid="props-new-guides">{t('cmd.view.newGuides').replace(/…$/, '')}</button>
+        <button type="button" className="chip-toggle" onClick={() => cmd('view.clearGuides')} data-testid="props-clear-guides">{t('cmd.view.clearGuides')}</button>
+      </div>
+      <div className="sub-title">{t('props.snapOptions')}</div>
+      <div className="chip-row">
+        {toggle(t('cmd.view.snap'), view.snap.enabled, () => setSnap({ enabled: !view.snap.enabled }), 'props-snap')}
+        {(['objects', 'guides', 'grid', 'artboards', 'points'] as const).map((k) => (
+          <span key={k}>{toggle(t(`props.snap.${k}`), view.snap[k], () => setSnap({ [k]: !view.snap[k] }), `props-snap-${k}`)}</span>
+        ))}
+      </div>
+      <div className="sub-title">{t('prefs.title')}</div>
+      <NumberField label={t('prefs.keyIncrement')} title={t('prefs.keyIncrementHint')} value={inc} min={0.001} max={10000} precision={3} unit={units} width={200} onChange={(v) => setView({ keyIncrement: Math.max(0.001, toPx(v, units, s.doc.ppi)) })} testId="props-key-increment" />
+      <div className="chip-row">
+        {toggle(t('align.previewBounds'), !!view.previewBounds, () => setView({ previewBounds: !view.previewBounds }), 'props-preview-bounds', t('align.previewBoundsHint'))}
+        {toggle(t('props.scaleStrokes'), view.scaleStrokes !== false, () => setView({ scaleStrokes: view.scaleStrokes === false }), 'props-scale-strokes-pref', t('props.scaleStrokesHint'))}
+      </div>
+      <div className="sub-title">{t('props.quickActions')}</div>
+      <div className="quick-actions">
+        <button type="button" className="btn small" onClick={() => cmd('file.documentSetup')} data-testid="props-doc-setup">{t('cmd.file.documentSetup').replace(/…$/, '')}</button>
+        <button type="button" className="btn small" onClick={() => cmd('edit.preferences')} data-testid="props-preferences">{t('cmd.edit.preferences').replace(/…$/, '')}</button>
+        <button type="button" className="btn small" onClick={() => engine.setTool('artboard')} data-testid="props-edit-artboards">{t('docsetup.editArtboards')}</button>
+      </div>
+    </>
+  );
+}
+
+/** Quick Actions for what is selected: the most used commands for that kind of object (each also in the menus). */
+function SelectionQuickActions() {
+  const engine = useEngine();
+  const t = useTr();
+  const nodes = engine.selectedNodes();
+  const s = engine.active();
+  if (!s || !nodes.length) return null;
+  const actions: string[] = [];
+  const paths = nodes.filter((n) => n.type === 'path') as PathNode[];
+  if (nodes.length > 1) actions.push('object.group');
+  if (nodes.length === 1 && nodes[0].type === 'group') actions.push('object.ungroup', 'object.isolate');
+  if (paths.length) actions.push('object.offsetPath');
+  if (paths.some((p) => p.shape)) actions.push('object.expandShape');
+  if (paths.length) actions.push('object.splitGrid');
+  if (paths.length > 1) actions.push('object.compound');
+  if (nodes.some((n) => n.type === 'text')) actions.push('type.outlines');
+  actions.push('object.front', 'object.back');
+  return (
+    <>
+      <div className="sub-title">{t('props.quickActions')}</div>
+      <div className="quick-actions" data-testid="props-quick-actions">
+        {actions.map((id) => (
+          <button key={id} type="button" className="btn small" onClick={() => runCommand(engine, id)} data-testid={`qa-${id}`}>
+            {t(`cmd.${id}`).replace(/…$/, '')}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 

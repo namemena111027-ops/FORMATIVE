@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon';
 import { SIZE_PRESETS, toPx, fromPx } from '../../core/document/units';
 import type { Adjustment, Units } from '../../core/document/types';
 import { exportDocument, download, zipFiles, type ExportFormat, type ExportOptions } from '../../app/ops/io';
-import { imageSize, canvasSize } from '../../app/ops/document';
+import { imageSize, canvasSize, setBleed, setDocumentProps } from '../../app/ops/document';
 import { arrangeArtboards, DEFAULT_ARRANGE, type ArrangeLayout, type ArrangeOptions } from '../../app/ops/arrangeArtboards';
 import { addGuides, DEFAULT_GUIDE_LAYOUT, layoutGuidePositions, type GuideLayout } from '../../app/ops/guides';
 import { exportForScreens, screenFiles, SCREEN_PRESETS, SCREEN_SCALES, type ScreenFileType, type ScreenFormat } from '../../app/ops/exportScreens';
@@ -33,6 +33,7 @@ import type { ResampleMethod } from '../../engine/raster/resample';
 import { TEMPLATES } from '../../features/templates';
 import { maskBlend } from '../../engine/filters/filters';
 import { previewMap } from '../../app/preview';
+import { type GridTrack, type SplitGridOptions, type SplitTarget, gridError, sizeForTotal, splitDoc, splitGridTargets, splitIntoGrid, trackTotal } from '../../app/ops/splitGrid';
 
 function Modal({ title, children, footer, onClose, wide, testId }: { title: string; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean; testId?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -946,6 +947,222 @@ function TemplatesDialog({ close }: { close: () => void }) {
   );
 }
 
+/** File ▸ Document Setup: units, resolution and bleed (one undo step each), and a way to edit the artboards. */
+/** the last values used in Split Into Grid (this session), as in desktop editors */
+let lastSplitGrid: { rows: Omit<GridTrack, 'size'>; cols: Omit<GridTrack, 'size'>; addGuides: boolean } | null = null;
+
+/**
+ * Object ▸ Path ▸ Split Into Grid: number, cell size, gutter and total for
+ * rows and columns (changing one keeps the others consistent), Add Guides
+ * and a live preview inside a transaction that Cancel discards.
+ */
+function SplitGridDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const base = useRef<{ doc: FormativeDocument; targets: SplitTarget[] } | null>(null);
+  if (!base.current) base.current = { doc: s.doc, targets: splitGridTargets(engine) };
+  const targets = base.current.targets;
+  const first = targets[0]?.bounds ?? { x: 0, y: 0, width: 100, height: 100 };
+  const gutter0 = (12 * s.doc.ppi) / 72; // 12 pt
+  const start = (total: number, prev?: Omit<GridTrack, 'size'>): GridTrack => {
+    const count = prev?.count ?? 2;
+    const gutter = prev?.gutter ?? gutter0;
+    return { count, gutter, size: sizeForTotal(total, count, gutter) };
+  };
+  const [rows, setRows] = useState<GridTrack>(() => start(first.height, lastSplitGrid?.rows));
+  const [cols, setCols] = useState<GridTrack>(() => start(first.width, lastSplitGrid?.cols));
+  const [addGuides, setAddGuides] = useState(lastSplitGrid?.addGuides ?? false);
+  const [preview, setPreview] = useState(false);
+  const previewing = useRef(false);
+  const opts: SplitGridOptions = { rows, cols, addGuides };
+  const error = !targets.length ? 'splitGrid.errorNothing' : gridError(opts);
+  // a track's fields: the number and gutter keep the total; the size or total changes the other
+  const track = (tr: GridTrack, set: (v: GridTrack) => void, kind: 'rows' | 'cols') => {
+    const total = trackTotal(tr);
+    const k = kind === 'rows' ? 'row' : 'col';
+    return (
+      <fieldset className="split-track" data-testid={`split-${kind}`}>
+        <legend>{t(`splitGrid.${kind}`)}</legend>
+        <NumberField label={t('splitGrid.number')} value={tr.count} min={1} max={200} precision={0} width={150} onChange={(count) => set({ ...tr, count, size: sizeForTotal(total, count, tr.gutter) })} testId={`split-${k}-count`} />
+        <NumberField label={t(kind === 'rows' ? 'splitGrid.height' : 'splitGrid.width')} value={U(tr.size)} unit={units} precision={3} width={150} onChange={(v) => set({ ...tr, size: P(v) })} testId={`split-${k}-size`} />
+        <NumberField label={t('splitGrid.gutter')} value={U(tr.gutter)} min={0} unit={units} precision={3} width={150} onChange={(v) => set({ ...tr, gutter: P(v), size: sizeForTotal(total, tr.count, P(v)) })} testId={`split-${k}-gutter`} />
+        <NumberField label={t('splitGrid.total')} value={U(total)} unit={units} precision={3} width={150} onChange={(v) => set({ ...tr, size: sizeForTotal(P(v), tr.count, tr.gutter) })} testId={`split-${k}-total`} />
+      </fieldset>
+    );
+  };
+  // live preview
+  useEffect(() => {
+    const b = base.current;
+    if (!b) return;
+    if (!preview || error) {
+      if (previewing.current && s.inTransaction) s.cancel();
+      previewing.current = false;
+      return;
+    }
+    if (!previewing.current) {
+      s.begin('history.splitGrid');
+      previewing.current = true;
+    }
+    s.update(() => splitDoc(b.doc, b.targets, opts).doc);
+  }, [preview, rows, cols, addGuides, error]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(
+    () => () => {
+      if (previewing.current && s.inTransaction) s.cancel();
+      previewing.current = false;
+    },
+    [s],
+  );
+  const cancel = () => {
+    if (previewing.current && s.inTransaction) s.cancel();
+    previewing.current = false;
+    close();
+  };
+  const apply = () => {
+    if (previewing.current && s.inTransaction) s.cancel();
+    previewing.current = false;
+    let ok = false;
+    engine.guard(() => {
+      splitIntoGrid(engine, opts, targets);
+      ok = true;
+    });
+    if (ok) {
+      lastSplitGrid = { rows: { count: rows.count, gutter: rows.gutter }, cols: { count: cols.count, gutter: cols.gutter }, addGuides };
+      close();
+    }
+  };
+  return (
+    <Modal
+      title={t('cmd.object.splitGrid').replace(/…$/, '')}
+      onClose={cancel}
+      testId="dialog-split-grid"
+      footer={
+        <>
+          <Check label={t('action.preview')} checked={preview} onChange={setPreview} testId="split-preview" />
+          <button type="button" className="btn" onClick={cancel}>{t('action.cancel')}</button>
+          <button type="button" className="btn primary" onClick={apply} disabled={!!error} data-testid="split-ok">{t('action.ok')}</button>
+        </>
+      }
+    >
+      <div className="split-grid">
+        {track(rows, setRows, 'rows')}
+        {track(cols, setCols, 'cols')}
+      </div>
+      <Check label={t('splitGrid.addGuides')} checked={addGuides} onChange={setAddGuides} testId="split-add-guides" />
+      {targets.length > 1 && <p className="muted small">{t('splitGrid.many', targets.length)}</p>}
+      {error && <p className="error" role="alert" data-testid="split-error">{t(error)}</p>}
+    </Modal>
+  );
+}
+
+function DocumentSetupDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const [units, setUnits] = useState<Units>(s.doc.units);
+  const [ppi, setPpi] = useState(s.doc.ppi);
+  const b0 = s.doc.bleed ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  // bleed is kept in px and shown in the units chosen here
+  const [bleed, setBleedPx] = useState({ ...b0 });
+  const [link, setLink] = useState(b0.top === b0.right && b0.right === b0.bottom && b0.bottom === b0.left);
+  const U = (px: number) => fromPx(px, units, ppi);
+  const P = (v: number) => toPx(v, units, ppi);
+  const side = (k: 'top' | 'right' | 'bottom' | 'left') => (
+    <NumberField key={k} label={t(link ? 'props.bleed' : `props.bleed.${k}`)} value={U(bleed[k])} min={0} unit={units} precision={3} width={130} onChange={(v) => setBleedPx((b) => (link ? { top: P(v), right: P(v), bottom: P(v), left: P(v) } : { ...b, [k]: P(v) }))} testId={link ? 'docsetup-bleed' : `docsetup-bleed-${k}`} />
+  );
+  const apply = () => {
+    let ok = false;
+    engine.guard(() => {
+      if (units !== s.doc.units || ppi !== s.doc.ppi) setDocumentProps(engine, { units, ppi });
+      if ((['top', 'right', 'bottom', 'left'] as const).some((k) => bleed[k] !== b0[k])) setBleed(engine, bleed);
+      ok = true;
+    });
+    if (ok) close();
+  };
+  return (
+    <Modal
+      title={t('cmd.file.documentSetup').replace(/…$/, '')}
+      onClose={close}
+      testId="dialog-document-setup"
+      footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={apply} data-testid="docsetup-ok">{t('action.ok')}</button></>}
+    >
+      <Row>
+        <Select label={t('props.units')} value={units} onChange={(u: Units) => setUnits(u)} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} testId="docsetup-units" />
+        <NumberField label="PPI" value={ppi} min={1} max={2400} precision={0} width={110} onChange={setPpi} testId="docsetup-ppi" />
+      </Row>
+      <div className="sub-title" title={t('props.bleed.note')}>{t('props.bleed')}</div>
+      {link ? <Row>{side('top')}</Row> : (
+        <>
+          <Row>{side('top')}{side('bottom')}</Row>
+          <Row>{side('left')}{side('right')}</Row>
+        </>
+      )}
+      <Check label={t('props.bleed.link')} checked={link} onChange={(on) => { setLink(on); if (on) setBleedPx((b) => ({ top: b.top, right: b.top, bottom: b.top, left: b.top })); }} testId="docsetup-bleed-link" />
+      <p className="muted small">{t('props.bleed.note')}</p>
+      <Row>
+        <button type="button" className="btn small" onClick={() => { close(); engine.setTool('artboard'); }} data-testid="docsetup-edit-artboards">{t('docsetup.editArtboards')}</button>
+      </Row>
+    </Modal>
+  );
+}
+
+/** Edit ▸ Preferences: keyboard increment, bounds and scaling options, interface, keyboard shortcuts. */
+function PreferencesDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const st = engine.state;
+  const s = engine.active();
+  // the increment is typed in the document's units (px without a document)
+  const units: Units = s?.doc.units ?? 'px';
+  const ppi = s?.doc.ppi ?? 72;
+  const [inc, setInc] = useState(() => fromPx(st.view.keyIncrement ?? 1, units, ppi));
+  const [previewBounds, setPreviewBounds] = useState(!!st.view.previewBounds);
+  const [scaleStrokes, setScaleStrokes] = useState(st.view.scaleStrokes !== false);
+  const [theme, setTheme] = useState(st.theme);
+  const [lang, setLang] = useState(st.lang);
+  const [cols, setCols] = useState<'1' | '2'>(st.toolbarColumns === 1 ? '1' : '2');
+  const [preset, setPresetId] = useState(st.keymap.preset);
+  const apply = () => {
+    const px = toPx(inc, units, ppi);
+    engine.store.set((x) => ({
+      view: { ...x.view, keyIncrement: px > 0 ? px : 1, previewBounds, scaleStrokes },
+      theme,
+      lang,
+      toolbarColumns: cols === '1' ? 1 : 2,
+      keymap: preset === x.keymap.preset ? x.keymap : setPreset(x.keymap, preset),
+    }));
+    close();
+  };
+  return (
+    <Modal
+      title={t('cmd.edit.preferences').replace(/…$/, '')}
+      onClose={close}
+      testId="dialog-preferences"
+      footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={apply} data-testid="prefs-ok">{t('action.ok')}</button></>}
+    >
+      <div className="sub-title">{t('prefs.general')}</div>
+      <NumberField label={t('prefs.keyIncrement')} value={inc} min={0.001} max={10000} precision={3} unit={units} width={240} onChange={setInc} title={t('prefs.keyIncrementHint')} testId="prefs-key-increment" />
+      <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={previewBounds} onChange={setPreviewBounds} testId="prefs-preview-bounds" />
+      <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={scaleStrokes} onChange={setScaleStrokes} testId="prefs-scale-strokes" />
+      <div className="sub-title">{t('prefs.interface')}</div>
+      <Row>
+        <Select label={t('menu.brightness')} value={theme} onChange={(v: typeof theme) => setTheme(v)} options={[{ value: 'dark', label: t('cmd.view.brightness.dark') }, { value: 'medium', label: t('cmd.view.brightness.medium') }, { value: 'light', label: t('cmd.view.brightness.light') }, { value: 'system', label: t('prefs.brightnessSystem') }]} testId="prefs-brightness" />
+        <Select label={t('prefs.language')} value={lang} onChange={(v: typeof lang) => setLang(v)} options={[{ value: 'zh-TW', label: '繁體中文' }, { value: 'en', label: 'English' }]} testId="prefs-language" />
+      </Row>
+      <Select label={t('prefs.toolbar')} value={cols} onChange={(v: '1' | '2') => setCols(v)} options={[{ value: '2', label: t('toolbar.twoColumns') }, { value: '1', label: t('toolbar.oneColumn') }]} testId="prefs-toolbar-columns" />
+      <div className="sub-title">{t('prefs.keyboard')}</div>
+      <Row>
+        <Select label={t('shortcut.preset')} value={preset} onChange={(v: typeof preset) => setPresetId(v)} options={PRESETS.map((p) => ({ value: p, label: t(`shortcut.preset.${p}`) }))} testId="prefs-preset" />
+        <button type="button" className="btn small" onClick={() => engine.dialog({ kind: 'shortcuts' })} data-testid="prefs-shortcuts">{t('cmd.help.shortcuts')}</button>
+      </Row>
+      {preset !== st.keymap.preset && Object.keys(st.keymap.overrides).length > 0 && <p className="warn small" role="note">{t('prefs.presetDropsOverrides')}</p>}
+    </Modal>
+  );
+}
+
 export function Dialogs() {
   const engine = useEngine();
   const t = useTr();
@@ -977,6 +1194,12 @@ export function Dialogs() {
       return <ArrangeArtboardsDialog close={close} />;
     case 'new-guides':
       return <NewGuidesDialog close={close} />;
+    case 'document-setup':
+      return <DocumentSetupDialog close={close} />;
+    case 'split-grid':
+      return <SplitGridDialog close={close} />;
+    case 'preferences':
+      return <PreferencesDialog close={close} />;
     case 'export-screens':
       return <ExportScreensDialog close={close} />;
     case 'filter':

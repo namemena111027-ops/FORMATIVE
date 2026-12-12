@@ -58,6 +58,8 @@ export interface ViewSettings {
   previewBounds?: boolean;
   /** Scale Strokes & Effects (Properties panel, Scale dialog): absent or true = strokes and effects scale with the objects */
   scaleStrokes?: boolean;
+  /** Preferences ▸ Keyboard Increment: how far an arrow key moves the selection, in document px (Shift: ten times); absent = 1 */
+  keyIncrement?: number;
   snap: { enabled: boolean; grid: boolean; guides: boolean; objects: boolean; artboards: boolean; points: boolean };
 }
 
@@ -80,6 +82,9 @@ export type DialogState =
   | { kind: 'arrange-artboards' }
   | { kind: 'export-screens' }
   | { kind: 'new-guides' }
+  | { kind: 'document-setup' }
+  | { kind: 'preferences' }
+  | { kind: 'split-grid' }
   | { kind: 'filter'; filter: string }
   | { kind: 'adjustment'; adjustment: string; destructive: boolean }
   | { kind: 'about' }
@@ -106,12 +111,17 @@ export interface EditorState {
   tool: ToolId;
   /** last used tool per tool group (toolbar remembers the visible member) */
   groupTool: Record<string, ToolId>;
+  /** which of the toolbar's fill / stroke boxes is in front (the Color, Gradient and None buttons act on it) */
+  colorTarget: 'fill' | 'stroke';
+  /** the toolbar in one or two columns */
+  toolbarColumns: 1 | 2;
   options: ToolOptions;
   fill: RGBA | null;
   stroke: RGBA | null;
   strokeWidth: number;
   workspace: Workspace;
-  theme: 'dark' | 'light' | 'system';
+  /** UI brightness ('system' follows the OS: light or medium dark) */
+  theme: 'dark' | 'medium' | 'light' | 'system';
   lang: 'zh-TW' | 'en';
   dockWidth: number;
   /** Properties ▸ Transform reference point within the selection bounds (0, 0.5 or 1 each; Illustrator's default is the centre) */
@@ -121,6 +131,8 @@ export interface EditorState {
   /** panel states of the other workspaces, put back when switching to them */
   panelStates: Partial<Record<Workspace, Record<string, PanelState>>>;
   panelOrder: string[];
+  /** the panel open from the icon strip beside the dock (not saved) */
+  stripOpen: string | null;
   /** per-workspace panel arrangement: docked groups (tabs) and floating windows */
   layouts: Layouts;
   view: ViewSettings;

@@ -108,6 +108,7 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'tool:scale': ['S'],
   'tool:freeTransform': ['E'], // FORMATIVE's E is the Eraser (Shift+E here, as in Illustrator)
   // commands
+  'cmd:edit.toggleFillStroke': ['X'], // X brings the fill or the stroke box to the front; Shift+X swaps them
   'cmd:object.join': ['Mod+J'],
   'cmd:layer.viaCopy': [], // Ctrl+J is Join in Illustrator
   'cmd:edit.duplicate': [], // Ctrl+D is Transform Again in Illustrator
@@ -123,7 +124,9 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:select.feather': [], // Shift+F6 is the Appearance panel in Illustrator
   'cmd:layer.newPixel': [], // Ctrl+Shift+N is New from Template in Illustrator
   'cmd:file.templates': ['Mod+Shift+N'],
-  'cmd:edit.swapColors': ['Shift+X'], // X toggles fill/stroke focus in Illustrator (no such focus here)
+  'cmd:edit.swapColors': ['Shift+X'], // X brings the fill or the stroke box to the front (edit.toggleFillStroke)
+  'cmd:edit.preferences': ['Mod+K'], // Ctrl+K is Preferences in Illustrator…
+  'cmd:edit.palette': ['Mod+Alt+K'], // …so the command search moves to Ctrl+Alt+K
   // Window menu panels
   'cmd:window.panel.layers': ['F7'],
   'cmd:window.panel.color': ['F6'],

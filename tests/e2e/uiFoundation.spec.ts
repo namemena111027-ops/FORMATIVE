@@ -273,7 +273,7 @@ test.describe('UI foundation (phase 1)', () => {
     });
   });
 
-  for (const theme of ['light', 'dark'] as const) {
+  for (const theme of ['light', 'medium', 'dark'] as const) {
     test(`axe-core WCAG 2.2 AA (incl. target-size) on the editor, ${theme} theme`, async ({ page }) => {
       await openHybrid(page);
       await selectFirstPath(page);

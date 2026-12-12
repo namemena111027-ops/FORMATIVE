@@ -16,6 +16,9 @@ test('Transform effect makes moved copies; Feather fades the edges; one undo ste
   await freshApp(page);
   await newDocument(page, 400, 300);
   await page.getByTestId('workspace-select').selectOption('vector');
+  // Vector keeps Appearance as an icon beside the dock: open it and expand it into the dock
+  await page.getByTestId('strip-appearance').click();
+  await page.getByTestId('strip-expand').click();
   await engineEval(page, '(e) => e.setColors({ fill: { r: 200, g: 40, b: 60, a: 1 } })');
   await tool(page, 'rect');
   await dragWorld(page, 20, 100, 80, 160);

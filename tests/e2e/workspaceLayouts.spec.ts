@@ -3,9 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { freshApp, newDocument, tool, dragWorld, engineEval, sample, command } from './helpers';
 
 /**
- * Workspace default layouts (phase-1 plan item 3): Vector puts Properties,
- * Appearance, Swatches and Layers in front; Raster puts Brush, Adjustments,
- * Color and Layers in front; Hybrid has both sets with Layers first. Each
+ * Workspace default layouts: Vector shows Properties and Layers with the other
+ * vector panels as icons in a strip beside the dock (an icon opens its panel
+ * next to the strip); Raster puts Brush, Adjustments, Color and Layers in
+ * front; Hybrid has both sets with Layers first. Each
  * workspace keeps its own customisations (layout, collapsed and closed
  * panels) when switching and after a reload. The Adjustments panel adds
  * adjustment layers and edits the selected one.
@@ -29,11 +30,28 @@ test.describe('Workspace default layouts', () => {
     await start(page);
 
     await workspace(page, 'vector');
-    for (const id of ['properties', 'appearance', 'swatches', 'layers']) await expect(panel(page, id), id).toBeVisible();
-    for (const id of ['align', 'artboards', 'graphicStyles', 'effects', 'color', 'symbols']) await expect(tab(page, id), id).toHaveAttribute('aria-selected', 'false');
+    for (const id of ['properties', 'layers']) await expect(panel(page, id), id).toBeVisible();
+    for (const id of ['appearance', 'graphicStyles', 'color', 'swatches', 'symbols', 'align', 'artboards', 'effects']) await expect(page.getByTestId(`strip-${id}`), id).toBeVisible();
     await expect(page.locator('.dock-bottom').getByTestId('panel-layers')).toBeVisible();
     await expect(panel(page, 'brush')).toHaveCount(0);
     await expect(panel(page, 'adjustments')).toHaveCount(0);
+    // an icon opens its group beside the strip with that panel in front; the flyout stays open while you work; the icon closes it
+    await page.getByTestId('strip-swatches').click();
+    await expect(page.getByTestId('strip-flyout')).toBeVisible();
+    await expect(panel(page, 'swatches')).toBeVisible();
+    await expect(page.getByTestId('strip-tab-color')).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByTestId('strip-swatches')).toHaveAttribute('aria-expanded', 'true');
+    await page.getByTestId('strip-tab-color').click();
+    await expect(panel(page, 'color')).toBeVisible();
+    await page.getByTestId('strip-color').click();
+    await expect(page.getByTestId('strip-flyout')).toHaveCount(0);
+    // Escape in the flyout closes it and returns to its icon
+    await page.getByTestId('strip-align').click();
+    await expect(panel(page, 'align')).toBeVisible();
+    await page.getByTestId('strip-close').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('strip-flyout')).toHaveCount(0);
+    await expect(page.getByTestId('strip-align')).toBeFocused();
 
     await workspace(page, 'raster');
     for (const id of ['brush', 'adjustments', 'color', 'layers']) await expect(panel(page, id), id).toBeVisible();
@@ -57,14 +75,15 @@ test.describe('Workspace default layouts', () => {
   test('each workspace keeps its own customisations when switching and after a reload; Reset Workspace resets only the current one', async ({ page }) => {
     await start(page);
     await workspace(page, 'vector');
-    // Vector: bring Align to the front of its group, collapse the Swatches group
-    await tab(page, 'align').click();
-    await expect(tab(page, 'align')).toHaveAttribute('aria-selected', 'true');
-    await expect(panel(page, 'align')).toBeVisible();
-    const swatchGroup = page.getByTestId('panel-group-swatches-color-symbols');
-    await swatchGroup.locator('.panel-toggle').click();
-    await expect(swatchGroup.locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'false');
-    await expect(panel(page, 'swatches')).toHaveCount(0);
+    // Vector: expand Align from its icon into the dock; collapse Properties to an icon
+    await page.getByTestId('strip-align').click();
+    await page.getByTestId('strip-expand').click();
+    await expect(page.getByTestId('dock').getByTestId('panel-align')).toBeVisible();
+    await expect(page.getByTestId('strip-align')).toHaveCount(0);
+    await page.getByTestId('panel-menu-properties').click();
+    await page.getByTestId('panel-menu-iconize').click();
+    await expect(page.getByTestId('strip-properties')).toBeVisible();
+    await expect(panel(page, 'properties')).toHaveCount(0);
 
     // Raster starts from its own defaults; collapse its Brush group
     await workspace(page, 'raster');
@@ -75,9 +94,12 @@ test.describe('Workspace default layouts', () => {
 
     // back in Vector: both changes are still there
     await workspace(page, 'vector');
-    await expect(tab(page, 'align')).toHaveAttribute('aria-selected', 'true');
-    await expect(swatchGroup.locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'false');
-    await expect(panel(page, 'appearance')).toBeVisible();
+    const vectorKept = async () => {
+      await expect(page.getByTestId('dock').getByTestId('panel-align')).toBeVisible();
+      await expect(page.getByTestId('strip-properties')).toBeVisible();
+      await expect(page.getByTestId('strip-align')).toHaveCount(0);
+    };
+    await vectorKept();
 
     // saved with the preferences
     await page.waitForTimeout(400);
@@ -85,8 +107,7 @@ test.describe('Workspace default layouts', () => {
     await page.getByTestId('home-new').click();
     await page.getByTestId('create-document').click();
     await expect(page.getByTestId('workspace-select')).toHaveValue('vector');
-    await expect(tab(page, 'align')).toHaveAttribute('aria-selected', 'true');
-    await expect(swatchGroup.locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await vectorKept();
     await workspace(page, 'raster');
     await expect(brushGroup.locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'false');
 
@@ -94,8 +115,11 @@ test.describe('Workspace default layouts', () => {
     await command(page, 'window.resetPanels');
     await expect(panel(page, 'brush')).toBeVisible();
     await workspace(page, 'vector');
-    await expect(tab(page, 'align')).toHaveAttribute('aria-selected', 'true');
-    await expect(swatchGroup.locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await vectorKept();
+    // and Reset Workspace in Vector brings back its icons
+    await command(page, 'window.resetPanels');
+    await expect(page.getByTestId('strip-align')).toBeVisible();
+    await expect(panel(page, 'properties')).toBeVisible();
   });
 
   test('Adjustments panel: adds an adjustment layer in one undo step and edits the selected one', async ({ page }) => {

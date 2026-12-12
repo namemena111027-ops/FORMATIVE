@@ -2,14 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorEngine } from '../app/engine';
 import { EngineContext, useEditor } from './context';
 import { MenuBar, DocTabs, StatusBar, Toasts, CommandPalette, ContextMenu } from './Chrome';
-import { Toolbar, OptionsBar } from './Toolbar';
+import { ControlBar } from './ControlBar';
+import { Toolbar } from './Tools';
 import { Viewport } from './Viewport';
 import { PanelDock } from './PanelDock';
 import { Dialogs } from './dialogs/Dialogs';
 import { Home } from './Home';
 import { installShortcuts } from '../app/shortcuts';
 import { Persistence } from '../storage/persistence';
-import { setServices, runCommand } from '../app/commands';
+import { setServices, runCommand, resolvedBrightness } from '../app/commands';
 import { importFiles, packageBytes, download } from '../app/ops/io';
 import { importFontFile, loadBuiltinFonts } from '../app/ops/fonts';
 import { mergedPixels } from '../app/ops/raster';
@@ -24,7 +25,7 @@ import { sanitizeRefPoint } from '../app/ops/vector';
 const commandLog: string[] = [];
 
 const PREFS_KEY = 'formative.prefs.v1';
-type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'panelStates' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth' | 'keymap' | 'layouts' | 'refPoint'>;
+type Prefs = Pick<EditorState, 'theme' | 'lang' | 'workspace' | 'dockWidth' | 'panels' | 'panelStates' | 'view' | 'options' | 'fill' | 'stroke' | 'strokeWidth' | 'keymap' | 'layouts' | 'refPoint' | 'toolbarColumns'>;
 
 function loadPrefs(): Partial<Prefs> {
   try {
@@ -37,7 +38,7 @@ function loadPrefs(): Partial<Prefs> {
 
 function savePrefs(s: EditorState) {
   try {
-    const p: Prefs = { theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, panelStates: s.panelStates, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, keymap: s.keymap, layouts: s.layouts, refPoint: s.refPoint };
+    const p: Prefs = { theme: s.theme, lang: s.lang, workspace: s.workspace, dockWidth: s.dockWidth, panels: s.panels, panelStates: s.panelStates, view: s.view, options: s.options, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, keymap: s.keymap, layouts: s.layouts, refPoint: s.refPoint, toolbarColumns: s.toolbarColumns };
     localStorage.setItem(PREFS_KEY, JSON.stringify(p));
   } catch {
     /* storage may be unavailable (private mode) — prefs are a convenience only */
@@ -58,7 +59,7 @@ function defaultLang(): 'zh-TW' | 'en' {
 export function App() {
   const engine = useMemo(() => {
     const prefs = loadPrefs();
-    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), workspace: isWorkspace(prefs.workspace) ? prefs.workspace : 'hybrid', layouts: sanitizeLayouts(prefs.layouts), panels: savedPanels(prefs), panelStates: sanitizeWorkspacePanelStates(prefs.panelStates), refPoint: sanitizeRefPoint(prefs.refPoint) });
+    const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), workspace: isWorkspace(prefs.workspace) ? prefs.workspace : 'hybrid', layouts: sanitizeLayouts(prefs.layouts), panels: savedPanels(prefs), panelStates: sanitizeWorkspacePanelStates(prefs.panelStates), refPoint: sanitizeRefPoint(prefs.refPoint), toolbarColumns: prefs.toolbarColumns === 1 ? 1 : 2 });
     return e;
   }, []);
   const persistence = useMemo(() => new Persistence(engine), [engine]);
@@ -166,15 +167,14 @@ function Shell() {
   const warn = useEditor((s) => s.storageWarning);
   // before the first paint: no flash of the other theme after a reload
   useLayoutEffect(() => {
-    const dark = theme === 'dark' || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = resolvedBrightness(theme);
     document.documentElement.lang = lang;
     document.title = tr(lang, 'app.title');
   }, [theme, lang]);
   return (
     <div className={`app${focus ? ' focus' : ''}`}>
       <MenuBar />
-      {!focus && <OptionsBar />}
+      {!focus && <ControlBar />}
       <div className="workarea">
         {!focus && <Toolbar />}
         <main className="center">
