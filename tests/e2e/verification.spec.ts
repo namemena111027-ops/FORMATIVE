@@ -235,6 +235,26 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     expect(await rgb(page, 215, 250)).toEqual(WHITE);
   });
 
+  test('clone stamp "Sample all layers" copies from the layers below onto an empty layer', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    await command(page, 'layer.newPixel');
+    const top = await engineEval<string>(page, '(e) => e.active().selection[0]');
+    await tool(page, 'clone');
+    // current layer only (the default): the new layer is empty, so nothing is copied
+    await clickWorld(page, 200, 80, { modifiers: ['Alt'] });
+    await dragWorld(page, 200, 200, 230, 200, 6);
+    expect(await rgb(page, 215, 200)).toEqual(WHITE);
+    await page.getByTestId('opt-clone-sample-all').check();
+    await clickWorld(page, 200, 80, { modifiers: ['Alt'] });
+    await dragWorld(page, 200, 200, 230, 200, 6);
+    const c = await rgb(page, 215, 200);
+    expect(c[0]).toBeGreaterThan(180);
+    expect(c[1]).toBeLessThan(80);
+    // the copy is on the top layer: hiding it shows white again; the stripe layer is untouched
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('hide', (d) => ({ ...d, nodes: { ...d.nodes, ['${top}']: { ...d.nodes['${top}'], visible: false, rev: d.nodes['${top}'].rev + 1 } } })); }`);
+    expect(await rgb(page, 215, 200)).toEqual(WHITE);
+  });
+
   test('dodge lightens, burn darkens and sponge desaturates painted pixels', async ({ page }) => {
     await pixelLayerWithStripe(page);
     const before = await rgb(page, 100, 80);
@@ -272,11 +292,25 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     const strong = await pinkness(280);
     expect(weak).toBeGreaterThan(0);
     expect(strong).toBeGreaterThan(weak);
-    // the colour is a mix of the stripe and the white (not the brush colour, not black)
-    const mid = await rgb(page, 280, 110);
-    expect(mid[0]).toBeGreaterThan(200);
-    expect(mid[1]).toBeGreaterThan(20);
-    expect(mid[1]).toBeLessThan(250);
+    // where the smear fades, the colour is a mix of the stripe and the white
+    // (red stays, green and blue rise together: not black, not another colour).
+    // Measured (Chromium): 40 % fades out about 20 px below the stripe, 85 %
+    // carries the stripe colour almost to the end of the 70 px stroke.
+    const column = async (x: number) => {
+      const out: number[][] = [];
+      for (let y = 95; y <= 165; y += 2) out.push(await rgb(page, x, y));
+      return out;
+    };
+    for (const x of [120, 280]) {
+      const mixed = (await column(x)).filter((c) => c[1] > 40 && c[1] < 230);
+      expect(mixed.length).toBeGreaterThan(0);
+      for (const c of mixed) {
+        expect(c[0]).toBeGreaterThan(215);
+        expect(Math.abs(c[1] - c[2])).toBeLessThan(6);
+      }
+    }
+    const fadesAt = async (x: number) => (await column(x)).findIndex((c) => c[1] > 128);
+    expect(await fadesAt(280)).toBeGreaterThan((await fadesAt(120)) + 10);
     // each stroke is one undo step
     await command(page, 'edit.undo');
     expect(await pinkness(280)).toBe(0);
