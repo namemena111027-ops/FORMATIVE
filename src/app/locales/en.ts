@@ -1795,5 +1795,10 @@ export const en: Record<string, string> = {
  "find.count": "{n} matches",
  "find.none": "No matches",
  "find.replacedOne": "Replaced 1",
- "find.replacedAll": "Replaced {n}"
+ "find.replacedAll": "Replaced {n}",
+ "history.gridOptions": "Grid Options",
+ "cmd.view.gridOptions": "Grid Options…",
+ "grid.every": "Gridline every",
+ "grid.subdivisions": "Subdivisions",
+ "grid.step": "Snaps every {0}"
 };

@@ -82,6 +82,7 @@ function paintTool(id: ToolId, mode: StrokeMode, shortcut?: string, group?: stri
           smudgeStrength: o.smudge.strength,
           fingerPainting: o.smudge.fingerPainting,
           smudgeSample: mode === 'smudge' && o.smudge.sampleAll && !target.isMask ? compositeSampler(s, target.surfaceToWorld) : undefined,
+          cloneSample: (mode === 'clone' || mode === 'heal') && o.clone.sampleAll && !target.isMask ? compositeSampler(s, target.surfaceToWorld) : undefined,
         });
         s.begin(`history.${mode}`);
         session.addPoint({ x: local.x, y: local.y, pressure: e.pointerType === 'pen' ? e.pressure : 1 });
@@ -177,7 +178,7 @@ export const spongeTool = paintTool('sponge', 'sponge', undefined, 'tone');
 export const smudgeTool = paintTool('smudge', 'smudge', undefined, 'smudge');
 
 /**
- * Sample All Layers for the Smudge tool: the visible document as it was when
+ * Sample All Layers for the Smudge, Clone Stamp and Healing tools: the visible document as it was when
  * the stroke started, read through the layer's surface→world transform
  * (nearest pixel, straight RGBA).
  */

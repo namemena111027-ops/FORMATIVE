@@ -39,6 +39,8 @@ export interface StrokeOptions {
   cloneOffset?: { dx: number; dy: number };
   /** clone/heal source surface (defaults to the painted surface, sampled pre-stroke) */
   cloneSource?: Surface;
+  /** clone/heal "Sample all layers": straight RGBA of the source at surface pixel (x, y), read from the merged document; replaces cloneSource */
+  cloneSample?: (x: number, y: number, out: number[]) => void;
   /** dodge/burn range and exposure 0..1; sponge: saturate (+) / desaturate (−) via `spongeSaturate` */
   toneRange?: 'shadows' | 'midtones' | 'highlights';
   exposure?: number;
@@ -224,7 +226,8 @@ export class StrokeSession {
             let sr: number, sg: number, sb: number, sa: number;
             if (mode === 'clone' || mode === 'heal') {
               const off = this.opts.cloneOffset ?? { dx: 0, dy: 0 };
-              this.sourcePixel(this.opts.cloneSource ?? s, Math.round(x + off.dx), Math.round(y + off.dy), srcPx);
+              if (this.opts.cloneSample) this.opts.cloneSample(Math.round(x + off.dx), Math.round(y + off.dy), srcPx);
+              else this.sourcePixel(this.opts.cloneSource ?? s, Math.round(x + off.dx), Math.round(y + off.dy), srcPx);
               sr = srcPx[0]; sg = srcPx[1]; sb = srcPx[2]; sa = (srcPx[3] / 255) * A;
               if (mode === 'heal') {
                 sr += this.healOffset[0]; sg += this.healOffset[1]; sb += this.healOffset[2];
@@ -361,7 +364,8 @@ export class StrokeSession {
       this.sourcePixel(this.surface, x, y, px);
       if (px[3] === 0) continue;
       t[0] += px[0]; t[1] += px[1]; t[2] += px[2];
-      this.sourcePixel(src, Math.round(x + off.dx), Math.round(y + off.dy), px);
+      if (this.opts.cloneSample) this.opts.cloneSample(Math.round(x + off.dx), Math.round(y + off.dy), px);
+      else this.sourcePixel(src, Math.round(x + off.dx), Math.round(y + off.dy), px);
       sm[0] += px[0]; sm[1] += px[1]; sm[2] += px[2];
       n++;
     }

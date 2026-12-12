@@ -60,6 +60,7 @@ export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: bo
         <>
           {brushControls}
           <Check label={t('opt.aligned')} checked={o.clone.aligned} onChange={(v) => set({ clone: { ...o.clone, aligned: v } })} />
+          <Check label={t('opt.sampleAll')} checked={!!o.clone.sampleAll} onChange={(v) => set({ clone: { ...o.clone, sampleAll: v } })} testId="opt-clone-sample-all" />
           <span className="muted">{t('opt.cloneHint')}</span>
         </>
       );

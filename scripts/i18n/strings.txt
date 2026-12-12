@@ -1794,3 +1794,8 @@ find.count|共 {n} 處相符|{n} matches
 find.none|找不到相符的文字|No matches
 find.replacedOne|已取代 1 處|Replaced 1
 find.replacedAll|已取代 {n} 處|Replaced {n}
+history.gridOptions|格點選項|Grid Options
+cmd.view.gridOptions|格點選項…|Grid Options…
+grid.every|格點間距|Gridline every
+grid.subdivisions|細分|Subdivisions
+grid.step|靠齊間距：{0}|Snaps every {0}

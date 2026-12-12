@@ -1795,5 +1795,10 @@ export const zhTW: Record<string, string> = {
  "find.count": "共 {n} 處相符",
  "find.none": "找不到相符的文字",
  "find.replacedOne": "已取代 1 處",
- "find.replacedAll": "已取代 {n} 處"
+ "find.replacedAll": "已取代 {n} 處",
+ "history.gridOptions": "格點選項",
+ "cmd.view.gridOptions": "格點選項…",
+ "grid.every": "格點間距",
+ "grid.subdivisions": "細分",
+ "grid.step": "靠齊間距：{0}"
 };

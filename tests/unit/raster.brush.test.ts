@@ -121,6 +121,24 @@ describe('brush engine', () => {
     expect(s.getPixel(100, 50)[3]).toBe(0);
   });
 
+  it('clone stamp "Sample all layers" reads the source from the merged document, not the painted layer', () => {
+    // the painted layer is empty; the merged picture is blue left of x = 50
+    const s = new Surface(200, 100);
+    const merged = (x: number, _y: number, out: number[]) => {
+      if (x < 50) { out[0] = 0; out[1] = 0; out[2] = 255; out[3] = 255; } else out[0] = out[1] = out[2] = out[3] = 0;
+    };
+    const cl = new StrokeSession(s, { ...defaultBrush(), size: 20, hardness: 1, smoothing: 0 }, { mode: 'clone', cloneOffset: { dx: -125, dy: 0 }, cloneSample: merged });
+    cl.addPoint({ x: 150, y: 50, pressure: 1 });
+    cl.end();
+    expect(s.getPixel(150, 50)).toEqual([0, 0, 255, 255]);
+    // without it the (empty) layer is the source: nothing is painted
+    const t = new Surface(200, 100);
+    const c2 = new StrokeSession(t, { ...defaultBrush(), size: 20, hardness: 1, smoothing: 0 }, { mode: 'clone', cloneOffset: { dx: -125, dy: 0 } });
+    c2.addPoint({ x: 150, y: 50, pressure: 1 });
+    c2.end();
+    expect(t.getPixel(150, 50)[3]).toBe(0);
+  });
+
   it('healing matches target colour context', () => {
     const s = new Surface(200, 100);
     fillSurface(s, { r: 200, g: 200, b: 200, a: 1 }, (x) => (x >= 100 ? 1 : 0));
