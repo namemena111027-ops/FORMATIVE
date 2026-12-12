@@ -63,7 +63,7 @@ test.describe('Accessibility (axe-core, WCAG 2.1 AA)', () => {
     // The state the WebKit failures pointed to, made certain: ResizeObserver callbacks are held back,
     // so the viewport canvases keep their default 300 × 150 and the hidden "no document open" text has
     // the bare viewport behind it. Without the inert editor this fails with the same single
-    // color-contrast node (.viewport-empty) as those runs did.
+    // color-contrast node (.viewport-empty) as those runs did, in Chromium, Firefox and WebKit alike.
     await page.addInitScript(() => {
       (window as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
         observe() {}
