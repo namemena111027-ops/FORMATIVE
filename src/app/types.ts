@@ -17,7 +17,8 @@ export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typogra
 export interface ToolOptions {
   brush: BrushSettings;
   eraser: BrushSettings;
-  clone: BrushSettings & { aligned: boolean };
+  /** Clone Stamp and Healing Brush: aligned source; read the source from all visible layers (merged) instead of the painted layer */
+  clone: BrushSettings & { aligned: boolean; sampleAll: boolean };
   tone: BrushSettings & { range: 'shadows' | 'midtones' | 'highlights'; exposure: number; saturate: boolean };
   /** Smudge tool: strength 0..1, start with the foreground colour, read colours from all visible layers */
   smudge: BrushSettings & { strength: number; fingerPainting: boolean; sampleAll: boolean };
@@ -84,6 +85,7 @@ export type DialogState =
   | { kind: 'arrange-artboards' }
   | { kind: 'export-screens' }
   | { kind: 'new-guides' }
+  | { kind: 'grid-options' }
   | { kind: 'document-setup' }
   | { kind: 'preferences' }
   | { kind: 'split-grid' }

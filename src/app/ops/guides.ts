@@ -159,3 +159,15 @@ export function addGuides(engine: EditorEngine, guides: Array<{ axis: 'x' | 'y';
   });
   return guides.length;
 }
+
+/** View ▸ Grid Options: gridline spacing (document px) and subdivisions between gridlines; one undo step, saved with the document */
+export function setGridOptions(engine: EditorEngine, size: number, subdivisions: number): void {
+  const s = engine.requireActive();
+  if (!Number.isFinite(size) || size < 0.01 || size > 100000) throw new Error('error.invalidNumber');
+  if (!Number.isInteger(subdivisions) || subdivisions < 1 || subdivisions > 100) throw new Error('error.invalidNumber');
+  if (s.doc.grid.size === size && s.doc.grid.subdivisions === subdivisions) return;
+  s.execute('history.gridOptions', (doc) => ({ ...doc, grid: { size, subdivisions } }));
+}
+
+/** distance between the lines the pointer snaps to: the subdivisions, as in Illustrator and Photoshop */
+export const gridStep = (grid: { size: number; subdivisions: number }): number => grid.size / Math.max(1, grid.subdivisions);

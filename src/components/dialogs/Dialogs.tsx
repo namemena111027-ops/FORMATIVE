@@ -9,7 +9,7 @@ import type { Adjustment, Units } from '../../core/document/types';
 import { exportDocument, download, zipFiles, type ExportFormat, type ExportOptions } from '../../app/ops/io';
 import { imageSize, canvasSize, setBleed, setDocumentProps } from '../../app/ops/document';
 import { arrangeArtboards, DEFAULT_ARRANGE, type ArrangeLayout, type ArrangeOptions } from '../../app/ops/arrangeArtboards';
-import { addGuides, DEFAULT_GUIDE_LAYOUT, layoutGuidePositions, type GuideLayout } from '../../app/ops/guides';
+import { addGuides, DEFAULT_GUIDE_LAYOUT, layoutGuidePositions, setGridOptions, type GuideLayout } from '../../app/ops/guides';
 import { exportForScreens, screenFiles, SCREEN_PRESETS, SCREEN_SCALES, type ScreenFileType, type ScreenFormat } from '../../app/ops/exportScreens';
 import { filterById, defaultParams } from '../../features/filterRegistry';
 import { jobs } from '../../app/jobs';
@@ -393,6 +393,44 @@ function ArrangeArtboardsDialog({ close }: { close: () => void }) {
  * the document origin), a layout from the artboard's edges.
  */
 let lastGuideLayout: GuideLayout | null = null;
+/** View ▸ Grid Options: gridline spacing (document units) and subdivisions, saved with the document */
+function GridOptionsDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession()!;
+  const units = s.doc.units;
+  const [size, setSize] = useState(() => fromPx(s.doc.grid.size, units, s.doc.ppi));
+  const [sub, setSub] = useState(s.doc.grid.subdivisions);
+  const [show, setShow] = useState(true);
+  const [snap, setSnap] = useState(() => engine.state.view.snap.grid || !engine.state.view.grid);
+  const apply = () => {
+    let ok = false;
+    engine.guard(() => {
+      setGridOptions(engine, toPx(size, units, s.doc.ppi), sub);
+      engine.store.set((st) => ({ view: { ...st.view, grid: show, snap: { ...st.view.snap, grid: snap } } }));
+      ok = true;
+    });
+    if (ok) close();
+  };
+  const px = toPx(size, units, s.doc.ppi) / Math.max(1, sub);
+  return (
+    <Modal
+      title={t('cmd.view.gridOptions').replace(/…$/, '')}
+      onClose={close}
+      testId="dialog-grid-options"
+      footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={apply} data-testid="grid-ok">{t('action.ok')}</button></>}
+    >
+      <Row>
+        <NumberField label={t('grid.every')} value={size} min={0.01} unit={units} precision={3} onChange={setSize} width={130} testId="grid-size" />
+        <NumberField label={t('grid.subdivisions')} value={sub} min={1} max={100} precision={0} onChange={(v) => setSub(Math.round(v))} width={110} testId="grid-subdivisions" />
+      </Row>
+      <p className="muted small" data-testid="grid-step">{t('grid.step', `${+fromPx(px, units, s.doc.ppi).toFixed(3)} ${units}`)}</p>
+      <Check label={t('cmd.view.grid')} checked={show} onChange={setShow} testId="grid-show" />
+      <Check label={t('props.snap.grid')} checked={snap} onChange={setSnap} testId="grid-snap" />
+    </Modal>
+  );
+}
+
 function NewGuidesDialog({ close }: { close: () => void }) {
   const engine = useEngine();
   const t = useTr();
@@ -1295,6 +1333,8 @@ export function Dialogs() {
       return <ArrangeArtboardsDialog close={close} />;
     case 'new-guides':
       return <NewGuidesDialog close={close} />;
+    case 'grid-options':
+      return <GridOptionsDialog close={close} />;
     case 'document-setup':
       return <DocumentSetupDialog close={close} />;
     case 'split-grid':

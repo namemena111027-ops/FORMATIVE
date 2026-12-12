@@ -238,6 +238,7 @@ function DocumentViewSections() {
         {toggle('rulers', t('cmd.view.rulers'), view.rulers, () => cmd('view.rulers'), 'props-rulers')}
         {toggle('gridShow', t('cmd.view.grid'), view.grid, () => cmd('view.grid'), 'props-grid')}
         {toggle('pixelGrid', t('cmd.view.pixelGrid'), view.pixelGrid, () => cmd('view.pixelGrid'), 'props-pixel-grid')}
+        {action('gridOptions', t('cmd.view.gridOptions').replace(/…$/, ''), () => cmd('view.gridOptions'), 'props-grid-options')}
       </div>
       <div className="sub-title">{t('props.guides')}</div>
       <div className="icon-row">

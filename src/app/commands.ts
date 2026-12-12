@@ -451,6 +451,7 @@ export const COMMANDS: Command[] = [
   { id: 'view.snap', menu: 'view', shortcut: 'Mod+Shift+;', keywords: 'snap smart guides 對齊 吸附 智慧參考線', checked: (e) => e.state.view.snap.enabled, run: (e) => e.store.set((s) => ({ view: { ...s.view, snap: { ...s.view.snap, enabled: !s.view.snap.enabled } } })) },
   { id: 'view.pixelPreview', menu: 'view', shortcut: 'Mod+Alt+Y', keywords: 'pixel preview antialiasing export pixels 像素預視 鋸齒', enabled: hasDoc, checked: (e) => !!e.active()?.pixelPreview, run: (e) => { const s = e.active()!; s.pixelPreview = !s.pixelPreview; s.touch(); } },
   { id: 'view.outline', menu: 'view', shortcut: 'Mod+Y', keywords: 'outline view wireframe preview 外框檢視 線框', enabled: hasDoc, checked: (e) => !!e.active()?.outlineView, run: (e) => { const s = e.active()!; s.outlineView = !s.outlineView; s.touch(); } },
+  { id: 'view.gridOptions', menu: 'view', keywords: 'grid options gridline every subdivisions spacing 格線選項 格線間距 細分', enabled: writable, run: (e) => dialog(e, { kind: 'grid-options' }) },
   { id: 'view.pixelGrid', menu: 'view', keywords: 'pixel grid 像素格點', checked: (e) => e.state.view.pixelGrid, run: (e) => e.store.set((s) => ({ view: { ...s.view, pixelGrid: !s.view.pixelGrid } })) },
   { id: 'view.newGuides', menu: 'view', keywords: 'new guide guide layout columns rows gutter margin 新增參考線 參考線版面 欄 列 間距 邊界', enabled: writable, run: (e) => dialog(e, { kind: 'new-guides' }) },
   { id: 'view.clearGuides', menu: 'view', keywords: 'clear guides 清除參考線', enabled: writable, run: (e) => run(e, () => docOps.clearGuides(e)) },

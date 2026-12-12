@@ -1,5 +1,5 @@
 import type { EditorEngine } from '../app/engine';
-import { pathGuideWorld } from '../app/ops/guides';
+import { gridStep, pathGuideWorld } from '../app/ops/guides';
 import type { DocSession } from '../app/session';
 import type { GroupNode, ID } from '../core/document/types';
 import type { Rect } from '../core/geometry/rect';
@@ -79,7 +79,7 @@ function best(vals: number[], cands: Array<{ v: number; span: [number, number] }
 
 function gridSnap(engine: EditorEngine, s: DocSession, v: number, tol: number): number | null {
   if (!engine.state.view.snap.grid) return null;
-  const g = s.doc.grid.size;
+  const g = gridStep(s.doc.grid);
   const r = Math.round(v / g) * g;
   return Math.abs(r - v) <= tol ? r - v : null;
 }

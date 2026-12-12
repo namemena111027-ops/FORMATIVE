@@ -153,6 +153,7 @@ const P: Record<string, string> = {
   // Properties ▸ rulers, grids, guides and snapping (icon toggles)
   rulers: 'M3 3h14v4H7v10H3z M6 3v2 M9 3v2 M12 3v2 M15 3v2 M3 10h2 M3 13h2',
   gridShow: 'M3 3h14v14H3z M3 7.7h14 M3 12.3h14 M7.7 3v14 M12.3 3v14',
+  gridOptions: 'M3 3h9v9H3z M3 7.5h9 M7.5 3v9 M14 9v8 M17 9v8 M12.5 14h3 M15.5 11h3',
   pixelGrid: 'M3 3h14v14H3z M3 6.5h14 M3 10h14 M3 13.5h14 M6.5 3v14 M10 3v14 M13.5 3v14 M10 10h3.5v3.5H10z',
   guidesShow: 'M3 7h14 M13 3v14 M6 11h4v4H6z',
   guidesLock: 'M3 6h14 M13 3v4 M6 12h8v5H6z M8 12v-2a2 2 0 0 1 4 0v2',
