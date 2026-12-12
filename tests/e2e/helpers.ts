@@ -197,12 +197,29 @@ export async function swControlled(page: Page): Promise<void> {
   }
 }
 
-/** The page's service-worker state in one line; bounded, since getRegistration() can hang too. */
+/**
+ * The page's service-worker state in one line; bounded, since getRegistration() can hang too.
+ * The newest worker is also asked which install / activation step it has reached (sw-plugin.ts
+ * answers 'formative-sw-phase'): no answer means the worker script is not running at all.
+ */
 async function swState(page: Page): Promise<string> {
   return page.evaluate(async () => {
     const st = (w: ServiceWorker | null | undefined) => w?.state ?? '-';
     const reg = await Promise.race([navigator.serviceWorker.getRegistration(), new Promise<'hung'>((r) => setTimeout(() => r('hung'), 3_000))]);
     const regText = reg === 'hung' ? 'getRegistration did not settle in 3 s' : reg ? `installing:${st(reg.installing)} waiting:${st(reg.waiting)} active:${st(reg.active)}` : 'none';
-    return `doc=${document.readyState} controller=${!!navigator.serviceWorker.controller} registration=${regText}`;
+    let phase = '';
+    const worker = reg && reg !== 'hung' ? (reg.installing ?? reg.waiting ?? reg.active) : null;
+    if (worker) {
+      const ch = new MessageChannel();
+      const answer = new Promise<string>((r) => (ch.port1.onmessage = (e) => r(String((e.data as { phase?: unknown })?.phase))));
+      try {
+        worker.postMessage('formative-sw-phase', [ch.port2]);
+        phase = ` phase=${await Promise.race([answer, new Promise<string>((r) => setTimeout(() => r('(no answer in 2 s: the worker script is not running)'), 2_000))])}`;
+      } catch (err) {
+        phase = ` phase=(postMessage failed: ${err})`;
+      }
+      ch.port1.close();
+    }
+    return `doc=${document.readyState} controller=${!!navigator.serviceWorker.controller} registration=${regText}${phase}`;
   });
 }
