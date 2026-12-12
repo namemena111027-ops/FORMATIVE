@@ -22,6 +22,12 @@ test.describe('Keyboard shortcuts (takeover §shortcuts)', () => {
       await freshApp(page);
       await newDocument(page, 400, 300, `Keys ${preset}`);
       await engineEval(page, `(e) => e.store.set({ keymap: { preset: '${preset}', overrides: {} } })`);
+      // copy something first: with nothing copied here, Ctrl/⌘+V is left to the browser's paste event (system clipboard)
+      await tool(page, 'rect');
+      await dragWorld(page, 50, 50, 100, 100);
+      await page.keyboard.press(chord('Mod+C'));
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __formative: { commands(): { id: string; enabled: boolean }[] } }).__formative.commands().find((c) => c.id === 'edit.paste')?.enabled)).toBe(true);
+      await engineEval(page, '(e) => e.select([])'); // keys like Alt+arrows act on a selection first
       await page.evaluate(() => (window as unknown as { __formative: { recordCommands(on: boolean): void } }).__formative.recordCommands(true));
       const all = await bindings(page);
       let n = 0;

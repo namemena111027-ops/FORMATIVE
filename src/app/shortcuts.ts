@@ -3,6 +3,7 @@ import { runCommand, TEXT_EDIT_COMMANDS } from './commands';
 import { TOOLBAR } from '../tools/registry';
 import type { ToolId } from './types';
 import { exitIsolation } from './ops/isolation';
+import { hasInternalClip, preferSystemPaste } from './ops/clipboard';
 import { type ActionId, type KeymapState, PRESETS, bindingIndex, cmdAction, effectiveBindings, keymapConflicts, normalizeCombo, presetBindings, toolAction } from './keymap';
 
 /** commands that repeat while their key is held (everything else fires once per press) */
@@ -120,6 +121,26 @@ const GLOBAL_IN_FIELDS = new Set(['file.save', 'file.saveAs', 'file.export', 'fi
 
 let springTool: ToolId | null = null;
 
+/** a Ctrl/⌘+V that is waiting for the browser's paste event */
+let pendingPaste: { inPlace: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
+
+function armSystemPaste(engine: EditorEngine, cmd: string): void {
+  if (pendingPaste) clearTimeout(pendingPaste.timer);
+  const timer = setTimeout(() => {
+    pendingPaste = null;
+    if (hasInternalClip()) runCommand(engine, cmd);
+  }, 150);
+  pendingPaste = { inPlace: cmd === 'edit.pasteInPlace', timer };
+}
+
+/** Called by the paste event handler: whether a Ctrl/⌘+V asked for Paste in Place (and cancels its fallback). */
+export function takePendingPaste(): { inPlace: boolean } {
+  const p = pendingPaste;
+  pendingPaste = null;
+  if (p) clearTimeout(p.timer);
+  return { inPlace: !!p?.inPlace };
+}
+
 export function installShortcuts(engine: EditorEngine): () => void {
   const down = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
@@ -167,6 +188,12 @@ export function installShortcuts(engine: EditorEngine): () => void {
     const actions = current(engine.state.keymap).index.get(combo);
     const cmd = actions?.find((a) => a.startsWith('cmd:'))?.slice(4) ?? (combo === 'Mod+Y' && !actions ? 'edit.redo' : undefined);
     if (cmd) {
+      if ((cmd === 'edit.paste' || cmd === 'edit.pasteInPlace') && !e.repeat && preferSystemPaste()) {
+        // let the browser's paste event through (it carries the system clipboard, e.g. a screenshot);
+        // the viewport handles it. Without one (some browsers send none outside text fields), paste ours.
+        armSystemPaste(engine, cmd);
+        return;
+      }
       e.preventDefault();
       if (e.repeat && !REPEATABLE.has(cmd)) return;
       runCommand(engine, cmd);

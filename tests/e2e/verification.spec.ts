@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { freshApp, newDocument, tool, command, clickWorld, dragWorld, doc, nodesOfType, sample, engineEval, toScreen } from './helpers';
+import { freshApp, newDocument, tool, command, clickWorld, dragWorld, doc, nodesOfType, sample, engineEval, toScreen, makePng } from './helpers';
 import { FORMAT_VERSION } from '../../src/core/document/types';
 
 /**
@@ -253,6 +253,46 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     // the copy is on the top layer: hiding it shows white again; the stripe layer is untouched
     await engineEval(page, `(e) => { const s = e.active(); s.execute('hide', (d) => ({ ...d, nodes: { ...d.nodes, ['${top}']: { ...d.nodes['${top}'], visible: false, rev: d.nodes['${top}'].rev + 1 } } })); }`);
     expect(await rgb(page, 215, 200)).toEqual(WHITE);
+  });
+
+  test('pixel selection: Ctrl+C then Ctrl+Shift+V pastes just those pixels in place on a new layer; Ctrl+X cuts; Ctrl+V centres', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    const rasters = async () => nodesOfType(await doc(page), 'raster').map((n) => n.id);
+    const [orig] = await rasters();
+    await tool(page, 'marqueeRect');
+    await dragWorld(page, 100, 60, 160, 100);
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+Shift+v');
+    await expect.poll(async () => (await rasters()).length).toBe(2);
+    expect(await selAt(page, 130, 80)).toBe(0); // pasting drops the pixel selection
+    // with the original hidden only the copied block shows, at the same spot
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('hide', (d) => ({ ...d, nodes: { ...d.nodes, ['${orig}']: { ...d.nodes['${orig}'], visible: false, rev: d.nodes['${orig}'].rev + 1 } } })); }`);
+    expect((await rgb(page, 130, 80))[1]).toBeLessThan(80);
+    expect(await rgb(page, 200, 80)).toEqual(WHITE);
+    expect(await rgb(page, 90, 80)).toEqual(WHITE);
+    await page.keyboard.press('Control+z'); // un-hide
+    await page.keyboard.press('Control+z'); // un-paste: one step, and the selection is back
+    expect(await rasters()).toEqual([orig]);
+    expect(await selAt(page, 130, 80)).toBe(255);
+    // cut: a hole in the layer, then Paste puts the block back on a new layer
+    await engineEval(page, `(e) => e.select(['${orig}'])`);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => (await rgb(page, 130, 80)).join()).toBe(WHITE.join());
+    expect((await rgb(page, 200, 80))[1]).toBeLessThan(80);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => (await rasters()).length).toBe(2);
+  });
+
+  test('a screenshot pasted from the system clipboard is placed into the document', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Paste');
+    const png = await makePng(page, 40, 30, [0, 128, 255]);
+    await page.evaluate((bytes) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(bytes)], 'screenshot.png', { type: 'image/png' }));
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, [...png]);
+    await expect.poll(async () => nodesOfType(await doc(page), 'image').length).toBe(1);
   });
 
   test('dodge lightens, burn darkens and sponge desaturates painted pixels', async ({ page }) => {

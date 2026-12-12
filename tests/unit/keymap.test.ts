@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EditorEngine } from '../../src/app/engine';
 import { COMMANDS } from '../../src/app/commands';
 import { TOOLS } from '../../src/tools/registry';
-import { installShortcuts } from '../../src/app/shortcuts';
+import { installShortcuts, takePendingPaste } from '../../src/app/shortcuts';
 import {
   DEFAULT_KEYMAP, ILLUSTRATOR_CHANGES, PRESETS, addBinding, allActions, bindingIndex, effectiveBindings, exportKeymap, importKeymap, isBrowserReserved,
   isCustomized, isKnownAction, isValidCombo, keymapConflicts, presetBindings, removeBinding, resetAction, sanitizeKeymap, setPreset, type KeymapState,
@@ -264,7 +264,11 @@ describe('dispatch', () => {
               log.length = 0;
               window.dispatchEvent(eventFor(k, mac));
               if (action.startsWith('tool:')) expect(e.state.tool, `${k} → ${action}`).toBe(action.slice(5) as ToolId);
-              else expect(log, `${k} → ${action}`).toEqual([action.slice(4)]);
+              else if (action === 'cmd:edit.paste' || action === 'cmd:edit.pasteInPlace') {
+                // nothing copied here yet: the key goes to the browser's paste event (system clipboard), in the right mode
+                expect(log, `${k} → ${action}`).toEqual([]);
+                expect(takePendingPaste(), `${k} → ${action}`).toEqual({ inPlace: action === 'cmd:edit.pasteInPlace' });
+              } else expect(log, `${k} → ${action}`).toEqual([action.slice(4)]);
               checked++;
             }
         } finally {

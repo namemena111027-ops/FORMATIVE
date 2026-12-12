@@ -1,8 +1,8 @@
 import type { EditorEngine } from '../engine';
-import type { AssetMeta, GroupNode, ID, Paint, SceneNode, FormativeDocument, RasterMeta, Swatch, SymbolDef } from '../../core/document/types';
+import type { AssetMeta, GroupNode, ID, Paint, RasterNode, SceneNode, FormativeDocument, RasterMeta, Swatch, SymbolDef } from '../../core/document/types';
 import type { DocSession } from '../session';
 import { ancestors, cloneSubtrees, insertSubtree, worldMatrix, topLevelOnly, sortByRenderOrder, isEffectivelyLocked } from '../../core/document/tree';
-import { invert, multiply, translate, IDENTITY } from '../../core/geometry/matrix';
+import { apply, invert, multiply, translate, IDENTITY } from '../../core/geometry/matrix';
 import { Surface } from '../../engine/raster/surface';
 import { newId } from '../../core/document/ids';
 import { selectionBounds } from '../../tools/common';
@@ -31,12 +31,45 @@ interface ClipData {
   time: number;
   /** text written to the system clipboard; used to detect whether it changed since */
   systemText: string;
+  /** pixel copy (a pixel selection): size of the PNG written to the system clipboard, to recognise it on paste */
+  pixelSize?: { width: number; height: number };
 }
 
 let clip: ClipData | null = null;
+/** set when the window lost focus after the last internal copy: the system clipboard may hold something newer */
+let clipMaybeStale = false;
+if (typeof window !== 'undefined') window.addEventListener('blur', () => (clipMaybeStale = true));
 
 export function hasInternalClip(): boolean {
   return !!clip;
+}
+
+/**
+ * Whether Ctrl/⌘+V should let the browser's paste event through (it carries
+ * the system clipboard without a permission prompt): when nothing was copied
+ * here, or the user switched to another app since (e.g. took a screenshot).
+ * pasteFromSystem still prefers the internal copy when the system clipboard
+ * holds what we put there.
+ */
+export function preferSystemPaste(): boolean {
+  return !clip || clipMaybeStale;
+}
+
+/** Best effort: put the copy on the system clipboard for other apps (needs a user gesture; failures are ignored). */
+export function writeSystemClipboard(r: { text?: string; png?: Uint8Array } | null): void {
+  try {
+    if (r?.png && navigator.clipboard && typeof ClipboardItem !== 'undefined') void navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([r.png as BlobPart], { type: 'image/png' }) })]).catch(() => undefined);
+    else if (r?.text) void navigator.clipboard?.writeText(r.text).catch(() => undefined);
+  } catch {
+    /* no clipboard access */
+  }
+}
+
+/** width × height from a PNG header (null if the bytes are not a PNG) */
+function pngSize(b: Uint8Array): { width: number; height: number } | null {
+  if (b.length < 24 || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  return { width: v.getUint32(16), height: v.getUint32(20) };
 }
 
 export async function copySelection(engine: EditorEngine, cut = false): Promise<{ text?: string; png?: Uint8Array } | null> {
@@ -57,7 +90,21 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
           if (cb) {
             const crop = surf.readRect(cb.x, cb.y, cb.width, cb.height);
             const png = encodePng(cb.width, cb.height, crop);
-            clip = null;
+            // internal copy: one pixel layer holding just the selected pixels, where they were
+            // (Paste in Place puts it back at the same spot; Paste centres it in the view)
+            const cropped = new Surface(cb.width, cb.height);
+            cropped.writeRect(0, 0, cb.width, cb.height, crop);
+            const src = t.node as RasterNode;
+            const rid = newId('r');
+            const layer: RasterNode = { ...structuredClone(src), id: newId('n'), parent: null, name: `${src.name} copy`, rasterId: rid, width: cb.width, height: cb.height, mask: null, opacityMask: null, effects: [], opacity: 1, fillOpacity: 1, blendMode: 'normal', clipped: false, lockAlpha: false, transform: IDENTITY, rev: 0 };
+            const world = multiply(t.surfaceToWorld, translate(cb.x, cb.y));
+            const corners = [apply(world, { x: 0, y: 0 }), apply(world, { x: cb.width, y: 0 }), apply(world, { x: 0, y: cb.height }), apply(world, { x: cb.width, y: cb.height })];
+            const xs = corners.map((p) => p.x);
+            const ys = corners.map((p) => p.y);
+            const bounds = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+            const rasters = new Map([[rid, { meta: { id: rid, width: cb.width, height: cb.height, channels: 4 as const }, surface: cropped }]]);
+            clip = { roots: [[layer]], worlds: [world], rasters, assets: new Map(), symbols: new Map(), swatches: new Map(), bounds, time: Date.now(), systemText: '', pixelSize: { width: cb.width, height: cb.height } };
+            clipMaybeStale = false;
             if (cut) (await import('./layers')).deleteSelection(engine);
             return { png };
           }
@@ -125,6 +172,7 @@ export async function copySelection(engine: EditorEngine, cut = false): Promise<
     }
   }
   clip = { roots, worlds: ids.map((id) => worldMatrix(s.doc, id)), rasters, assets, symbols, swatches, bounds, time: Date.now(), systemText: svgText };
+  clipMaybeStale = false;
   if (cut) (await import('./layers')).deleteSelection(engine);
   return { text: svgText };
 }
@@ -230,6 +278,13 @@ export function pasteInternal(engine: EditorEngine, inPlace = false, stack?: 'fr
       if (idx !== undefined) idx++;
       out.push(list[0].id);
     });
+    // pasting pixels drops the pixel selection in the same undo step (as in Photoshop),
+    // so the next stroke paints the whole new layer
+    const prevSel = s.rasterSelection;
+    if (c.pixelSize && prevSel) {
+      s.rasterSelection = null;
+      s.addEffect({ undo: () => (s.rasterSelection = prevSel), redo: () => (s.rasterSelection = null), bytes: prevSel.data.byteLength });
+    }
     return d;
   });
   s.setSelection(out);
@@ -240,14 +295,21 @@ export function pasteInternal(engine: EditorEngine, inPlace = false, stack?: 'fr
 export async function pasteFromSystem(engine: EditorEngine, data: DataTransfer | null, inPlace = false): Promise<void> {
   const files = data ? Array.from(data.files) : [];
   const text = data?.getData('text/plain') ?? '';
+  const fileBytes = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
   // internal content wins if the system clipboard still holds what we put there
-  if (clip && (!text || text === clip.systemText) && !files.length) {
-    pasteInternal(engine, inPlace);
+  // (for a pixel copy: our PNG, recognised by its size — the system may re-encode it)
+  const ours = (b: Uint8Array) => {
+    const z = clip?.pixelSize && pngSize(b);
+    return !!z && z.width === clip!.pixelSize!.width && z.height === clip!.pixelSize!.height;
+  };
+  if (clip && (!text || text === clip.systemText) && (!files.length || (files.length === 1 && ours(fileBytes[0])))) {
+    if (engine.active()) pasteInternal(engine, inPlace);
     return;
   }
+  if (!files.length && !text) return;
   if (!engine.active()) engine.newDocument({ width: 1200, height: 800, name: 'Pasted' });
-  for (const f of files) {
-    const bytes = new Uint8Array(await f.arrayBuffer());
+  for (const [i, f] of files.entries()) {
+    const bytes = fileBytes[i];
     const kind = sniff(bytes);
     if (kind === 'png' || kind === 'jpeg' || kind === 'webp' || kind === 'gif') {
       const asPixels = engine.state.workspace === 'raster' || engine.state.workspace === 'photo';
@@ -272,5 +334,5 @@ export async function pasteFromSystem(engine: EditorEngine, data: DataTransfer |
     engine.addNodes('history.paste', [createText(text.slice(0, 20000), { style: { fontFamily: o.fontFamily, fontSize: o.fontSize, fontWeight: o.fontWeight }, transform: translate(c.x, c.y) })]);
     return;
   }
-  if (clip) pasteInternal(engine, inPlace);
+  if (clip && engine.active()) pasteInternal(engine, inPlace);
 }

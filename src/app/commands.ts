@@ -10,7 +10,7 @@ import * as sel from './ops/selection';
 import { SAME_KINDS, selectSame, reselect } from './ops/selectSame';
 import { transformAgain } from './ops/transform';
 import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
-import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
+import { copySelection, pasteInternal, hasInternalClip, writeSystemClipboard } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
 import { defaultProxy, swapProxy } from './ops/colorProxy';
 import { changeCase } from './ops/findReplace';
@@ -280,8 +280,8 @@ export const COMMANDS: Command[] = [
   // Edit
   { id: 'edit.undo', menu: 'edit', shortcut: 'Mod+Z', keywords: 'undo 復原', enabled: (e) => (e.active()?.history.canUndo || e.active()?.inTransaction ? true : 'reason.nothingToUndo'), run: (e) => e.active()?.undo() },
   { id: 'edit.redo', menu: 'edit', shortcut: 'Mod+Shift+Z', keywords: 'redo 重做', enabled: (e) => (e.active()?.history.canRedo ? true : 'reason.nothingToRedo'), run: (e) => e.active()?.redo() },
-  { id: 'edit.cut', menu: 'edit', shortcut: 'Mod+X', sep: true, keywords: 'cut 剪下', enabled: hasSel, run: (e) => void e.guardAsync(() => copySelection(e, true)) },
-  { id: 'edit.copy', menu: 'edit', shortcut: 'Mod+C', keywords: 'copy 複製', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection ? true : 'reason.noSelection'), run: (e) => void e.guardAsync(() => copySelection(e)) },
+  { id: 'edit.cut', menu: 'edit', shortcut: 'Mod+X', sep: true, keywords: 'cut 剪下', enabled: hasSel, run: (e) => void e.guardAsync(async () => writeSystemClipboard(await copySelection(e, true))) },
+  { id: 'edit.copy', menu: 'edit', shortcut: 'Mod+C', keywords: 'copy 複製', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection ? true : 'reason.noSelection'), run: (e) => void e.guardAsync(async () => writeSystemClipboard(await copySelection(e))) },
   { id: 'edit.paste', menu: 'edit', shortcut: 'Mod+V', keywords: 'paste 貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, false)) },
   { id: 'edit.pasteInPlace', menu: 'edit', shortcut: 'Mod+Shift+V', keywords: 'paste in place 原位貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true)) },
   { id: 'edit.pasteInFront', menu: 'edit', shortcut: 'Mod+F', keywords: 'paste in front 貼至上層 原位', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true, 'front')) },

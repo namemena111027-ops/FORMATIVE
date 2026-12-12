@@ -17,7 +17,8 @@ import { isMac, textEditCommand } from '../app/shortcuts';
 import { runCommand } from '../app/commands';
 import { drawGuides } from '../tools/guides';
 import { addGuide, moveGuide } from '../app/ops/document';
-import { pasteFromSystem, copySelection } from '../app/ops/clipboard';
+import { pasteFromSystem, copySelection, writeSystemClipboard } from '../app/ops/clipboard';
+import { takePendingPaste } from '../app/shortcuts';
 import { previewMap } from '../app/preview';
 import { ISOLATION_DIM } from '../app/ops/isolation';
 import { IsolationBar } from './IsolationBar';
@@ -668,17 +669,15 @@ export function Viewport() {
     const onPaste = (e: ClipboardEvent) => {
       if (engine.state.activeTextNode || (e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
       e.preventDefault();
-      void engine.guardAsync(() => pasteFromSystem(engine, e.clipboardData));
+      const { inPlace } = takePendingPaste();
+      void engine.guardAsync(() => pasteFromSystem(engine, e.clipboardData, inPlace));
     };
     const onCopy = (e: ClipboardEvent) => {
       if (engine.state.activeTextNode || (e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
       const s = engine.active();
       if (!s?.selection.length && !s?.rasterSelection) return;
       e.preventDefault();
-      void copySelection(engine, e.type === 'cut').then((r) => {
-        if (r?.png && navigator.clipboard && 'ClipboardItem' in window) navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([r.png as BlobPart], { type: 'image/png' }) })]).catch(() => {});
-        else if (r?.text) navigator.clipboard?.writeText(r.text).catch(() => {});
-      });
+      void copySelection(engine, e.type === 'cut').then(writeSystemClipboard);
     };
     window.addEventListener('paste', onPaste);
     window.addEventListener('copy', onCopy);
