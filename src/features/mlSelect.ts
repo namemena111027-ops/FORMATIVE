@@ -63,6 +63,36 @@ export function hasWebGL(): boolean {
   }
 }
 
+/**
+ * MediaPipe Tasks (1.2.x) attaches a usage-statistics logger to every task that POSTs to a
+ * Google endpoint once a minute and when the task closes. FORMATIVE sends nothing to third
+ * parties (the page's CSP refuses the request anyway, with a console error each time), so the
+ * logger is switched off: it is found by shape (an object with `flush` and `close` whose
+ * transport has `send`) because the library's field names are minified. Setting `error` is the
+ * library's own "logging failed" state: records are no longer queued and flush sends nothing.
+ * Returns how many loggers were switched off.
+ */
+export function silenceTelemetry(task: object): number {
+  type Logger = { flush: unknown; close: () => void; error?: unknown; o?: { send?: unknown } };
+  const isLogger = (v: unknown): v is Logger => !!v && typeof v === 'object' && typeof (v as Logger).flush === 'function' && typeof (v as Logger).close === 'function' && typeof (v as Logger).o?.send === 'function';
+  let n = 0;
+  const seen = new Set<unknown>();
+  const visit = (v: unknown, depth: number) => {
+    // skip pixel buffers and arrays: the task also holds the wasm module and its heap views
+    if (!v || typeof v !== 'object' || seen.has(v) || depth > 2 || Array.isArray(v) || ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return;
+    seen.add(v);
+    if (isLogger(v)) {
+      v.error = new Error('telemetry disabled');
+      v.close(); // stops the one-minute timer; flush is a no-op once `error` is set
+      n++;
+      return;
+    }
+    for (const k of Object.keys(v)) visit((v as Record<string, unknown>)[k], depth + 1);
+  };
+  visit(task, 0);
+  return n;
+}
+
 let loading: Promise<InteractiveSegmenterLegacy> | null = null;
 export function loadObjectSegmenter(): Promise<InteractiveSegmenterLegacy> {
   if (!loading) {
@@ -78,11 +108,13 @@ export function loadObjectSegmenter(): Promise<InteractiveSegmenterLegacy> {
       ]);
       await checkModelBytes(model);
       const fileset = await vision.FilesetResolver.forVisionTasks(`${mlBaseUrl()}wasm`);
-      return vision.InteractiveSegmenterLegacy.createFromOptions(fileset, {
+      const seg = await vision.InteractiveSegmenterLegacy.createFromOptions(fileset, {
         baseOptions: { modelAssetBuffer: model, delegate: 'CPU' },
         outputConfidenceMasks: true,
         outputCategoryMask: false,
       });
+      silenceTelemetry(seg);
+      return seg;
     })();
     loading = p;
     p.then(

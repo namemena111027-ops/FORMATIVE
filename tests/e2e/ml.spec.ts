@@ -112,3 +112,26 @@ test('Object Selection: the local model selects the clicked object; Alt subtract
     .poll(() => page.evaluate(async () => [!!(await caches.match(new URL('ml/magic_touch.tflite', location.href).href)), !!(await caches.match(new URL('ml/wasm/vision_wasm_internal.wasm', location.href).href))]))
     .toEqual([true, true]);
 });
+
+test('Object Selection: the model library sends no usage statistics to a third party, even after its one-minute timer', async ({ page, browserName }) => {
+  // MediaPipe Tasks POSTs usage logs to a Google endpoint every minute; FORMATIVE switches
+  // that logger off (the page's CSP would refuse the request with a console error otherwise).
+  // The logger is the same in every browser; the fake clock run is checked in Chromium.
+  test.skip(browserName !== 'chromium', 'timer-driven check, browser-independent code path');
+  test.setTimeout(150_000);
+  const hits: string[] = [];
+  page.on('console', (m) => { if (/googleapis|Refused to connect/.test(m.text())) hits.push(m.text().slice(0, 200)); });
+  const site = new URL(test.info().project.use.baseURL ?? 'http://localhost/').origin;
+  page.on('request', (r) => { if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== site) hits.push(`request ${r.url()}`); });
+  await page.clock.install();
+  await freshApp(page);
+  await newDocument(page, 300, 200, 'Telemetry');
+  await tool(page, 'objectSelect');
+  await clickWorld(page, 150, 100);
+  await expect(page.getByTestId('ml-status')).toHaveAttribute('data-state', /ready|error/, { timeout: 90_000 });
+  test.skip((await page.getByTestId('ml-status').getAttribute('data-state')) !== 'ready', 'the model could not load here (no WebGL)');
+  await page.clock.fastForward(125_000);
+  await page.clock.runFor(2_000);
+  await page.waitForTimeout(1_000);
+  expect(hits).toEqual([]);
+});
