@@ -7,7 +7,7 @@ import { rectTool, roundRectTool, ellipseTool, lineTool, polygonTool, starTool, 
 import { typeTool, typePathTool } from './typeTools';
 import {
   brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, smudgeTool, liquifyTool, marqueeRectTool, marqueeEllipseTool,
-  lassoTool, polyLassoTool, magicWandTool, eyedropperTool, gradientTool, handTool, zoomTool,
+  lassoTool, polyLassoTool, magicWandTool, eyedropperTool, gradientTool, handTool, zoomTool, paintBucketTool, magicEraserTool,
 } from './rasterTools';
 import { cropTool, shapeBuilderTool, artboardTool } from './miscTools';
 import { distortTool } from './distortTool';
@@ -31,7 +31,7 @@ export const TOOLS: Tool[] = [
   shapeBuilderTool, livePaintTool,
   rotateTool, reflectTool, scaleTool, shearTool, freeTransformTool,
   marqueeRectTool, marqueeEllipseTool, lassoTool, polyLassoTool, magicWandTool, cropTool,
-  brushTool, eraserTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, smudgeTool, liquifyTool, distortTool, quickSelectTool, objectSelectTool, warpTool,
+  brushTool, eraserTool, magicEraserTool, paintBucketTool, cloneTool, healTool, dodgeTool, burnTool, spongeTool, smudgeTool, liquifyTool, distortTool, quickSelectTool, objectSelectTool, warpTool,
   gradientTool, eyedropperTool, handTool, zoomTool,
 ];
 
@@ -69,7 +69,7 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[]; section: number }>
   { section: 2, group: 'width', tools: ['width'] },
   { section: 2, group: 'freeTransform', tools: ['freeTransform'] },
   { section: 2, group: 'shapeBuilder', tools: ['shapeBuilder', 'livePaint'] },
-  { section: 2, group: 'gradient', tools: ['gradient'] },
+  { section: 2, group: 'gradient', tools: ['gradient', 'paintBucket'] },
   { section: 2, group: 'eyedropper', tools: ['eyedropper'] },
   { section: 2, group: 'artboard', tools: ['artboard'] },
   // pixels
@@ -78,7 +78,7 @@ export const TOOLBAR: Array<{ group: string; tools: ToolId[]; section: number }>
   { section: 3, group: 'magicWand', tools: ['magicWand', 'quickSelect', 'objectSelect'] },
   { section: 3, group: 'crop', tools: ['crop', 'distort', 'warp'] },
   { section: 3, group: 'brush', tools: ['brush'] },
-  { section: 3, group: 'eraser', tools: ['eraser'] },
+  { section: 3, group: 'eraser', tools: ['eraser', 'magicEraser'] },
   { section: 3, group: 'retouch', tools: ['clone', 'heal'] },
   { section: 3, group: 'tone', tools: ['dodge', 'burn', 'sponge'] },
   { section: 3, group: 'smudge', tools: ['smudge'] },

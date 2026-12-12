@@ -51,6 +51,8 @@ const P: Record<string, string> = {
   distort: 'M4 4l12 2-2 10-9-2z M4 4h.01 M16 6h.01 M14 16h.01 M5 14h.01',
   brush: 'M14 3l3 3-7 7-3-3z M7 10c-3 0-4 2-4 4 0 1-1 2-1 2 3 0 6-1 6-4',
   eraser: 'M12 3l5 5-8 8H5l-2-2z M7 16h10',
+  magicEraser: 'M11 6l4 4-6 6H5l-2-2z M7 16h9 M16 2v4 M14 4h4',
+  paintBucket: 'M3 10l6-6 6 6-6 6z M9 4v6 M15 10c1.5 2 2.5 3.3 2.5 4.3a1.5 1.5 0 0 1-3 0c0-1 .2-2.3.5-4.3',
   clone: 'M7 3h6v4H7z M10 7v4 M4 11h12v3H4z M6 14v3h8v-3',
   heal: 'M4 9h12v4H4z M9 6h2v10H9z',
   dodge: 'M10 3a5 5 0 1 1-.01 0z M10 13v5',

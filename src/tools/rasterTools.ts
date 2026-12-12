@@ -14,6 +14,7 @@ import { DisplacementField } from '../engine/raster/warp';
 import { TileRecorder } from '../engine/raster/surface';
 import type { BrushSettings } from '../engine/raster/brush';
 import { setPixelSelection } from '../app/ops/selection';
+import { magicErase, paintBucket } from '../app/ops/bucket';
 
 // ── painting ───────────────────────────────────────────────────────────────
 
@@ -448,6 +449,38 @@ export const magicWandTool: Tool = {
       const mask = magicWand(buf, lx, ly, o.tolerance, o.contiguous, ctx.engine.state.options.selection.antialias);
       setPixelSelection(ctx.engine, maskToWorldSelection(s.doc, mask, buf.width, buf.height, toWorld), opFor(ctx, e));
     });
+  },
+};
+
+// ── paint bucket / magic eraser ────────────────────────────────────────────
+
+/** Paint Bucket: click to fill the area of similar colour with the foreground colour (inside the pixel selection). */
+export const paintBucketTool: Tool = {
+  meta: { id: 'paintBucket', icon: 'paintBucket', workspaces: ['raster', 'hybrid', 'essentials', 'photo'], maturity: 'beta', requires: 'pixels' },
+  cursor: () => 'crosshair',
+  down(ctx, e) {
+    if (!ctx.session || e.button !== 0) return;
+    try {
+      paintBucket(ctx.engine, e.world, ctx.engine.state.options.brush.color, ctx.engine.state.options.bucket);
+    } catch (err) {
+      reportPaintError(ctx.engine, err);
+    }
+    ctx.engine.ui.requestRender();
+  },
+};
+
+/** Magic Eraser: click to erase the area of similar colour to transparency. */
+export const magicEraserTool: Tool = {
+  meta: { id: 'magicEraser', icon: 'magicEraser', workspaces: ['raster', 'hybrid', 'essentials', 'photo'], maturity: 'beta', requires: 'pixels' },
+  cursor: () => 'crosshair',
+  down(ctx, e) {
+    if (!ctx.session || e.button !== 0) return;
+    try {
+      magicErase(ctx.engine, e.world, ctx.engine.state.options.bucket);
+    } catch (err) {
+      reportPaintError(ctx.engine, err);
+    }
+    ctx.engine.ui.requestRender();
   },
 };
 

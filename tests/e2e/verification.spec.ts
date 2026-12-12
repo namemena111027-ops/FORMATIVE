@@ -283,6 +283,33 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     await expect.poll(async () => (await rasters()).length).toBe(2);
   });
 
+  test('paint bucket fills the clicked stripe, magic eraser erases it, All layers fills on an empty layer above; one undo step each', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    await engineEval(page, `(e) => e.setColors({ fill: { r: 20, g: 40, b: 230, a: 1 } })`);
+    await tool(page, 'paintBucket');
+    await expect(page.getByTestId('opt-bucket-tolerance')).toBeVisible();
+    await clickWorld(page, 200, 80);
+    expect(await rgb(page, 200, 80)).toEqual([20, 40, 230]);
+    expect(await rgb(page, 200, 150)).toEqual(WHITE); // the empty area below the stripe is not filled
+    await page.keyboard.press('Control+z');
+    expect((await rgb(page, 200, 80))[0]).toBeGreaterThan(180);
+    await tool(page, 'magicEraser');
+    await clickWorld(page, 200, 80);
+    expect(await rgb(page, 200, 80)).toEqual(WHITE);
+    await page.keyboard.press('Control+z');
+    expect((await rgb(page, 200, 80))[0]).toBeGreaterThan(180);
+    // All layers: the stripe on the layer below decides the area; the fill goes on the empty layer above
+    await command(page, 'layer.newPixel');
+    const top = await engineEval<string>(page, '(e) => e.active().selection[0]');
+    await tool(page, 'paintBucket');
+    await page.getByTestId('opt-bucket-all-layers').check();
+    await clickWorld(page, 200, 80);
+    expect(await rgb(page, 200, 80)).toEqual([20, 40, 230]);
+    expect(await rgb(page, 200, 150)).toEqual(WHITE);
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('hide', (d) => ({ ...d, nodes: { ...d.nodes, ['${top}']: { ...d.nodes['${top}'], visible: false, rev: d.nodes['${top}'].rev + 1 } } })); }`);
+    expect((await rgb(page, 200, 80))[0]).toBeGreaterThan(180);
+  });
+
   test('a screenshot pasted from the system clipboard is placed into the document', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 400, 300, 'Paste');

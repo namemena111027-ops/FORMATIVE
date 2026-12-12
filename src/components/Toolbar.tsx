@@ -128,6 +128,17 @@ export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: bo
         </>
       );
       break;
+    case 'paintBucket':
+    case 'magicEraser':
+      body = (
+        <>
+          <NumberField label={t('opt.tolerance')} value={o.bucket.tolerance} min={0} max={255} precision={0} onChange={(v) => set({ bucket: { ...o.bucket, tolerance: v } })} width={110} testId="opt-bucket-tolerance" />
+          <Check label={t('opt.contiguous')} checked={o.bucket.contiguous} onChange={(v) => set({ bucket: { ...o.bucket, contiguous: v } })} testId="opt-bucket-contiguous" />
+          <Check label={t('opt.sampleMerged')} checked={o.bucket.allLayers} onChange={(v) => set({ bucket: { ...o.bucket, allLayers: v } })} testId="opt-bucket-all-layers" />
+          <Check label={t('opt.antialias')} checked={o.bucket.antialias} onChange={(v) => set({ bucket: { ...o.bucket, antialias: v } })} />
+        </>
+      );
+      break;
     case 'freeTransform':
       body = (
         <>

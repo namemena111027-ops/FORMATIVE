@@ -372,6 +372,8 @@ history.dodge|加亮|Dodge
 history.burn|加深|Burn
 history.sponge|海綿|Sponge
 history.smudge|塗抹|Smudge
+history.paintBucket|油漆桶|Paint Bucket
+history.magicEraser|魔術橡皮擦|Magic Eraser
 history.arrange.forward|上移一層|Bring forward
 history.arrange.backward|下移一層|Send backward
 history.arrange.front|移至最前|Bring to front
@@ -807,6 +809,8 @@ tool.dodge|加亮工具|Dodge
 tool.burn|加深工具|Burn
 tool.sponge|海綿工具|Sponge
 tool.smudge|塗抹工具|Smudge
+tool.paintBucket|油漆桶工具|Paint Bucket
+tool.magicEraser|魔術橡皮擦工具|Magic Eraser
 tool.liquify|液化（推移）|Liquify (push)
 tool.gradient|漸層工具|Gradient
 tool.eyedropper|滴管工具|Eyedropper
@@ -845,6 +849,8 @@ tooldesc.dodge|提亮指定的色調範圍。|Lighten a tonal range.
 tooldesc.burn|加深指定的色調範圍。|Darken a tonal range.
 tooldesc.sponge|增加或降低飽和度。|Saturate or desaturate.
 tooldesc.smudge|拖曳時把筆尖下的顏色推開、混合，像用手指塗抹未乾的顏料。|Drag to push and blend colour, like a finger through wet paint.
+tooldesc.paintBucket|點按以前景色填滿顏色相近的區域；有像素選取範圍時只填選取範圍內。|Click to fill an area of similar colour with the foreground colour; with a pixel selection, only inside it.
+tooldesc.magicEraser|點按把顏色相近的區域擦成透明。|Click to erase an area of similar colour to transparency.
 tooldesc.liquify|推移像素變形（實驗性）。|Push pixels to warp (experimental).
 tooldesc.gradient|在向量物件上拖曳設定漸層方向；選取的漸層在畫布上可拖曳起點、終點與色標，點按漸層列新增色標，把色標拖離漸層列或按 Delete 刪除；在像素圖層上拖曳繪製漸層。|Drag on a vector object to set its gradient; on the selected gradient drag the start, the end and the colour stops, click the bar to add a stop, drag a stop off the bar or press Delete to remove it; on a pixel layer, drag to paint a gradient.
 tooldesc.eyedropper|點按取樣顏色為填色；Alt 點按為筆畫色。|Click to sample the fill colour; Alt-click for stroke.

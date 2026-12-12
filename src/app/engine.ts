@@ -30,6 +30,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   polarGrid: { concentric: 5, radial: 5, concentricSkew: 0, radialSkew: 0, compound: false, fill: false },
   selection: { mode: 'replace', feather: 0, antialias: true },
   wand: { tolerance: 32, contiguous: true, sampleMerged: false },
+  bucket: { tolerance: 32, contiguous: true, allLayers: false, antialias: true },
   quick: { size: 30, tolerance: 24, sampleMerged: true },
   objectSelect: { sampleMerged: true },
   text: { fontFamily: 'Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif', fontSize: 48, fontWeight: 400 },
