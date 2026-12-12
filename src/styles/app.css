@@ -630,9 +630,6 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .preset:hover { border-color: var(--accent); }
 .preset-shape { display: block; height: 40px; max-width: 60px; border: 1.5px solid var(--muted); border-radius: 3px; }
 .preset.template .icon { color: var(--accent); }
-.anchor-grid { display: grid; grid-template-columns: repeat(3, 26px); gap: 3px; }
-.anchor-grid button { height: 26px; border: 1px solid var(--border); background: var(--input); border-radius: 4px; }
-.anchor-grid button.active { background: var(--accent); }
 .report ul, .report-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 /* Find and Replace: the found characters quoted in context */
 .find-quote { margin: 0; padding: 6px 8px; border-radius: var(--r-sm); background: var(--input); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }

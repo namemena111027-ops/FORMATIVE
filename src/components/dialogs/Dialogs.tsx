@@ -284,16 +284,15 @@ function CanvasSizeDialog({ close }: { close: () => void }) {
   const [h, setH] = useState(ab.height);
   const [anchor, setAnchor] = useState<[number, number]>([0.5, 0.5]);
   return (
-    <Modal title={t('cmd.image.canvasSize')} onClose={close} testId="dialog-canvas-size" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={() => { engine.guard(() => canvasSize(engine, Math.round(w), Math.round(h), anchor)); close(); }}>{t('action.apply')}</button></>}>
+    <Modal title={t('cmd.image.canvasSize')} onClose={close} testId="dialog-canvas-size" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={() => { engine.guard(() => canvasSize(engine, Math.round(w), Math.round(h), anchor)); close(); }} data-testid="apply-canvas-size">{t('action.apply')}</button></>}>
       <Row>
-        <NumberField label={t('label.width')} value={w} min={1} precision={0} unit="px" onChange={setW} width={150} />
-        <NumberField label={t('label.height')} value={h} min={1} precision={0} unit="px" onChange={setH} width={150} />
+        <NumberField label={t('label.width')} value={w} min={1} precision={0} unit="px" onChange={setW} width={150} testId="canvas-size-w" />
+        <NumberField label={t('label.height')} value={h} min={1} precision={0} unit="px" onChange={setH} width={150} testId="canvas-size-h" />
       </Row>
-      <div className="anchor-grid" role="radiogroup" aria-label={t('canvasSize.anchor')}>
-        {[0, 0.5, 1].flatMap((y) => [0, 0.5, 1].map((x) => (
-          <button key={`${x}${y}`} type="button" role="radio" aria-checked={anchor[0] === x && anchor[1] === y} className={anchor[0] === x && anchor[1] === y ? 'active' : ''} onClick={() => setAnchor([x, y])} />
-        )))}
-      </div>
+      <Row>
+        <span className="muted">{t('canvasSize.anchor')}</span>
+        <RefPointGrid label={t('canvasSize.anchor')} value={{ u: anchor[0], v: anchor[1] }} onChange={(r) => setAnchor([r.u, r.v])} pointLabel={(u, v) => t(`transform.ref.${v * 2}${u * 2}`)} testIdPrefix="canvas-anchor" />
+      </Row>
     </Modal>
   );
 }
