@@ -64,7 +64,8 @@ function toParentSpace(ctx: ToolCtx, w: Vec2, parent: ID): Vec2 {
 
 function shapeTool(id: ToolId, kind: Kind, shortcut?: string): Tool {
   return {
-    meta: { id, icon: id, shortcut, group: 'shape', workspaces: 'all', maturity: 'stable' },
+    // Illustrator's tool groups: Rectangle, Rounded Rectangle, Ellipse, Polygon, Star | Line, Arc, Spiral (and the grids)
+    meta: { id, icon: id, shortcut, group: kind === 'line' || kind === 'arc' || kind === 'spiral' ? 'line' : 'shape', workspaces: 'all', maturity: 'stable' },
     cursor: () => 'crosshair',
     down(ctx, e) {
       const s = ctx.session;

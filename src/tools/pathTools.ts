@@ -987,7 +987,7 @@ function finishCurve(ctx: ToolCtx) {
 }
 
 export const curvatureTool: Tool = {
-  meta: { id: 'curvature', icon: 'curvature', shortcut: 'Shift+`', group: 'pen', workspaces: ['vector', 'hybrid', 'illustration'], maturity: 'beta' },
+  meta: { id: 'curvature', icon: 'curvature', shortcut: 'Shift+`', group: 'curvature', workspaces: ['vector', 'hybrid', 'illustration'], maturity: 'beta' },
   cursor: () => 'crosshair',
   down(ctx, e) {
     const s = ctx.session;

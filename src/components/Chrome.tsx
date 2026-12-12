@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { COMMANDS, MENUS, isEnabled, runCommand, type Command, type MenuId } from '../app/commands';
+import { COMMANDS, MENUS, isEnabled, resolvedBrightness, runCommand, type Command, type MenuId } from '../app/commands';
 import { commandShortcut, displayShortcut } from '../app/shortcuts';
 import { useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
@@ -115,8 +115,11 @@ export function MenuBar() {
     <div className="menubar" ref={ref}>
       <div className="brand" title="FORMATIVE">
         <Icon name="formative" size={18} />
-        <span>FORMATIVE</span>
+        <span className="sr-only">FORMATIVE</span>
       </div>
+      <button type="button" className="icon-btn home-btn" onClick={() => engine.store.set({ home: true })} aria-label={t('cmd.file.projects')} title={t('cmd.file.projects')} data-testid="menubar-home">
+        <Icon name="home" size={16} />
+      </button>
       <div className="menus" role="menubar" aria-label={t('label.mainMenu')}>
       {MENUS.map((m) => (
         <div key={m} className="menu" role="none">
@@ -151,12 +154,17 @@ export function MenuBar() {
         <button type="button" className="icon-btn" aria-label={`${lang === 'zh-TW' ? '中' : 'EN'} — ${t('cmd.window.language')}`} title={t('cmd.window.language')} onClick={() => engine.store.set({ lang: lang === 'zh-TW' ? 'en' : 'zh-TW' })}>
           <span className="lang-chip">{lang === 'zh-TW' ? '中' : 'EN'}</span>
         </button>
-        <button type="button" className="icon-btn" aria-label={t('cmd.view.theme')} title={t('cmd.view.theme')} onClick={() => engine.store.set({ theme: theme === 'light' ? 'dark' : 'light' })}>
-          <Icon name={theme === 'light' ? 'moon' : 'sun'} />
+        <button type="button" className="icon-btn" aria-label={`${t('cmd.view.theme')}: ${t(`cmd.view.brightness.${resolvedBrightness(theme)}`)}`} title={`${t('cmd.view.theme')}: ${t(`cmd.view.brightness.${resolvedBrightness(theme)}`)}`} onClick={() => runCommand(engine, 'view.theme')} data-testid="brightness-toggle">
+          <Icon name={resolvedBrightness(theme) === 'light' ? 'moon' : 'sun'} />
         </button>
       </div>
     </div>
   );
+}
+
+/** A zoom as the document tab shows it: up to two decimals, no trailing zeros (59.12, 100, 33.3). */
+export function formatZoom(z: number): string {
+  return String(Math.round(z * 10000) / 100);
 }
 
 export function DocTabs() {
@@ -200,6 +208,7 @@ export function DocTabs() {
               data-testid="doc-tab"
             >
               <span className="doc-name">{s.doc.name}</span>
+              <span className="doc-meta" data-testid="doc-tab-meta">{`@ ${formatZoom(s.viewport.zoom)} % (RGB/${t(s.outlineView ? 'label.outlineMode' : 'label.previewMode')})`}</span>
               {s.dirty && <span className="dirty-dot" title={t('save.unsaved')}>●<span className="sr-only">{t('save.unsaved')}</span></span>}
               {s.readOnly && <span className="ro" title={t('label.readOnly')}>🔒<span className="sr-only">{t('label.readOnly')}</span></span>}
               <span
@@ -219,9 +228,6 @@ export function DocTabs() {
       </div>
       <button type="button" className="doc-tab add" onClick={() => runCommand(engine, 'file.new')} aria-label={t('cmd.file.new')} title={t('cmd.file.new')}>
         <Icon name="plus" size={14} />
-      </button>
-      <button type="button" className="doc-tab add" onClick={() => engine.store.set({ home: true })} aria-label={t('cmd.file.projects')} title={t('cmd.file.projects')}>
-        <Icon name="folder" size={14} />
       </button>
     </div>
   );

@@ -720,7 +720,7 @@ toast.rasterized|已點陣化（可 Undo）|Rasterized (Undo available)
 toast.readOnly|文件為唯讀。|The document is read-only.
 toast.shapeBuilderHint|先選取兩個以上重疊的路徑，再拖曳合併區域（Alt 點按刪除區域）。|Select overlapping paths, then drag across regions to merge (Alt-click deletes).
 toast.typePathHint|點按一條路徑，讓文字沿著它排列。|Click a path to place text along it.
-tooltip.holdForMore|長按或右鍵顯示同組工具|Hold or right-click for more tools
+tooltip.holdForMore|長按、右鍵或按 → 顯示同組工具；Alt+按一下換下一個|Hold, right-click or press → for more tools; Alt-click for the next one
 typo.autoKerning|字型內建字距調整|Font kerning
 typo.baseline|基線位移|Baseline shift
 typo.cjkBreak|中日韓斷行規則（禁則）|CJK line-break rules
@@ -1023,7 +1023,11 @@ cmd.view.makeGuides|製作參考線|Make Guides
 cmd.view.releaseGuides|釋放參考線|Release Guides
 cmd.view.focus|專注模式|Focus Mode
 cmd.view.fullscreen|全螢幕|Full Screen
-cmd.view.theme|淺色主題|Light Theme
+cmd.view.theme|使用者介面亮度|UI Brightness
+cmd.view.brightness.dark|深色|Dark
+cmd.view.brightness.medium|中等深色|Medium Dark
+cmd.view.brightness.light|淺色|Light
+menu.brightness|使用者介面亮度|UI Brightness
 cmd.window.workspace.essentials|基本功能|Essentials
 cmd.window.workspace.vector|向量|Vector
 cmd.window.workspace.raster|點陣|Raster
@@ -1649,3 +1653,21 @@ panel.adjustments|調整|Adjustments
 adjustments.add|新增調整圖層|Add an adjustment layer
 adjustments.addKind|新增「{0}」調整圖層|Add a {0} adjustment layer
 adjustments.hint|調整圖層會改變它下方、同一個群組內的所有內容，不修改原本的像素，可隨時再編輯、隱藏或刪除。選取一個調整圖層即可在這裡編輯它的設定。|An adjustment layer changes everything below it in the same group without changing the original pixels; you can edit, hide or delete it at any time. Select an adjustment layer to edit its settings here.
+label.previewMode|預視|Preview
+label.outlineMode|外框|Outline
+cmd.edit.toggleFillStroke|切換填色／筆畫|Toggle Fill / Stroke
+history.swapFillStroke|交換填色與筆畫|Swap Fill and Stroke
+toolbar.oneColumn|工具列改為單欄|Single-column toolbar
+toolbar.twoColumns|工具列改為雙欄|Double-column toolbar
+toolbar.allTools|所有工具|All Tools
+toolbar.searchTools|搜尋工具|Search tools
+toolbar.notInWorkspace|此工作區的工具列未顯示|not on this workspace's toolbar
+toolbar.proxyHint|按一下移到前方，再按一下（或按兩下）開啟檢色器|click to bring to the front; click again (or double-click) for the colour picker
+toolbar.modeColor|顏色|Color
+toolbar.modeGradient|漸層|Gradient
+toolsection.select|選取|Select
+toolsection.draw|繪圖|Draw
+toolsection.modify|修改|Modify
+toolsection.pixels|像素|Pixels
+toolsection.navigate|導覽|Navigate
+label.mixed|混合|Mixed

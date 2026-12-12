@@ -1,7 +1,7 @@
 import type { EditorEngine } from './engine';
 import type { DocSession } from './session';
 import type { Adjustment, Effect } from '../core/document/types';
-import type { Workspace } from './types';
+import type { EditorState, Workspace } from './types';
 import { FILTERS } from '../features/filterRegistry';
 import * as vec from './ops/vector';
 import * as lay from './ops/layers';
@@ -12,6 +12,7 @@ import { transformAgain } from './ops/transform';
 import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
 import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
+import { defaultProxy, swapProxy } from './ops/colorProxy';
 import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
 import * as sym from './ops/symbols';
 import * as live from './ops/live';
@@ -26,7 +27,22 @@ import { createTrimMarks } from './ops/trimMarks';
 import { releasableGroup, releaseToLayers } from './ops/releaseLayers';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
-export const MENUS: MenuId[] = ['file', 'edit', 'image', 'object', 'layer', 'type', 'select', 'filter', 'effect', 'view', 'window', 'help'];
+// Illustrator's order (File Edit Object Type Select Effect View Window Help); FORMATIVE's raster menus
+// (Image, Layer, Filter) sit between Effect and View
+export const MENUS: MenuId[] = ['file', 'edit', 'object', 'type', 'select', 'effect', 'image', 'layer', 'filter', 'view', 'window', 'help'];
+
+/** UI brightness levels, darkest first (the menu bar button steps through them). */
+export const BRIGHTNESS = ['dark', 'medium', 'light'] as const;
+export type Brightness = (typeof BRIGHTNESS)[number];
+/** The level a theme setting shows ('system' follows the operating system: light, or medium dark). */
+export function resolvedBrightness(theme: EditorState['theme']): Brightness {
+  if (theme === 'system') return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'medium';
+  return theme;
+}
+export function nextBrightness(theme: EditorState['theme']): Brightness {
+  const b = resolvedBrightness(theme);
+  return BRIGHTNESS[(BRIGHTNESS.indexOf(b) + 1) % BRIGHTNESS.length];
+}
 
 export interface Command {
   id: string;
@@ -405,7 +421,8 @@ export const COMMANDS: Command[] = [
   { id: 'view.releaseGuides', menu: 'view', keywords: 'release guides guide to path 釋放參考線', enabled: (e) => (e.active()?.doc.guides.some(isPathGuide) ? writable(e) : 'reason.noPathGuides'), run: (e) => run(e, () => releaseGuides(e)) },
   { id: 'view.focus', menu: 'view', shortcut: 'F', sep: true, keywords: 'focus mode hide panels 專注模式', checked: (e) => e.state.focusMode, run: (e) => e.store.set((s) => ({ focusMode: !s.focusMode })) },
   { id: 'view.fullscreen', menu: 'view', shortcut: 'Mod+Shift+F', keywords: 'full screen 全螢幕', run: () => (document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.()) },
-  { id: 'view.theme', menu: 'view', keywords: 'dark light theme 深色 淺色 主題', checked: (e) => e.state.theme === 'light', run: (e) => e.store.set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })) },
+  { id: 'view.theme', menu: 'view', hidden: true, keywords: 'dark light theme brightness 深色 淺色 主題 亮度', run: (e) => e.store.set((s) => ({ theme: nextBrightness(s.theme) })) },
+  ...BRIGHTNESS.map<Command>((b, i) => ({ id: `view.brightness.${b}`, menu: 'view', sub: 'menu.brightness', sep: i === 0, keywords: `ui brightness theme ${b} 使用者介面 亮度 主題 深色 淺色`, checked: (e) => resolvedBrightness(e.state.theme) === b, run: (e) => e.store.set({ theme: b }) })),
   // Window
   ...WORKSPACES.map<Command>((w, i) => ({ id: `window.workspace.${w}`, menu: 'window', sub: 'menu.workspace', sep: i === 0, keywords: `workspace ${w} 工作區`, checked: (e) => e.state.workspace === w, run: (e) => e.setWorkspace(w) })),
   ...PANEL_IDS.map<Command>((p, i) => ({ id: `window.panel.${p}`, menu: 'window', sep: i === 0, keywords: `panel ${p} 面板`, checked: (e) => isPanelShown(layoutFor(e.state.layouts, e.state.workspace), e.state.panels, p), run: (e) => togglePanel(e, p) })),
@@ -413,8 +430,9 @@ export const COMMANDS: Command[] = [
   { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },
   // Help
   { id: 'edit.keyboardShortcuts', menu: 'edit', shortcut: 'Mod+Alt+Shift+K', sep: true, keywords: 'keyboard shortcuts customize preset illustrator 鍵盤快速鍵 自訂', run: (e) => dialog(e, { kind: 'shortcuts' }) },
-  { id: 'edit.swapColors', menu: 'edit', hidden: true, shortcut: 'X', keywords: 'swap fill stroke 交換填色與筆畫', run: (e) => e.setColors({ fill: e.state.stroke, stroke: e.state.fill }) },
-  { id: 'edit.defaultColors', menu: 'edit', hidden: true, shortcut: 'D', keywords: 'default fill stroke 預設填色與筆畫', run: (e) => e.setColors({ fill: { r: 255, g: 255, b: 255, a: 1 }, stroke: { r: 0, g: 0, b: 0, a: 1 } }) },
+  { id: 'edit.swapColors', menu: 'edit', hidden: true, shortcut: 'X', keywords: 'swap fill stroke 交換填色與筆畫', run: (e) => swapProxy(e) },
+  { id: 'edit.defaultColors', menu: 'edit', hidden: true, shortcut: 'D', keywords: 'default fill stroke 預設填色與筆畫', run: (e) => defaultProxy(e) },
+  { id: 'edit.toggleFillStroke', menu: 'edit', hidden: true, keywords: 'fill stroke toggle front active 填色 筆畫 切換 作用中', run: (e) => e.store.set((s) => ({ colorTarget: s.colorTarget === 'fill' ? 'stroke' : 'fill' })) },
   { id: 'edit.brushSizeUp', menu: 'edit', hidden: true, shortcut: ']', keywords: 'brush size bigger 筆刷變大', run: (e) => brushSize(e, 1.15) },
   { id: 'edit.brushSizeDown', menu: 'edit', hidden: true, shortcut: '[', keywords: 'brush size smaller 筆刷變小', run: (e) => brushSize(e, 1 / 1.15) },
   { id: 'help.shortcuts', menu: 'help', shortcut: 'Mod+/', keywords: 'keyboard shortcuts 快捷鍵', run: (e) => dialog(e, { kind: 'shortcuts' }) },

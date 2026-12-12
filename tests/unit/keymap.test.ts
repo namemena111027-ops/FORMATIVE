@@ -141,7 +141,9 @@ describe('presets', () => {
   it('Illustrator keys of features this product lacks stay unbound (no misleading shortcuts)', () => {
     const idx = bindingIndex(presetBindings('illustrator'));
     // Mesh, Blend tool, Warp, New Layer, Apply Last Effect, …
-    for (const k of ['U', 'W', 'Shift+R', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E', 'X']) expect(idx.get(k), k).toBeUndefined();
+    for (const k of ['U', 'W', 'Shift+R', 'Mod+L', 'Mod+Shift+E', 'Mod+Alt+Shift+E']) expect(idx.get(k), k).toBeUndefined();
+    // X brings the other colour box (fill/stroke) to the front, as in Illustrator, now that the toolbar proxy exists
+    expect(idx.get('X')).toEqual(['cmd:edit.toggleFillStroke']);
   });
 
   it('Shift+W is the Width tool in both presets (implemented: manual width points)', () => {

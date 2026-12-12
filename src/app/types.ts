@@ -106,12 +106,17 @@ export interface EditorState {
   tool: ToolId;
   /** last used tool per tool group (toolbar remembers the visible member) */
   groupTool: Record<string, ToolId>;
+  /** which of the toolbar's fill / stroke boxes is in front (the Color, Gradient and None buttons act on it) */
+  colorTarget: 'fill' | 'stroke';
+  /** the toolbar in one or two columns */
+  toolbarColumns: 1 | 2;
   options: ToolOptions;
   fill: RGBA | null;
   stroke: RGBA | null;
   strokeWidth: number;
   workspace: Workspace;
-  theme: 'dark' | 'light' | 'system';
+  /** UI brightness ('system' follows the OS: light or medium dark) */
+  theme: 'dark' | 'medium' | 'light' | 'system';
   lang: 'zh-TW' | 'en';
   dockWidth: number;
   /** Properties ▸ Transform reference point within the selection bounds (0, 0.5 or 1 each; Illustrator's default is the centre) */

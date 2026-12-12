@@ -127,6 +127,11 @@ const P: Record<string, string> = {
   swap: 'M5 7h10l-3-3 M15 13H5l3 3',
   link: 'M8 12l4-4 M7 9l-2 2a2.8 2.8 0 0 0 4 4l2-2 M13 11l2-2a2.8 2.8 0 0 0-4-4L9 7',
   formative: 'M4 3h12v3H7v3h7v3H7v5H4z',
+  chevronsLeft: 'M10 5l-5 5 5 5 M15 5l-5 5 5 5',
+  chevronsRight: 'M5 5l5 5-5 5 M10 5l5 5-5 5',
+  screenMode: 'M3 4h14v10H3z M7 17h6 M10 14v3 M6 7h8v4H6z',
+  swapCurve: 'M4 6h7a5 5 0 0 1 5 5v5 M8 3L4 6l4 3 M13 13l3 3 3-3',
+  home: 'M3 9.5L10 3.5l7 6 M5 8v8.5h3.8v-5h2.4v5H15V8',
 };
 
 export function Icon({ name, size = 18, title }: { name: string; size?: number; title?: string }) {

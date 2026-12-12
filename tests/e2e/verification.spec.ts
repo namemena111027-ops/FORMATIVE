@@ -828,13 +828,16 @@ test.describe('Document units, strokes, boolean curves, snapping, vector masks (
     await tool(page, 'rect');
     await dragWorld(page, 50, 100, 150, 200);
     await dragWorld(page, 200, 100, 260, 160);
-    const [, b] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    const [a, b] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    // A was drawn with the mouse, so its right edge is 150 to within a screen pixel: snap to where it really is
+    const aRight = await engineEval<number>(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${a}']; const xs = n.geometry.subpaths[0].points.map((p) => p.x * n.transform[0] + p.y * n.transform[2] + n.transform[4]); return Math.max(...xs); }`);
+    expect(Math.abs(aRight - 150)).toBeLessThan(1);
     await tool(page, 'select');
     await engineEval(page, `(e) => e.select([])`);
     // drag B so its left edge lands 1.5 units right of A's right edge (inside the 6-screen-pixel snap tolerance)
     await dragWorld(page, 230, 130, 181.5, 130, 12);
     const left = await engineEval<number>(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${b}']; const xs = n.geometry.subpaths[0].points.map((p) => p.x * n.transform[0] + p.y * n.transform[2] + n.transform[4]); return Math.min(...xs); }`);
-    expect(left).toBeCloseTo(150, 3);
+    expect(left).toBeCloseTo(aRight, 3);
     // farther than the tolerance (≈ 15 units at this zoom) nothing snaps
     await page.keyboard.press('Control+z');
     await dragWorld(page, 230, 130, 195, 130, 12);

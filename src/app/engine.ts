@@ -8,7 +8,7 @@ import { defaultBrush } from '../engine/raster/brush';
 import { RenderResources } from '../engine/render/resources';
 import { readPackage, PackageError } from '../core/serialization/format';
 import type { Tool } from '../tools/types';
-import { getTool } from '../tools/registry';
+import { getTool, toolbarGroup } from '../tools/registry';
 import { fitView } from './viewportOps';
 import type { SameKind } from './ops/selectSame';
 import type { TransformMemory } from './ops/transform';
@@ -75,12 +75,14 @@ export class EditorEngine {
       activeId: null,
       tool: 'select',
       groupTool: {},
+      colorTarget: 'fill',
+      toolbarColumns: 2,
       options: DEFAULT_OPTIONS(),
       fill: { r: 255, g: 255, b: 255, a: 1 },
       stroke: { r: 0, g: 0, b: 0, a: 1 },
       strokeWidth: 2,
       workspace: 'hybrid',
-      theme: 'dark',
+      theme: 'medium',
       lang: 'zh-TW',
       dockWidth: 300,
       refPoint: { u: 0.5, v: 0.5 },
@@ -215,7 +217,7 @@ export class EditorEngine {
     if (!(opts.spring && this.currentTool?.suspendable?.(ctx))) this.currentTool?.deactivate?.(ctx);
     const t = getTool(id);
     this.currentTool = t;
-    const group = t.meta.group;
+    const group = toolbarGroup(id) ?? t.meta.group;
     this.store.set((s) => ({ tool: id, groupTool: group ? { ...s.groupTool, [group]: id } : s.groupTool }));
     t.activate?.(ctx);
     this.notify();
