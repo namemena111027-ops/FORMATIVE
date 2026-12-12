@@ -13,6 +13,7 @@ import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
 import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
 import { defaultProxy, swapProxy } from './ops/colorProxy';
+import { changeCase } from './ops/findReplace';
 import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
 import * as sym from './ops/symbols';
 import * as live from './ops/live';
@@ -293,6 +294,7 @@ export const COMMANDS: Command[] = [
     if (g) deleteGuide(e, g.id);
     else lay.deleteSelection(e);
   }) },
+  { id: 'edit.findReplace', menu: 'edit', sep: true, keywords: 'find replace search text 尋找 取代 搜尋 文字', enabled: writable, run: (e) => dialog(e, { kind: 'find-replace' }) },
   { id: 'edit.fillPixels', menu: 'edit', shortcut: 'Shift+F5', sep: true, keywords: 'fill 填滿', enabled: anyPixelTarget, run: (e) => run(e, () => lay.fillPixels(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 })) },
   { id: 'edit.palette', menu: 'edit', shortcut: 'Mod+K', sep: true, keywords: 'command search 指令 搜尋', run: (e) => e.store.set({ palette: true }) },
   { id: 'edit.preferences', menu: 'edit', keywords: 'preferences settings keyboard increment brightness language 偏好設定 設定 鍵盤漸增 亮度 語言', run: (e) => e.dialog({ kind: 'preferences' }) },
@@ -390,6 +392,10 @@ export const COMMANDS: Command[] = [
   // Type
   { id: 'type.outlines', menu: 'type', shortcut: 'Mod+Shift+O', keywords: 'create outlines text to path 建立外框 文字轉外框', enabled: hasType('text'), run: (e) => void e.guardAsync(() => textToOutlines(e)), maturity: 'beta' },
   { id: 'type.importFont', menu: 'type', keywords: 'import font 字型 匯入字型', enabled: writable, run: () => services?.fontFilePicker() },
+  { id: 'type.case.upper', menu: 'type', sub: 'menu.changeCase', keywords: 'change case UPPERCASE uppercase caps 大寫 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'upper')) },
+  { id: 'type.case.lower', menu: 'type', sub: 'menu.changeCase', keywords: 'change case lowercase 小寫 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'lower')) },
+  { id: 'type.case.title', menu: 'type', sub: 'menu.changeCase', keywords: 'change case Title Case 字首大寫 標題 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'title')) },
+  { id: 'type.case.sentence', menu: 'type', sub: 'menu.changeCase', keywords: 'change case Sentence case 句首大寫 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'sentence')) },
   { id: 'type.fullWidth', menu: 'type', sep: true, keywords: 'full width 全形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'full')) },
   { id: 'type.halfWidth', menu: 'type', keywords: 'half width 半形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'half')) },
   { id: 'type.vertical', menu: 'type', keywords: 'vertical text orientation 直排 橫排', enabled: hasType('text'), run: (e) => run(e, () => toggleWritingMode(e)), maturity: 'beta' },

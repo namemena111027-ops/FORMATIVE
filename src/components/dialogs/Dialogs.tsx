@@ -18,6 +18,9 @@ import { commitPixels } from '../../app/ops/layers';
 import { defaultAdjustment } from '../../core/document/factory';
 import { AdjustmentControls } from '../panels/AdjustmentControls';
 import { offsetPathOp } from '../../app/ops/vector';
+import { countMatches, findNext, replaceAll, replaceCurrent, showMatch, type TextMatch } from '../../app/ops/findReplace';
+import { plainText } from '../../engine/text/layout';
+import { beginTextEdit } from '../../app/ops/text';
 import { type DialogOp, type DialogValues, DEFAULT_DIALOG_VALUES, applyMemory, matricesFor, memoryFor, scaleStylesOn, transformTargets } from '../../app/ops/transform';
 import { transformWorld } from '../../core/document/styleScale';
 import type { Mat } from '../../core/geometry/matrix';
@@ -580,6 +583,104 @@ function OffsetPathDialog({ close }: { close: () => void }) {
     <Modal title={t('cmd.object.offsetPath')} onClose={close} footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-offset" onClick={() => { engine.guard(() => offsetPathOp(engine, d, join)); close(); }}>{t('action.apply')}</button></>}>
       <NumberField label={t('offset.distance')} value={d} unit="px" onChange={setD} width={160} testId="offset-distance" />
       <Select label={t('stroke.join')} value={join} onChange={setJoin} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
+    </Modal>
+  );
+}
+
+/** the last Find and Replace fields (kept while the app runs, like Illustrator) */
+let lastFind = { find: '', replace: '', matchCase: false, wholeWord: false };
+
+/**
+ * Edit ▸ Find and Replace: searches the visible, unlocked text objects from
+ * the top layer down. Find Next selects the object with the match and quotes
+ * it here; Replace changes the current match, Replace All every match (each
+ * one undo step). Done puts the found characters into text editing.
+ */
+function FindReplaceDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  useEditor((st) => st.rev);
+  const [f, setF] = useState(lastFind);
+  const [match, setMatch] = useState<TextMatch | null>(null);
+  const [status, setStatus] = useState<string>('');
+  const set = (patch: Partial<typeof f>) => {
+    const next = { ...f, ...patch };
+    lastFind = next;
+    setF(next);
+    if ('find' in patch || 'matchCase' in patch || 'wholeWord' in patch) setMatch(null);
+  };
+  const s = engine.active();
+  const opts = { matchCase: f.matchCase, wholeWord: f.wholeWord };
+  const total = s ? countMatches(s.doc, f.find, opts) : 0;
+  const node = match && s ? s.doc.nodes[match.nodeId] : undefined;
+  const quote = node?.type === 'text' ? plainText(node.runs) : '';
+  const find = (from: TextMatch | null) => {
+    const sess = engine.active();
+    if (!sess) return;
+    const m = findNext(sess.doc, f.find, opts, from);
+    setMatch(m);
+    if (m) {
+      showMatch(engine, m);
+      setStatus('');
+    } else setStatus(t('find.none'));
+  };
+  const replaceOne = (andFind: boolean) =>
+    engine.guard(() => {
+      if (!match) return find(null);
+      const r = replaceCurrent(engine, match, f.find, f.replace, opts);
+      if (!r) return find(match);
+      setStatus(t('find.replacedOne'));
+      if (andFind) find(r);
+      else setMatch(null);
+    });
+  const all = () =>
+    engine.guard(() => {
+      const n = replaceAll(engine, f.find, f.replace, opts);
+      setMatch(null);
+      setStatus(n ? t('find.replacedAll').replace('{n}', String(n)) : t('find.none'));
+    });
+  const done = () => {
+    close();
+    // continue in the text with the found characters selected (as after a search in Illustrator)
+    const sess = engine.active();
+    if (match && sess?.doc.nodes[match.nodeId]?.type === 'text' && !sess.readOnly) {
+      beginTextEdit(engine, match.nodeId);
+      if (sess.textEdit) sess.textEdit = { ...sess.textEdit, start: match.start, end: match.end };
+      sess.touch();
+    }
+  };
+  const can = !!f.find && total > 0;
+  return (
+    <Modal title={t('cmd.edit.findReplace').replace(/(…|\.\.\.)$/, '')} onClose={close} testId="dialog-find" footer={<>
+      <button type="button" className="btn" disabled={!can} onClick={all} data-testid="find-replace-all">{t('find.replaceAll')}</button>
+      <button type="button" className="btn" disabled={!can} onClick={() => replaceOne(false)} data-testid="find-replace">{t('find.replace')}</button>
+      <button type="button" className="btn" disabled={!can} onClick={() => replaceOne(true)} data-testid="find-replace-next">{t('find.replaceFind')}</button>
+      <button type="button" className="btn" disabled={!can} onClick={() => find(match)} data-testid="find-next">{t('find.next')}</button>
+      <button type="button" className="btn primary" onClick={done} data-testid="find-done">{t('action.done')}</button>
+    </>}>
+      <label className="field">
+        <span className="field-label">{t('find.find')}</span>
+        <input value={f.find} onChange={(e) => set({ find: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && can) { e.preventDefault(); find(match); } }} data-testid="find-input" />
+      </label>
+      <label className="field">
+        <span className="field-label">{t('find.replaceWith')}</span>
+        <input value={f.replace} onChange={(e) => set({ replace: e.target.value })} data-testid="find-replace-input" />
+      </label>
+      <Row>
+        <Check label={t('find.matchCase')} checked={f.matchCase} onChange={(v) => set({ matchCase: v })} testId="find-match-case" />
+        <Check label={t('find.wholeWord')} checked={f.wholeWord} onChange={(v) => set({ wholeWord: v })} testId="find-whole-word" />
+      </Row>
+      <p className="muted small" role="status" aria-live="polite" data-testid="find-status">
+        {f.find ? t('find.count').replace('{n}', String(total)) : ''}
+        {status ? ` · ${status}` : ''}
+      </p>
+      {match && (
+        <p className="find-quote small" data-testid="find-quote">
+          {quote.slice(Math.max(0, match.start - 24), match.start)}
+          <mark>{quote.slice(match.start, match.end)}</mark>
+          {quote.slice(match.end, match.end + 24)}
+        </p>
+      )}
     </Modal>
   );
 }
@@ -1208,6 +1309,8 @@ export function Dialogs() {
       return <PixelOpDialog close={close} adjustmentKind={d.adjustment as Adjustment['kind']} />;
     case 'offset-path':
       return <OffsetPathDialog close={close} />;
+    case 'find-replace':
+      return <FindReplaceDialog close={close} />;
     case 'transform':
       return <TransformDialog key={d.op} op={d.op} origin={d.origin} close={close} />;
     case 'about':

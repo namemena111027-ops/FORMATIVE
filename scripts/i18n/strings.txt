@@ -25,6 +25,7 @@ action.unlock|解鎖|Unlock
 action.moveDown|下移|Move down
 action.newPixelLayer|新增像素圖層|New pixel layer
 action.ok|確定|OK
+action.done|完成|Done
 action.open|開啟|Open
 action.preview|預覽|Preview
 action.rasterize|點陣化|Rasterize
@@ -268,6 +269,8 @@ history.colorRange|顏色範圍|Color range
 history.compound|製作複合路徑|Make compound path
 history.convertAnchor|轉換錨點|Convert anchor
 history.convertWidth|全半形轉換|Width conversion
+history.replaceText|取代文字|Replace text
+history.changeCase|變更大小寫|Change case
 history.crop|裁切|Crop
 history.curvature|曲率工具|Curvature
 history.delete|刪除|Delete
@@ -454,6 +457,7 @@ menu.view|檢視|View
 menu.window|視窗|Window
 menu.help|說明|Help
 menu.adjustments|調整|Adjustments
+menu.changeCase|變更大小寫|Change Case
 menu.arrange|排列順序|Arrange
 menu.selectSame|相同|Same
 menu.artboards|工作區域|Artboards
@@ -867,6 +871,7 @@ cmd.edit.pasteInPlace|貼至原處|Paste in Place
 cmd.edit.duplicate|再製|Duplicate
 cmd.edit.delete|刪除|Delete
 cmd.edit.fillPixels|填滿像素|Fill Pixels
+cmd.edit.findReplace|尋找與取代…|Find and Replace…
 cmd.edit.palette|指令搜尋…|Command Search…
 cmd.image.imageSize|影像尺寸…|Image Size…
 cmd.image.canvasSize|版面尺寸…|Canvas Size…
@@ -959,6 +964,10 @@ cmd.layer.delete|刪除圖層|Delete Layer
 cmd.type.outlines|建立外框|Create Outlines
 cmd.type.importFont|匯入字型…|Import Font…
 cmd.type.fullWidth|轉為全形|Convert to Full-width
+cmd.type.case.upper|大寫|UPPERCASE
+cmd.type.case.lower|小寫|lowercase
+cmd.type.case.title|字首大寫|Title Case
+cmd.type.case.sentence|句首大寫|Sentence case
 cmd.type.halfWidth|轉為半形|Convert to Half-width
 cmd.type.vertical|切換直排／橫排|Toggle Vertical/Horizontal
 cmd.type.allCaps|全部大寫|All Caps
@@ -1773,3 +1782,15 @@ taskbar.more|更多選項|More options
 taskbar.reset|重設工作列位置|Reset bar position
 taskbar.hide|隱藏工作列|Hide bar
 taskbar.drawPencil|繪製（鉛筆）|Draw (Pencil)
+find.find|尋找|Find
+find.replaceWith|取代為|Replace With
+find.matchCase|大小寫須相符|Match Case
+find.wholeWord|全字拼寫須相符|Whole Word
+find.next|尋找下一個|Find Next
+find.replace|取代|Replace
+find.replaceFind|取代並尋找|Replace & Find
+find.replaceAll|全部取代|Replace All
+find.count|共 {n} 處相符|{n} matches
+find.none|找不到相符的文字|No matches
+find.replacedOne|已取代 1 處|Replaced 1
+find.replacedAll|已取代 {n} 處|Replaced {n}

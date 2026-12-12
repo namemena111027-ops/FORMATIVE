@@ -96,6 +96,8 @@ export type DialogState =
   | { kind: 'projects' }
   | { kind: 'templates' }
   | { kind: 'offset-path' }
+  /** Edit ▸ Find and Replace */
+  | { kind: 'find-replace' }
   | { kind: 'blend' }
   | { kind: 'repeat' }
   /** Object ▸ Transform dialogs and the transform tools' Alt-click (origin null = the selection's centre) */
