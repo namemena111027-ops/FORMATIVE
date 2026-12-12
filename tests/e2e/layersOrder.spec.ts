@@ -98,3 +98,23 @@ test('Layers panel: dragging rows reorders and regroups what the canvas draws; p
   c = await colourAt(page, 250, 250);
   expect(isRed(c.screen) && isRed(c.doc)).toBe(true);
 });
+
+test('Layers panel: Alt+click on an eye shows only that layer; again restores the others', async ({ page }) => {
+  await freshApp(page);
+  await newDocument(page, 600, 500, 'Solo');
+  await rect(page, 100, 100, 300, 300, { r: 230, g: 20, b: 20 });
+  await rename(page, 'Rectangle', 'Red');
+  await rect(page, 200, 200, 400, 400, { r: 20, g: 20, b: 230 });
+  await rename(page, 'Rectangle', 'Blue');
+  const eye = (name: string) => page.locator(`[data-testid="layer-row"][data-name="${name}"] [data-testid="layer-visibility"]`);
+  // Alt+click Red's eye: only Red shows, also where Blue covered it
+  await eye('Red').click({ modifiers: ['Alt'] });
+  let c = await colourAt(page, 250, 250);
+  expect(isRed(c.screen) && isRed(c.doc)).toBe(true);
+  c = await colourAt(page, 350, 350);
+  expect(isBlue(c.screen)).toBe(false);
+  // again: Blue is back in front
+  await eye('Red').click({ modifiers: ['Alt'] });
+  c = await colourAt(page, 250, 250);
+  expect(isBlue(c.screen) && isBlue(c.doc)).toBe(true);
+});

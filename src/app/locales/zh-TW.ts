@@ -22,6 +22,7 @@ export const zhTW: Record<string, string> = {
  "action.export": "匯出",
  "action.hide": "隱藏",
  "action.show": "顯示",
+ "action.soloLayer": "顯示／隱藏；Alt＋點按只顯示這個圖層，再按一次還原",
  "action.lock": "鎖定",
  "action.unlock": "解鎖",
  "action.moveDown": "下移",

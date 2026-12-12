@@ -5,7 +5,7 @@ import { Check, IconButton, Select } from '../ui/controls';
 import type { ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
 import { updateNode, parentWorldMatrix } from '../../core/document/tree';
 import { BLEND_MODES } from '../../core/document/types';
-import { setNodeProps, setMaskTarget, deleteSelection, addLayerMask, setPassThrough } from '../../app/ops/layers';
+import { setNodeProps, setMaskTarget, deleteSelection, addLayerMask, setPassThrough, soloVisibility } from '../../app/ops/layers';
 import { reparent } from '../../app/ops/vector';
 import { newRasterLayer } from '../../app/ops/raster';
 import { runCommand } from '../../app/commands';
@@ -273,7 +273,7 @@ export function LayersPanel() {
             ) : (
               <span className="tw" />
             )}
-            <button type="button" className="icon-btn small" aria-label={t(n.visible ? 'action.hide' : 'action.show')} data-testid="layer-visibility" onClick={(e) => { e.stopPropagation(); engine.guard(() => setNodeProps(engine, [n.id], { visible: !n.visible })); }}>
+            <button type="button" className="icon-btn small" aria-label={t(n.visible ? 'action.hide' : 'action.show')} data-testid="layer-visibility" title={t('action.soloLayer')} onClick={(e) => { e.stopPropagation(); engine.guard(() => (e.altKey ? soloVisibility(engine, n.id) : setNodeProps(engine, [n.id], { visible: !n.visible }))); }}>
               <Icon name={n.visible ? 'eye' : 'eyeOff'} size={14} />
             </button>
             {n.clipped && <span className="clip-arrow" title={t('label.clipped')}>↳</span>}

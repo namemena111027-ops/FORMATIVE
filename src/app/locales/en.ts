@@ -22,6 +22,7 @@ export const en: Record<string, string> = {
  "action.export": "Export",
  "action.hide": "Hide",
  "action.show": "Show",
+ "action.soloLayer": "Show / hide; Alt+click to show only this layer, again to restore",
  "action.lock": "Lock",
  "action.unlock": "Unlock",
  "action.moveDown": "Move down",

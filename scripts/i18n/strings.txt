@@ -20,6 +20,7 @@ action.duplicate|複製|Duplicate
 action.export|匯出|Export
 action.hide|隱藏|Hide
 action.show|顯示|Show
+action.soloLayer|顯示／隱藏；Alt＋點按只顯示這個圖層，再按一次還原|Show / hide; Alt+click to show only this layer, again to restore
 action.lock|鎖定|Lock
 action.unlock|解鎖|Unlock
 action.moveDown|下移|Move down
