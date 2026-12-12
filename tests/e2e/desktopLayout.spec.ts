@@ -199,3 +199,46 @@ test('contextual task bar: real next steps for the selection, moved by its grip,
   await command(page, 'window.taskBar');
   await expect(page.getByTestId('task-bar')).toBeVisible();
 });
+
+test('the separate panels work from the icon strip: Stroke, Gradient, Transparency, Transform, Pathfinder, Character', async ({ page }) => {
+  await start(page);
+  await tool(page, 'rect');
+  await dragWorld(page, 100, 100, 300, 250);
+  await dragWorld(page, 200, 150, 400, 300);
+  await tool(page, 'select');
+  const fly = page.getByTestId('strip-flyout');
+  const sel = (expr: string) => engineEval<unknown>(page, `(e) => { const n = e.selectedNodes()[0]; return ${expr}; }`);
+  // Stroke: the weight of the selected path
+  await page.getByTestId('strip-stroke').click();
+  await fly.getByTestId('stroke-weight').fill('7');
+  await fly.getByTestId('stroke-weight').press('Enter');
+  expect(await sel('n.strokes.find((s) => s.enabled !== false).width')).toBe(7);
+  // Gradient: the fill becomes a linear gradient
+  await page.getByTestId('strip-gradient').click();
+  await fly.getByTestId('paint-type').selectOption('linear');
+  expect(await sel('n.fills[0].paint.type')).toBe('linear');
+  // Transparency: blend mode and opacity
+  await page.getByTestId('strip-transparency').click();
+  await fly.getByTestId('transparency-blend').selectOption('multiply');
+  await fly.getByTestId('transparency-opacity').fill('55');
+  await fly.getByTestId('transparency-opacity').press('Enter');
+  expect(await sel('[n.blendMode, Math.round(n.opacity * 100)]')).toEqual(['multiply', 55]);
+  // Transform: width of the selection
+  await page.getByTestId('strip-transform').click();
+  await fly.getByTestId('prop-w').fill('120');
+  await fly.getByTestId('prop-w').press('Enter');
+  // the Control bar shows the same selection's width
+  await expect.poll(async () => Number(await page.getByTestId('ctl-w').inputValue())).toBeCloseTo(120, 1);
+  // Pathfinder: unite both rectangles into one shape
+  await command(page, 'select.allObjects');
+  await page.getByTestId('strip-pathfinder').click();
+  const before = await engineEval<number>(page, '(e) => Object.values(e.active().doc.nodes).filter((n) => n.type === "path").length');
+  expect(before).toBe(2);
+  await fly.getByTestId('pathfinder-union').click();
+  expect(await engineEval<number>(page, '(e) => Object.values(e.active().doc.nodes).filter((n) => n.type === "path").length')).toBe(1);
+  // Character: the panel opens on its own tab (with no text selected it sets the next text's style)
+  await page.getByTestId('strip-character').click();
+  await expect(fly.getByTestId('character-panel')).toBeVisible();
+  await expect(fly.getByTestId('font-size')).toBeVisible();
+  await expect(fly.getByTestId('strip-tab-paragraph')).toBeVisible();
+});
