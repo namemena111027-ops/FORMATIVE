@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, dragWorld, command, engineEval } from './helpers';
+import { freshApp, newDocument, tool, dragWorld, clickWorld, command, engineEval, mod } from './helpers';
 
 /**
  * The first-run arrangement is a desktop illustration editor's: menu bar,
@@ -236,9 +236,17 @@ test('the separate panels work from the icon strip: Stroke, Gradient, Transparen
   expect(before).toBe(2);
   await fly.getByTestId('pathfinder-union').click();
   expect(await engineEval<number>(page, '(e) => Object.values(e.active().doc.nodes).filter((n) => n.type === "path").length')).toBe(1);
-  // Character: the panel opens on its own tab (with no text selected it sets the next text's style)
+  // Character: the size of the selected text (the panel asks for text while a path is selected)
+  await page.getByTestId('strip-character').click();
+  await expect(fly.getByTestId('strip-tab-paragraph')).toBeVisible();
+  await expect(fly.getByTestId('character-panel')).toHaveCount(0);
+  await tool(page, 'type');
+  await clickWorld(page, 60, 520);
+  await page.keyboard.type('Hi');
+  await page.keyboard.press(`${mod}+a`);
   await page.getByTestId('strip-character').click();
   await expect(fly.getByTestId('character-panel')).toBeVisible();
-  await expect(fly.getByTestId('font-size')).toBeVisible();
-  await expect(fly.getByTestId('strip-tab-paragraph')).toBeVisible();
+  await fly.getByTestId('font-size').fill('40');
+  await fly.getByTestId('font-size').press('Enter');
+  await expect.poll(() => engineEval<number[]>(page, '(e) => { const n = Object.values(e.active().doc.nodes).find((x) => x.type === "text"); return n.runs.map((r) => r.style.fontSize); }')).toEqual([40]);
 });

@@ -176,6 +176,8 @@ test.describe('Desktop editor shell', () => {
     await expect(page.getByTestId('strip-flyout')).toHaveCount(0);
 
     await page.setViewportSize({ width: 375, height: 812 });
+    // the dock turns into icons once the narrow-window query reports the new width
+    await expect(page.getByTestId('dock')).toHaveCount(0);
     const m = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       // at phone width the dock is shown as icons on the right (no expanded dock)
