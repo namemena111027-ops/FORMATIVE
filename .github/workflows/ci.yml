@@ -63,13 +63,20 @@ jobs:
           path: dist/
 
   cross-browser:
-    name: E2E · ${{ matrix.browser }}
+    name: E2E · ${{ matrix.browser }}${{ matrix.shard != '1/1' && format(' ({0})', matrix.shard) || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
+        # WebKit ran 26–37 min of a 40 min limit as one job; two shards keep headroom
+        include:
+          - browser: firefox
+            shard: 1/1
+          - browser: webkit
+            shard: 1/2
+          - browser: webkit
+            shard: 2/2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,12 +93,12 @@ jobs:
       - name: End-to-end tests (${{ matrix.browser }}, production build)
         env:
           E2E_ALL_BROWSERS: '1'
-        run: npx playwright test --project=${{ matrix.browser }} --trace off
+        run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --trace off
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports-${{ matrix.browser }}-${{ github.sha }}
+          name: test-reports-${{ matrix.browser }}-${{ strategy.job-index }}-${{ github.sha }}
           path: |
             test-results/
             playwright-report/
