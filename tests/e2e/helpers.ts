@@ -155,10 +155,31 @@ export async function engineEval<T>(page: Page, fn: string): Promise<T> {
  */
 export async function swControlled(page: Page): Promise<void> {
   // `ready` occasionally never resolves on a first load in WebKit (seen in CI): wait a bounded time and reload
+  const trace: string[] = [];
   for (let attempt = 0; attempt < 4; attempt++) {
     const ready = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 15_000))]));
     if (ready && (await page.evaluate(() => !!navigator.serviceWorker.controller))) return;
+    trace.push(`attempt ${attempt}: ready=${ready} ${await swState(page)}`);
     await page.reload();
   }
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 20_000 }).toBe(true);
+  try {
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 20_000 }).toBe(true);
+  } catch (e) {
+    // say why: is there a registration at all, in which state, can the worker script be fetched, does registering again fail?
+    const probe = await page.evaluate(async () => {
+      const url = new URL('sw.js', document.baseURI).href;
+      const res = await fetch(url, { cache: 'no-store' }).then((r) => `${r.status} ${r.headers.get('content-type')}`, (err) => `fetch failed: ${err}`);
+      const reg = await navigator.serviceWorker.register(url).then((r) => `registered (scope ${r.scope})`, (err) => `register failed: ${err}`);
+      return `sw.js ${res}; ${reg}`;
+    });
+    throw new Error(`the service worker never controlled the page\n  ${trace.join('\n  ')}\n  final: ${await swState(page)}\n  ${probe}\n${(e as Error).message}`);
+  }
+}
+
+async function swState(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const st = (w: ServiceWorker | null | undefined) => w?.state ?? '-';
+    return `doc=${document.readyState} controller=${!!navigator.serviceWorker.controller} registration=${reg ? `installing:${st(reg.installing)} waiting:${st(reg.waiting)} active:${st(reg.active)}` : 'none'}`;
+  });
 }
