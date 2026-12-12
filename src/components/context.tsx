@@ -27,3 +27,14 @@ export function useSession(): DocSession | null {
 export function useTr() {
   return useT(useEngine());
 }
+
+/**
+ * True while the start screen (Home, a fixed layer over the whole window) covers the editor.
+ * The covered editor chrome — menu bar, Control bar, work area, status bar — is then made
+ * `inert`: Tab cannot reach controls nobody can see, and assistive technology does not read
+ * them out behind the start screen. Dialogs, the command palette, the context menu and toasts
+ * are not covered (dialogs open above the start screen) and stay live.
+ */
+export function useCoveredByHome(): boolean {
+  return useEditor((s) => s.home);
+}

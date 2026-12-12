@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { COMMANDS, MENUS, isEnabled, resolvedBrightness, runCommand, type Command, type MenuId } from '../app/commands';
 import { commandShortcut, displayShortcut } from '../app/shortcuts';
-import { useEditor, useEngine, useSession, useTr } from './context';
+import { useCoveredByHome, useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
 import { Badge } from './ui/controls';
 import type { Workspace } from '../app/types';
@@ -93,6 +93,7 @@ export function MenuBar() {
   const workspace = useEditor((s) => s.workspace);
   const theme = useEditor((s) => s.theme);
   const lang = useEditor((s) => s.lang);
+  const covered = useCoveredByHome();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -113,7 +114,7 @@ export function MenuBar() {
   }, [open]);
   const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, COMMANDS.filter((c) => c.menu === m && !c.hidden)])), []);
   return (
-    <div className="menubar" ref={ref}>
+    <div className="menubar" ref={ref} inert={covered}>
       <div className="brand" title="FORMATIVE">
         <Icon name="formative" size={18} />
         <span className="sr-only">FORMATIVE</span>
@@ -324,12 +325,13 @@ export function StatusBar() {
   const s = useSession();
   const t = useTr();
   const tool = useEditor((x) => x.tool);
-  if (!s) return <div className="statusbar" />;
+  const covered = useCoveredByHome();
+  if (!s) return <div className="statusbar" inert={covered} />;
   const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
   const sel = s.selection.length;
   const stateKey = { saved: 'save.saved', unsaved: 'save.unsaved', saving: 'save.saving', failed: 'save.failed', recovery: 'save.recovery' }[s.saveState];
   return (
-    <div className="statusbar" data-testid="statusbar">
+    <div className="statusbar" data-testid="statusbar" inert={covered}>
       <span>
         <ZoomField zoom={s.viewport.zoom} />
       </span>

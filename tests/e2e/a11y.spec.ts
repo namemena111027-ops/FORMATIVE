@@ -17,10 +17,64 @@ async function audit(page: Page, label: string) {
   expect(summary, label).toEqual([]);
 }
 
+/**
+ * The editor chrome the start screen covers: each region is inert while the start screen is up
+ * (none of its controls takes focus) and live otherwise. Focus is tried with `.focus()` rather than
+ * Tab, because WebKit's Tab order for buttons depends on a platform setting.
+ */
+async function expectEditorInert(page: Page, inert: boolean) {
+  const states = await page.evaluate(() =>
+    ['.menubar', '.optionsbar', '.workarea', '.statusbar'].map((sel) => {
+      const el = document.querySelector<HTMLElement>(sel);
+      if (!el) return `${sel}: absent`;
+      // an enabled control, a button where there is one (focusing and blurring a field could commit its value)
+      const ctl = el.querySelector<HTMLElement>('button:not(:disabled)') ?? el.querySelector<HTMLElement>('select:not(:disabled), input:not(:disabled)');
+      let focus = '';
+      if (ctl) {
+        ctl.focus();
+        focus = document.activeElement === ctl ? ', takes focus' : ', no focus';
+        ctl.blur();
+      }
+      return `${sel}: ${el.inert ? 'inert' : 'live'}${focus}`;
+    }),
+  );
+  const ok = inert ? /: inert(, no focus)?$/ : /: live(, takes focus)?$/;
+  expect(states.filter((x) => !ok.test(x)), `editor chrome ${inert ? 'under' : 'without'} the start screen: ${states.join('; ')}`).toEqual([]);
+  // the menu bar and the work area always hold buttons, so the focus check is never vacuous
+  expect(states).toEqual(expect.arrayContaining([`.menubar: ${inert ? 'inert, no focus' : 'live, takes focus'}`, `.workarea: ${inert ? 'inert, no focus' : 'live, takes focus'}`]));
+}
+
 test.describe('Accessibility (axe-core, WCAG 2.1 AA)', () => {
   test('home screen', async ({ page }) => {
     await freshApp(page);
+    // The start screen is a fixed layer over the editor. When axe works out what lies behind a text,
+    // it leaves out fixed and sticky elements in front of it, so it used to measure the editor's
+    // hidden "no document open" text through the start screen. The outcome depended on timing (seen
+    // in WebKit only): before the viewport's ResizeObserver first ran, its canvases were still
+    // 300 × 150 in a corner and the text sat on the bare viewport (#d0d0d0 on #606060, 4.07:1: a
+    // violation); once they filled the viewport, axe met a canvas behind the text and left it
+    // undecided. The covered editor is now inert while the start screen is up: axe skips inert
+    // content, and so do Tab and screen readers.
+    await expectEditorInert(page, true);
     await audit(page, 'home');
+  });
+
+  test('the editor behind the start screen is inert only while the start screen is up', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 300, 200, 'Inert');
+    await expect(page.getByTestId('home')).toBeHidden();
+    await expectEditorInert(page, false);
+    await page.getByTestId('menubar-home').click();
+    await expect(page.getByTestId('home')).toBeVisible();
+    await expectEditorInert(page, true);
+    // dialogs open above the start screen and must stay usable
+    await page.getByTestId('home-new').click();
+    await expect(page.getByTestId('dialog-new')).toBeVisible();
+    await page.getByTestId('new-name').fill('Second');
+    await expect(page.getByTestId('new-name')).toBeFocused();
+    await page.getByTestId('create-document').click();
+    await expect(page.getByTestId('home')).toBeHidden();
+    await expectEditorInert(page, false);
   });
 
   for (const theme of ['medium', 'dark', 'light'] as const) {
