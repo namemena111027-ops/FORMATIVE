@@ -75,6 +75,7 @@ export class EditorEngine {
       activeId: null,
       tool: 'select',
       groupTool: {},
+      stripOpen: null,
       colorTarget: 'fill',
       toolbarColumns: 2,
       options: DEFAULT_OPTIONS(),

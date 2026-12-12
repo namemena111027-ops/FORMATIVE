@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorEngine } from '../app/engine';
 import { EngineContext, useEditor } from './context';
 import { MenuBar, DocTabs, StatusBar, Toasts, CommandPalette, ContextMenu } from './Chrome';
-import { OptionsBar } from './Toolbar';
+import { ControlBar } from './ControlBar';
 import { Toolbar } from './Tools';
 import { Viewport } from './Viewport';
 import { PanelDock } from './PanelDock';
@@ -174,7 +174,7 @@ function Shell() {
   return (
     <div className={`app${focus ? ' focus' : ''}`}>
       <MenuBar />
-      {!focus && <OptionsBar />}
+      {!focus && <ControlBar />}
       <div className="workarea">
         {!focus && <Toolbar />}
         <main className="center">

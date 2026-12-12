@@ -1671,3 +1671,68 @@ toolsection.modify|修改|Modify
 toolsection.pixels|像素|Pixels
 toolsection.navigate|導覽|Navigate
 label.mixed|混合|Mixed
+ctl.noSelection|無選取範圍|No Selection
+ctl.sel.characters|字元|Characters
+ctl.sel.rect|矩形|Rectangle
+ctl.sel.ellipse|橢圓形|Ellipse
+ctl.sel.line|線段|Line
+ctl.sel.polygon|多邊形|Polygon
+ctl.sel.star|星形|Star
+ctl.sel.arc|弧形|Arc
+ctl.sel.spiral|螺旋|Spiral
+ctl.sel.compound|複合路徑|Compound Path
+ctl.sel.type|文字|Type
+ctl.sel.mixed|混合物件|Mixed Objects
+ctl.weight|粗細|Weight
+ctl.style|樣式|Style
+ctl.alignToArtboard|對齊工作區域|Align to Artboard
+ctl.alignToSelection|對齊選取範圍|Align to Selection
+cmd.file.documentSetup|文件設定…|Document Setup…
+cmd.edit.preferences|偏好設定…|Preferences…
+docsetup.editArtboards|編輯工作區域|Edit Artboards
+prefs.general|一般|General
+prefs.keyIncrement|鍵盤漸增|Keyboard Increment
+prefs.keyIncrementHint|方向鍵移動選取物件或錨點的距離；按住 Shift 為 10 倍|How far an arrow key moves the selection or anchors; with Shift, ten times as far
+prefs.interface|使用者介面|User Interface
+prefs.brightnessSystem|跟隨系統|Follow System
+prefs.language|語言|Language
+prefs.toolbar|工具列|Toolbar
+prefs.keyboard|鍵盤|Keyboard
+prefs.presetDropsOverrides|切換快捷鍵組合會清除您自訂的快捷鍵。|Switching the shortcut set clears your custom shortcuts.
+type.symbol|符號|Symbol
+panelui.strip|面板圖示|Panel icons
+panelui.expand|展開到面板區|Expand into the dock
+panelui.collapseFlyout|收合|Collapse
+panelui.iconize|收合為圖示|Collapse to icons
+props.rulersGrids|尺標和格點|Rulers & Grids
+props.guides|參考線|Guides
+props.snapOptions|靠齊選項|Snap Options
+props.snap.objects|物件|Objects
+props.snap.guides|參考線|Guides
+props.snap.grid|格點|Grid
+props.snap.artboards|工作區域|Artboards
+props.snap.points|錨點|Points
+prefs.title|偏好設定|Preferences
+props.quickActions|快速動作|Quick Actions
+menu.context|右鍵選單|Context menu
+status.artboardNav|工作區域導覽|Artboard navigation
+status.artboard|工作區域|Artboard
+status.firstArtboard|第一個工作區域|First artboard
+status.prevArtboard|上一個工作區域|Previous artboard
+status.nextArtboard|下一個工作區域|Next artboard
+status.lastArtboard|最後一個工作區域|Last artboard
+cmd.object.splitGrid|分割為網格…|Split Into Grid…
+splitGrid.rows|列|Rows
+splitGrid.cols|欄|Columns
+splitGrid.number|數量|Number
+splitGrid.height|高度|Height
+splitGrid.width|寬度|Width
+splitGrid.gutter|間距|Gutter
+splitGrid.total|總計|Total
+splitGrid.addGuides|增加參考線|Add Guides
+splitGrid.many|已選取 {0} 個路徑：每個都在自己的範圍內分割。|{0} paths selected: each is split within its own bounds.
+splitGrid.errorNothing|請先選取一個或多個路徑。|Select one or more paths first.
+splitGrid.errorCount|列數與欄數須為 1 到 200 的整數。|Rows and columns must be whole numbers from 1 to 200.
+splitGrid.errorGutter|間距不可為負數。|The gutter cannot be negative.
+splitGrid.errorSize|格子太小：請減少數量或間距，或加大總計。|The cells are too small: use fewer cells, a smaller gutter or a larger total.
+history.splitGrid|分割為網格|Split Into Grid

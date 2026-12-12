@@ -6,6 +6,7 @@ import { Icon } from './ui/Icon';
 import { Badge } from './ui/controls';
 import type { Workspace } from '../app/types';
 import { tr } from '../app/i18n';
+import { activateArtboard } from '../app/ops/document';
 
 function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
   const engine = useEngine();
@@ -332,8 +333,10 @@ export function StatusBar() {
       <span>
         <ZoomField zoom={s.viewport.zoom} />
       </span>
-      <span>{ab ? `${ab.name} · ${Math.round(ab.width)} × ${Math.round(ab.height)} px · ${s.doc.ppi} ppi` : ''}</span>
+      <ArtboardNav />
+      <span className="status-ab">{ab ? `${Math.round(ab.width)} × ${Math.round(ab.height)} px · ${s.doc.ppi} ppi` : ''}</span>
       <span>{t('status.tool')}: {t(`tool.${tool}`)}</span>
+      <span className="status-hint" data-testid="status-hint" title={t(`tooldesc.${tool}`)}>{t(`tooldesc.${tool}`)}</span>
       <span>{sel ? t('status.selected', sel) : t('status.noSelection')}</span>
       {s.rasterSelection && <span>{t('status.pixelSelection')}</span>}
       {s.maskTarget && <span className="warn">{t('status.editingMask')}</span>}
@@ -342,6 +345,41 @@ export function StatusBar() {
         {t(stateKey)}
       </span>
     </div>
+  );
+}
+
+/** First / previous / pick / next / last artboard: makes it the active one and fits it in the window. */
+function ArtboardNav() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  useEditor((x) => x.rev);
+  if (!s || !s.doc.artboards.length) return null;
+  const abs = s.doc.artboards;
+  const cur = Math.max(0, abs.findIndex((a) => a.id === s.artboardId));
+  const go = (i: number) => {
+    const ab = abs[Math.max(0, Math.min(abs.length - 1, i))];
+    if (ab) engine.guard(() => activateArtboard(engine, ab.id, true));
+  };
+  const btn = (icon: string, label: string, i: number, testId: string, off: boolean) => (
+    <button type="button" className="icon-btn status-btn" aria-label={label} title={label} disabled={off} onClick={() => go(i)} data-testid={testId}>
+      <Icon name={icon} size={12} />
+    </button>
+  );
+  return (
+    <span className="artboard-nav" role="group" aria-label={t('status.artboardNav')} data-testid="artboard-nav">
+      {btn('chevronsLeft', t('status.firstArtboard'), 0, 'ab-first', cur === 0)}
+      {btn('chevronLeft', t('status.prevArtboard'), cur - 1, 'ab-prev', cur === 0)}
+      <select className="status-select" aria-label={t('status.artboard')} value={abs[cur]?.id} onChange={(e) => go(abs.findIndex((a) => a.id === e.target.value))} data-testid="ab-select">
+        {abs.map((a, i) => (
+          <option key={a.id} value={a.id}>
+            {i + 1} · {a.name}
+          </option>
+        ))}
+      </select>
+      {btn('chevronRight', t('status.nextArtboard'), cur + 1, 'ab-next', cur === abs.length - 1)}
+      {btn('chevronsRight', t('status.lastArtboard'), abs.length - 1, 'ab-last', cur === abs.length - 1)}
+    </span>
   );
 }
 
@@ -466,41 +504,174 @@ export function CommandPalette() {
 }
 
 /** Context menu adapts to the selection type (§71). */
+/** A context-menu entry: a command, a separator or a submenu of commands. */
+type CtxEntry = string | '-' | { sub: string; ids: string[] };
+
+/**
+ * The right-click menu on the canvas, laid out like a desktop illustration
+ * editor's: undo and redo first, then what applies to the selection (or the
+ * view when nothing is selected), with Transform and Arrange as submenus.
+ * Every item is a command from the menus and runs the same code.
+ */
+export function contextEntries(engine: ReturnType<typeof useEngine>): CtxEntry[] {
+  const s = engine.active();
+  if (!s) return [];
+  const nodes = engine.selectedNodes();
+  const types = new Set(nodes.map((n) => n.type));
+  const out: CtxEntry[] = ['edit.undo', 'edit.redo', '-'];
+  if (!nodes.length) {
+    out.push('view.zoomIn', 'view.zoomOut', '-', 'edit.paste', 'edit.pasteInFront', 'edit.pasteInPlace', 'select.allObjects', '-');
+    out.push('view.rulers', 'view.grid', 'view.guides', 'view.lockGuides', '-', 'layer.newPixel', 'view.fit');
+  } else {
+    if (nodes.length === 1 && types.has('group')) out.push('object.isolate', '-');
+    out.push('edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', '-');
+    if (nodes.length > 1) out.push('object.group');
+    if (types.has('group')) out.push('object.ungroup');
+    if (types.has('path')) out.push('object.join');
+    if (nodes.length > 1) out.push('object.clipPath');
+    if (types.has('path')) out.push(nodes.length > 1 ? 'object.compound' : 'object.releaseCompound');
+    if (types.has('path')) out.push('object.pathfinder.union', 'object.outlineStroke', 'object.expandShape', 'object.splitGrid');
+    if (types.has('text')) out.push('type.outlines');
+    if (types.has('path')) out.push('view.makeGuides');
+    out.push('-');
+    out.push({ sub: 'menu.transform', ids: ['object.transformAgain', 'object.transform.move', 'object.transform.rotate', 'object.transform.reflect', 'object.transform.scale', 'object.transform.shear', 'object.transformEach'] });
+    out.push({ sub: 'menu.arrange', ids: ['object.front', 'object.forward', 'object.backward', 'object.back'] });
+    out.push('object.lock', 'object.hide', '-');
+    if (types.has('image') || types.has('text') || types.has('path')) out.push('layer.rasterize');
+    out.push('layer.mask.reveal', 'layer.clip', 'effect.dropShadow');
+  }
+  if (s.rasterSelection) out.push('-', 'select.invert', 'select.feather', 'image.cropToSelection', 'layer.mask.selection');
+  // only commands that exist; no leading, trailing or doubled separators
+  const known = (id: string) => COMMANDS.some((c) => c.id === id);
+  const clean: CtxEntry[] = [];
+  for (const e of out) {
+    if (e === '-') {
+      if (clean.length && clean[clean.length - 1] !== '-') clean.push(e);
+    } else if (typeof e === 'string') {
+      if (known(e)) clean.push(e);
+    } else {
+      const ids = e.ids.filter(known);
+      if (ids.length) clean.push({ sub: e.sub, ids });
+    }
+  }
+  while (clean[clean.length - 1] === '-') clean.pop();
+  return clean;
+}
+
 export function ContextMenu() {
   const engine = useEngine();
   const t = useTr();
   const cm = useEditor((s) => s.contextMenu);
   const s = useSession();
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; flip: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (!cm || !ref.current) return setPos(null);
+    // keep the menu on screen; open submenus to the left near the right edge
+    const r = ref.current.getBoundingClientRect();
+    const left = Math.max(4, Math.min(cm.x, window.innerWidth - r.width - 4));
+    const top = Math.max(4, Math.min(cm.y, window.innerHeight - r.height - 4));
+    setPos({ left, top, flip: left + r.width + 240 > window.innerWidth });
+    // focus the first item once the opening right-click has finished (its release must not take focus back)
+    const first = () => ref.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
+    first();
+    const raf = requestAnimationFrame(first);
+    return () => cancelAnimationFrame(raf);
+  }, [cm]);
+  // the keyboard works even when focus has stayed on the canvas
+  useEffect(() => {
+    if (!cm) return;
+    const onKey = (e: KeyboardEvent) => {
+      const menu = ref.current;
+      if (!menu || menu.contains(document.activeElement)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        engine.store.set({ contextMenu: null });
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const items = menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]:not([disabled]), :scope > .menu-sub > [role="menuitem"]');
+        items[e.key === 'ArrowDown' ? 0 : items.length - 1]?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [cm, engine]);
   if (!cm || !s) return null;
-  const nodes = engine.selectedNodes();
-  const types = new Set(nodes.map((n) => n.type));
-  const ids: string[] = [];
-  if (!nodes.length) ids.push('edit.paste', 'select.allObjects', 'layer.newPixel', 'view.fit');
-  else {
-    ids.push('edit.cut', 'edit.copy', 'edit.duplicate', 'edit.delete');
-    if (nodes.length > 1) ids.push('object.group');
-    if (types.has('group')) ids.push('object.ungroup');
-    ids.push('object.front', 'object.back', 'object.lock', 'object.hide');
-    if (types.has('path')) ids.push('object.pathfinder.union', 'object.compound', 'object.outlineStroke', 'object.expandShape');
-    if (types.has('text')) ids.push('type.outlines');
-    if (types.has('image') || types.has('text') || types.has('path')) ids.push('layer.rasterize');
-    ids.push('layer.mask.reveal', 'layer.clip', 'effect.dropShadow');
-  }
-  if (s.rasterSelection) ids.push('select.invert', 'select.feather', 'image.cropToSelection', 'layer.mask.selection');
+  const entries = contextEntries(engine);
   const close = () => engine.store.set({ contextMenu: null });
+  const item = (id: string, sep: boolean) => {
+    const c = COMMANDS.find((x) => x.id === id)!;
+    const en = isEnabled(engine, c);
+    const checked = c.checked?.(engine);
+    return (
+      <button
+        key={id}
+        type="button"
+        role={c.checked ? 'menuitemcheckbox' : 'menuitem'}
+        aria-checked={c.checked ? !!checked : undefined}
+        className={`menu-item${sep ? ' sep' : ''}`}
+        disabled={en !== true}
+        title={en !== true ? t(en) : undefined}
+        onClick={() => {
+          close();
+          runCommand(engine, id);
+        }}
+        data-testid={`ctx-${id}`}
+      >
+        <span className="check-mark">{checked ? '✓' : ''}</span>
+        <span className="menu-label">{t(`cmd.${id}`)}</span>
+        <CmdKey id={c.id} />
+      </button>
+    );
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    // move between the visible, enabled items (a submenu's items when focus is inside it)
+    const scope = (document.activeElement?.closest('.menu-pop') as HTMLElement | null) ?? ref.current;
+    if (!scope) return;
+    const items = Array.from(scope.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]:not([disabled]), :scope > .menu-sub > [role="menuitem"]'));
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+    next?.focus();
+  };
+  let sep = false;
   return (
     <div className="overlay-backdrop clear" onPointerDown={close} onContextMenu={(e) => e.preventDefault()}>
-      <div className="menu-pop context" role="menu" style={{ left: cm.x, top: cm.y }} onPointerDown={(e) => e.stopPropagation()} data-testid="context-menu">
-        {ids.map((id) => {
-          const c = COMMANDS.find((x) => x.id === id);
-          if (!c) return null;
-          const en = isEnabled(engine, c);
+      <div
+        ref={ref}
+        className={`menu-pop context${pos?.flip ? ' flip' : ''}`}
+        role="menu"
+        aria-label={t('menu.context')}
+        style={{ left: pos?.left ?? cm.x, top: pos?.top ?? cm.y, visibility: pos ? 'visible' : 'hidden' }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={onKeyDown}
+        data-testid="context-menu"
+      >
+        {entries.map((e, i) => {
+          if (e === '-') {
+            sep = true;
+            return null;
+          }
+          const withSep = sep;
+          sep = false;
+          if (typeof e === 'string') return item(e, withSep);
           return (
-            <button key={id} type="button" role="menuitem" className="menu-item" disabled={en !== true} onClick={() => { close(); runCommand(engine, id); }} data-testid={`ctx-${id}`}>
-              <span className="check-mark" />
-              <span className="menu-label">{t(`cmd.${id}`)}</span>
-              <CmdKey id={c.id} />
-            </button>
+            <div key={`sub-${i}`} className={`menu-sub${withSep ? ' sep' : ''}`} role="none" data-testid={`ctx-sub-${e.sub}`}>
+              <button type="button" className="menu-item has-sub" role="menuitem" aria-haspopup="true">
+                <span className="check-mark" />
+                <span className="menu-label">{t(e.sub)}</span>
+                <Icon name="chevronRight" size={12} />
+              </button>
+              <div className="menu-pop sub" role="menu">
+                {e.ids.map((id) => item(id, false))}
+              </div>
+            </div>
           );
         })}
       </div>

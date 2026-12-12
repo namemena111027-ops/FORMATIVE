@@ -12,7 +12,7 @@ import * as tree from '../core/document/tree';
 import { worldMatrix, updateNode, parentWorldMatrix } from '../core/document/tree';
 import { createPath, makeFill, makeStroke, solid } from '../core/document/factory';
 import { TOL } from '../core/geometry/tolerance';
-import { hitTest } from './common';
+import { hitTest, keyStep } from './common';
 import { isolationScope } from '../app/ops/isolation';
 import { snapPoint, clearSnap, constrain45 } from './snap';
 import { ACCENT, drawCircleHandle, drawDashedRect, drawSquareHandle, strokeGeometry } from './draw';
@@ -284,7 +284,7 @@ export const directTool: Tool = {
   key(ctx, e) {
     const s = ctx.session;
     if (!s?.pathEdit?.points.length) return false;
-    const step = e.shiftKey ? 10 : 1;
+    const step = keyStep(ctx.engine, e.shiftKey);
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!d) return false;
     const pe = s.pathEdit;

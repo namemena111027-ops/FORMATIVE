@@ -1,3 +1,4 @@
+import type { EditorEngine } from '../app/engine';
 import type { DocSession } from '../app/session';
 import type { Fill, FormativeDocument, ID, SceneNode, GroupNode, Stroke } from '../core/document/types';
 import { isEffectivelyLocked, worldMatrix, ancestors } from '../core/document/tree';
@@ -174,4 +175,11 @@ export function topLevelInScope(doc: FormativeDocument, id: ID, scope: ID): ID {
 
 export function worldRectOfFrame(f: { local: Rect; matrix: Mat }): Rect {
   return transformRect(f.local, f.matrix);
+}
+
+/** How far an arrow key moves the selection or anchors: Preferences ▸ Keyboard Increment (document px), ten times with Shift. */
+export function keyStep(engine: EditorEngine, shift: boolean): number {
+  const inc = engine.state.view.keyIncrement;
+  const step = inc && Number.isFinite(inc) && inc > 0 ? inc : 1;
+  return shift ? step * 10 : step;
 }

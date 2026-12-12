@@ -125,6 +125,8 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   'cmd:layer.newPixel': [], // Ctrl+Shift+N is New from Template in Illustrator
   'cmd:file.templates': ['Mod+Shift+N'],
   'cmd:edit.swapColors': ['Shift+X'], // X brings the fill or the stroke box to the front (edit.toggleFillStroke)
+  'cmd:edit.preferences': ['Mod+K'], // Ctrl+K is Preferences in Illustrator…
+  'cmd:edit.palette': ['Mod+Alt+K'], // …so the command search moves to Ctrl+Alt+K
   // Window menu panels
   'cmd:window.panel.layers': ['F7'],
   'cmd:window.panel.color': ['F6'],

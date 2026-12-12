@@ -279,7 +279,7 @@ function AllToolsDrawer({ anchor, close }: { anchor: HTMLElement | null; close: 
   );
 }
 
-function ProxySwatch({ v, stroke }: { v: ProxyValue; stroke: boolean }) {
+export function ProxySwatch({ v, stroke }: { v: ProxyValue; stroke: boolean }) {
   if (v.kind === 'mixed') return <span className="proxy-paint mixed">?</span>;
   const css = paintCss(v.paint);
   if (!css) return <span className={`proxy-paint none${stroke ? ' stroke' : ''}`}>{stroke && <span className="hole" />}</span>;

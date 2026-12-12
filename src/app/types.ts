@@ -58,6 +58,8 @@ export interface ViewSettings {
   previewBounds?: boolean;
   /** Scale Strokes & Effects (Properties panel, Scale dialog): absent or true = strokes and effects scale with the objects */
   scaleStrokes?: boolean;
+  /** Preferences ▸ Keyboard Increment: how far an arrow key moves the selection, in document px (Shift: ten times); absent = 1 */
+  keyIncrement?: number;
   snap: { enabled: boolean; grid: boolean; guides: boolean; objects: boolean; artboards: boolean; points: boolean };
 }
 
@@ -80,6 +82,9 @@ export type DialogState =
   | { kind: 'arrange-artboards' }
   | { kind: 'export-screens' }
   | { kind: 'new-guides' }
+  | { kind: 'document-setup' }
+  | { kind: 'preferences' }
+  | { kind: 'split-grid' }
   | { kind: 'filter'; filter: string }
   | { kind: 'adjustment'; adjustment: string; destructive: boolean }
   | { kind: 'about' }
@@ -126,6 +131,8 @@ export interface EditorState {
   /** panel states of the other workspaces, put back when switching to them */
   panelStates: Partial<Record<Workspace, Record<string, PanelState>>>;
   panelOrder: string[];
+  /** the panel open from the icon strip beside the dock (not saved) */
+  stripOpen: string | null;
   /** per-workspace panel arrangement: docked groups (tabs) and floating windows */
   layouts: Layouts;
   view: ViewSettings;

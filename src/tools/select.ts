@@ -7,7 +7,7 @@ import { type Mat, apply, compose, invert, multiply, translate, rotation, scalin
 import { rectCorners, rectFromPoints, type Rect } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
 import { worldMatrix, cloneSubtrees, insertSubtree, isEffectivelyLocked, isAncestor } from '../core/document/tree';
-import { hitTest, nodesInRect, selectionFrame, topLevelInScope, worldRectOfFrame } from './common';
+import { hitTest, keyStep, nodesInRect, selectionFrame, topLevelInScope, worldRectOfFrame } from './common';
 import { snapRect, clearSnap } from './snap';
 import { ACCENT, drawDashedRect, drawSquareHandle, frameScreenCorners, label, screenPoly, strokeGeometry } from './draw';
 import { TOL } from '../core/geometry/tolerance';
@@ -437,7 +437,7 @@ export const selectTool: Tool = {
   key(ctx, e) {
     const s = ctx.session;
     if (!s) return false;
-    const step = e.shiftKey ? 10 : 1;
+    const step = keyStep(ctx.engine, e.shiftKey);
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     // arrow keys move a chosen guide (when no object is selected)
     const guide = !s.selection.length && d ? chosenGuide(ctx.engine, s) : null;

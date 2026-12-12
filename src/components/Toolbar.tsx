@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { getTool } from '../tools/registry';
+import type { ToolId } from '../app/types';
 import { useEditor, useEngine, useSession, useTr } from './context';
-import { Icon } from './ui/Icon';
 import { Check, NumberField, Select, Slider, Badge } from './ui/controls';
 import { cropToRect } from '../app/ops/document';
 import { anchorDeleteSplits } from '../app/ops/layers';
@@ -11,10 +10,14 @@ import { ArtboardFields } from './ArtboardFields';
 import { COMMON_FAMILIES } from '../app/ops/fonts';
 import { mlStatus, onMlStatus } from '../features/mlSelect';
 
-export function OptionsBar() {
+/**
+ * The current tool's own options (brush size, selection mode, shape sides, …),
+ * shown in the Control bar. `paintShown`: the Control bar already shows the
+ * fill, stroke and stroke weight, so the stroke weight is not repeated here.
+ */
+export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: boolean }) {
   const engine = useEngine();
   const t = useTr();
-  const tool = useEditor((s) => s.tool);
   const o = useEditor((s) => s.options);
   const strokeWidth = useEditor((s) => s.strokeWidth);
   // re-render when the keyboard preset changes: it sets the default of Direct Selection's Delete option
@@ -44,7 +47,8 @@ export function OptionsBar() {
       ))}
     </div>
   );
-  let body: React.ReactNode = <span className="muted">{t(`tooldesc.${tool}`)}</span>;
+  // tools without options: the Control bar shows the selection (the status bar describes the tool)
+  let body: React.ReactNode = paintShown ? null : <span className="muted">{t(`tooldesc.${tool}`)}</span>;
   switch (tool) {
     case 'brush':
     case 'eraser':
@@ -131,7 +135,7 @@ export function OptionsBar() {
     case 'curvature':
       body = (
         <>
-          <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />
+          {!paintShown && <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />}
           {tool === 'roundRect' && <NumberField label={t('opt.radius')} value={o.shape.cornerRadius} min={0} max={10000} unit="px" onChange={(v) => set({ shape: { ...o.shape, cornerRadius: v } })} width={110} />}
           {tool === 'polygon' && <NumberField label={t('opt.sides')} value={o.shape.sides} min={3} max={100} precision={0} onChange={(v) => set({ shape: { ...o.shape, sides: v } })} width={90} />}
           {tool === 'star' && (
@@ -180,7 +184,7 @@ export function OptionsBar() {
     case 'pencil':
       body = (
         <>
-          <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />
+          {!paintShown && <NumberField label={t('opt.strokeWidth')} value={strokeWidth} min={0} max={1000} precision={2} unit="px" onChange={(v) => engine.setColors({ strokeWidth: v })} width={130} />}
           <span title={t('opt.fidelityHint')}>
             <NumberField label={t('opt.fidelity')} value={o.pencil.fidelity} min={0.5} max={20} step={0.5} precision={1} unit="px" onChange={(v) => set({ pencil: { ...o.pencil, fidelity: v } })} width={110} testId="opt-fidelity" />
           </span>
@@ -337,16 +341,7 @@ export function OptionsBar() {
       break;
     }
   }
-  return (
-    <div className="optionsbar" data-testid="optionsbar">
-      <span className="opt-tool">
-        <Icon name={getTool(tool).meta.icon} size={16} />
-        {t(`tool.${tool}`)}
-        <Badge kind={getTool(tool).meta.maturity} />
-      </span>
-      {body}
-    </div>
-  );
+  return <>{body}</>;
 }
 
 /** Object Selection model status: not loaded yet / loading / ready (local) / failed. */

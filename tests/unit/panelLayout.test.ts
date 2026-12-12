@@ -4,47 +4,51 @@ import { describe, expect, it } from 'vitest';
 import { EditorEngine } from '../../src/app/engine';
 import { runCommand, togglePanel } from '../../src/app/commands';
 import {
-  PANEL_IDS, WORKSPACE_LAYOUTS, WORKSPACE_PANELS, defaultLayout, defaultPanelStates, dockFloating, sanitizePanelStates, sanitizeWorkspacePanelStates, findPanel, isPanelShown, layoutFor, moveFloating, movePanel, placePanel, removePanel, sanitizeLayouts, setActiveTab, clampFloating,
+  PANEL_IDS, WORKSPACE_LAYOUTS, WORKSPACE_PANELS, WORKSPACE_STRIPS, defaultLayout, expandStripGroup, iconizeGroup, defaultPanelStates, dockFloating, sanitizePanelStates, sanitizeWorkspacePanelStates, findPanel, isPanelShown, layoutFor, moveFloating, movePanel, placePanel, removePanel, sanitizeLayouts, setActiveTab, clampFloating,
   type PanelId, type WorkspaceLayout,
 } from '../../src/app/panelLayout';
 import type { Workspace } from '../../src/app/types';
 
 const tabs = (l: WorkspaceLayout) => l.dock.map((g) => g.tabs.join('+'));
+const strip = (l: WorkspaceLayout) => (l.strip ?? []).map((g) => g.tabs.join('+'));
 
 const single = (ids: PanelId[]): WorkspaceLayout => ({ dock: ids.map((id) => ({ tabs: [id], active: id })), floating: [] });
 const fronts = (l: WorkspaceLayout) => l.dock.map((g) => g.active ?? g.tabs[0]);
 
 describe('workspace default layouts', () => {
-  it('Vector: Properties, Appearance, Swatches and Layers in front, related panels as tabs behind them', () => {
+  it('Vector: Properties and Layers expanded, the other vector panels as icons in the strip', () => {
     const l = defaultLayout('vector');
-    expect(fronts(l)).toEqual(['properties', 'appearance', 'swatches', 'layers']);
-    expect(tabs(l)).toEqual(['properties+align+artboards', 'appearance+graphicStyles+effects', 'swatches+color+symbols', 'layers']);
+    expect(tabs(l)).toEqual(['properties', 'layers']);
+    expect(strip(l)).toEqual(['appearance+graphicStyles', 'color+swatches', 'symbols', 'align', 'artboards', 'effects']);
     expect(l.floating).toEqual([]);
+    expect(WORKSPACE_PANELS.vector).toEqual(expect.arrayContaining(['appearance', 'swatches', 'align', 'artboards', 'graphicStyles', 'effects', 'color', 'symbols']));
   });
-  it('Raster: Brush, Adjustments, Color and Layers in front', () => {
+  it('Raster: Brush, Adjustments, Color and Layers in front; History as an icon', () => {
     const l = defaultLayout('raster');
-    expect(fronts(l)).toEqual(['brush', 'adjustments', 'color', 'history', 'layers']);
-    expect(WORKSPACE_PANELS.raster).toEqual(expect.arrayContaining(['properties', 'effects', 'swatches']));
+    expect(fronts(l)).toEqual(['brush', 'adjustments', 'color', 'layers']);
+    expect(strip(l)).toEqual(['history']);
+    expect(WORKSPACE_PANELS.raster).toEqual(expect.arrayContaining(['properties', 'effects', 'swatches', 'history']));
   });
   it('Hybrid: Layers first, then both sets, every panel in its own group', () => {
     const l = defaultLayout('hybrid');
     expect(l.dock[0]).toEqual({ tabs: ['layers'], active: 'layers' });
-    for (const id of [...fronts(defaultLayout('vector')), ...fronts(defaultLayout('raster'))]) expect(WORKSPACE_PANELS.hybrid).toContain(id);
+    for (const id of ['properties', 'appearance', 'swatches', 'layers', ...fronts(defaultLayout('raster'))]) expect(WORKSPACE_PANELS.hybrid).toContain(id);
     expect(l.dock.every((g) => g.tabs.length === 1)).toBe(true);
     expect(fronts(l).slice(0, 7)).toEqual(['layers', 'properties', 'appearance', 'swatches', 'brush', 'adjustments', 'color']);
   });
   it('every workspace lists known panels, each once; WORKSPACE_PANELS is the flat list', () => {
     for (const [ws, groups] of Object.entries(WORKSPACE_LAYOUTS)) {
-      const all = groups.flat();
+      const icons = WORKSPACE_STRIPS[ws as Workspace];
+      const all = [...groups.flat(), ...icons.flat()];
       expect(new Set(all).size, ws).toBe(all.length);
       expect(all.every((id) => (PANEL_IDS as readonly string[]).includes(id)), ws).toBe(true);
-      expect(groups.every((g) => g.length > 0), ws).toBe(true);
+      expect([...groups, ...icons].every((g) => g.length > 0), ws).toBe(true);
       expect(WORKSPACE_PANELS[ws as Workspace]).toEqual(all);
     }
   });
   it('the panels in front start expanded in Vector and Raster', () => {
     const v = defaultPanelStates('vector');
-    for (const id of ['properties', 'appearance', 'swatches', 'layers']) expect(v[id], id).toEqual({ collapsed: false, visible: true });
+    for (const id of ['properties', 'layers']) expect(v[id], id).toEqual({ collapsed: false, visible: true });
     const r = defaultPanelStates('raster');
     for (const id of ['brush', 'adjustments', 'color', 'layers']) expect(r[id], id).toEqual({ collapsed: false, visible: true });
     expect(r.history.collapsed).toBe(true);
@@ -101,22 +105,37 @@ describe('panel layout operations', () => {
 
 describe('Window menu panel commands', () => {
   it('toggle hides a panel and shows it again in the same place, expanded', () => {
-    const e = new EditorEngine({ workspace: 'vector' });
-    const shown = () => isPanelShown(layoutFor(e.state.layouts, 'vector'), e.state.panels, 'swatches');
+    const e = new EditorEngine({ workspace: 'raster' });
+    const shown = () => isPanelShown(layoutFor(e.state.layouts, 'raster'), e.state.panels, 'color');
     expect(shown()).toBe(true);
-    runCommand(e, 'window.panel.swatches');
+    runCommand(e, 'window.panel.color');
     expect(shown()).toBe(false);
-    runCommand(e, 'window.panel.swatches');
+    runCommand(e, 'window.panel.color');
     expect(shown()).toBe(true);
-    expect(e.state.panels.swatches.collapsed).toBe(false);
-    expect(tabs(layoutFor(e.state.layouts, 'vector'))).toEqual(tabs(defaultLayout('vector')));
+    expect(e.state.panels.color.collapsed).toBe(false);
+    expect(tabs(layoutFor(e.state.layouts, 'raster'))).toEqual(tabs(defaultLayout('raster')));
   });
   it('showing a panel that is a tab behind another brings it to the front, expanded', () => {
+    const e = new EditorEngine({ workspace: 'raster' });
+    togglePanel(e, 'properties', true);
+    const l = layoutFor(e.state.layouts, 'raster');
+    expect(l.dock[0]).toMatchObject({ tabs: ['brush', 'properties'], active: 'properties' });
+    expect(e.state.panels.properties).toEqual({ collapsed: false, visible: true });
+  });
+  it('a panel collapsed to an icon opens beside the strip from the Window menu, and closes there again (staying an icon)', () => {
     const e = new EditorEngine({ workspace: 'vector' });
-    togglePanel(e, 'align', true);
-    const l = layoutFor(e.state.layouts, 'vector');
-    expect(l.dock[0]).toMatchObject({ tabs: ['properties', 'align', 'artboards'], active: 'align' });
-    expect(e.state.panels.align).toEqual({ collapsed: false, visible: true });
+    runCommand(e, 'window.panel.swatches');
+    expect(e.state.stripOpen).toBe('swatches');
+    // its group shows it in front
+    expect(layoutFor(e.state.layouts, 'vector').strip![1]).toMatchObject({ tabs: ['color', 'swatches'], active: 'swatches' });
+    runCommand(e, 'window.panel.swatches');
+    expect(e.state.stripOpen).toBeNull();
+    expect(isPanelShown(layoutFor(e.state.layouts, 'vector'), e.state.panels, 'swatches')).toBe(true);
+    // closing it from its panel menu hides it (and the flyout)
+    runCommand(e, 'window.panel.align');
+    togglePanel(e, 'align', false);
+    expect(e.state.stripOpen).toBeNull();
+    expect(isPanelShown(layoutFor(e.state.layouts, 'vector'), e.state.panels, 'align')).toBe(false);
   });
   it('a panel the workspace does not show by default is added to the dock', () => {
     const e = new EditorEngine({ workspace: 'essentials' });
@@ -134,6 +153,33 @@ describe('Window menu panel commands', () => {
     expect(layoutFor(e.state.layouts, 'vector')).toEqual(defaultLayout('vector'));
     expect(e.state.panels).toEqual(defaultPanelStates('vector'));
     expect(e.state.layouts.raster).toEqual(custom);
+  });
+});
+
+describe('icon strip', () => {
+  it('collapses a docked group to icons and expands it back above a docked Layers', () => {
+    const l0 = defaultLayout('raster');
+    const l1 = iconizeGroup(l0, { area: 'dock', index: 2 }); // color + swatches
+    expect(tabs(l1)).toEqual(['brush+properties', 'adjustments+effects', 'layers']);
+    expect(strip(l1)).toEqual(['history', 'color+swatches']);
+    expect(findPanel(l1, 'swatches')).toEqual({ area: 'strip', index: 1 });
+    const l2 = expandStripGroup(l1, 1);
+    expect(tabs(l2)).toEqual(['brush+properties', 'adjustments+effects', 'color+swatches', 'layers']);
+    expect(strip(l2)).toEqual(['history']);
+  });
+  it('moves a single panel between the strip, the dock and a floating window; each panel appears once', () => {
+    let l = defaultLayout('vector');
+    l = movePanel(l, 'align', { kind: 'dock', index: 1 });
+    expect(tabs(l)).toEqual(['properties', 'align', 'layers']);
+    expect(strip(l)).toEqual(['appearance+graphicStyles', 'color+swatches', 'symbols', 'artboards', 'effects']);
+    l = movePanel(l, 'properties', { kind: 'strip', index: 0 });
+    expect(strip(l)[0]).toBe('properties');
+    l = movePanel(l, 'swatches', { kind: 'tab', group: { area: 'strip', index: 0 } });
+    expect(strip(l)[0]).toBe('properties+swatches');
+    l = movePanel(l, 'symbols', { kind: 'float', x: 10, y: 10 });
+    expect(l.floating.map((g) => g.tabs.join('+'))).toEqual(['symbols']);
+    const all = [...l.dock, ...l.floating, ...(l.strip ?? [])].flatMap((g) => g.tabs);
+    expect(new Set(all).size).toBe(all.length);
   });
 });
 
@@ -183,7 +229,9 @@ describe('saved layouts are untrusted', () => {
       unknown: { dock: [], floating: [] },
     };
     const out = sanitizeLayouts(raw);
-    expect(out.vector).toEqual({ dock: [{ tabs: ['properties'], active: 'properties' }, { tabs: ['layers'], active: 'layers' }], floating: [{ tabs: ['align'], active: 'align', x: 80, y: 10000, w: 200, h: 120 }] });
+    expect(out.vector).toEqual({ dock: [{ tabs: ['properties'], active: 'properties' }, { tabs: ['layers'], active: 'layers' }], floating: [{ tabs: ['align'], active: 'align', x: 80, y: 10000, w: 200, h: 120 }], strip: [] });
+    // a saved strip keeps known panels, each once across the whole layout
+    expect(sanitizeLayouts({ vector: { dock: [{ tabs: ['layers'] }], floating: [], strip: [{ tabs: ['swatches', 'layers', 'evil'] }, 7] } }).vector!.strip).toEqual([{ tabs: ['swatches'], active: 'swatches' }]);
     expect(out.raster).toBeUndefined();
     expect('unknown' in out).toBe(false);
     expect(sanitizeLayouts(null)).toEqual({});
@@ -207,6 +255,6 @@ describe('saved panel states are untrusted', () => {
     expect(sanitizeWorkspacePanelStates([])).toEqual({});
   });
   it('a saved layout may use the Adjustments panel', () => {
-    expect(sanitizeLayouts({ raster: { dock: [{ tabs: ['adjustments', 'effects'], active: 'effects' }], floating: [] } }).raster).toEqual({ dock: [{ tabs: ['adjustments', 'effects'], active: 'effects' }], floating: [] });
+    expect(sanitizeLayouts({ raster: { dock: [{ tabs: ['adjustments', 'effects'], active: 'effects' }], floating: [] } }).raster).toEqual({ dock: [{ tabs: ['adjustments', 'effects'], active: 'effects' }], floating: [], strip: [] });
   });
 });

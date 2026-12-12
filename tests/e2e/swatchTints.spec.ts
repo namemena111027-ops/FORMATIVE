@@ -24,6 +24,9 @@ test('Swatch tint: a Fill tint slider for shapes painted from a global swatch; o
   await freshApp(page);
   await newDocument(page, 400, 300);
   await page.getByTestId('workspace-select').selectOption('vector');
+  // Vector keeps Swatches as an icon beside the dock: open it and expand it into the dock
+  await page.getByTestId('strip-swatches').click();
+  await page.getByTestId('strip-expand').click();
   await tool(page, 'rect');
   await dragWorld(page, 40, 40, 160, 160);
   await dragWorld(page, 220, 40, 340, 160);
