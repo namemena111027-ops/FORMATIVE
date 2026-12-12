@@ -78,7 +78,17 @@
 4. **內容屬性、右鍵選單、狀態列**（UI-27～29）：沒有選取時的尺標和格點／參考線／靠齊選項／偏好設定／快速動作；有選取時的快速動作；分組的右鍵選單與子選單、鍵盤操作；工作區域導覽與工具說明。
 5. **分割為網格**（VEC-58）與參考錄影的完整流程 E2E（矩形 → 分割為網格 → 形狀建立程式合併 → 填入黑色）。
 
-**本機驗證（2026-12-12）**：TypeScript、ESLint 通過；Vitest 681／681（81 檔）；Chromium 正式建置的完整 E2E 243／243 通過（6.9 分鐘，分割為網格之前的建置），加入分割為網格後重新建置，`splitGrid`、`illustratorShell`、`controlBar`、`coverage`、`a11y`、`uiFoundation`、`workspaceLayouts` 55 項通過。Firefox、WebKit 由 CI 執行，結果見下表更新。
+**本機驗證（2026-12-12，commit bd18c1d）**：TypeScript、ESLint 通過；Vitest 681／681（81 檔）；Chromium 正式建置的完整 E2E **245／245 通過**（7.0 分鐘）。
+
+**CI（commit bd18c1d，run 48913525152）**：
+
+| 工作 | 結果 |
+|---|---|
+| 型別 · Lint · 單元 · 建置 · E2E（Chromium） | 通過 |
+| E2E · WebKit | 通過 |
+| E2E · Firefox | **1 項失敗**（`splitGrid`，重試也失敗）、239 通過、5 略過 |
+
+Firefox 的失敗是數字欄位的真實錯誤（debug-log #132：取得焦點的欄位顯示舊值），已在下一個 commit 修正並加入在每個瀏覽器都會檢查的 E2E；修正後的本機驗證：Vitest 681／681，`splitGrid` 的新檢查在舊版失敗、新版通過。
 
 **沒有做的部分**（誠實列出）：
 

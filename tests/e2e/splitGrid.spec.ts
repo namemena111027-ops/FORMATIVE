@@ -44,6 +44,17 @@ test('rectangle → Split Into Grid (preview, guides) → Shape Builder merge �
   await setField(page, 'split-col-count', '3');
   await expect(page.getByTestId('split-row-size')).toHaveValue(/^100/);
   await expect(page.getByTestId('split-col-size')).toHaveValue(/^100/);
+  // The field that takes focus shows the new size even when focus moves before the change is
+  // drawn: Tab does that in Firefox under Playwright, and moving focus from a script does it in
+  // every browser. It stays all selected, so typing replaces the number.
+  const colSize = page.getByTestId('split-col-size');
+  await page.getByTestId('split-col-count').fill('4');
+  await colSize.evaluate((el: HTMLElement) => el.focus());
+  await expect(colSize).toBeFocused();
+  await expect(colSize).toHaveValue(/^75/);
+  expect(await colSize.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd, el.value.length])).toEqual([0, 2, 2]);
+  await setField(page, 'split-col-count', '3');
+  await expect(colSize).toHaveValue(/^100/);
 
   // preview shows the cells; turning it off puts the rectangle back
   const s0 = await steps(page);

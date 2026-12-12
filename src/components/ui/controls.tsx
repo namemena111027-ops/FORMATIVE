@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 /** Numeric field with label, unit, keyboard stepping and drag-scrubbing on the label (§11.7). */
@@ -28,9 +28,28 @@ export function NumberField(props: {
   // apply the change twice). Leaving a field whose text was not changed commits nothing.
   const handled = useRef(false);
   const start = useRef('');
+  // the user has typed since the field took focus
+  const edited = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
   const fmt = (v: number | null) => (v === null || !Number.isFinite(v) ? '' : String(+v.toFixed(precision)));
-  useEffect(() => {
-    if (!focused) setText(fmt(value));
+  useLayoutEffect(() => {
+    const f = fmt(value);
+    if (!focused) {
+      setText(f);
+      return;
+    }
+    // Focused but not typed in yet: show the value as it is now. The field can take focus
+    // before the change that moved focus here has been drawn (Tab from "Number" into "Width"
+    // in Split Into Grid: Firefox gives the next field focus before the new width is drawn),
+    // and the field would otherwise keep showing the old number until it loses focus.
+    if (edited.current || f === start.current) return;
+    start.current = f;
+    setText(f);
+    const el = input.current;
+    if (el && document.activeElement === el) {
+      el.value = f;
+      el.select();
+    }
   }, [value, focused]); // eslint-disable-line react-hooks/exhaustive-deps
   const commit = (s: string) => {
     // allow simple arithmetic (e.g. "100/2", "20+5")
@@ -70,6 +89,7 @@ export function NumberField(props: {
         </span>
       )}
       <input
+        ref={input}
         data-testid={props.testId}
         aria-label={props.ariaLabel}
         type="text"
@@ -80,6 +100,7 @@ export function NumberField(props: {
         onFocus={(e) => {
           setFocused(true);
           handled.current = false;
+          edited.current = false;
           start.current = fmt(value);
           setText(start.current);
           e.target.select();
@@ -89,7 +110,10 @@ export function NumberField(props: {
           if (!handled.current && text !== start.current) commit(text);
           handled.current = false;
         }}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          edited.current = true;
+          setText(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             if (text !== start.current) commit(text);
