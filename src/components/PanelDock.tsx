@@ -299,6 +299,27 @@ function StripFlyout({ index, active, layout }: { index: number; active: PanelId
     const b = document.querySelector<HTMLElement>(`[data-testid="strip-${active}"]`);
     if (b) setTop(Math.max(40, Math.min(b.getBoundingClientRect().top, window.innerHeight - 260)));
   }, [active]);
+  // like an iconic panel in a desktop editor: a press anywhere else (the canvas, the dock) closes it,
+  // and so does Esc when focus is not in a field or a dialog
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || el.closest('.strip-flyout, .panel-strip, .overlay-backdrop, .popover, .menu-pop, [role="dialog"]')) return;
+      engine.store.set({ stripOpen: null });
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el?.closest('input, select, textarea, .strip-flyout, [role="dialog"], .menu-pop') || document.querySelector('.overlay-backdrop')) return;
+      engine.store.set({ stripOpen: null });
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('keydown', key);
+    };
+  }, [engine]);
   if (!g) return null;
   const tabs = g.tabs.filter((id) => panels[id]?.visible !== false);
   const P = PANELS[active];

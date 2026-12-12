@@ -240,7 +240,7 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 @media (max-width: 1280px) { .controlbar .ctl-align { display: none; } }
 
 .workarea { display: flex; min-height: 0; }
-.center { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.center { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 /* toolbar: tool buttons in two columns (or one), sections separated by a rule; every target is at least
    24 × 24 CSS px (WCAG 2.2 AA 2.5.8), which makes the two-column toolbar a little wider than the usual 70 px */
@@ -321,8 +321,9 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .tab-close:hover { opacity: 1; background: var(--hover); }
 
 /* viewport */
-.viewport-shell { flex: 1; display: grid; grid-template: 1fr / 1fr; min-height: 0; position: relative; }
-.viewport-shell.with-rulers { grid-template: 20px 1fr / 20px 1fr; }
+/* minmax(0, 1fr): the canvases (sized in pixels by script) must not hold the area at its old size when the window gets smaller */
+.viewport-shell { flex: 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; position: relative; }
+.viewport-shell.with-rulers { grid-template: 20px minmax(0, 1fr) / 20px minmax(0, 1fr); }
 .ruler-corner { background: var(--panel); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .ruler { width: 100%; height: 100%; display: block; cursor: crosshair; }
 .ruler-x { border-bottom: 1px solid var(--border); }
@@ -707,6 +708,8 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
   .workarea { flex-direction: column; }
   /* phone: the icon strip is a row above the docked panels; a panel opened from it sits above the strip */
   .panel-strip { flex-direction: row; width: 100%; height: 40px; padding: 0 4px; overflow-x: auto; overflow-y: hidden; border-left: 0; border-top: 1px solid var(--border); }
+  /* the icon row and the dock share the room the dock had, so nothing runs under the status bar */
+  .panel-strip ~ .dock { max-height: calc(38vh - 40px); }
   .strip-group { flex-direction: row; padding: 0 4px; }
   .strip-group + .strip-group { border-top: 0; border-left: 1px solid var(--separator); }
   .strip-flyout { left: 8px; right: 8px !important; top: auto !important; bottom: calc(38vh + 48px); width: auto; max-height: 45vh !important; }
@@ -803,3 +806,6 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .split-track { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .split-track legend { padding: 0 4px; font-weight: 600; color: var(--muted); font-size: 11px; }
 @media (max-width: 560px) { .split-grid { grid-template-columns: 1fr; } }
+.menu-pop.context .menu-item.has-sub { justify-content: flex-start; }
+.menu-pop.context .menu-item .menu-label { flex: 1 1 auto; text-align: left; }
+.chip-toggle.on { background: color-mix(in srgb, var(--accent) 24%, var(--input)); }

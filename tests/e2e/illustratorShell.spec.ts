@@ -157,4 +157,31 @@ test.describe('Desktop editor shell', () => {
     expect(Math.abs(c.x - (vb.x + vb.width / 2))).toBeLessThan(2);
     expect(Math.abs(c.y - (vb.y + vb.height / 2))).toBeLessThan(2);
   });
+
+  test('icon-strip flyout closes on a press elsewhere and on Esc; at phone width nothing runs under the status bar', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Shell');
+    await page.getByTestId('workspace-select').selectOption('vector');
+    await page.getByTestId('strip-swatches').click();
+    await expect(page.getByTestId('strip-flyout')).toBeVisible();
+    // a press on the canvas closes it (and the tool still gets the press)
+    // (bottom-left of the artboard: the flyout covers the canvas's right side)
+    const p = await toScreen(page, 20, 280);
+    await page.mouse.click(p.x, p.y);
+    await expect(page.getByTestId('strip-flyout')).toHaveCount(0);
+    await page.getByTestId('strip-align').click();
+    await expect(page.getByTestId('strip-flyout')).toBeVisible();
+    await page.getByTestId('viewport').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('strip-flyout')).toHaveCount(0);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const m = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      return { scroll: document.documentElement.scrollHeight, h: window.innerHeight, dock: r('aside.dock').bottom, status: r('.statusbar').top, statusBottom: r('.statusbar').bottom };
+    });
+    expect(m.scroll).toBeLessThanOrEqual(m.h);
+    expect(m.dock).toBeLessThanOrEqual(m.status + 0.5);
+    expect(m.statusBottom).toBeLessThanOrEqual(m.h + 0.5);
+  });
 });
