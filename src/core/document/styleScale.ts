@@ -1,6 +1,6 @@
 import type { Effect, Fill, FormativeDocument, ID, PathEffect, SceneNode, Stroke } from './types';
 import { determinant, invert, multiply, type Mat } from '../geometry/matrix';
-import { parentWorldMatrix, updateNode } from './tree';
+import { batchUpdate, parentWorldMatrix } from './tree';
 
 /**
  * "Scale Strokes & Effects" (Illustrator's General preference and the
@@ -97,21 +97,27 @@ function scaledStyle(b: Styled, f: number): Partial<Styled> {
  * puts back what `base` had. Nodes that are not in `base` are left alone.
  */
 export function keepStyleSize(doc: FormativeDocument, base: FormativeDocument, id: ID, f: number): FormativeDocument {
-  let nodes: FormativeDocument['nodes'] | null = null;
+  const nodes = { ...doc.nodes };
+  return keepStyleSizeIn(nodes, base, id, f) ? { ...doc, nodes } : doc;
+}
+
+/** keepStyleSize writing into a node map the caller owns (one copy for a whole batch); true if anything changed. */
+function keepStyleSizeIn(nodes: FormativeDocument['nodes'], base: FormativeDocument, id: ID, f: number): boolean {
+  let changed = false;
   const visit = (nid: ID) => {
     const b = base.nodes[nid] as Styled | undefined;
-    const cur = (nodes ?? doc.nodes)[nid] as Styled | undefined;
+    const cur = nodes[nid] as Styled | undefined;
     if (!b || !cur) return;
     const p = scaledStyle(b, f);
     if (KEYS.some((k) => p[k] !== undefined && p[k] !== cur[k])) {
-      nodes ??= { ...doc.nodes };
       nodes[nid] = { ...cur, ...p, rev: cur.rev + 1 } as SceneNode;
+      changed = true;
     }
     const kids = (b as { children?: ID[] }).children;
     if (kids) for (const k of kids) visit(k);
   };
   visit(id);
-  return nodes ? { ...doc, nodes } : doc;
+  return changed;
 }
 
 /**
@@ -121,15 +127,17 @@ export function keepStyleSize(doc: FormativeDocument, base: FormativeDocument, i
  * Every transform gesture and command goes through this.
  */
 export function transformWorld(doc: FormativeDocument, base: FormativeDocument, orig: ReadonlyMap<ID, Mat>, D: Mat | ((id: ID) => Mat | null), scaleStyles: boolean): FormativeDocument {
-  let d = doc;
-  for (const [id, wm] of orig) {
-    const m = typeof D === 'function' ? D(id) : D;
-    const pinv = invert(parentWorldMatrix(d, id));
-    if (!pinv) continue;
-    const t = multiply(pinv, m ? multiply(m, wm) : wm);
-    if (!t.every(Number.isFinite)) continue;
-    d = updateNode(d, id, { transform: t });
-    if (!scaleStyles) d = keepStyleSize(d, base, id, m ? 1 / styleScaleOf(m) : 1);
-  }
-  return d;
+  if (!orig.size) return doc;
+  return batchUpdate(doc, (draft, set) => {
+    for (const [id, wm] of orig) {
+      const m = typeof D === 'function' ? D(id) : D;
+      // the draft already holds the objects moved so far (a parent before its child)
+      const pinv = invert(parentWorldMatrix(draft, id));
+      if (!pinv) continue;
+      const t = multiply(pinv, m ? multiply(m, wm) : wm);
+      if (!t.every(Number.isFinite)) continue;
+      set(id, { transform: t });
+      if (!scaleStyles) keepStyleSizeIn(draft.nodes, base, id, m ? 1 / styleScaleOf(m) : 1);
+    }
+  });
 }

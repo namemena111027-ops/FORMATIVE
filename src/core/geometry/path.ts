@@ -101,14 +101,41 @@ export function geometryIsFinite(g: PathGeometry): boolean {
 
 /** Tight bounds of the geometry, optionally after transform m (affine maps Béziers to Béziers). */
 export function geometryBounds(g: PathGeometry, m?: Mat): Rect | null {
+  // rotation/shear: the box of the transformed curves, not the transformed box
+  if (m && (m[1] !== 0 || m[2] !== 0)) return curveBounds(transformGeometry(g, m));
+  const r = cachedCurveBounds(g);
+  if (!r || !m) return r && { ...r };
+  // translate/scale (also mirrored) maps the box exactly
+  const x0 = m[0] * r.x + m[4], x1 = m[0] * (r.x + r.width) + m[4];
+  const y0 = m[3] * r.y + m[5], y1 = m[3] * (r.y + r.height) + m[5];
+  return { x: Math.min(x0, x1), y: Math.min(y0, y1), width: Math.abs(x1 - x0), height: Math.abs(y1 - y0) };
+}
+
+function curveBounds(g: PathGeometry): Rect | null {
   const bb = new BoundsBuilder();
-  const gg = m ? transformGeometry(g, m) : g;
-  for (const sp of gg.subpaths) {
+  for (const sp of g.subpaths) {
     if (sp.points.length === 1) bb.add(sp.points[0].x, sp.points[0].y);
     const n = segmentCount(sp);
     for (let i = 0; i < n; i++) bb.addRect(cubicBounds(getSegment(sp, i)));
   }
   return bb.rect();
+}
+
+/**
+ * Geometry is immutable in the document (edits copy), so its curve bounds are
+ * cached per object. Moving 1000 paths re-asked these bounds for every path on
+ * every pointer step. The subpath array and point counts are checked too, in
+ * case a geometry is still being built when it is measured.
+ */
+const boundsCache = new WeakMap<PathGeometry, { subpaths: SubPath[]; points: number; rect: Rect | null }>();
+function cachedCurveBounds(g: PathGeometry): Rect | null {
+  let points = 0;
+  for (const sp of g.subpaths) points += sp.points.length;
+  const c = boundsCache.get(g);
+  if (c && c.subpaths === g.subpaths && c.points === points) return c.rect;
+  const rect = curveBounds(g);
+  boundsCache.set(g, { subpaths: g.subpaths, points, rect });
+  return rect;
 }
 
 const fmt = (v: number, precision: number): string => {

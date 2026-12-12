@@ -117,18 +117,46 @@ export function updateNode<T extends SceneNode>(doc: FormativeDocument, id: ID, 
   const n = doc.nodes[id] as T | undefined;
   if (!n) throw new DocumentError(`Node ${id} not found`, 'not-found');
   const p = typeof patch === 'function' ? patch(n) : patch;
-  if ('type' in p && p.type !== n.type) throw new DocumentError('Cannot change node type');
-  if ('id' in p && p.id !== n.id) throw new DocumentError('Cannot change node id');
-  if (p.transform && !isFiniteMat(p.transform)) throw new DocumentError('Transform contains non-finite values', 'nan');
-  if (p.opacity !== undefined && !(p.opacity >= 0 && p.opacity <= 1)) throw new DocumentError('Opacity must be within 0..1');
+  checkPatch(n, p);
   const next = bump({ ...n, ...p } as T);
   return withNodes(doc, { ...doc.nodes, [id]: next });
 }
 
+function checkPatch(n: SceneNode, p: Partial<SceneNode>): void {
+  if ('type' in p && p.type !== n.type) throw new DocumentError('Cannot change node type');
+  if ('id' in p && p.id !== n.id) throw new DocumentError('Cannot change node id');
+  if (p.transform && !isFiniteMat(p.transform)) throw new DocumentError('Transform contains non-finite values', 'nan');
+  if (p.opacity !== undefined && !(p.opacity >= 0 && p.opacity <= 1)) throw new DocumentError('Opacity must be within 0..1');
+}
+
+/**
+ * Many node updates with one copy of the node map. (updateNode in a loop
+ * copies the whole map once per node: moving 3000 selected objects cost
+ * seconds per pointer step.) `fn` reads the draft document — it sees the
+ * updates made so far — and changes nodes only through `set`.
+ */
+export function batchUpdate(doc: FormativeDocument, fn: (draft: FormativeDocument, set: (id: ID, patch: Partial<SceneNode>) => void) => void): FormativeDocument {
+  const nodes = { ...doc.nodes };
+  const draft: FormativeDocument = { ...doc, nodes };
+  let changed = false;
+  fn(draft, (id, p) => {
+    const n = nodes[id];
+    if (!n) throw new DocumentError(`Node ${id} not found`, 'not-found');
+    checkPatch(n, p);
+    nodes[id] = bump({ ...n, ...p } as SceneNode);
+    changed = true;
+  });
+  return changed ? withNodes(doc, nodes) : doc;
+}
+
 export function updateNodes(doc: FormativeDocument, ids: ID[], patch: (n: SceneNode) => Partial<SceneNode>): FormativeDocument {
-  let d = doc;
-  for (const id of ids) d = updateNode(d, id, patch as never);
-  return d;
+  return batchUpdate(doc, (draft, set) => {
+    for (const id of ids) {
+      const n = draft.nodes[id];
+      if (!n) throw new DocumentError(`Node ${id} not found`, 'not-found');
+      set(id, patch(n));
+    }
+  });
 }
 
 /** Insert a (detached) node under parent at index (default: top). */

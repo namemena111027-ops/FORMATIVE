@@ -3,7 +3,7 @@ import { useEngine, useSession, useTr } from '../context';
 import { Icon } from '../ui/Icon';
 import { Check, IconButton, Select } from '../ui/controls';
 import type { ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
-import { updateNode } from '../../core/document/tree';
+import { updateNode, parentWorldMatrix } from '../../core/document/tree';
 import { BLEND_MODES } from '../../core/document/types';
 import { setNodeProps, setMaskTarget, deleteSelection, addLayerMask, setPassThrough } from '../../app/ops/layers';
 import { reparent } from '../../app/ops/vector';
@@ -18,28 +18,112 @@ import type { DocSession } from '../../app/session';
 
 const ICON: Record<SceneNode['type'], string> = { group: 'group', path: 'path', text: 'text', image: 'image', raster: 'raster', adjustment: 'adjust', symbol: 'symbol' };
 
-/** Small layer thumbnail rendered with the shared renderer (cached by revision). */
+/**
+ * What a thumbnail shows depends on: the node itself (a pure move does not
+ * change it, since the thumbnail is fitted to the node's bounds), every
+ * descendant, the pixels of any raster or mask in the subtree, and the parent's
+ * scale/rotation. Comparing these keeps 1000 rows from re-rendering on every
+ * drag step (measured: about half of each step's time before this).
+ */
+function thumbKey(s: DocSession, id: ID): unknown[] | null {
+  const n = s.doc.nodes[id];
+  if (!n) return null;
+  const key: unknown[] = [];
+  const pw = parentWorldMatrix(s.doc, id);
+  key.push(pw[0], pw[1], pw[2], pw[3], n.transform[0], n.transform[1], n.transform[2], n.transform[3]);
+  for (const k of Object.keys(n) as Array<keyof SceneNode>) if (k !== 'rev' && k !== 'transform') key.push(n[k]);
+  const pixels = (x: SceneNode) => {
+    if (x.type === 'raster') key.push(s.res.rasters.get(x.rasterId)?.version);
+    if (x.mask) key.push(s.res.rasters.get(x.mask.rasterId)?.version);
+  };
+  pixels(n);
+  const visit = (x: SceneNode) => {
+    if (x.type !== 'group') return;
+    for (const c of x.children) {
+      const k = s.doc.nodes[c];
+      if (!k) continue;
+      key.push(k);
+      pixels(k);
+      visit(k);
+    }
+  };
+  visit(n);
+  return key;
+}
+
+const sameKey = (a: unknown[] | null, b: unknown[] | null) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * Thumbnail drawing is queued and done a few at a time per frame, only for
+ * rows that are on screen, so a change to many layers never blocks a frame
+ * and rows scrolled out of view cost nothing until they come back.
+ */
+const pendingThumbs = new Map<HTMLCanvasElement, () => void>();
+const onScreen = new Set<HTMLCanvasElement>();
+let thumbFrame = 0;
+const thumbObserver = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    const c = e.target as HTMLCanvasElement;
+    if (e.isIntersecting) onScreen.add(c);
+    else onScreen.delete(c);
+  }
+  scheduleThumbs();
+});
+function scheduleThumbs() {
+  if (thumbFrame || pendingThumbs.size === 0) return;
+  thumbFrame = requestAnimationFrame(() => {
+    thumbFrame = 0;
+    const t0 = performance.now();
+    for (const [c, draw] of pendingThumbs) {
+      if (!c.isConnected) { pendingThumbs.delete(c); continue; }
+      if (thumbObserver && !onScreen.has(c)) continue;
+      pendingThumbs.delete(c);
+      draw();
+      if (performance.now() - t0 > 6) break;
+    }
+    if ([...pendingThumbs.keys()].some((c) => !thumbObserver || onScreen.has(c))) scheduleThumbs();
+  });
+}
+
+/** Small layer thumbnail rendered with the shared renderer. */
 function Thumb({ s, id }: { s: DocSession; id: ID }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const drawn = useRef<{ s: DocSession; key: unknown[] | null } | null>(null);
   const n = s.doc.nodes[id];
-  const surfV = n?.type === 'raster' ? s.res.rasters.get(n.rasterId)?.version : 0;
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !thumbObserver) return;
+    thumbObserver.observe(c);
+    return () => {
+      thumbObserver.unobserve(c);
+      onScreen.delete(c);
+      pendingThumbs.delete(c);
+    };
+  }, []);
   useEffect(() => {
     const c = ref.current;
     if (!c || !n || n.type === 'adjustment') return;
-    const wb = worldBounds(s.doc, id, s.res.measurer, true);
-    const g = c.getContext('2d')!;
-    g.clearRect(0, 0, c.width, c.height);
-    if (!wb || wb.width <= 0 || wb.height <= 0) return;
-    try {
-      const scale = Math.min(c.width / wb.width, c.height / wb.height, 4);
-      const px = nodePixels(s, id, scale, false);
-      if (!px) return;
-      const img = new ImageData(new Uint8ClampedArray(px.buf.data), px.buf.width, px.buf.height);
-      g.putImageData(img, Math.round((c.width - px.buf.width) / 2), Math.round((c.height - px.buf.height) / 2));
-    } catch {
-      /* thumbnails are best-effort */
-    }
-  }, [s, id, n, n?.rev, surfV]);
+    const key = thumbKey(s, id);
+    if (drawn.current && drawn.current.s === s && sameKey(drawn.current.key, key)) return;
+    drawn.current = { s, key };
+    pendingThumbs.set(c, () => {
+      if (!s.doc.nodes[id]) return;
+      const wb = worldBounds(s.doc, id, s.res.measurer, true);
+      const g = c.getContext('2d')!;
+      g.clearRect(0, 0, c.width, c.height);
+      if (!wb || wb.width <= 0 || wb.height <= 0) return;
+      try {
+        const scale = Math.min(c.width / wb.width, c.height / wb.height, 4);
+        const px = nodePixels(s, id, scale, false);
+        if (!px) return;
+        const img = new ImageData(new Uint8ClampedArray(px.buf.data), px.buf.width, px.buf.height);
+        g.putImageData(img, Math.round((c.width - px.buf.width) / 2), Math.round((c.height - px.buf.height) / 2));
+      } catch {
+        /* thumbnails are best-effort */
+      }
+    });
+    scheduleThumbs();
+  });
   return <canvas ref={ref} width={28} height={28} className="thumb" />;
 }
 
