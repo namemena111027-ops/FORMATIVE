@@ -10,7 +10,13 @@ export interface DocSnapshot {
   bleed: { top: number; right: number; bottom: number; left: number };
 }
 
-export async function freshApp(page: Page): Promise<void> {
+/**
+ * A fresh app: no projects, no saved preferences. Feature tests reach many
+ * panels at once, so they run in the Hybrid workspace (every panel docked);
+ * `{ defaults: true }` keeps the first-run defaults (Essentials, the desktop
+ * illustration editor's arrangement) for the tests of the layout itself.
+ */
+export async function freshApp(page: Page, opts: { defaults?: boolean } = {}): Promise<void> {
   await page.goto('./');
   // isolate tests: wipe local projects
   await page.evaluate(async () => {
@@ -22,6 +28,7 @@ export async function freshApp(page: Page): Promise<void> {
   });
   await page.goto('./');
   await expect(page.getByTestId('home')).toBeVisible();
+  if (!opts.defaults) await page.evaluate(() => (window as unknown as { __formative: { engine: { setWorkspace(w: string): void } } }).__formative.engine.setWorkspace('hybrid'));
 }
 
 export async function newDocument(page: Page, w = 800, h = 600, name = 'Test'): Promise<void> {

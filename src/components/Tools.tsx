@@ -32,7 +32,8 @@ export function Toolbar() {
   const tool = useEditor((s) => s.tool);
   const groupTool = useEditor((s) => s.groupTool);
   const ws = useEditor((s) => s.workspace);
-  const cols = useEditor((s) => s.toolbarColumns);
+  // a phone-narrow window keeps the toolbar beside the canvas in one column
+  const cols = useEditor((s) => (s.narrow ? 1 : s.toolbarColumns));
   const keymap = useEditor((s) => s.keymap);
   const [fly, setFly] = useState<Fly | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -46,9 +47,8 @@ export function Toolbar() {
   const openFly = (group: string, btn: HTMLElement, focus = false) => {
     const r = btn.getBoundingClientRect();
     const n = nav.current?.getBoundingClientRect();
-    // beside a vertical toolbar; under a toolbar laid out as a row (phone width)
-    if (n && n.width > n.height) setFly({ group, left: Math.max(4, Math.min(r.left, window.innerWidth - 228)), top: r.bottom + 4, focus });
-    else setFly({ group, left: (n?.right ?? r.right) + 4, top: r.top, focus });
+    // beside the toolbar, kept on screen
+    setFly({ group, left: Math.min((n?.right ?? r.right) + 4, window.innerWidth - 228), top: Math.max(4, Math.min(r.top, window.innerHeight - 160)), focus });
   };
   const clearPress = () => {
     if (press.current) clearTimeout(press.current);

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { COMMANDS, MENUS, isEnabled, resolvedBrightness, runCommand, type Command, type MenuId } from '../app/commands';
+import { COMMANDS, MENUS, isEnabled, menuCommands, resolvedBrightness, runCommand, type Command, type MenuId } from '../app/commands';
 import { commandShortcut, displayShortcut } from '../app/shortcuts';
 import { useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
@@ -12,11 +12,14 @@ function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
   const engine = useEngine();
   const t = useTr();
   useEditor((s) => s.rev);
+  // a submenu path nests with '>' (Object ▸ Image ▸ Adjustments): group by its first step
+  const head = (c: Command) => c.sub?.split('>')[0];
+  const rest = (c: Command) => c.sub?.split('>').slice(1).join('>') || undefined;
   const groups: Array<{ sub?: string; items: Command[] }> = [];
   for (const c of items) {
     const last = groups[groups.length - 1];
-    if (c.sub && last?.sub === c.sub) last.items.push(c);
-    else groups.push({ sub: c.sub, items: [c] });
+    if (c.sub && last?.sub === head(c)) last.items.push(c);
+    else groups.push({ sub: head(c), items: [c] });
   }
   return (
     <>
@@ -24,12 +27,12 @@ function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
         if (g.sub) {
           return (
             <div key={gi} className={`menu-sub${g.items[0].sep && gi ? ' sep' : ''}`} role="none">
-              <div className="menu-item has-sub" role="menuitem" aria-haspopup="true" tabIndex={-1}>
+              <div className="menu-item has-sub" role="menuitem" aria-haspopup="true" tabIndex={-1} data-testid={`submenu-${g.sub}`}>
                 <span>{t(g.sub)}</span>
                 <Icon name="chevronRight" size={12} />
               </div>
               <div className="menu-pop sub" role="menu">
-                <MenuItems items={g.items.map((x) => ({ ...x, sub: undefined }))} close={close} />
+                <MenuItems items={g.items.map((x) => ({ ...x, sub: rest(x), sep: x === g.items[0] ? false : x.sep }))} close={close} />
               </div>
             </div>
           );
@@ -111,7 +114,7 @@ export function MenuBar() {
       window.removeEventListener('resize', r);
     };
   }, [open]);
-  const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, COMMANDS.filter((c) => c.menu === m && !c.hidden)])), []);
+  const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, menuCommands(m)])), []);
   return (
     <div className="menubar" ref={ref}>
       <div className="brand" title="FORMATIVE">

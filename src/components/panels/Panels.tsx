@@ -83,15 +83,9 @@ export function PropertiesPanel() {
   const engine = useEngine();
   const t = useTr();
   const s = useSession();
-  const [lock, setLock] = useState(true);
-  const ref = useEditor((st) => st.refPoint);
-  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
   if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
   const nodes = engine.selectedNodes();
-  const b = nodes.length ? selectionBounds(s) : null;
   const units = s.doc.units;
-  const U = (px: number) => fromPx(px, units, s.doc.ppi);
-  const P = (v: number) => toPx(v, units, s.doc.ppi);
   const g = (f: () => void) => engine.guard(f);
   if (!nodes.length) {
     const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
@@ -125,16 +119,44 @@ export function PropertiesPanel() {
     );
   }
   const single = nodes.length === 1 ? nodes[0] : null;
+  return (
+    <div className="props" data-testid="properties-panel">
+      <TransformSection title />
+      {single && <NodeSpecific />}
+      {single && (single.mask || single.vectorMask || single.opacityMask) && <MaskSection />}
+      <SelectionQuickActions />
+    </div>
+  );
+}
+
+
+/**
+ * Transform: reference point, X Y W H, link, angle, shear, flips and Scale
+ * Strokes & Effects — in Properties and in the Transform panel.
+ */
+export function TransformSection({ title }: { title?: boolean }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [lock, setLock] = useState(true);
+  const ref = useEditor((st) => st.refPoint);
+  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
+  if (!s) return null;
+  const nodes = engine.selectedNodes();
+  const b = nodes.length ? selectionBounds(s) : null;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const g = (f: () => void) => engine.guard(f);
+  const single = nodes.length === 1 ? nodes[0] : null;
   const rot = single ? (decompose(worldMatrix(s.doc, single.id)).rotation * 180) / Math.PI : 0;
   const shear = single ? shearOf(worldMatrix(s.doc, single.id)) : 0;
   const rp = b ? refPointOf(b, ref) : null;
   return (
-    <div className="props" data-testid="properties-panel">
-      <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>
+    <>
+      {title && <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>}
       {b && (
         <>
-          {/* a fixed grid, so the fields line up and never wrap one by one in a narrow dock:
-              reference point | X Y | W H link | angle shear, with the flips under the reference point */}
           {/* a fixed grid, so the fields line up and never wrap one by one in a narrow dock:
               reference point (24 px pitch) | X Y | W H link | angle shear */}
           <div className="xf-wrap">
@@ -161,10 +183,7 @@ export function PropertiesPanel() {
           </Row>
         </>
       )}
-      {single && <NodeSpecific />}
-      {single && (single.mask || single.vectorMask || single.opacityMask) && <MaskSection />}
-      <SelectionQuickActions />
-    </div>
+    </>
   );
 }
 
@@ -687,13 +706,14 @@ export function AppearancePanel() {
 }
 
 /** a stroke's own settings (cap, join, alignment, dashes, profile, brush, arrowheads) */
-function StrokeEditor({ st, i, bounds }: { st: Stroke; i: number; bounds: ReturnType<typeof localBounds> }) {
+/** One stroke's settings; the Stroke panel leaves out the paint (its colour is in Color and Swatches). */
+export function StrokeEditor({ st, i, bounds, paint = true }: { st: Stroke; i: number; bounds: ReturnType<typeof localBounds>; paint?: boolean }) {
   const engine = useEngine();
   const t = useTr();
   const g = (f: () => void) => engine.guard(f);
   return (
     <div className="stroke-editor">
-      <PaintEditor paint={st.paint} bounds={bounds} onChange={(p, discrete) => g(() => setStrokePatch(engine, { paint: p }, i, discrete ? null : 'stroke'))} />
+      {paint && <PaintEditor paint={st.paint} bounds={bounds} onChange={(p, discrete) => g(() => setStrokePatch(engine, { paint: p }, i, discrete ? null : 'stroke'))} />}
       <Row>
         <Select label={t('stroke.cap')} value={st.cap} onChange={(v) => g(() => setStrokePatch(engine, { cap: v }, i))} options={(['butt', 'round', 'square'] as const).map((v) => ({ value: v, label: t(`stroke.cap.${v}`) }))} />
         <Select label={t('stroke.join')} value={st.join} onChange={(v) => g(() => setStrokePatch(engine, { join: v }, i))} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
@@ -822,7 +842,8 @@ export function SymbolsPanel() {
 
 // ── Typography (§10) ───────────────────────────────────────────────────────
 
-export function TypographyPanel() {
+/** Character and Paragraph; the Character and Paragraph panels each show one part. */
+export function TypographyPanel({ part = 'both' }: { part?: 'character' | 'paragraph' | 'both' }) {
   const engine = useEngine();
   const t = useTr();
   const s = useSession();
@@ -834,7 +855,9 @@ export function TypographyPanel() {
   const A = (patch: Parameters<typeof applyTextStyle>[1]) => applyTextStyle(engine, patch);
   const g = (f: () => void) => engine.guard(f);
   return (
-    <div className="typography" data-testid="typography-panel">
+    <div className="typography" data-testid={part === 'both' ? 'typography-panel' : `${part}-panel`}>
+      {part !== 'paragraph' && (
+      <>
       <label className="field">
         <span className="field-label">{t('opt.font')}</span>
         <input list="font-families-panel" defaultValue={st.fontFamily} key={st.fontFamily} onBlur={(e) => A({ fontFamily: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} data-testid="font-family" />
@@ -874,9 +897,12 @@ export function TypographyPanel() {
         <span className="field-label">{t('label.color')}</span>
         <input type="color" aria-label={t('label.color')} value={`#${[st.color.r, st.color.g, st.color.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; A({ color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: st.color.a } }); }} />
       </label>
-      {para && (
+      </>
+      )}
+      {part !== 'character' && !para && <div className="empty">{t('typography.selectText')}</div>}
+      {part !== 'character' && para && (
         <>
-          <div className="sub-title">{t('typo.paragraph')}</div>
+          {part === 'both' && <div className="sub-title">{t('typo.paragraph')}</div>}
           <div className="seg">
             {(['left', 'center', 'right', 'justify'] as const).map((a) => (
               <button key={a} type="button" className={para.align === a ? 'active' : ''} aria-pressed={para.align === a} onClick={() => applyParagraph(engine, { align: a })} title={t(`typo.align.${a}`)}>
@@ -1208,7 +1234,6 @@ export function AlignPanel() {
   const previewBounds = useEditor((st) => !!st.view.previewBounds);
   if (!s) return null;
   const n = engine.editableSelection().length;
-  const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
   const g = (f: () => void) => engine.guard(f);
   // a key object (a selected object clicked again) switches Align To to it, like Illustrator
   const key = s.validKeyObject();
@@ -1256,12 +1281,27 @@ export function AlignPanel() {
       </Row>
       <Select label={t('align.to')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'keyObject', label: t('align.toKeyObject') }, { value: 'artboard', label: t('align.toArtboard') }]} testId="align-to" />
       <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={previewBounds} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, previewBounds: v } }))} testId="align-preview-bounds" />
-      <div className="sub-title">{t('panel.pathfinder')}</div>
+    </div>
+  );
+}
+
+/** Pathfinder: Shape Modes (unite, minus front, intersect, exclude) and Pathfinders (divide, trim, merge, crop, outline, minus back). */
+export function PathfinderPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  if (!s) return null;
+  const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
+  const g = (f: () => void) => engine.guard(f);
+  return (
+    <div data-testid="pathfinder-panel">
+      <div className="sub-title">{t('pathfinder.shapeModes')}</div>
       <Row>
         {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (
           <IconButton key={op} icon={op} small label={t(`cmd.object.pathfinder.${op}`)} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => pathfinder(engine, op))} testId={`pathfinder-${op}`} />
         ))}
       </Row>
+      <div className="sub-title">{t('pathfinder.pathfinders')}</div>
       <Row>
         <IconButton icon="divide" small label={t('cmd.object.pathfinder.divide')} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => dividePathsOp(engine))} testId="pathfinder-divide" />
         {(['trim', 'merge', 'crop', 'outline', 'minusBack'] as const).map((op) => (

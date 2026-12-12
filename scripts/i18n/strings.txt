@@ -86,7 +86,7 @@ align.bottom|靠下對齊|Align bottom
 align.spaceH|水平等距|Equal horizontal spacing
 align.spaceV|垂直等距|Equal vertical spacing
 align.toSelection|對齊選取範圍|Align to selection
-align.toArtboard|對齊畫板|Align to artboard
+align.toArtboard|對齊工作區域|Align to artboard
 appearance.addFill|新增填色|Add fill
 appearance.addStroke|新增筆畫|Add stroke
 appearance.selectPath|選取向量物件以編輯填色與筆畫。|Select a vector object to edit fills and strokes.
@@ -153,7 +153,7 @@ error.hasMask|此圖層已有遮色片。|This layer already has a mask.
 error.imageTooLarge|影像尺寸過大（上限 16384×16384）。|Image dimensions too large (max 16384×16384).
 error.importFailed|匯入失敗|Import failed
 error.joinNeedsOpen|連接需要開放路徑。|Join needs open paths.
-error.lastArtboard|文件至少要保留一個畫板。|A document needs at least one artboard.
+error.lastArtboard|文件至少要保留一個工作區域。|A document needs at least one artboard.
 error.layerHidden|圖層已隱藏，無法繪製。|The layer is hidden.
 error.layerLocked|圖層已鎖定，無法修改。|The layer is locked.
 error.liquifyMask|液化不能用於遮色片。|Liquify cannot run on a mask.
@@ -170,8 +170,8 @@ error.guidesNeedPaths|請選取要變成參考線的路徑（群組、文字與�
 error.noPathGuides|沒有由路徑製作的參考線可以釋放（尺規參考線請用「清除參考線」移除）。|There are no guides made from paths to release (remove ruler guides with Clear Guides).
 error.needTwoPaths|請選取至少兩個路徑。|Select at least two paths.
 error.needsRasterize|此圖層不是像素圖層。要在上面繪製，請先點陣化（或繪製於遮色片）。|This is not a pixel layer. Rasterize it first to paint (or paint on its mask).
-error.noArtboard|沒有畫板。|No artboard.
-error.noArtworkOnArtboard|使用中的畫板上沒有可見的物件。|There is no visible artwork on the active artboard.
+error.noArtboard|沒有工作區域。|No artboard.
+error.noArtworkOnArtboard|使用中的工作區域上沒有可見的物件。|There is no visible artwork on the active artboard.
 error.unknownPreset|未知的尺寸預設。|Unknown size preset.
 error.noGroup|請選取群組。|Select a group.
 error.noMask|沒有遮色片。|No mask.
@@ -195,11 +195,11 @@ error.unknownFormat|無法辨識的檔案格式|Unrecognised file format
 error.wandNeedsLayer|請先選取像素或影像圖層。|Select a pixel or image layer first.
 error.noOutlineFont|找不到可轉外框的字型檔（系統字型無法讀取外框，請匯入字型）|No outline font data (system fonts cannot be read — import the font file)
 error.glyphsMissing|字型缺少這些字元的字形|The font has no glyphs for
-export.allArtboards|所有畫板（批次）|All artboards (batch)
-export.currentArtboard|目前畫板|Current artboard
+export.allArtboards|所有工作區域（批次）|All artboards (batch)
+export.currentArtboard|目前工作區域|Current artboard
 export.format|格式|Format
 export.formativeNote|完整可編輯的原生專案檔（含圖層、遮色片、文字、效果與像素）。|Fully editable native project (layers, masks, text, effects, pixels).
-export.pdfNote|一個畫板一頁、實際尺寸。單純向量以 PDF 向量輸出；漸層、文字、遮色片與效果會以 2× 影像嵌入並列於報告。尚未提供 CMYK／ICC／PDF/X。|One page per artboard at physical size. Plain vectors stay vector; gradients, text, masks and effects are embedded as 2× images and listed in the report. No CMYK/ICC/PDF/X yet.
+export.pdfNote|一個工作區域一頁、實際尺寸。單純向量以 PDF 向量輸出；漸層、文字、遮色片與效果會以 2× 影像嵌入並列於報告。尚未提供 CMYK／ICC／PDF/X。|One page per artboard at physical size. Plain vectors stay vector; gradients, text, masks and effects are embedded as 2× images and listed in the report. No CMYK/ICC/PDF/X yet.
 export.quality|品質|Quality
 export.scale|縮放|Scale
 export.selection|選取範圍|Selection
@@ -249,17 +249,17 @@ history.open|開啟|Open
 history.memory|歷史記錄佔用 {0} MB|History uses {0} MB
 history.addAdjustment|新增調整圖層|Add adjustment layer
 history.addAnchor|新增錨點|Add anchor
-history.addArtboard|新增畫板|Add artboard
+history.addArtboard|新增工作區域|Add artboard
 history.addEffect|新增效果|Add effect
 history.addMask|新增遮色片|Add mask
 history.adjust|影像調整|Adjustment
 history.align|對齊|Align
 history.applyMask|套用遮色片|Apply mask
 history.applyTransform|套用變形|Apply transform
-history.arrangeArtboards|排列畫板|Arrange artboards
-history.artboard|畫板屬性|Artboard properties
+history.arrangeArtboards|排列工作區域|Arrange artboards
+history.artboard|工作區域屬性|Artboard properties
 history.bleed|出血|Bleed
-history.fitArtboard|畫板符合範圍|Fit artboard
+history.fitArtboard|工作區域符合範圍|Fit artboard
 history.canvasSize|版面尺寸|Canvas size
 history.clearGuides|清除參考線|Clear guides
 history.clearPixels|清除像素|Clear pixels
@@ -273,7 +273,7 @@ history.curvature|曲率工具|Curvature
 history.delete|刪除|Delete
 history.deleteAnchor|刪除錨點|Delete anchor
 history.deleteAnchors|刪除錨點|Delete anchors
-history.deleteArtboard|刪除畫板|Delete artboard
+history.deleteArtboard|刪除工作區域|Delete artboard
 history.deleteEmptyText|移除空白文字|Remove empty text
 history.deleteMask|刪除遮色片|Delete mask
 history.deselect|取消選取|Deselect
@@ -312,7 +312,7 @@ history.liquify|液化|Liquify
 history.lockAlpha|鎖定透明像素|Lock transparency
 history.makeClip|製作剪裁路徑|Make clipping path
 history.move|移動|Move
-history.moveArtboard|移動畫板|Move artboard
+history.moveArtboard|移動工作區域|Move artboard
 history.newGroup|新增群組|New group
 history.newPixelLayer|新增像素圖層|New pixel layer
 history.newText|新增文字|New text
@@ -332,7 +332,7 @@ history.releaseCompound|釋放複合路徑|Release compound path
 history.removeEffect|移除效果|Remove effect
 history.reorder|重新排序|Reorder
 history.reorderEffect|調整效果順序|Reorder effects
-history.resizeArtboard|調整畫板尺寸|Resize artboard
+history.resizeArtboard|調整工作區域尺寸|Resize artboard
 history.reverse|反轉路徑方向|Reverse path
 history.rotate|旋轉|Rotate
 history.scale|縮放|Scale
@@ -455,7 +455,7 @@ menu.help|說明|Help
 menu.adjustments|調整|Adjustments
 menu.arrange|排列順序|Arrange
 menu.selectSame|相同|Same
-menu.artboards|畫板|Artboards
+menu.artboards|工作區域|Artboards
 menu.clippingPath|剪裁路徑|Clipping Path
 menu.compound|複合路徑|Compound Path
 menu.layerMask|圖層遮色片|Layer Mask
@@ -548,19 +548,19 @@ paint.reverse|反轉漸層|Reverse gradient
 paint.stop|色標|Stop
 palette.placeholder|搜尋指令（中文或英文），例如「高斯模糊」或 Gaussian Blur|Search commands in Chinese or English, e.g. “高斯模糊” or Gaussian Blur
 palette.none|沒有符合的指令。|No matching commands.
-panel.properties|內容|Properties
+panel.properties|屬性|Properties
 panel.appearance|外觀|Appearance
 panel.color|顏色|Color
 panel.swatches|色票|Swatches
-panel.typography|字元與段落|Typography
+panel.typography|字元與段落|Character & Paragraph
 panel.effects|效果|Effects
 panel.layers|圖層|Layers
 panel.history|步驟記錄|History
-panel.align|對齊與路徑管理員|Align & Pathfinder
+panel.align|對齊|Align
 panel.brush|筆刷|Brush
 panel.pathfinder|路徑管理員|Pathfinder
 panel.noDocument|沒有開啟的文件。|No document open.
-props.artboard|畫板|Artboard
+props.artboard|工作區域|Artboard
 props.background|背景|Background
 props.document|文件|Document
 props.image|嵌入影像（非破壞）|Embedded image (non-destructive)
@@ -602,7 +602,7 @@ props.bleed.link|四邊相同|Same on all sides
 props.bleed.note|出血只在匯出 PDF 時使用（畫布上以紅框表示）。|Bleed is used only for PDF export (shown on the canvas as a red outline).
 props.units|單位|Units
 reason.clipboardEmpty|剪貼簿是空的|Clipboard is empty
-reason.lastArtboard|至少要保留一個畫板|At least one artboard is required
+reason.lastArtboard|至少要保留一個工作區域|At least one artboard is required
 reason.maskTarget|目前正在編輯遮色片|You are editing a mask
 reason.needPath|需要選取路徑|Requires a selected path
 reason.needTwoObjects|需要選取兩個以上的物件|Requires two or more selected objects
@@ -763,10 +763,10 @@ workspace.raster|點陣|Raster
 workspace.hybrid|混合|Hybrid
 workspace.photo|照片|Photo
 workspace.typography|排版|Typography
-workspace.illustration|插畫|Illustration
+workspace.illustration|傳統基本功能|Essentials Classic
 tool.select|選取工具|Selection
 tool.direct|直接選取工具|Direct Selection
-tool.artboard|畫板工具|Artboard
+tool.artboard|工作區域工具|Artboard
 tool.pen|鋼筆工具|Pen
 tool.pencil|鉛筆工具|Pencil
 tool.scissors|剪刀工具|Scissors
@@ -805,7 +805,7 @@ tool.hand|手形工具|Hand
 tool.zoom|縮放顯示工具|Zoom
 tooldesc.select|點按或框選物件；拖曳移動、控制點縮放、角落外旋轉；Alt 拖曳再製；Shift 等比例；矩形角落內的圓點拖曳改圓角，Alt+點按換圓角類型。|Click or marquee objects; drag to move, handles to scale, outside corners to rotate; Alt-drag duplicates; Shift constrains; on a rectangle, drag a corner dot to round the corners, Alt-click it for the next corner type.
 tooldesc.direct|選取與移動錨點、控制把手；Alt 拖曳把手可分離成轉角。|Select and move anchors and handles; Alt-drag a handle to break it.
-tooldesc.artboard|點選、移動或調整畫板；在空白處拖曳建立新畫板。|Select, move or resize artboards; drag on empty space to create one.
+tooldesc.artboard|點選、移動或調整工作區域；在空白處拖曳建立新工作區域。|Select, move or resize artboards; drag on empty space to create one.
 tooldesc.pen|點按建立直線錨點、拖曳拉出曲線；點按起點封閉；Enter／Esc 結束。在已選路徑上可增刪錨點。|Click for corners, drag for curves; click the start to close; Enter/Esc to finish. Add/delete anchors on a selected path.
 tooldesc.curvature|點按放置點，自動產生平滑曲線；Alt 點按為轉角。|Click to place points with automatic smooth curves; Alt-click for a corner.
 tooldesc.addAnchor|在路徑線段上點按以加入錨點（曲線形狀不變）。|Click a segment to add an anchor (shape preserved).
@@ -827,7 +827,7 @@ tooldesc.marqueeEllipse|拖曳建立橢圓選取範圍。|Drag an elliptical sel
 tooldesc.lasso|手繪任意形狀選取範圍。|Draw a freehand selection.
 tooldesc.polyLasso|點按建立多邊形選取；雙擊或 Enter 完成。|Click points; double-click or Enter to finish.
 tooldesc.magicWand|依顏色選取相近區域；可設定容許度與是否連續。|Select similar colours with tolerance and contiguity.
-tooldesc.crop|裁切畫板；可選擇刪除裁切掉的像素。|Crop the artboard; optionally delete cropped pixels.
+tooldesc.crop|裁切工作區域；可選擇刪除裁切掉的像素。|Crop the artboard; optionally delete cropped pixels.
 tooldesc.brush|在像素圖層或遮色片上繪製（支援壓力）。|Paint on a pixel layer or mask (pressure supported).
 tooldesc.eraser|擦除像素為透明；在遮色片上會恢復顯示。|Erase to transparency; on a mask it reveals.
 tooldesc.clone|Alt 點按設定來源，再於目標繪製複製像素。|Alt-click a source, then paint to copy pixels.
@@ -915,9 +915,9 @@ cmd.object.lock|鎖定|Lock
 cmd.object.unlockAll|全部解鎖|Unlock All
 cmd.object.hide|隱藏|Hide
 cmd.object.showAll|全部顯示|Show All
-cmd.object.artboard.new|新增畫板|New Artboard
-cmd.object.artboard.delete|刪除畫板|Delete Artboard
-cmd.object.artboard.arrange|重新排列畫板|Rearrange Artboards
+cmd.object.artboard.new|新增工作區域|New Artboard
+cmd.object.artboard.delete|刪除工作區域|Delete Artboard
+cmd.object.artboard.arrange|重新排列工作區域|Rearrange Artboards
 cmd.object.artboard.fitArtwork|符合作品範圍|Fit to Artwork Bounds
 cmd.object.artboard.fitSelection|符合選取的作品|Fit to Selected Art
 cmd.layer.newPixel|新增像素圖層|New Pixel Layer
@@ -1008,7 +1008,7 @@ cmd.effect.unsharpMask|銳利化（非破壞）|Unsharp Mask (live)
 cmd.effect.adjustment|色彩調整（非破壞）|Color Adjustment (live)
 cmd.view.zoomIn|放大顯示|Zoom In
 cmd.view.zoomOut|縮小顯示|Zoom Out
-cmd.view.fit|畫板符合視窗|Fit Artboard in Window
+cmd.view.fit|工作區域符合視窗|Fit Artboard in Window
 cmd.view.actual|實際尺寸|Actual Size
 cmd.view.resetRotation|重設畫面旋轉|Reset View Rotation
 cmd.view.rulers|尺規|Rulers
@@ -1034,7 +1034,7 @@ cmd.window.workspace.raster|點陣|Raster
 cmd.window.workspace.hybrid|混合|Hybrid
 cmd.window.workspace.photo|照片|Photo
 cmd.window.workspace.typography|排版|Typography
-cmd.window.workspace.illustration|插畫|Illustration
+cmd.window.workspace.illustration|傳統基本功能|Essentials Classic
 cmd.window.resetPanels|重設工作區|Reset Workspace
 cmd.window.language|切換語言（中文／English）|Switch Language (中文/English)
 cmd.help.shortcuts|鍵盤快捷鍵…|Keyboard Shortcuts…
@@ -1222,7 +1222,7 @@ opt.editSelectedHint|從選取路徑的端點開始畫即延伸（畫到另一�
 opt.within|範圍|Within
 cmd.edit.pasteInFront|貼至上層|Paste in Front
 cmd.edit.pasteInBack|貼至下層|Paste in Back
-cmd.select.allOnArtboard|全選使用中畫板上的物件|All on Active Artboard
+cmd.select.allOnArtboard|全選使用中工作區域上的物件|All on Active Artboard
 cmd.edit.keyboardShortcuts|鍵盤快速鍵…|Keyboard Shortcuts…
 cmd.edit.swapColors|交換填色與筆畫顏色|Swap Fill and Stroke
 cmd.edit.defaultColors|預設填色與筆畫|Default Fill and Stroke
@@ -1261,7 +1261,7 @@ error.keymapInvalidKey|無效的按鍵組合|Invalid key combination
 error.keymapInvalid|不是有效的 FORMATIVE 快捷鍵檔案|Not a valid FORMATIVE shortcut file
 error.keymapTooLarge|檔案過大|The file is too large
 history.reshapeSegment|調整線段曲線|Reshape segment
-cmd.window.panel.properties|內容|Properties
+cmd.window.panel.properties|屬性|Properties
 cmd.window.panel.appearance|外觀|Appearance
 cmd.window.panel.color|顏色|Color
 cmd.window.panel.swatches|色票|Swatches
@@ -1270,7 +1270,7 @@ cmd.window.panel.typography|字元與段落|Character & Paragraph
 cmd.window.panel.effects|效果|Effects
 cmd.window.panel.layers|圖層|Layers
 cmd.window.panel.history|歷史記錄|History
-cmd.window.panel.align|對齊與路徑管理員|Align & Pathfinder
+cmd.window.panel.align|對齊|Align
 cmd.window.panel.brush|筆刷|Brush
 cmd.window.panel.adjustments|調整|Adjustments
 panelui.drag|拖曳 {0} 面板（放到其他面板標題成為分頁、放到面板之間調整順序、放到畫布上成為浮動視窗）|Drag the {0} panel (onto another panel's title to make a tab, between panels to reorder, onto the canvas to float)
@@ -1353,16 +1353,16 @@ cmd.object.isolate|隔離選取的群組|Isolate Selected Group
 cmd.object.exitIsolation|結束隔離模式|Exit Isolation Mode
 reason.notIsolated|不在隔離模式|Not in isolation mode
 error.locked|物件已鎖定。|The object is locked.
-panel.artboards|畫板|Artboards
-cmd.window.panel.artboards|畫板|Artboards
-artboards.rename|畫板名稱|Artboard name
-artboards.renameHint|按一下設為使用中的畫板；按兩下或 F2 重新命名|Click to make it the active artboard; double-click or F2 to rename
+panel.artboards|工作區域|Artboards
+cmd.window.panel.artboards|工作區域|Artboards
+artboards.rename|工作區域名稱|Artboard name
+artboards.renameHint|按一下設為使用中的工作區域；按兩下或 F2 重新命名|Click to make it the active artboard; double-click or F2 to rename
 artboards.show|顯示「{0}」|Show “{0}”
 artboards.moveUp|上移（編號減一）|Move up (lower number)
 artboards.moveDown|下移（編號加一）|Move down (higher number)
-artboards.new|新增畫板|New artboard
-artboards.delete|刪除使用中的畫板|Delete the active artboard
-history.reorderArtboards|調整畫板順序|Reorder artboards
+artboards.new|新增工作區域|New artboard
+artboards.delete|刪除使用中的工作區域|Delete the active artboard
+history.reorderArtboards|調整工作區域順序|Reorder artboards
 tool.smooth|平滑工具|Smooth
 tool.pathEraser|路徑橡皮擦工具|Path Eraser
 tool.join|連接工具|Join
@@ -1592,11 +1592,11 @@ arrange.columns|欄數|Columns
 arrange.rows|列數|Rows
 arrange.spacing|間距|Spacing
 arrange.rtl|改為由右至左的版面|Change to Right-to-Left Layout
-arrange.moveArtwork|隨畫板移動作品|Move Artwork with Artboard
-reason.oneArtboard|只有一個畫板|There is only one artboard
+arrange.moveArtwork|隨工作區域移動作品|Move Artwork with Artboard
+reason.oneArtboard|只有一個工作區域|There is only one artboard
 cmd.view.pixelPreview|像素預視|Pixel Preview
 cmd.file.exportScreens|為螢幕匯出…|Export for Screens…
-screens.artboards|畫板|Artboards
+screens.artboards|工作區域|Artboards
 screens.all|全部|All
 screens.formats|格式|Formats
 screens.preset|預設集…|Preset…
@@ -1609,7 +1609,7 @@ screens.prefix|檔名前置詞|File name prefix
 screens.subfolders|依格式建立子資料夾|Create sub-folders by format
 screens.files|{0} 個檔案|{0} files
 error.noFormats|沒有任何格式。|No formats.
-error.noArtboardChosen|沒有選擇任何畫板。|No artboard chosen.
+error.noArtboardChosen|沒有選擇任何工作區域。|No artboard chosen.
 props.scaleStrokes|縮放筆畫和效果|Scale Strokes & Effects
 props.scaleStrokesHint|縮放物件時，筆畫寬度、虛線、效果的距離與大小一起縮放；取消時它們在頁面上維持原本的大小|When objects are scaled, stroke widths, dashes and effect distances and sizes scale too; off, they keep their size on the page
 cmd.view.newGuides|新增參考線…|New Guides…
@@ -1621,7 +1621,7 @@ guides.vertical|垂直|Vertical
 guides.horizontal|水平|Horizontal
 guides.positionX|位置 X|Position X
 guides.positionY|位置 Y|Position Y
-guides.onArtboard|版面放在使用中的畫板「{0}」上|The layout goes on the active artboard “{0}”
+guides.onArtboard|版面放在使用中的工作區域「{0}」上|The layout goes on the active artboard “{0}”
 guides.columns|欄|Columns
 guides.rows|列|Rows
 guides.gutter|間距|Gutter
@@ -1632,7 +1632,7 @@ guides.marginRight|右邊界|Right margin
 guides.layoutSummary|將建立 {0} 條垂直、{1} 條水平參考線|{0} vertical and {1} horizontal guides will be made
 guides.clear|先清除現有的參考線（路徑參考線保留）|Clear existing guides first (path guides stay)
 history.newGuides|新增參考線|New guides
-error.guideLayoutTooSmall|邊界與間距加起來超過畫板的大小。|The margins and gutters do not fit on the artboard.
+error.guideLayoutTooSmall|邊界與間距加起來超過工作區域的大小。|The margins and gutters do not fit on the artboard.
 error.guideLayoutCount|欄與列的數量須為 0 到 100 的整數。|Columns and rows must be whole numbers from 0 to 100.
 error.guideLayoutNegative|間距與邊界不能是負數。|Gutters and margins cannot be negative.
 history.appearanceOrder|調整外觀順序|Reorder appearance
@@ -1703,6 +1703,8 @@ type.symbol|符號|Symbol
 panelui.strip|面板圖示|Panel icons
 panelui.expand|展開到面板區|Expand into the dock
 panelui.collapseFlyout|收合|Collapse
+panelui.collapseDock|收合為圖示|Collapse to icons
+panelui.expandDock|展開面板|Expand panels
 panelui.iconize|收合為圖示|Collapse to icons
 props.rulersGrids|尺標和格點|Rulers & Grids
 props.guides|參考線|Guides
@@ -1736,3 +1738,22 @@ splitGrid.errorCount|列數與欄數須為 1 到 200 的整數。|Rows and colum
 splitGrid.errorGutter|間距不可為負數。|The gutter cannot be negative.
 splitGrid.errorSize|格子太小：請減少數量或間距，或加大總計。|The cells are too small: use fewer cells, a smaller gutter or a larger total.
 history.splitGrid|分割為網格|Split Into Grid
+panel.stroke|筆畫|Stroke
+panel.gradient|漸層|Gradient
+panel.transparency|透明度|Transparency
+panel.transform|變形|Transform
+panel.character|字元|Character
+panel.paragraph|段落|Paragraph
+cmd.window.panel.stroke|筆畫|Stroke
+cmd.window.panel.gradient|漸層|Gradient
+cmd.window.panel.transparency|透明度|Transparency
+cmd.window.panel.transform|變形|Transform
+cmd.window.panel.pathfinder|路徑管理員|Pathfinder
+cmd.window.panel.character|字元|Character
+cmd.window.panel.paragraph|段落|Paragraph
+pathfinder.shapeModes|形狀模式|Shape Modes
+pathfinder.pathfinders|路徑管理員|Pathfinders
+stroke.weight|寬度|Weight
+stroke.none|這個物件沒有筆畫；輸入寬度就會加上筆畫。|This object has no stroke; enter a weight to add one.
+transparency.select|選取物件以設定混合模式與不透明度。|Select an object to set its blending mode and opacity.
+transform.select|選取物件以變形。|Select an object to transform it.
