@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { EditorEngine } from '../app/engine';
-import { EngineContext, useEditor } from './context';
+import { EngineContext, useCoveredByHome, useEditor } from './context';
 import { MenuBar, DocTabs, StatusBar, Toasts, CommandPalette, ContextMenu } from './Chrome';
 import { ControlBar } from './ControlBar';
 import { TaskBar } from './TaskBar';
@@ -180,6 +180,7 @@ function Shell() {
   const lang = useEditor((s) => s.lang);
   const focus = useEditor((s) => s.focusMode);
   const warn = useEditor((s) => s.storageWarning);
+  const covered = useCoveredByHome();
   // before the first paint: no flash of the other theme after a reload
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = resolvedBrightness(theme);
@@ -190,7 +191,7 @@ function Shell() {
     <div className={`app${focus ? ' focus' : ''}`}>
       <MenuBar />
       {!focus && <ControlBar />}
-      <div className="workarea">
+      <div className="workarea" inert={covered}>
         {!focus && <Toolbar />}
         <main className="center">
           <DocTabs />
