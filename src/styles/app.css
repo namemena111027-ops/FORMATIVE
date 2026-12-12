@@ -394,7 +394,7 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .panel.tabbed .panel-head { justify-content: flex-start; gap: 2px; }
 .panel-toggle.icon-only { padding: 0 2px; }
 .panel-tabs { display: flex; gap: 2px; flex: 1 1 auto; overflow-x: auto; scrollbar-width: none; }
-.panel-tab { min-height: var(--hit-min); background: none; border: 0; border-radius: 4px 4px 0 0; padding: 4px 8px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: grab; white-space: nowrap; touch-action: none; }
+.panel-tab { min-height: var(--hit-min); background: none; border: 0; border-radius: 4px 4px 0 0; padding: 4px 8px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: grab; white-space: nowrap; touch-action: none; flex: 0 1 auto; min-width: 32px; overflow: hidden; text-overflow: ellipsis; }
 .panel-tab.active { background: var(--panel); color: var(--text); }
 .panel-drag-ghost { position: fixed; z-index: 200; pointer-events: none; padding: 4px 10px; background: var(--accent-fill); color: #fff; border-radius: 6px; font-size: 12px; box-shadow: var(--shadow); }
 .floating-panel { position: fixed; z-index: 45; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; min-width: 200px; min-height: 120px; }
@@ -420,6 +420,14 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 /* controls */
 .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .row.tight { gap: 4px; }
+/* two fields per row with the label above each one: long labels (Horizontal scale, Space before)
+   stay readable in a 260–300 px panel instead of being cut to "Horizont…" */
+.row.pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; align-items: end; }
+.row.pairs > .field { width: auto !important; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 4px; row-gap: 2px; align-items: center; }
+.row.pairs > .field > .field-label { grid-column: 1 / -1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; }
+.row.pairs > .field > input, .row.pairs > .field > select { grid-row: 2; grid-column: 1; width: 100%; min-width: 0; }
+.row.pairs > .field > input:last-child, .row.pairs > .field > select:last-child { grid-column: 1 / -1; }
+.row.pairs > .field > .field-unit { grid-row: 2; grid-column: 2; }
 .field { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .field input, .field select, select { background: var(--input); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; min-width: 0; }
 .field input { width: 100%; }

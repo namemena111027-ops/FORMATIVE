@@ -739,7 +739,7 @@ export function StrokeEditor({ st, i, bounds, paint = true }: { st: Stroke; i: n
       </Row>
       <Row>
         <Select label={t('stroke.align')} value={st.align} onChange={(v) => g(() => setStrokePatch(engine, { align: v }, i))} options={(['center', 'inside', 'outside'] as const).map((v) => ({ value: v, label: t(`stroke.align.${v}`) }))} />
-        <NumberField label={t('stroke.miter')} value={st.miterLimit} min={1} max={100} onChange={(v) => g(() => setStrokePatch(engine, { miterLimit: v }, i))} width={100} />
+        <NumberField label={t('stroke.miter')} value={st.miterLimit} min={1} max={100} onChange={(v) => g(() => setStrokePatch(engine, { miterLimit: v }, i))} width={130} />
       </Row>
       <Row>
         <label className="field">
@@ -747,7 +747,7 @@ export function StrokeEditor({ st, i, bounds, paint = true }: { st: Stroke; i: n
           <input defaultValue={st.dash.join(' ')} placeholder="4 2" data-testid={`stroke-dash-${i}`} onBlur={(e) => g(() => setStrokePatch(engine, { dash: e.target.value.split(/[\s,]+/).map(Number).filter((x) => Number.isFinite(x) && x >= 0) }, i))} />
         </label>
         {/* the offset does not apply to dashes fitted to corners and ends */}
-        {st.dashAlign !== 'corners' && <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={100} testId={`stroke-dashOffset-${i}`} />}
+        {st.dashAlign !== 'corners' && <NumberField label={t('stroke.dashOffset')} value={st.dashOffset} onChange={(v) => g(() => setStrokePatch(engine, { dashOffset: v }, i))} width={130} testId={`stroke-dashOffset-${i}`} />}
       </Row>
       {st.dash.length > 0 && (
         <Select
@@ -883,19 +883,19 @@ export function TypographyPanel({ part = 'both' }: { part?: 'character' | 'parag
         <datalist id="font-families-panel">{COMMON_FAMILIES.map((f) => <option key={f} value={f} />)}</datalist>
       </label>
       {fam.missing.length > 0 && <div className="warn small">{t('typography.missing', fam.missing.join(', '), fam.used)}</div>}
-      <Row>
+      <Row className="pairs">
         <NumberField label={t('opt.fontSize')} value={st.fontSize} min={0.5} max={5000} unit="px" onChange={(v) => A({ fontSize: v })} width={120} testId="font-size" />
         <Select label={t('opt.weight')} value={String(st.fontWeight)} onChange={(v) => A({ fontWeight: Number(v) })} options={[100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => ({ value: String(w), label: String(w) }))} testId="font-weight" />
       </Row>
-      <Row>
+      <Row className="pairs">
         <NumberField label={t('typo.leading')} value={para?.leading ?? 0} min={0} unit="px" onChange={(v) => applyParagraph(engine, { leading: v })} width={120} title={t('typo.leadingHint')} />
         <NumberField label={t('typo.tracking')} value={st.tracking} min={-1000} max={10000} precision={0} onChange={(v) => A({ tracking: v })} width={120} testId="tracking" />
       </Row>
-      <Row>
+      <Row className="pairs">
         <NumberField label={t('typo.kerning')} value={st.kerning} min={-1000} max={10000} precision={0} onChange={(v) => A({ kerning: v })} width={120} title={t('typo.kerningHint')} />
         <NumberField label={t('typo.baseline')} value={st.baselineShift} unit="px" onChange={(v) => A({ baselineShift: v })} width={120} />
       </Row>
-      <Row>
+      <Row className="pairs">
         <NumberField label={t('typo.hscale')} value={Math.round(st.horizontalScale * 100)} min={1} max={1000} precision={0} unit="%" onChange={(v) => A({ horizontalScale: v / 100 })} width={120} />
         <NumberField label={t('typo.vscale')} value={Math.round(st.verticalScale * 100)} min={1} max={1000} precision={0} unit="%" onChange={(v) => A({ verticalScale: v / 100 })} width={120} />
       </Row>
@@ -929,11 +929,11 @@ export function TypographyPanel({ part = 'both' }: { part?: 'character' | 'parag
               </button>
             ))}
           </div>
-          <Row>
+          <Row className="pairs">
             <NumberField label={t('typo.indentFirst')} value={para.indentFirst} unit="px" onChange={(v) => applyParagraph(engine, { indentFirst: v })} width={120} />
             <NumberField label={t('typo.indentLeft')} value={para.indentLeft} unit="px" onChange={(v) => applyParagraph(engine, { indentLeft: v })} width={120} />
           </Row>
-          <Row>
+          <Row className="pairs">
             <NumberField label={t('typo.spaceBefore')} value={para.spaceBefore} unit="px" onChange={(v) => applyParagraph(engine, { spaceBefore: v })} width={120} />
             <NumberField label={t('typo.spaceAfter')} value={para.spaceAfter} unit="px" onChange={(v) => applyParagraph(engine, { spaceAfter: v })} width={120} />
           </Row>
