@@ -74,7 +74,7 @@ test('hybrid workflow through the interface only: shape + image + text → arran
   expect(await engineEval<string[]>(page, `(e) => e.active().selection`)).toEqual([textId]);
   await bar.getByTestId('ctl-font-size').fill('36');
   await bar.getByTestId('ctl-font-size').press('Enter');
-  expect((await doc(page)).nodes[textId].runs![0].style.fontSize).toBe(36);
+  expect(((await doc(page)).nodes[textId].runs![0] as unknown as { style: { fontSize: number } }).style.fontSize).toBe(36);
 
   // 5. Object ▸ Arrange ▸ Bring to Front on the rectangle: it now covers the image
   await clickWorld(page, 100, 100);

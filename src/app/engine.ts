@@ -285,7 +285,7 @@ export class EditorEngine {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       this.toast('error', errorKey, msg);
-      console.error(e);
+      logUnexpected(e, msg);
       return undefined;
     }
   }
@@ -296,7 +296,7 @@ export class EditorEngine {
     } catch (e) {
       const msg = e instanceof PackageError || e instanceof Error ? e.message : String(e);
       this.toast('error', errorKey, msg);
-      console.error(e);
+      logUnexpected(e, msg);
       return undefined;
     }
   }
@@ -382,4 +382,14 @@ export class EditorEngine {
   defaultFill(): RGBA | null {
     return this.state.fill;
   }
+}
+
+/**
+ * A refusal the user is told about (its message is a message key such as
+ * `error.scissorsEnd`) is not a fault: it goes to the toast only. Anything
+ * else is a real error and keeps its stack in the console.
+ */
+function logUnexpected(e: unknown, msg: string): void {
+  if (/^(error|reason|toast)\.[A-Za-z0-9_.]+$/.test(msg)) console.info(`[formative] ${msg}`);
+  else console.error(e);
 }
