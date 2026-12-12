@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorEngine } from '../../src/app/engine';
 import { runCommand, togglePanel } from '../../src/app/commands';
 import {
-  PANEL_IDS, WORKSPACE_LAYOUTS, WORKSPACE_PANELS, WORKSPACE_STRIPS, defaultLayout, expandStripGroup, iconizeGroup, defaultPanelStates, dockFloating, sanitizePanelStates, sanitizeWorkspacePanelStates, findPanel, isPanelShown, layoutFor, moveFloating, movePanel, placePanel, removePanel, sanitizeLayouts, setActiveTab, clampFloating,
+  PANEL_IDS, SHELL_VERSION, WORKSPACE_LAYOUTS, WORKSPACE_PANELS, WORKSPACE_STRIPS, defaultLayout, iconicView, migrateShellPrefs, expandStripGroup, iconizeGroup, defaultPanelStates, dockFloating, sanitizePanelStates, sanitizeWorkspacePanelStates, findPanel, isPanelShown, layoutFor, moveFloating, movePanel, placePanel, removePanel, sanitizeLayouts, setActiveTab, clampFloating,
   type PanelId, type WorkspaceLayout,
 } from '../../src/app/panelLayout';
 import type { Workspace } from '../../src/app/types';
@@ -16,10 +16,28 @@ const single = (ids: PanelId[]): WorkspaceLayout => ({ dock: ids.map((id) => ({ 
 const fronts = (l: WorkspaceLayout) => l.dock.map((g) => g.active ?? g.tabs[0]);
 
 describe('workspace default layouts', () => {
+  it('Essentials (the default): Properties and Layers tabbed together, every other panel an icon in the strip', () => {
+    const l = defaultLayout('essentials');
+    expect(l.dock).toEqual([{ tabs: ['properties', 'layers'], active: 'properties' }]);
+    expect(strip(l)).toEqual(['color+swatches', 'brush+symbols', 'stroke+gradient+transparency', 'appearance+graphicStyles', 'align+pathfinder+transform', 'character+paragraph+opentype+glyphs', 'artboards', 'effects+adjustments', 'history']);
+    expect(l.floating).toEqual([]);
+    expect(new EditorEngine().state.workspace).toBe('essentials');
+  });
+  it('Essentials Classic: the stacked panel groups of a classic illustration workspace, Layers last', () => {
+    const l = defaultLayout('illustration');
+    expect(tabs(l)).toEqual(['color+align', 'swatches+brush+symbols+character+paragraph', 'pathfinder+appearance+graphicStyles', 'stroke+gradient+transparency', 'layers+artboards']);
+    expect(strip(l)).toContain('properties');
+  });
+  it('every workspace has an icon strip except Photo', () => {
+    for (const ws of Object.keys(WORKSPACE_LAYOUTS) as Workspace[]) {
+      const l = defaultLayout(ws);
+      if (ws !== 'photo') expect((l.strip ?? []).length, ws).toBeGreaterThan(0);
+    }
+  });
   it('Vector: Properties and Layers expanded, the other vector panels as icons in the strip', () => {
     const l = defaultLayout('vector');
     expect(tabs(l)).toEqual(['properties', 'layers']);
-    expect(strip(l)).toEqual(['appearance+graphicStyles', 'color+swatches', 'symbols', 'align', 'artboards', 'effects']);
+    expect(strip(l)).toEqual(['appearance+graphicStyles', 'color+swatches', 'symbols', 'align+pathfinder+transform', 'stroke+gradient+transparency', 'character+paragraph', 'artboards', 'effects']);
     expect(l.floating).toEqual([]);
     expect(WORKSPACE_PANELS.vector).toEqual(expect.arrayContaining(['appearance', 'swatches', 'align', 'artboards', 'graphicStyles', 'effects', 'color', 'symbols']));
   });
@@ -139,10 +157,35 @@ describe('Window menu panel commands', () => {
   });
   it('a panel the workspace does not show by default is added to the dock', () => {
     const e = new EditorEngine({ workspace: 'essentials' });
-    togglePanel(e, 'align');
-    expect(tabs(layoutFor(e.state.layouts, 'essentials'))).toContain('align');
+    togglePanel(e, 'typography');
+    expect(tabs(layoutFor(e.state.layouts, 'essentials'))).toContain('typography');
     // other workspaces are unaffected
     expect(layoutFor(e.state.layouts, 'vector')).toEqual(defaultLayout('vector'));
+  });
+  it('a panel shown as an icon opens beside the strip and closes there when chosen again', () => {
+    const e = new EditorEngine({ workspace: 'essentials' });
+    togglePanel(e, 'align');
+    expect(e.state.stripOpen).toBe('align');
+    expect(layoutFor(e.state.layouts, 'essentials')).toEqual(setActiveTab(defaultLayout('essentials'), 'align'));
+    togglePanel(e, 'align');
+    expect(e.state.stripOpen).toBeNull();
+  });
+  it('with the dock collapsed to icons (or a phone-narrow window) docked panels open beside the strip', () => {
+    const l = defaultLayout('essentials');
+    expect(iconicView(l)).toEqual({ dock: [], floating: [], strip: [...l.dock, ...(l.strip ?? [])] });
+    for (const flag of ['dockCollapsed', 'narrow'] as const) {
+      const e = new EditorEngine({ workspace: 'essentials' });
+      e.store.set({ [flag]: true });
+      togglePanel(e, 'layers');
+      expect(e.state.stripOpen, flag).toBe('layers');
+      expect(layoutFor(e.state.layouts, 'essentials').dock[0].active).toBe('layers');
+      expect(isPanelShown(layoutFor(e.state.layouts, 'essentials'), e.state.panels, 'layers')).toBe(true);
+      togglePanel(e, 'layers');
+      expect(e.state.stripOpen).toBeNull();
+      // a panel not placed yet is docked and opened beside the strip
+      togglePanel(e, 'typography');
+      expect(e.state.stripOpen).toBe('typography');
+    }
   });
   it('Reset Workspace restores the default layout and panel states of the current workspace only', () => {
     const e = new EditorEngine({ workspace: 'vector' });
@@ -171,7 +214,7 @@ describe('icon strip', () => {
     let l = defaultLayout('vector');
     l = movePanel(l, 'align', { kind: 'dock', index: 1 });
     expect(tabs(l)).toEqual(['properties', 'align', 'layers']);
-    expect(strip(l)).toEqual(['appearance+graphicStyles', 'color+swatches', 'symbols', 'artboards', 'effects']);
+    expect(strip(l)).toEqual(['appearance+graphicStyles', 'color+swatches', 'symbols', 'pathfinder+transform', 'stroke+gradient+transparency', 'character+paragraph', 'artboards', 'effects']);
     l = movePanel(l, 'properties', { kind: 'strip', index: 0 });
     expect(strip(l)[0]).toBe('properties');
     l = movePanel(l, 'swatches', { kind: 'tab', group: { area: 'strip', index: 0 } });
@@ -216,8 +259,19 @@ describe('switching workspaces keeps the customisations of each workspace', () =
     expect(e.state.panels).toBe(before);
   });
   it('the engine starts with the panel states of its workspace', () => {
-    expect(new EditorEngine().state.panels).toEqual(defaultPanelStates('hybrid'));
+    expect(new EditorEngine().state.panels).toEqual(defaultPanelStates('essentials'));
     expect(new EditorEngine({ workspace: 'raster' }).state.panels).toEqual(defaultPanelStates('raster'));
+  });
+});
+
+describe('saved preferences from an earlier arrangement', () => {
+  it('start once from the new workspace defaults and keep every other preference', () => {
+    const old = { theme: 'light', dockWidth: 340, workspace: 'hybrid', layouts: { hybrid: defaultLayout('hybrid') }, panels: { layers: { collapsed: true, visible: true } }, panelStates: {}, toolbarColumns: 1 };
+    const m = migrateShellPrefs(old);
+    expect(m).toEqual({ theme: 'light', dockWidth: 340, toolbarColumns: 1, shell: SHELL_VERSION });
+    // preferences saved in this arrangement are kept as they are
+    const cur = { ...old, shell: SHELL_VERSION };
+    expect(migrateShellPrefs(cur)).toBe(cur);
   });
 });
 

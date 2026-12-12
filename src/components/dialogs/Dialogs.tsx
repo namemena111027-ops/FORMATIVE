@@ -23,7 +23,7 @@ import { transformWorld } from '../../core/document/styleScale';
 import type { Mat } from '../../core/geometry/matrix';
 import { worldMatrix } from '../../core/document/tree';
 import type { FormativeDocument, ID } from '../../core/document/types';
-import { COMMANDS, MENUS } from '../../app/commands';
+import { COMMANDS, COMMAND_GROUPS } from '../../app/commands';
 import { comboOf, displayShortcut } from '../../app/shortcuts';
 import { type ActionId, type KeymapState, PRESETS, addBinding, bindingIndex, cmdAction, effectiveBindings, exportKeymap, importKeymap, isBrowserReserved, isCustomized, isValidCombo, keymapConflicts, removeBinding, resetAction, setPreset, toolAction } from '../../app/keymap';
 import { TOOLS } from '../../tools/registry';
@@ -852,7 +852,7 @@ function ShortcutsDialog({ close }: { close: () => void }) {
       setMsg(err instanceof Error ? err.message : 'error.keymapInvalid');
     }
   };
-  const cats = ['all', 'tools', ...MENUS, 'custom', 'conflicts'];
+  const cats = ['all', 'tools', ...COMMAND_GROUPS, 'custom', 'conflicts'];
 
   return (
     <Modal

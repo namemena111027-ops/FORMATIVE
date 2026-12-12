@@ -10,7 +10,14 @@ export interface DocSnapshot {
   bleed: { top: number; right: number; bottom: number; left: number };
 }
 
-export async function freshApp(page: Page): Promise<void> {
+/**
+ * A fresh app: no projects, no saved preferences. Feature tests reach many
+ * panels at once, so they run in the Hybrid workspace (every panel docked)
+ * with the contextual task bar hidden (it floats over the canvas);
+ * `{ defaults: true }` keeps the first-run defaults (Essentials, the desktop
+ * illustration editor's arrangement) for the tests of the layout itself.
+ */
+export async function freshApp(page: Page, opts: { defaults?: boolean } = {}): Promise<void> {
   await page.goto('./');
   // isolate tests: wipe local projects
   await page.evaluate(async () => {
@@ -21,7 +28,19 @@ export async function freshApp(page: Page): Promise<void> {
     });
   });
   await page.goto('./');
+  await waitForApp(page);
+  if (!opts.defaults)
+    await page.evaluate(() => {
+      const e = (window as unknown as { __formative: { engine: { setWorkspace(w: string): void; store: { set(p: object): void } } } }).__formative.engine;
+      e.setWorkspace('hybrid');
+      e.store.set({ taskBar: false });
+    });
+}
+
+/** After a load or reload: the start screen is up and the engine's test hook is set (it is set just after the first render). */
+export async function waitForApp(page: Page): Promise<void> {
   await expect(page.getByTestId('home')).toBeVisible();
+  await page.waitForFunction(() => !!(window as unknown as { __formative?: unknown }).__formative);
 }
 
 export async function newDocument(page: Page, w = 800, h = 600, name = 'Test'): Promise<void> {

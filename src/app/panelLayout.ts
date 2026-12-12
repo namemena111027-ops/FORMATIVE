@@ -5,7 +5,7 @@
  */
 import type { PanelState, Workspace } from './types';
 
-export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'adjustments', 'artboards', 'opentype', 'glyphs', 'graphicStyles'] as const;
+export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'adjustments', 'artboards', 'opentype', 'glyphs', 'graphicStyles', 'stroke', 'gradient', 'transparency', 'transform', 'pathfinder', 'character', 'paragraph'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && (PANEL_IDS as readonly string[]).includes(x);
 
@@ -13,39 +13,55 @@ export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && 
  * Each workspace's default dock, top to bottom: one entry per docked group,
  * its tabs in order (the first tab is the one shown). Layers alone in a group
  * is pinned: at the top of the dock when it is the first group, otherwise at
- * the bottom.
+ * the bottom. The other panels of a workspace are icons in the strip beside
+ * the dock (WORKSPACE_STRIPS); an icon opens its group next to the strip.
  *
- * - Vector: Properties, Appearance, Swatches and Layers in front; Align,
- *   Artboards, Graphic Styles, Effects, Color and Symbols as tabs behind them.
+ * - Essentials (the default) is laid out like a desktop illustration editor's
+ *   Essentials workspace: Properties and Layers as tabs of one expanded group,
+ *   every other panel as an icon in the strip.
+ * - Illustration ("Essentials Classic"): the classic docked groups — Color and
+ *   Align; Swatches, Brush, Symbols, Character and Paragraph; Pathfinder,
+ *   Appearance and Graphic Styles; Stroke, Gradient and Transparency; Layers
+ *   and Artboards.
+ * - Vector: Properties above Layers, the vector panels as icons.
  * - Raster: Brush, Adjustments, Color and Layers in front; Properties,
- *   Effects and Swatches behind them; History on its own.
- * - Hybrid: both sets, Layers first (pinned at the top), then the vector set,
- *   then the raster set, then the rest — every panel its own group, so all of
- *   them can be open at once.
- *
- * Vector is laid out like a desktop illustration editor: Properties and
- * Layers expanded, the other panels as icons in a strip beside them
- * (WORKSPACE_STRIPS); an icon opens its panel next to the strip.
+ *   Effects and Swatches behind them; History as an icon.
+ * - Hybrid: Layers first (pinned at the top), then the vector set, then the
+ *   raster set, then the rest — every panel its own group, so all of them can
+ *   be open at once.
  */
 export const WORKSPACE_LAYOUTS: Record<Workspace, PanelId[][]> = {
-  essentials: [['properties'], ['color'], ['layers'], ['history']],
+  essentials: [['properties', 'layers']],
   vector: [['properties'], ['layers']],
   raster: [['brush', 'properties'], ['adjustments', 'effects'], ['color', 'swatches'], ['layers']],
   photo: [['properties'], ['adjustments'], ['effects'], ['color'], ['brush'], ['layers'], ['history']],
-  hybrid: [['layers'], ['properties'], ['appearance'], ['swatches'], ['brush'], ['adjustments'], ['color'], ['typography'], ['effects'], ['align'], ['symbols'], ['history']],
+  hybrid: [['layers'], ['properties'], ['appearance'], ['swatches'], ['brush'], ['adjustments'], ['color'], ['typography'], ['effects'], ['align'], ['pathfinder'], ['symbols'], ['history']],
   typography: [['properties'], ['typography'], ['color'], ['swatches'], ['layers']],
-  illustration: [['properties'], ['appearance'], ['color'], ['swatches'], ['symbols'], ['brush'], ['align'], ['layers']],
+  illustration: [['color', 'align'], ['swatches', 'brush', 'symbols', 'character', 'paragraph'], ['pathfinder', 'appearance', 'graphicStyles'], ['stroke', 'gradient', 'transparency'], ['layers', 'artboards']],
 };
+
+/** Essentials' icon strip, top to bottom: each group opens as one tabbed panel. */
+const ESSENTIALS_STRIP: PanelId[][] = [
+  ['color', 'swatches'],
+  ['brush', 'symbols'],
+  ['stroke', 'gradient', 'transparency'],
+  ['appearance', 'graphicStyles'],
+  ['align', 'pathfinder', 'transform'],
+  ['character', 'paragraph', 'opentype', 'glyphs'],
+  ['artboards'],
+  ['effects', 'adjustments'],
+  ['history'],
+];
 
 /** Each workspace's default icon strip, top to bottom: one entry per group of icons (a group opens as one tabbed panel). */
 export const WORKSPACE_STRIPS: Record<Workspace, PanelId[][]> = {
-  essentials: [],
-  vector: [['appearance', 'graphicStyles'], ['color', 'swatches'], ['symbols'], ['align'], ['artboards'], ['effects']],
+  essentials: ESSENTIALS_STRIP,
+  vector: [['appearance', 'graphicStyles'], ['color', 'swatches'], ['symbols'], ['align', 'pathfinder', 'transform'], ['stroke', 'gradient', 'transparency'], ['character', 'paragraph'], ['artboards'], ['effects']],
   raster: [['history']],
   photo: [],
-  hybrid: [],
-  typography: [],
-  illustration: [],
+  hybrid: [['stroke', 'gradient', 'transparency'], ['transform']],
+  typography: [['opentype', 'glyphs']],
+  illustration: [['properties'], ['transform'], ['opentype', 'glyphs'], ['effects', 'adjustments'], ['history']],
 };
 
 export const isWorkspace = (x: unknown): x is Workspace => typeof x === 'string' && Object.prototype.hasOwnProperty.call(WORKSPACE_LAYOUTS, x);
@@ -57,13 +73,13 @@ export const WORKSPACE_PANELS: Record<Workspace, PanelId[]> = Object.fromEntries
 
 /** Panels that start collapsed (only their title shows) in each workspace. */
 const WORKSPACE_COLLAPSED: Record<Workspace, PanelId[]> = {
-  essentials: ['history', 'swatches', 'brush', 'symbols'],
+  essentials: [],
   vector: [],
   raster: ['history'],
   photo: ['history', 'swatches', 'brush', 'symbols'],
   hybrid: ['history', 'swatches', 'brush', 'adjustments', 'symbols'],
   typography: ['history', 'swatches', 'brush', 'symbols'],
-  illustration: ['history', 'swatches', 'brush', 'symbols'],
+  illustration: [],
 };
 
 /**
@@ -198,6 +214,14 @@ export function setActiveTab(l: WorkspaceLayout, id: PanelId): WorkspaceLayout {
   return out;
 }
 
+/**
+ * The dock shown as icons (collapsed by its double-arrow bar, or always on a phone-narrow window): the
+ * docked groups head the icon strip and open beside it. The saved layout itself does not change.
+ */
+export function iconicView(l: WorkspaceLayout): WorkspaceLayout {
+  return { dock: [], floating: l.floating, strip: [...l.dock, ...(l.strip ?? [])] };
+}
+
 /** Collapse a whole group (docked or floating) to icons at the end of the strip. */
 export function iconizeGroup(l: WorkspaceLayout, ref: GroupRef): WorkspaceLayout {
   if (ref.area === 'strip') return l;
@@ -295,4 +319,21 @@ export function sanitizeWorkspacePanelStates(v: unknown): Partial<Record<Workspa
     if (p) out[ws] = p;
   }
   return out;
+}
+
+/**
+ * The workspace arrangement saved preferences belong to. Version 4 is the
+ * desktop illustration editor's arrangement (Essentials by default, every
+ * workspace with an icon strip): preferences saved before it start once from
+ * the new defaults (workspace, panel layouts and panel states); every other
+ * preference is kept.
+ */
+export const SHELL_VERSION = 4;
+
+export function migrateShellPrefs<T extends object>(p: T & { shell?: number }): T & { shell?: number } {
+  if (p.shell === SHELL_VERSION) return p;
+  const out: Record<string, unknown> = { ...p };
+  for (const k of ['workspace', 'layouts', 'panels', 'panelStates']) delete out[k];
+  out.shell = SHELL_VERSION;
+  return out as T & { shell?: number };
 }

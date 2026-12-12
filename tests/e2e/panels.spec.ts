@@ -23,10 +23,21 @@ async function dragTo(page: Page, from: Locator, to: { x: number; y: number }, g
 }
 const header = (page: Page, id: string) => page.getByTestId(`panel-${id}`).locator('.panel-head').first();
 
+/**
+ * Essentials with four single panels docked and no icon strip (the panel
+ * mechanics are the same whatever the workspace's default arrangement is).
+ */
 async function essentials(page: Page) {
   await freshApp(page);
   await newDocument(page, 400, 300, 'Panels');
   await page.getByTestId('workspace-select').selectOption('essentials');
+  await engineEval(
+    page,
+    `(e) => e.store.set((s) => ({
+      layouts: { ...s.layouts, essentials: { dock: ['properties', 'color', 'layers', 'history'].map((id) => ({ tabs: [id], active: id })), floating: [], strip: [] } },
+      panels: { ...s.panels, ...Object.fromEntries(['properties', 'color', 'layers', 'history'].map((id) => [id, { collapsed: false, visible: true }])) },
+    }))`,
+  );
   await expect(page.getByTestId('panel-history')).toBeVisible();
 }
 
@@ -143,11 +154,13 @@ test.describe('Panel system', () => {
     await expect(page.getByTestId('cmd-window.panel.align')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
 
-    // Reset Workspace restores this workspace's default layout
+    // Reset Workspace restores this workspace's default layout (Essentials: History and Align are icons)
     await command(page, 'window.resetPanels');
     expect(await layout(page)).toBeNull();
     await expect(page.getByTestId('panel-align')).toHaveCount(0);
-    await expect(page.getByTestId('panel-history')).toBeVisible();
+    await expect(page.getByTestId('panel-history')).toHaveCount(0);
+    await expect(page.getByTestId('strip-history')).toBeVisible();
+    await expect(page.getByTestId('strip-align')).toBeVisible();
   });
 
   test('Illustrator preset: F7 toggles Layers, Shift+F7 shows Align', async ({ page }) => {

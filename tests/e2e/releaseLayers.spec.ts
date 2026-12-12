@@ -11,8 +11,13 @@ import { freshApp, newDocument, tool, dragWorld, engineEval, sample, doc, nodesO
 
 const steps = (page: Page) => engineEval<number>(page, '(e) => e.active().history.entries().past.length');
 const children = (page: Page, id: string) => engineEval<string[]>(page, `(e) => e.active().doc.nodes['${id}'].children`);
+// Object ▸ Layer ▸ … (Illustrator has no Layer menu: FORMATIVE's layer commands are a submenu of Object)
+async function openLayerSubmenu(page: Page) {
+  await page.getByTestId('menu-object').click();
+  await page.getByTestId('submenu-menu.layer').hover();
+}
 async function layerMenu(page: Page, id: string) {
-  await page.getByTestId('menu-layer').click();
+  await openLayerSubmenu(page);
   await page.getByTestId(`cmd-${id}`).click();
 }
 
@@ -63,7 +68,7 @@ test('Release to Layers: Sequence keeps the drawing, Build adds copies below, un
 
   // without a group selected the items are unavailable
   await engineEval(page, `(e) => e.select(['${a}'])`);
-  await page.getByTestId('menu-layer').click();
+  await openLayerSubmenu(page);
   await expect(page.getByTestId('cmd-layer.release.sequence')).toBeDisabled();
   await expect(page.getByTestId('cmd-layer.release.build')).toBeDisabled();
   await page.keyboard.press('Escape');

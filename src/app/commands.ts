@@ -22,15 +22,43 @@ import { endTextEdit, currentTextStyle, toggleTextOption, nudgeText } from './op
 import { enterIsolation, exitIsolation, isolationScope } from './ops/isolation';
 import { chosenGuide, deleteGuide, guideablePaths, isPathGuide, makeGuides, releaseGuides } from './ops/guides';
 import { canMakeOpacityMask, makeOpacityMask, releaseOpacityMask } from './ops/opacityMask';
-import { PANEL_IDS, type PanelId, defaultPanelStates, findPanel, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
+import { PANEL_IDS, type PanelId, defaultPanelStates, findPanel, iconicView, isPanelShown, layoutFor, placePanel, setActiveTab } from './panelLayout';
 import { createTrimMarks } from './ops/trimMarks';
 import { releasableGroup, releaseToLayers } from './ops/releaseLayers';
 import { splitGridTargets } from './ops/splitGrid';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
-// Illustrator's order (File Edit Object Type Select Effect View Window Help); FORMATIVE's raster menus
-// (Image, Layer, Filter) sit between Effect and View
-export const MENUS: MenuId[] = ['file', 'edit', 'object', 'type', 'select', 'effect', 'image', 'layer', 'filter', 'view', 'window', 'help'];
+/** Every command group, menus first (the shortcut list filters by these). */
+export const COMMAND_GROUPS: MenuId[] = ['file', 'edit', 'object', 'type', 'select', 'effect', 'image', 'layer', 'filter', 'view', 'window', 'help'];
+/**
+ * The menu bar: Illustrator's nine menus in its order (File Edit Object Type
+ * Select Effect View Window Help). FORMATIVE's raster command groups have no
+ * menu of their own: Image and Layer are submenus at the end of Object, and
+ * the filter categories close the Effect menu (where Illustrator lists its
+ * raster effects).
+ */
+export const MENUS: MenuId[] = ['file', 'edit', 'object', 'type', 'select', 'effect', 'view', 'window', 'help'];
+
+/** Where a command shows in the menu bar: its menu and submenu path (submenus nest with '>'). */
+export function menuPlacement(c: Pick<Command, 'menu' | 'sub'>): { menu: MenuId; sub?: string } {
+  if (c.menu === 'image' || c.menu === 'layer') return { menu: 'object', sub: c.sub ? `menu.${c.menu}>${c.sub}` : `menu.${c.menu}` };
+  if (c.menu === 'filter') return { menu: 'effect', sub: c.sub };
+  return { menu: c.menu, sub: c.sub };
+}
+
+/** The commands of one menu as the menu bar lists them: its own commands, then those placed into it (submenus last). */
+export function menuCommands(menu: MenuId): Command[] {
+  const own = COMMANDS.filter((c) => c.menu === menu && !c.hidden);
+  const placed = COMMANDS.filter((c) => c.menu !== menu && !c.hidden && menuPlacement(c).menu === menu);
+  const groups = new Map<string, Command[]>();
+  for (const c of placed) {
+    const head = menuPlacement(c).sub?.split('>')[0] ?? '';
+    groups.set(head, [...(groups.get(head) ?? []), c]);
+  }
+  // each placed group starts after a separator
+  const tail = [...groups.values()].flatMap((list) => list.map((c, i) => ({ ...c, sub: menuPlacement(c).sub, sep: i === 0 ? true : c.sep })));
+  return [...own, ...tail];
+}
 
 /** UI brightness levels, darkest first (the menu bar button steps through them). */
 export const BRIGHTNESS = ['dark', 'medium', 'light'] as const;
@@ -429,6 +457,7 @@ export const COMMANDS: Command[] = [
   ...BRIGHTNESS.map<Command>((b, i) => ({ id: `view.brightness.${b}`, menu: 'view', sub: 'menu.brightness', sep: i === 0, keywords: `ui brightness theme ${b} 使用者介面 亮度 主題 深色 淺色`, checked: (e) => resolvedBrightness(e.state.theme) === b, run: (e) => e.store.set({ theme: b }) })),
   // Window
   ...WORKSPACES.map<Command>((w, i) => ({ id: `window.workspace.${w}`, menu: 'window', sub: 'menu.workspace', sep: i === 0, keywords: `workspace ${w} 工作區`, checked: (e) => e.state.workspace === w, run: (e) => e.setWorkspace(w) })),
+  { id: 'window.taskBar', menu: 'window', sep: true, keywords: 'contextual task bar 內容相關工作列', checked: (e) => e.state.taskBar, run: (e) => e.store.set((s) => ({ taskBar: !s.taskBar })) },
   ...PANEL_IDS.map<Command>((p, i) => ({ id: `window.panel.${p}`, menu: 'window', sep: i === 0, keywords: `panel ${p} 面板`, checked: (e) => isPanelShown(layoutFor(e.state.layouts, e.state.workspace), e.state.panels, p), run: (e) => togglePanel(e, p) })),
   { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set((s) => ({ panels: defaultPanelStates(s.workspace), dockWidth: 300, stripOpen: null, layouts: { ...s.layouts, [s.workspace]: undefined } })) },
   { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },
@@ -465,8 +494,10 @@ export function togglePanel(e: EditorEngine, id: PanelId, show?: boolean): void 
   const ws = e.state.workspace;
   const layout = layoutFor(e.state.layouts, ws);
   const shown = isPanelShown(layout, e.state.panels, id);
+  // with the dock collapsed to icons (or on a phone-narrow window) docked panels are icons too
+  const iconic = e.state.narrow || e.state.dockCollapsed;
   // a panel collapsed to an icon opens next to the strip (choosing it again closes it there; it stays an icon)
-  const at = findPanel(layout, id);
+  const at = findPanel(iconic ? iconicView(layout) : layout, id);
   if (at?.area === 'strip' && shown && show !== false) {
     const open = show === true || e.state.stripOpen !== id;
     e.store.set((s) => ({ layouts: { ...s.layouts, [ws]: setActiveTab(layout, id) }, stripOpen: open ? id : null }));
@@ -474,9 +505,12 @@ export function togglePanel(e: EditorEngine, id: PanelId, show?: boolean): void 
   }
   if (show === false && e.state.stripOpen === id) e.store.set({ stripOpen: null });
   if (show ?? !shown) {
+    const placed = setActiveTab(placePanel(layout, id), id);
+    const asIcon = iconic && findPanel(placed, id)?.area !== 'floating';
     e.store.set((s) => ({
-      layouts: { ...s.layouts, [ws]: setActiveTab(placePanel(layout, id), id) },
+      layouts: { ...s.layouts, [ws]: placed },
       panels: { ...s.panels, [id]: { collapsed: false, visible: true } },
+      stripOpen: asIcon ? id : s.stripOpen,
     }));
   } else e.store.set((s) => ({ panels: { ...s.panels, [id]: { ...(s.panels[id] ?? { collapsed: false }), visible: false } } }));
 }

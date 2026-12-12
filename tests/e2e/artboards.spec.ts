@@ -3,7 +3,12 @@ import { freshApp, newDocument, tool, clickWorld, dragWorld, doc, command, toScr
 
 /** Artboard options (size presets, orientation, name, position, Fit to Artwork Bounds / Selected Art) and document bleed — through the panel, menus and the canvas. */
 
+/** Properties edits the active artboard while the Artboard tool is chosen */
 const props = (page: Page) => page.getByTestId('properties-panel');
+async function artboardProps(page: Page) {
+  await tool(page, 'artboard');
+  return props(page);
+}
 const size = async (page: Page, i = 0) => {
   const a = (await doc(page)).artboards[i];
   return [a.x, a.y, a.width, a.height];
@@ -33,7 +38,7 @@ test.describe('Artboards and bleed (takeover §artboards)', () => {
   });
 
   test('Properties: a size preset keeps the orientation, the orientation buttons swap it, each is one undo step; name and position', async ({ page }) => {
-    const panel = props(page);
+    const panel = await artboardProps(page);
     await expect(panel.getByTestId('artboard-preset')).toHaveValue('custom');
     await expect(panel.getByTestId('artboard-landscape')).toHaveAttribute('aria-pressed', 'true');
     await panel.getByTestId('artboard-preset').selectOption('a4');
@@ -58,7 +63,7 @@ test.describe('Artboards and bleed (takeover §artboards)', () => {
   });
 
   test('bleed: typed in the panel, drawn as a red outline around the artboard, written to the PDF as bleed and trim boxes', async ({ page }) => {
-    const panel = props(page);
+    const panel = await artboardProps(page);
     expect(await bleedLineAt(page, -18, 150)).toBe(false);
     await panel.getByTestId('bleed-all').fill('18');
     await panel.getByTestId('bleed-all').press('Enter');

@@ -133,6 +133,12 @@ export interface EditorState {
   panelOrder: string[];
   /** the panel open from the icon strip beside the dock (not saved) */
   stripOpen: string | null;
+  /** the dock is collapsed to icons (its groups join the icon strip; saved) */
+  dockCollapsed: boolean;
+  /** the contextual task bar over the canvas is shown (Window menu; saved) */
+  taskBar: boolean;
+  /** the window is phone-narrow: the dock always shows as icons with a side drawer (not saved) */
+  narrow: boolean;
   /** per-workspace panel arrangement: docked groups (tabs) and floating windows */
   layouts: Layouts;
   view: ViewSettings;

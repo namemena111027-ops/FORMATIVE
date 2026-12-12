@@ -143,6 +143,28 @@ const P: Record<string, string> = {
   pOpentype: 'M10 4a5.5 6 0 1 1-.01 0z M3 17h14',
   pStyles: 'M3 3h6v6H3z M11 11h6v6h-6z M11 3h6v6h-6z M3 11h6v6H3z M5 5h2v2H5z M13 13h2v2h-2z',
   pBrush: 'M14 3l3 3-7 7-3-3z M7 10c-2 0-3 1.5-3 3s-1 2.5-2 3c3 .5 6-.5 6-3',
+  pStroke: 'M3 5h14 M3 9.5h14 M3 9.5h14 M3 14h14v2H3z',
+  pGradient: 'M3 3h14v14H3z M6 3v14 M9.5 3v14 M13.5 3v14',
+  pTransparency: 'M8 4a5 5 0 1 1-.01 0z M12 7a5 5 0 1 1-.01 0z',
+  pTransform: 'M5 5h10v10H5z M3 3h4v4H3z M13 3h4v4h-4z M3 13h4v4H3z M13 13h4v4h-4z',
+  pCharacter: 'M4 17l5-13h2l5 13 M6.5 11.5h7',
+  pParagraph: 'M10 4v13 M14 4v13 M16 4H9a3.5 3.5 0 0 0 0 7h1',
+  // Properties ▸ rulers, grids, guides and snapping (icon toggles)
+  rulers: 'M3 3h14v4H7v10H3z M6 3v2 M9 3v2 M12 3v2 M15 3v2 M3 10h2 M3 13h2',
+  gridShow: 'M3 3h14v14H3z M3 7.7h14 M3 12.3h14 M7.7 3v14 M12.3 3v14',
+  pixelGrid: 'M3 3h14v14H3z M3 6.5h14 M3 10h14 M3 13.5h14 M6.5 3v14 M10 3v14 M13.5 3v14 M10 10h3.5v3.5H10z',
+  guidesShow: 'M3 7h14 M13 3v14 M6 11h4v4H6z',
+  guidesLock: 'M3 6h14 M13 3v4 M6 12h8v5H6z M8 12v-2a2 2 0 0 1 4 0v2',
+  guidesNew: 'M3 7h9 M9 3v9 M14 11v6 M11 14h6',
+  guidesClear: 'M3 7h14 M13 3v14 M5 12l5 5 M10 12l-5 5',
+  snapPoint: 'M4 16l6-6 M10 10m-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0 M14 4l2 2 M4 4h4 M4 4v4',
+  snapPixel: 'M3 3h14v14H3z M3 10h14 M10 3v14 M10 10l5 5 M15 11v4h-4',
+  snapSmart: 'M3 10h14 M10 3v14 M6 6l8 8',
+  snapObject: 'M3 4h7v6H3z M10 10h7v6h-7z M10 2v16',
+  snapGuide: 'M2 6h16 M5 9h6v6H5z M5 9V6',
+  snapGrid: 'M3 3h14v14H3z M8 3v14 M13 3v14 M3 8h14 M3 13h14 M8 8m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0',
+  snapArtboard: 'M3 3h14v14H3z M6 6h5v5H6z M6 6l-3-3',
+  artboardEdit: 'M5 2v13h13 M2 5h13v13 M11 9l3-3 2 2-3 3z',
 };
 
 export function Icon({ name, size = 18, title }: { name: string; size?: number; title?: string }) {

@@ -240,7 +240,19 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 @media (max-width: 1280px) { .controlbar .ctl-align { display: none; } }
 
 .workarea { display: flex; min-height: 0; }
-.center { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.center { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* contextual task bar: floats over the bottom of the canvas until moved by its grip */
+.task-bar { position: absolute; z-index: 20; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; flex-wrap: wrap; width: max-content; max-width: calc(100% - 16px); padding: 3px 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
+.task-bar.moved { bottom: auto; transform: none; }
+.task-grip { display: grid; place-items: center; width: 20px; height: 28px; padding: 0; background: none; border: 0; border-radius: var(--r-xs); color: var(--muted); cursor: grab; touch-action: none; }
+.task-grip:active { cursor: grabbing; }
+.task-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 9px; background: none; border: 0; border-radius: 6px; color: var(--text); font-size: 12px; white-space: nowrap; }
+.task-btn.icon { padding: 0; width: 28px; justify-content: center; }
+.task-btn:hover:not(:disabled) { background: var(--hover); }
+.task-btn:disabled { opacity: 0.45; }
+.task-more-wrap { position: relative; }
+.task-menu { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 180px; }
+.task-bar.moved .task-menu.below { bottom: auto; top: calc(100% + 8px); }
 
 /* toolbar: tool buttons in two columns (or one), sections separated by a rule; every target is at least
    24 × 24 CSS px (WCAG 2.2 AA 2.5.8), which makes the two-column toolbar a little wider than the usual 70 px */
@@ -352,6 +364,10 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 /* dock */
 .dock { flex: none; position: relative; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
 /* icon strip beside the dock: panels collapsed to icons, in groups; an icon opens its panel next to the strip */
+.dock-bar { flex: none; display: flex; justify-content: flex-end; height: 24px; background: var(--panel-2); border-bottom: 1px solid var(--separator); }
+.strip-bar { justify-content: center; margin: -2px 0 2px; }
+.dock-bar-btn { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; background: none; border: 0; border-radius: var(--r-xs); color: var(--muted); }
+.dock-bar-btn:hover { background: var(--hover); color: var(--text); }
 .panel-strip { flex: none; display: flex; flex-direction: column; width: 41px; padding: 2px 0; background: var(--panel); border-left: 1px solid var(--border); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .strip-group { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; }
 .strip-group + .strip-group { border-top: 1px solid var(--separator); }
@@ -705,34 +721,13 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
   .menu-item { white-space: normal; }
   .menu-sub:hover > .has-sub svg, .menu-sub:focus-within > .has-sub svg { transform: rotate(90deg); }
   .optionsbar .muted { display: none; }
-  .workarea { flex-direction: column; }
-  /* phone: the icon strip is a row above the docked panels; a panel opened from it sits above the strip */
-  .panel-strip { flex-direction: row; width: 100%; height: 40px; padding: 0 4px; overflow-x: auto; overflow-y: hidden; border-left: 0; border-top: 1px solid var(--border); }
-  /* the icon row and the dock share the room the dock had, so nothing runs under the status bar */
-  .panel-strip ~ .dock { max-height: calc(38vh - 40px); }
-  .strip-group { flex-direction: row; padding: 0 4px; }
-  .strip-group + .strip-group { border-top: 0; border-left: 1px solid var(--separator); }
-  .strip-flyout { left: 8px; right: 8px !important; top: auto !important; bottom: calc(38vh + 48px); width: auto; max-height: 45vh !important; }
-  /* phone: the toolbar is one row that scrolls sideways; sections are separated by a vertical rule */
-  .toolbar, .toolbar.cols-1, .toolbar.cols-2 { width: 100%; height: 44px; flex-direction: row; align-items: center; padding: 0 6px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--border); }
+  /* phone: the desktop arrangement stays — tools on the left in one column, the panels as icons on the
+     right that open as a drawer over the canvas; nothing is stacked above or below the canvas */
+  .strip-flyout.drawer { width: min(320px, calc(100vw - 96px)); max-height: none !important; border-radius: 0; border-top: 0; border-bottom: 0; }
+  /* the docked column is never shown at this width (the app switches to icons); hiding it here too keeps the
+     frame between a resize and that switch from pushing the page sideways */
+  aside.dock { display: none; }
   .toolbar-head { display: none; }
-  .toolbar-tools { flex-direction: row; }
-  .cols-1 .tool-section, .cols-2 .tool-section { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: var(--tb-cell); }
-  .tool-section + .tool-section { border-top: 0; border-left: 1px solid var(--separator); margin: 0 0 0 4px; padding: 0 0 0 4px; }
-  .color-proxy-wrap { flex-direction: row; margin: 0 0 0 6px; padding: 0 0 0 6px; border-top: 0; border-left: 1px solid var(--separator); }
-  .color-proxy, .cols-1 .color-proxy { width: 106px; height: 40px; }
-  .proxy-box, .cols-1 .proxy-box { width: 28px; height: 28px; }
-  .proxy-box.fill, .cols-1 .proxy-box.fill { left: 0; top: 0; }
-  .proxy-box.stroke, .cols-1 .proxy-box.stroke { left: 24px; top: 12px; }
-  .proxy-paint.stroke .hole { inset: 7px; }
-  .proxy-swap, .cols-1 .proxy-swap { left: 56px; top: 8px; }
-  .proxy-default, .cols-1 .proxy-default { left: 82px; top: 8px; }
-  .proxy-modes, .cols-1 .proxy-modes { flex-direction: row; }
-  .cols-1 .toolbar-foot, .cols-2 .toolbar-foot { grid-template-columns: repeat(2, var(--tb-cell)); margin: 0 0 0 4px; padding: 0 0 0 4px; border-top: 0; border-left: 1px solid var(--separator); }
-  .dock { width: 100% !important; max-height: 38vh; border-left: 0; border-top: 1px solid var(--border); }
-  .dock-pinned { max-height: 55%; }
-  .dock-resize { display: none; }
-  .center { min-height: 45vh; }
   .shortcut-cols { grid-template-columns: 1fr; }
   .statusbar span:nth-child(n + 3):not(.save-state) { display: none; }
 }
@@ -781,9 +776,6 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
   :root { --bar-status: 32px; }
   .history-item, .palette-item, .artboard-item .artboard-label { min-height: 36px; }
 }
-@media (pointer: coarse) and (max-width: 760px) {
-  .toolbar, .toolbar.cols-1, .toolbar.cols-2 { width: 100%; height: 52px; }
-}
 /* the canvas context menu: submenus open to the left near the right edge */
 .menu-pop.context { max-height: calc(100vh - 8px); overflow: visible; }
 .menu-pop.context.flip .menu-pop.sub { left: auto; right: 100%; }
@@ -794,6 +786,12 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .statusbar .status-btn:disabled { opacity: 0.35; }
 .statusbar .status-select { height: 22px; max-width: 160px; font-size: 11px; padding: 0 4px; margin: 0 2px; }
 @media (max-width: 760px) { .statusbar .status-ab, .statusbar .status-hint { display: none; } }
+/* Properties: rows of icon toggles (rulers and grids, guides, snapping) and the Appearance row */
+.icon-row { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 2px; }
+.icon-row-item { display: contents; }
+.icon-row .icon-btn { min-width: 28px; height: 28px; }
+.props-appearance { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.props-appearance .ctl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* compact on/off buttons in Properties (rulers, guides, snapping) */
 .chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip-row > span { display: contents; }

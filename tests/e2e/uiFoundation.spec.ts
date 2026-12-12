@@ -90,7 +90,7 @@ test.describe('UI foundation (phase 1)', () => {
     test(`every menu opens inside the window and its items can be clicked (${w}×${h})`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await openHybrid(page);
-      for (const m of ['file', 'edit', 'image', 'object', 'layer', 'type', 'select', 'filter', 'effect', 'view', 'window', 'help']) {
+      for (const m of ['file', 'edit', 'object', 'type', 'select', 'effect', 'view', 'window', 'help']) {
         const title = page.getByTestId(`menu-${m}`);
         await title.scrollIntoViewIfNeeded();
         await title.click();

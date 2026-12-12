@@ -21,8 +21,9 @@ import { setRectCorner, type RectShape } from '../../app/ops/corners';
 import { decompose } from '../../core/geometry/matrix';
 import { applyTextStyle, applyParagraph, currentTextStyle, toggleTextOption } from '../../app/ops/text';
 import { COMMON_FAMILIES, resolveFamily } from '../../app/ops/fonts';
-import { setBleed, setDocumentProps, updateArtboard } from '../../app/ops/document';
+import { activateArtboard, setBleed, setDocumentProps, updateArtboard } from '../../app/ops/document';
 import { ArtboardFields } from '../ArtboardFields';
+import { AppearanceSection } from '../ControlBar';
 import { fromPx, toPx } from '../../core/document/units';
 import { runCommand } from '../../app/commands';
 import { patchOpacityMask } from '../../app/ops/opacityMask';
@@ -83,18 +84,38 @@ export function PropertiesPanel() {
   const engine = useEngine();
   const t = useTr();
   const s = useSession();
-  const [lock, setLock] = useState(true);
-  const ref = useEditor((st) => st.refPoint);
-  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
+  const tool = useEditor((st) => st.tool);
   if (!s) return <div className="empty">{t('panel.noDocument')}</div>;
   const nodes = engine.selectedNodes();
-  const b = nodes.length ? selectionBounds(s) : null;
   const units = s.doc.units;
-  const U = (px: number) => fromPx(px, units, s.doc.ppi);
-  const P = (v: number) => toPx(v, units, s.doc.ppi);
   const g = (f: () => void) => engine.guard(f);
   if (!nodes.length) {
     const ab = s.doc.artboards.find((a) => a.id === s.artboardId) ?? s.doc.artboards[0];
+    // with the Artboard tool, Properties edits the active artboard (as Edit Artboards does in a desktop editor)
+    if (tool === 'artboard')
+      return (
+        <div className="props" data-testid="properties-panel">
+          {ab && (
+            <>
+              <div className="sub-title">{t('props.artboard')}: {ab.name}</div>
+              <ArtboardFields s={s} ab={ab} layout="panel" />
+              <Row>
+                <Check label={t('props.transparentBg')} checked={!ab.background} onChange={(v) => g(() => updateArtboard(engine, ab.id, { background: v ? null : { r: 255, g: 255, b: 255, a: 1 } }))} />
+                {ab.background && <input type="color" aria-label={t('props.background')} value={`#${[ab.background.r, ab.background.g, ab.background.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; g(() => updateArtboard(engine, ab.id, { background: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: 1 } })); }} />}
+              </Row>
+              <div className="quick-actions">
+                <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.artboard.fitArtwork')} data-testid="artboard-fit-artwork">{t('cmd.object.artboard.fitArtwork')}</button>
+                <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.artboard.arrange')} data-testid="props-arrange-artboards">{t('cmd.object.artboard.arrange').replace(/…$/, '')}</button>
+              </div>
+            </>
+          )}
+          <BleedFields />
+          <div className="sub-title">{t('props.quickActions')}</div>
+          <div className="quick-actions">
+            <button type="button" className="btn small" onClick={() => engine.setTool('select')} data-testid="props-exit-artboards">{t('props.exitArtboards')}</button>
+          </div>
+        </div>
+      );
     return (
       <div className="props" data-testid="properties-panel">
         <div className="sub-title">{t('props.document')}</div>
@@ -102,39 +123,63 @@ export function PropertiesPanel() {
           <span className="field-label">{t('label.name')}</span>
           <input value={s.doc.name} onChange={(e) => g(() => setDocumentProps(engine, { name: e.target.value }))} data-testid="doc-name" />
         </label>
-        <Row>
-          <Select label={t('props.units')} value={units} onChange={(v) => g(() => setDocumentProps(engine, { units: v }))} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} />
-          <NumberField label="PPI" value={s.doc.ppi} min={1} max={2400} precision={0} onChange={(v) => g(() => setDocumentProps(engine, { ppi: v }))} width={100} />
-        </Row>
+        <Select label={t('props.units')} value={units} onChange={(v) => g(() => setDocumentProps(engine, { units: v }))} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} testId="props-units" />
         {ab && (
-          <>
-            <div className="sub-title">{t('props.artboard')}: {ab.name}</div>
-            <ArtboardFields s={s} ab={ab} layout="panel" />
-            <Row>
-              <Check label={t('props.transparentBg')} checked={!ab.background} onChange={(v) => g(() => updateArtboard(engine, ab.id, { background: v ? null : { r: 255, g: 255, b: 255, a: 1 } }))} />
-              {ab.background && <input type="color" aria-label={t('props.background')} value={`#${[ab.background.r, ab.background.g, ab.background.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; g(() => updateArtboard(engine, ab.id, { background: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: 1 } })); }} />}
-            </Row>
-            <Row>
-              <button type="button" className="btn small" onClick={() => runCommand(engine, 'object.artboard.fitArtwork')} data-testid="artboard-fit-artwork">{t('cmd.object.artboard.fitArtwork')}</button>
-            </Row>
-          </>
+          <Select
+            label={t('props.artboard')}
+            value={ab.id}
+            onChange={(id) => g(() => activateArtboard(engine, id, true))}
+            options={s.doc.artboards.map((a, i) => ({ value: a.id, label: `${i + 1} · ${a.name}` }))}
+            testId="props-artboard"
+          />
         )}
-        <BleedFields />
+        <div className="quick-actions">
+          <button type="button" className="btn small" onClick={() => engine.setTool('artboard')} data-testid="props-edit-artboards">{t('docsetup.editArtboards')}</button>
+        </div>
         <DocumentViewSections />
       </div>
     );
   }
   const single = nodes.length === 1 ? nodes[0] : null;
+  return (
+    <div className="props" data-testid="properties-panel">
+      <TransformSection title />
+      <AppearanceSection />
+      {single && <NodeSpecific />}
+      {single && (single.mask || single.vectorMask || single.opacityMask) && <MaskSection />}
+      <SelectionQuickActions />
+    </div>
+  );
+}
+
+
+/**
+ * Transform: reference point, X Y W H, link, angle, shear, flips and Scale
+ * Strokes & Effects — in Properties and in the Transform panel.
+ */
+export function TransformSection({ title }: { title?: boolean }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const [lock, setLock] = useState(true);
+  const ref = useEditor((st) => st.refPoint);
+  const scaleStrokes = useEditor((st) => st.view.scaleStrokes !== false);
+  if (!s) return null;
+  const nodes = engine.selectedNodes();
+  const b = nodes.length ? selectionBounds(s) : null;
+  const units = s.doc.units;
+  const U = (px: number) => fromPx(px, units, s.doc.ppi);
+  const P = (v: number) => toPx(v, units, s.doc.ppi);
+  const g = (f: () => void) => engine.guard(f);
+  const single = nodes.length === 1 ? nodes[0] : null;
   const rot = single ? (decompose(worldMatrix(s.doc, single.id)).rotation * 180) / Math.PI : 0;
   const shear = single ? shearOf(worldMatrix(s.doc, single.id)) : 0;
   const rp = b ? refPointOf(b, ref) : null;
   return (
-    <div className="props" data-testid="properties-panel">
-      <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>
+    <>
+      {title && <div className="sub-title">{t('props.transform')} {nodes.length > 1 ? `(${nodes.length})` : single ? `· ${t(`type.${single.type}`)}` : ''}</div>}
       {b && (
         <>
-          {/* a fixed grid, so the fields line up and never wrap one by one in a narrow dock:
-              reference point | X Y | W H link | angle shear, with the flips under the reference point */}
           {/* a fixed grid, so the fields line up and never wrap one by one in a narrow dock:
               reference point (24 px pitch) | X Y | W H link | angle shear */}
           <div className="xf-wrap">
@@ -161,10 +206,7 @@ export function PropertiesPanel() {
           </Row>
         </>
       )}
-      {single && <NodeSpecific />}
-      {single && (single.mask || single.vectorMask || single.opacityMask) && <MaskSection />}
-      <SelectionQuickActions />
-    </div>
+    </>
   );
 }
 
@@ -185,45 +227,40 @@ function DocumentViewSections() {
   const setSnap = (patch: Partial<typeof view.snap>) => engine.store.set((st) => ({ view: { ...st.view, snap: { ...st.view.snap, ...patch } } }));
   const units = s.doc.units;
   const inc = fromPx(view.keyIncrement ?? 1, units, s.doc.ppi);
-  /** a compact on/off button (aria-pressed) */
-  const toggle = (label: string, on: boolean, onClick: () => void, testId: string, title?: string) => (
-    <button type="button" className={`chip-toggle${on ? ' on' : ''}`} aria-pressed={on} title={title ?? label} onClick={onClick} data-testid={testId}>
-      {label}
-    </button>
-  );
+  /** an icon on/off button (aria-pressed), named by its tooltip and accessible name */
+  const toggle = (icon: string, label: string, on: boolean, onClick: () => void, testId: string) => <IconButton icon={icon} label={label} active={on} onClick={onClick} testId={testId} />;
+  const action = (icon: string, label: string, onClick: () => void, testId: string) => <IconButton icon={icon} label={label} onClick={onClick} testId={testId} />;
+  const snapIcon = { objects: 'snapObject', guides: 'snapGuide', grid: 'snapGrid', artboards: 'snapArtboard', points: 'snapPoint' } as const;
   return (
     <>
       <div className="sub-title">{t('props.rulersGrids')}</div>
-      <div className="chip-row">
-        {toggle(t('cmd.view.rulers'), view.rulers, () => cmd('view.rulers'), 'props-rulers')}
-        {toggle(t('cmd.view.grid'), view.grid, () => cmd('view.grid'), 'props-grid')}
-        {toggle(t('cmd.view.pixelGrid'), view.pixelGrid, () => cmd('view.pixelGrid'), 'props-pixel-grid')}
+      <div className="icon-row">
+        {toggle('rulers', t('cmd.view.rulers'), view.rulers, () => cmd('view.rulers'), 'props-rulers')}
+        {toggle('gridShow', t('cmd.view.grid'), view.grid, () => cmd('view.grid'), 'props-grid')}
+        {toggle('pixelGrid', t('cmd.view.pixelGrid'), view.pixelGrid, () => cmd('view.pixelGrid'), 'props-pixel-grid')}
       </div>
       <div className="sub-title">{t('props.guides')}</div>
-      <div className="chip-row">
-        {toggle(t('cmd.view.guides'), view.guides, () => cmd('view.guides'), 'props-guides')}
-        {toggle(t('cmd.view.lockGuides'), view.guidesLocked, () => cmd('view.lockGuides'), 'props-lock-guides')}
-        <button type="button" className="chip-toggle" onClick={() => cmd('view.newGuides')} data-testid="props-new-guides">{t('cmd.view.newGuides').replace(/…$/, '')}</button>
-        <button type="button" className="chip-toggle" onClick={() => cmd('view.clearGuides')} data-testid="props-clear-guides">{t('cmd.view.clearGuides')}</button>
+      <div className="icon-row">
+        {toggle('guidesShow', t('cmd.view.guides'), view.guides, () => cmd('view.guides'), 'props-guides')}
+        {toggle('guidesLock', t('cmd.view.lockGuides'), view.guidesLocked, () => cmd('view.lockGuides'), 'props-lock-guides')}
+        {action('guidesNew', t('cmd.view.newGuides').replace(/…$/, ''), () => cmd('view.newGuides'), 'props-new-guides')}
+        {action('guidesClear', t('cmd.view.clearGuides'), () => cmd('view.clearGuides'), 'props-clear-guides')}
       </div>
       <div className="sub-title">{t('props.snapOptions')}</div>
-      <div className="chip-row">
-        {toggle(t('cmd.view.snap'), view.snap.enabled, () => setSnap({ enabled: !view.snap.enabled }), 'props-snap')}
+      <div className="icon-row">
+        {toggle('snapSmart', t('cmd.view.snap'), view.snap.enabled, () => setSnap({ enabled: !view.snap.enabled }), 'props-snap')}
         {(['objects', 'guides', 'grid', 'artboards', 'points'] as const).map((k) => (
-          <span key={k}>{toggle(t(`props.snap.${k}`), view.snap[k], () => setSnap({ [k]: !view.snap[k] }), `props-snap-${k}`)}</span>
+          <span key={k} className="icon-row-item">{toggle(snapIcon[k], t(`props.snap.${k}`), view.snap[k], () => setSnap({ [k]: !view.snap[k] }), `props-snap-${k}`)}</span>
         ))}
       </div>
       <div className="sub-title">{t('prefs.title')}</div>
       <NumberField label={t('prefs.keyIncrement')} title={t('prefs.keyIncrementHint')} value={inc} min={0.001} max={10000} precision={3} unit={units} width={200} onChange={(v) => setView({ keyIncrement: Math.max(0.001, toPx(v, units, s.doc.ppi)) })} testId="props-key-increment" />
-      <div className="chip-row">
-        {toggle(t('align.previewBounds'), !!view.previewBounds, () => setView({ previewBounds: !view.previewBounds }), 'props-preview-bounds', t('align.previewBoundsHint'))}
-        {toggle(t('props.scaleStrokes'), view.scaleStrokes !== false, () => setView({ scaleStrokes: view.scaleStrokes === false }), 'props-scale-strokes-pref', t('props.scaleStrokesHint'))}
-      </div>
+      <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={!!view.previewBounds} onChange={(v) => setView({ previewBounds: v })} testId="props-preview-bounds" />
+      <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={view.scaleStrokes !== false} onChange={(v) => setView({ scaleStrokes: v })} testId="props-scale-strokes-pref" />
       <div className="sub-title">{t('props.quickActions')}</div>
       <div className="quick-actions">
         <button type="button" className="btn small" onClick={() => cmd('file.documentSetup')} data-testid="props-doc-setup">{t('cmd.file.documentSetup').replace(/…$/, '')}</button>
         <button type="button" className="btn small" onClick={() => cmd('edit.preferences')} data-testid="props-preferences">{t('cmd.edit.preferences').replace(/…$/, '')}</button>
-        <button type="button" className="btn small" onClick={() => engine.setTool('artboard')} data-testid="props-edit-artboards">{t('docsetup.editArtboards')}</button>
       </div>
     </>
   );
@@ -687,13 +724,14 @@ export function AppearancePanel() {
 }
 
 /** a stroke's own settings (cap, join, alignment, dashes, profile, brush, arrowheads) */
-function StrokeEditor({ st, i, bounds }: { st: Stroke; i: number; bounds: ReturnType<typeof localBounds> }) {
+/** One stroke's settings; the Stroke panel leaves out the paint (its colour is in Color and Swatches). */
+export function StrokeEditor({ st, i, bounds, paint = true }: { st: Stroke; i: number; bounds: ReturnType<typeof localBounds>; paint?: boolean }) {
   const engine = useEngine();
   const t = useTr();
   const g = (f: () => void) => engine.guard(f);
   return (
     <div className="stroke-editor">
-      <PaintEditor paint={st.paint} bounds={bounds} onChange={(p, discrete) => g(() => setStrokePatch(engine, { paint: p }, i, discrete ? null : 'stroke'))} />
+      {paint && <PaintEditor paint={st.paint} bounds={bounds} onChange={(p, discrete) => g(() => setStrokePatch(engine, { paint: p }, i, discrete ? null : 'stroke'))} />}
       <Row>
         <Select label={t('stroke.cap')} value={st.cap} onChange={(v) => g(() => setStrokePatch(engine, { cap: v }, i))} options={(['butt', 'round', 'square'] as const).map((v) => ({ value: v, label: t(`stroke.cap.${v}`) }))} />
         <Select label={t('stroke.join')} value={st.join} onChange={(v) => g(() => setStrokePatch(engine, { join: v }, i))} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
@@ -822,7 +860,8 @@ export function SymbolsPanel() {
 
 // ── Typography (§10) ───────────────────────────────────────────────────────
 
-export function TypographyPanel() {
+/** Character and Paragraph; the Character and Paragraph panels each show one part. */
+export function TypographyPanel({ part = 'both' }: { part?: 'character' | 'paragraph' | 'both' }) {
   const engine = useEngine();
   const t = useTr();
   const s = useSession();
@@ -834,7 +873,9 @@ export function TypographyPanel() {
   const A = (patch: Parameters<typeof applyTextStyle>[1]) => applyTextStyle(engine, patch);
   const g = (f: () => void) => engine.guard(f);
   return (
-    <div className="typography" data-testid="typography-panel">
+    <div className="typography" data-testid={part === 'both' ? 'typography-panel' : `${part}-panel`}>
+      {part !== 'paragraph' && (
+      <>
       <label className="field">
         <span className="field-label">{t('opt.font')}</span>
         <input list="font-families-panel" defaultValue={st.fontFamily} key={st.fontFamily} onBlur={(e) => A({ fontFamily: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} data-testid="font-family" />
@@ -874,9 +915,12 @@ export function TypographyPanel() {
         <span className="field-label">{t('label.color')}</span>
         <input type="color" aria-label={t('label.color')} value={`#${[st.color.r, st.color.g, st.color.b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`} onChange={(e) => { const h = e.target.value; A({ color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16), a: st.color.a } }); }} />
       </label>
-      {para && (
+      </>
+      )}
+      {part !== 'character' && !para && <div className="empty">{t('typography.selectText')}</div>}
+      {part !== 'character' && para && (
         <>
-          <div className="sub-title">{t('typo.paragraph')}</div>
+          {part === 'both' && <div className="sub-title">{t('typo.paragraph')}</div>}
           <div className="seg">
             {(['left', 'center', 'right', 'justify'] as const).map((a) => (
               <button key={a} type="button" className={para.align === a ? 'active' : ''} aria-pressed={para.align === a} onClick={() => applyParagraph(engine, { align: a })} title={t(`typo.align.${a}`)}>
@@ -1208,7 +1252,6 @@ export function AlignPanel() {
   const previewBounds = useEditor((st) => !!st.view.previewBounds);
   if (!s) return null;
   const n = engine.editableSelection().length;
-  const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
   const g = (f: () => void) => engine.guard(f);
   // a key object (a selected object clicked again) switches Align To to it, like Illustrator
   const key = s.validKeyObject();
@@ -1256,12 +1299,27 @@ export function AlignPanel() {
       </Row>
       <Select label={t('align.to')} value={to} onChange={setTo} options={[{ value: 'selection', label: t('align.toSelection') }, { value: 'keyObject', label: t('align.toKeyObject') }, { value: 'artboard', label: t('align.toArtboard') }]} testId="align-to" />
       <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={previewBounds} onChange={(v) => engine.store.set((st) => ({ view: { ...st.view, previewBounds: v } }))} testId="align-preview-bounds" />
-      <div className="sub-title">{t('panel.pathfinder')}</div>
+    </div>
+  );
+}
+
+/** Pathfinder: Shape Modes (unite, minus front, intersect, exclude) and Pathfinders (divide, trim, merge, crop, outline, minus back). */
+export function PathfinderPanel() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  if (!s) return null;
+  const paths = engine.editableSelection().filter((id) => s.doc.nodes[id]?.type === 'path').length;
+  const g = (f: () => void) => engine.guard(f);
+  return (
+    <div data-testid="pathfinder-panel">
+      <div className="sub-title">{t('pathfinder.shapeModes')}</div>
       <Row>
         {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (
           <IconButton key={op} icon={op} small label={t(`cmd.object.pathfinder.${op}`)} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => pathfinder(engine, op))} testId={`pathfinder-${op}`} />
         ))}
       </Row>
+      <div className="sub-title">{t('pathfinder.pathfinders')}</div>
       <Row>
         <IconButton icon="divide" small label={t('cmd.object.pathfinder.divide')} disabled={paths < 2 ? t('reason.needTwoPaths') : false} onClick={() => g(() => dividePathsOp(engine))} testId="pathfinder-divide" />
         {(['trim', 'merge', 'crop', 'outline', 'minusBack'] as const).map((op) => (
