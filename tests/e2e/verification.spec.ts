@@ -317,7 +317,10 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     await page.evaluate((bytes) => {
       const dt = new DataTransfer();
       dt.items.add(new File([new Uint8Array(bytes)], 'screenshot.png', { type: 'image/png' }));
-      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      // Firefox's ClipboardEvent constructor ignores `clipboardData`, so set it on the event itself
+      const ev = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'clipboardData', { value: dt });
+      document.body.dispatchEvent(ev);
     }, [...png]);
     await expect.poll(async () => nodesOfType(await doc(page), 'image').length).toBe(1);
   });
