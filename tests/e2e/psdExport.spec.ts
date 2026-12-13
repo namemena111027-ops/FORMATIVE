@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { initializeCanvas, readPsd, type Layer } from 'ag-psd';
 import { freshApp, newDocument, tool, dragWorld, clickWorld, engineEval, command, mod } from './helpers';
-import { diffStats, parsePng, type Img } from '../helpers/images';
+import { writeFileSync } from 'node:fs';
+import { diffStats, parsePng, px, type Img } from '../helpers/images';
 
 /**
  * File ▸ Export ▸ PSD: a layered 8-bit RGB file. It is read back by ag-psd
@@ -28,6 +29,23 @@ async function exportAs(page: Page, format: 'png' | 'psd'): Promise<{ name: stri
   if (await page.getByTestId('dialog-export').count()) await page.keyboard.press('Escape');
   await expect(page.getByTestId('dialog-export')).toHaveCount(0);
   return { name: file.suggestedFilename(), bytes };
+}
+
+/** pixels that differ by more than `tol` (RGB over white): count, bounding box and the worst few */
+function hotspots(a: Img, b: Img, tol: number) {
+  const out: Array<{ x: number; y: number; d: number; a: number[]; b: number[] }> = [];
+  let n = 0, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  for (let y = 0; y < a.height; y++)
+    for (let x = 0; x < a.width; x++) {
+      const p = px(a, x, y), q = px(b, x, y);
+      const d = Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2]));
+      if (d <= tol) continue;
+      n++;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      out.push({ x, y, d, a: p, b: q });
+    }
+  out.sort((m, k) => k.d - m.d);
+  return { count: n, bbox: n ? [x0, y0, x1 + 1, y1 + 1] : null, worst: out.slice(0, 8) };
 }
 
 /** patch the top-level node named `name` */
@@ -91,7 +109,8 @@ test.describe('PSD export', () => {
     const order = await engineEval<string[]>(page, `(e) => { const d = e.active().doc; return d.nodes[d.rootId].children.map((id) => d.nodes[id].name); }`);
     expect(order).toEqual(['Paint 繪圖', 'Box', 'Clip', 'Group 群組', 'Title', 'Hidden']);
 
-    const png = parsePng((await exportAs(page, 'png')).bytes);
+    const pngBefore = (await exportAs(page, 'png')).bytes;
+    const png = parsePng(pngBefore);
     const psdFile = await exportAs(page, 'psd');
     // the app names it "PSD Out.psd"; WebKit replaces spaces in download names with underscores
     expect(psdFile.name).toMatch(/^PSD[ _]Out\.psd$/);
@@ -143,8 +162,19 @@ test.describe('PSD export', () => {
     expect(get('Clip').clipped).toBe(true);
     expect(get('Group 群組')).toMatchObject({ type: 'group', pass: true, kids: 2 });
     expect(get('Hidden').visible).toBe(false);
-    const png2 = parsePng((await exportAs(page, 'png')).bytes);
+    const png2File = await exportAs(page, 'png');
+    const png2 = parsePng(png2File.bytes);
     const d2 = diffStats(png, png2);
+    if (d2.max > 3) {
+      // keep the evidence (CI uploads test-results/): both PNGs, the PSD, and where they differ
+      const hot = hotspots(png, png2, 3);
+      const layers = top.map((l) => ({ name: l.name, rect: [l.left, l.top, l.right, l.bottom] }));
+      writeFileSync(test.info().outputPath('before.png'), pngBefore);
+      writeFileSync(test.info().outputPath('after.png'), png2File.bytes);
+      writeFileSync(test.info().outputPath('export.psd'), psdFile.bytes);
+      writeFileSync(test.info().outputPath('diff.json'), JSON.stringify({ d2, hot, layers }, null, 1));
+      console.log(`[psd-roundtrip ${test.info().project.name}] ${JSON.stringify({ d2, hot })}`);
+    }
     expect(d2.max).toBeLessThanOrEqual(3);
     expect(errors).toEqual([]);
   });
