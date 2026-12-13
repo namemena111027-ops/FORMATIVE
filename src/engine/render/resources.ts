@@ -76,7 +76,7 @@ class SurfaceMirror {
   canvas: AnyCanvas;
   private versions: Uint32Array;
   private ctx: Ctx2D;
-  constructor(readonly surface: Surface, readonly asMask: boolean, readonly inverted: boolean) {
+  constructor(readonly surface: Surface, readonly asMask: boolean, readonly inverted: boolean, readonly tint?: { r: number; g: number; b: number; a: number }) {
     this.canvas = createCanvas(surface.width, surface.height);
     this.ctx = ctx2d(this.canvas);
     this.versions = new Uint32Array(surface.tiles.length).fill(0xffffffff);
@@ -98,7 +98,12 @@ class SurfaceMirror {
             let v = t ? t[y * TILE + x] : s.fill;
             if (this.inverted) v = 255 - v;
             const o = (y * r.width + x) * 4;
-            if (this.asMask) d[o + 3] = v;
+            if (this.tint) {
+              d[o] = this.tint.r;
+              d[o + 1] = this.tint.g;
+              d[o + 2] = this.tint.b;
+              d[o + 3] = v * this.tint.a;
+            } else if (this.asMask) d[o + 3] = v;
             else {
               d[o] = d[o + 1] = d[o + 2] = v;
               d[o + 3] = 255;
@@ -109,6 +114,14 @@ class SurfaceMirror {
     }
     return this.canvas;
   }
+}
+
+const quickMaskMirrors = new WeakMap<Surface, SurfaceMirror>();
+/** The Quick Mask overlay: masked areas (low values) in translucent red, selected areas clear. */
+export function quickMaskCanvas(surface: Surface): AnyCanvas {
+  let m = quickMaskMirrors.get(surface);
+  if (!m) quickMaskMirrors.set(surface, (m = new SurfaceMirror(surface, true, true, { r: 255, g: 0, b: 0, a: 0.5 })));
+  return m.sync();
 }
 
 export interface ImageEntry {

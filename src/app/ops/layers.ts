@@ -9,7 +9,8 @@ import { cloneRasterResources } from './resources';
 import { deleteSelectedAnchors } from '../../tools/pathTools';
 import { paintTarget, registerRaster, makeMaskFor, selectionSampler, maskWorldMatrix, reportPaintError } from './raster';
 import { clearSurface, fillSurface, replacePixels } from '../../engine/raster/brush';
-import { Surface } from '../../engine/raster/surface';
+import { Surface, grayToRgba, rgbaToGray } from '../../engine/raster/surface';
+import { QUICK_MASK_PREVIEW } from '../preview';
 import { filterById, runAdjustment } from '../../features/filterRegistry';
 import { worldMatrix, parentWorldMatrix } from '../../core/document/tree';
 import type { RGBA } from '../../core/document/types';
@@ -375,7 +376,7 @@ export function moveEffect(engine: EditorEngine, nodeId: ID, effectId: ID, dir: 
 export function commitPixels(engine: EditorEngine, label: string, data: Uint8ClampedArray, rasterId?: string): void {
   const s = engine.requireActive();
   const t = paintTarget(s);
-  if (rasterId && (t.isMask ? (t.node.mask?.rasterId ?? '') : (t.node as RasterNode).rasterId) !== rasterId) throw new Error('error.targetChanged');
+  if (rasterId && (t.quickMask ? QUICK_MASK_PREVIEW : t.isMask ? (t.node.mask?.rasterId ?? '') : (t.node as RasterNode).rasterId) !== rasterId) throw new Error('error.targetChanged');
   s.begin(label);
   s.addEffect(replacePixels(t.surface, data, selectionSampler(s, t.surfaceToWorld)));
   s.commit();
@@ -384,18 +385,20 @@ export function commitPixels(engine: EditorEngine, label: string, data: Uint8Cla
 export function applyFilterNow(engine: EditorEngine, filterId: string, params: Record<string, number | boolean | string>): void {
   const s = engine.requireActive();
   const t = paintTarget(s);
-  if (t.isMask) throw new Error('error.filterOnMask');
+  // the Quick Mask runs filters as a gray image (a blur softens the selection's edge); layer masks do not yet
+  if (t.isMask && !t.quickMask) throw new Error('error.filterOnMask');
   const f = filterById(filterId);
   if (!f) throw new Error(`Unknown filter ${filterId}`);
-  const out = f.run(t.surface.toBuffer(), params);
-  commitPixels(engine, `history.filter`, out.data);
+  const out = f.run(grayToRgba(t.surface.toBuffer()), params);
+  commitPixels(engine, `history.filter`, t.isMask ? rgbaToGray(out).data : out.data);
 }
 
 export function applyAdjustmentNow(engine: EditorEngine, adj: Adjustment): void {
   const s = engine.requireActive();
   const t = paintTarget(s);
-  if (t.isMask) throw new Error('error.filterOnMask');
-  commitPixels(engine, 'history.adjust', runAdjustment(t.surface.toBuffer(), adj).data);
+  if (t.isMask && !t.quickMask) throw new Error('error.filterOnMask');
+  const out = runAdjustment(grayToRgba(t.surface.toBuffer()), adj);
+  commitPixels(engine, 'history.adjust', t.isMask ? rgbaToGray(out).data : out.data);
 }
 
 export function fillPixels(engine: EditorEngine, color: RGBA): void {

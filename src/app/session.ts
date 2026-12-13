@@ -2,6 +2,7 @@ import type { FormativeDocument, ID } from '../core/document/types';
 import { History, type Reversible } from '../core/history/history';
 import { validateDocument, referencedRasters, nextRev, isAncestor } from '../core/document/tree';
 import type { SelectionMask } from '../core/selections/selectionMask';
+import type { Surface } from '../engine/raster/surface';
 import { RenderResources } from '../engine/render/resources';
 import { newId } from '../core/document/ids';
 import { type Mat, compose, translate, rotation, scaling, invert, apply } from '../core/geometry/matrix';
@@ -60,6 +61,12 @@ export class DocSession {
   pathEdit: PathEditState | null = null;
   textEdit: TextEditState | null = null;
   rasterSelection: SelectionMask | null = null;
+  /**
+   * Quick Mask mode: the pixel selection as a one-channel mask the paint tools paint on
+   * (255 = selected, 0 = masked; shown as a red overlay), over the canvas bounds at (x, y).
+   * Editor state: not saved; leaving the mode turns it back into the pixel selection.
+   */
+  quickMask: { surface: Surface; x: number; y: number; fromNone: boolean } | null = null;
   /** artboard targeted by the artboard tool, crop and export */
   artboardId: ID | null = null;
   /** clone stamp source (world) */

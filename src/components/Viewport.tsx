@@ -11,6 +11,7 @@ import { importFiles } from '../app/ops/io';
 import { applyTextInput, endTextEdit, setComposition, setTextSelection, verticalCaret } from '../app/ops/text';
 import { plainText, caretAt } from '../engine/text/layout';
 import { cachedLayout } from '../engine/render/bounds';
+import { quickMaskCanvas } from '../engine/render/resources';
 import { worldMatrix } from '../core/document/tree';
 import type { TextNode } from '../core/document/types';
 import { isMac, textEditCommand } from '../app/shortcuts';
@@ -19,7 +20,7 @@ import { drawGuides } from '../tools/guides';
 import { addGuide, moveGuide } from '../app/ops/document';
 import { pasteFromSystem, copySelection, writeSystemClipboard } from '../app/ops/clipboard';
 import { takePendingPaste } from '../app/shortcuts';
-import { previewMap } from '../app/preview';
+import { previewMap, QUICK_MASK_PREVIEW } from '../app/preview';
 import { ISOLATION_DIM } from '../app/ops/isolation';
 import { IsolationBar } from './IsolationBar';
 
@@ -403,6 +404,15 @@ export function Viewport() {
       if (st.view.guides) {
         const editable = !st.view.guidesLocked;
         drawGuides(g, s, o2().width, o2().height, editable ? s.selectedGuide : null, editable && (st.tool === 'select' || st.tool === 'groupSelect') ? selectHoverGuide() : null);
+      }
+      // Quick Mask: masked areas in translucent red
+      if (s.quickMask) {
+        const q = s.quickMask;
+        g.save();
+        g.transform(vm[0], vm[1], vm[2], vm[3], vm[4], vm[5]);
+        g.imageSmoothingEnabled = s.viewport.zoom < 2;
+        g.drawImage((previewMap.get(QUICK_MASK_PREVIEW) ?? quickMaskCanvas(q.surface)) as CanvasImageSource, q.x, q.y);
+        g.restore();
       }
       // pixel selection: marching ants
       if (s.rasterSelection) {

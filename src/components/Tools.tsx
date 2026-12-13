@@ -12,7 +12,7 @@ import type { ToolId } from '../app/types';
 import { useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
 import { Badge } from './ui/controls';
-import { displayShortcut, toolShortcut } from '../app/shortcuts';
+import { commandShortcut, displayShortcut, toolShortcut } from '../app/shortcuts';
 import { ColorPicker } from './ColorPicker';
 import { tr } from '../app/i18n';
 import { runCommand } from '../app/commands';
@@ -121,6 +121,7 @@ export function Toolbar() {
       </div>
       <ColorProxy />
       <div className="toolbar-foot">
+        <QuickMaskButton />
         <button type="button" className="tool" aria-label={t('cmd.view.focus')} title={`${t('cmd.view.focus')} (F)`} onClick={() => runCommand(engine, 'view.focus')} data-testid="toolbar-screen-mode">
           <Icon name="screenMode" size={18} />
         </button>
@@ -131,6 +132,31 @@ export function Toolbar() {
       {fly && <Flyout fly={fly} group={groups.find((g) => g.group === fly.group)} close={() => setFly(null)} />}
       {drawer && <AllToolsDrawer anchor={nav.current} close={() => setDrawer(false)} />}
     </nav>
+  );
+}
+
+/** Edit in Quick Mask Mode (Q): paint the selection; pressed while the mode is on. */
+function QuickMaskButton() {
+  const engine = useEngine();
+  const t = useTr();
+  const s = useSession();
+  const keymap = useEditor((st) => st.keymap);
+  const on = !!s?.quickMask;
+  const key = commandShortcut(keymap, 'select.quickMask');
+  const label = t('cmd.select.quickMask');
+  return (
+    <button
+      type="button"
+      className={`tool${on ? ' active' : ''}`}
+      aria-label={label}
+      title={key ? `${label} (${displayShortcut(key)})` : label}
+      aria-pressed={on}
+      disabled={!s}
+      onClick={() => runCommand(engine, 'select.quickMask')}
+      data-testid="quick-mask-toggle"
+    >
+      <Icon name="quickMask" size={18} />
+    </button>
   );
 }
 

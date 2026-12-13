@@ -133,6 +133,7 @@ const P: Record<string, string> = {
   chevronsLeft: 'M10 5l-5 5 5 5 M15 5l-5 5 5 5',
   chevronsRight: 'M5 5l5 5-5 5 M10 5l5 5-5 5',
   screenMode: 'M3 4h14v10H3z M7 17h6 M10 14v3 M6 7h8v4H6z',
+  quickMask: 'M3 4h14v12H3z M10 6.5a3.5 3.5 0 0 1 3.5 3.5 M10 13.5a3.5 3.5 0 0 1-3.5-3.5',
   swapCurve: 'M4 6h7a5 5 0 0 1 5 5v5 M8 3L4 6l4 3 M13 13l3 3 3-3',
   home: 'M3 9.5L10 3.5l7 6 M5 8v8.5h3.8v-5h2.4v5H15V8',
   // panels (icon strip)

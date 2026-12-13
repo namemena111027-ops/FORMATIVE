@@ -35,7 +35,8 @@ import { createCanvas, ctx2d } from '../../engine/render/canvas';
 import type { ResampleMethod } from '../../engine/raster/resample';
 import { TEMPLATES } from '../../features/templates';
 import { maskBlend } from '../../engine/filters/filters';
-import { previewMap } from '../../app/preview';
+import { previewMap, QUICK_MASK_PREVIEW } from '../../app/preview';
+import { grayToRgba, rgbaToGray } from '../../engine/raster/surface';
 import { type GridTrack, type SplitGridOptions, type SplitTarget, gridError, sizeForTotal, splitDoc, splitGridTargets, splitIntoGrid, trackTotal } from '../../app/ops/splitGrid';
 
 function Modal({ title, children, footer, onClose, wide, testId }: { title: string; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean; testId?: string }) {
@@ -536,14 +537,17 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
       return null;
     }
   }, [s]);
-  const rasterId = target && target.node.type === 'raster' ? target.node.rasterId : '';
+  // the Quick Mask is filtered as a gray image; a layer mask is not (yet)
+  const qm = !!target?.quickMask;
+  const onMask = !!target?.isMask && !qm;
+  const rasterId = qm ? QUICK_MASK_PREVIEW : target && target.node.type === 'raster' && !onMask ? target.node.rasterId : '';
   const clearPreview = () => {
     engine.ui.requestRender();
     previewMap.delete(rasterId);
   };
   useEffect(() => {
     if (!target || !rasterId) return;
-    const src = target.surface.toBuffer();
+    const src = grayToRgba(target.surface.toBuffer());
     // the result of the previous values is no longer what Apply would commit
     result.current = null;
     setStatus(t('job.running'));
@@ -553,7 +557,7 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
       .then((out) => {
         // stale results (older parameters, closed dialog) are ignored (§81.2)
         if (!alive || !jobs.isLatest(`dialog:${rasterId}`, h.id)) return;
-        result.current = { data: out.data, rasterId };
+        result.current = { data: qm ? rgbaToGray(out).data : out.data, rasterId };
         setStatus('');
         if (preview) {
           const sel = s.rasterSelection ? (() => {
@@ -563,8 +567,16 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
             return m;
           })() : null;
           const shown = sel ? maskBlend(src, out, sel) : out;
+          const px = new Uint8ClampedArray(shown.data);
+          // the Quick Mask previews as its overlay: masked (dark) areas in translucent red
+          if (qm) for (let i = 0; i < px.length; i += 4) {
+            const v = px[i];
+            px[i] = 255;
+            px[i + 1] = px[i + 2] = 0;
+            px[i + 3] = (255 - v) * 0.5;
+          }
           const c = createCanvas(src.width, src.height);
-          ctx2d(c).putImageData(new ImageData(new Uint8ClampedArray(shown.data), src.width, src.height), 0, 0);
+          ctx2d(c).putImageData(new ImageData(px, src.width, src.height), 0, 0);
           previewMap.set(rasterId, c);
         } else previewMap.delete(rasterId);
         engine.ui.requestRender();
@@ -582,7 +594,7 @@ function PixelOpDialog({ close, filterId, adjustmentKind }: { close: () => void;
   if (!target || !rasterId) {
     return (
       <Modal title={t(f ? f.label : `adjkind.${adjustmentKind}`)} onClose={close}>
-        <div className="warn">{t('error.noPixelLayer')}</div>
+        <div className="warn">{t(onMask ? 'error.filterOnMask' : 'error.noPixelLayer')}</div>
       </Modal>
     );
   }

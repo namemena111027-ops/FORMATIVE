@@ -213,7 +213,7 @@ export function DocTabs() {
               data-testid="doc-tab"
             >
               <span className="doc-name">{s.doc.name}</span>
-              <span className="doc-meta" data-testid="doc-tab-meta">{`@ ${formatZoom(s.viewport.zoom)} % (RGB/${t(s.outlineView ? 'label.outlineMode' : 'label.previewMode')})`}</span>
+              <span className="doc-meta" data-testid="doc-tab-meta">{`@ ${formatZoom(s.viewport.zoom)} % (${s.quickMask ? t('label.quickMask') : 'RGB'}/${t(s.outlineView ? 'label.outlineMode' : 'label.previewMode')})`}</span>
               {s.dirty && <span className="dirty-dot" title={t('save.unsaved')}>●<span className="sr-only">{t('save.unsaved')}</span></span>}
               {s.readOnly && <span className="ro" title={t('label.readOnly')}>🔒<span className="sr-only">{t('label.readOnly')}</span></span>}
               <span
@@ -344,6 +344,7 @@ export function StatusBar() {
       <span className="status-hint" data-testid="status-hint" title={t(`tooldesc.${tool}`)}>{t(`tooldesc.${tool}`)}</span>
       <span>{sel ? t('status.selected', sel) : t('status.noSelection')}</span>
       {s.rasterSelection && <span>{t('status.pixelSelection')}</span>}
+      {s.quickMask && <span className="warn" data-testid="status-quick-mask">{t('status.quickMask')}</span>}
       {s.maskTarget && <span className="warn">{t('status.editingMask')}</span>}
       {s.readOnly && <span className="warn">{t('label.readOnly')}</span>}
       <span className={`save-state ${s.saveState}`} data-testid="save-state">

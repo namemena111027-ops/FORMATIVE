@@ -9,6 +9,7 @@ import { selectionBounds } from '../../tools/common';
 import { worldBounds } from '../../engine/render/bounds';
 import { isolationScope } from './isolation';
 import { rectsIntersect } from '../../core/geometry/rect';
+import { Surface, TILE } from '../../engine/raster/surface';
 
 /** Change the pixel selection as an undoable editor-state step (does not dirty the document). */
 export function setPixelSelection(engine: EditorEngine, mask: SelectionMask | null, op: SelectionOp = 'replace', label = 'history.selection'): void {
@@ -104,4 +105,91 @@ export function selectAllOnArtboard(engine: EditorEngine): ID[] {
   });
   engine.select(ids);
   return ids;
+}
+
+/**
+ * Select ▸ Edit in Quick Mask Mode (Q): the pixel selection becomes a gray mask that the
+ * paint tools paint on (black masks, white selects, grays select partly), shown as a red
+ * overlay on the masked areas; Q again turns the mask back into the selection. With no
+ * selection the whole canvas starts selected (no overlay), as in Photoshop. Entering and
+ * leaving are undo steps; painting on the mask is undone like any other stroke.
+ */
+export function toggleQuickMask(engine: EditorEngine): void {
+  const s = engine.requireActive();
+  if (s.quickMask) exitQuickMask(engine);
+  else enterQuickMask(engine);
+}
+
+export function enterQuickMask(engine: EditorEngine): void {
+  const s = engine.requireActive();
+  if (s.quickMask) return;
+  const b = canvasBounds(s.doc);
+  const sel = s.rasterSelection;
+  const surface = new Surface(b.width, b.height, 1, sel ? 0 : 255);
+  if (sel) {
+    // copy the selection one tile row at a time (only tiles with selected pixels are allocated)
+    for (let ty = 0; ty < surface.rows; ty++)
+      for (let tx = 0; tx < surface.cols; tx++) {
+        const i = surface.tileIndex(tx, ty);
+        const r = surface.tileRect(i);
+        let any = false;
+        const vals = new Uint8Array(r.width * r.height);
+        for (let y = 0; y < r.height; y++)
+          for (let x = 0; x < r.width; x++) {
+            const v = sel.sample(b.x + r.x + x, b.y + r.y + y);
+            if (v) {
+              vals[y * r.width + x] = v;
+              any = true;
+            }
+          }
+        if (!any) continue;
+        const t = surface.writableTile(i);
+        for (let y = 0; y < r.height; y++) t.set(vals.subarray(y * r.width, (y + 1) * r.width), y * TILE);
+      }
+  }
+  const qm = { surface, x: b.x, y: b.y, fromNone: !sel };
+  s.begin('history.quickMask', undefined, true);
+  s.quickMask = qm;
+  s.rasterSelection = null;
+  s.addEffect({
+    undo: () => {
+      s.quickMask = null;
+      s.rasterSelection = sel;
+    },
+    redo: () => {
+      s.quickMask = qm;
+      s.rasterSelection = null;
+    },
+    bytes: surface.tiles.reduce((n, t) => n + (t?.byteLength ?? 0), 0),
+  });
+  s.commit();
+  s.touch();
+}
+
+export function exitQuickMask(engine: EditorEngine): void {
+  const s = engine.requireActive();
+  const qm = s.quickMask;
+  if (!qm) return;
+  const surf = qm.surface;
+  const mask = new SelectionMask(qm.x, qm.y, surf.width, surf.height, new Uint8Array(surf.toBuffer().data.buffer));
+  // nothing selected → no selection; and entering with no selection and leaving everything selected keeps none
+  const next = mask.isEmpty() || (qm.fromNone && mask.data.every((v) => v === 255)) ? null : mask;
+  // a selection made while in Quick Mask only limited the painting; it is replaced
+  const temp = s.rasterSelection;
+  s.begin('history.quickMaskExit', undefined, true);
+  s.quickMask = null;
+  s.rasterSelection = next;
+  s.addEffect({
+    undo: () => {
+      s.quickMask = qm;
+      s.rasterSelection = temp;
+    },
+    redo: () => {
+      s.quickMask = null;
+      s.rasterSelection = next;
+    },
+    bytes: next?.data.byteLength ?? 0,
+  });
+  s.commit();
+  s.touch();
 }

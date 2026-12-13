@@ -348,6 +348,8 @@ history.scale|縮放|Scale
 history.selectAll|全選像素|Select all pixels
 history.selectLayer|載入圖層選取範圍|Load layer selection
 history.selection|選取範圍|Selection
+history.quickMask|快速遮色片模式|Quick Mask Mode
+history.quickMaskExit|離開快速遮色片|Exit Quick Mask
 history.selection.invert|反轉選取|Invert selection
 history.selection.feather|羽化|Feather
 history.selection.expand|擴張|Expand
@@ -662,6 +664,7 @@ status.tool|工具|Tool
 status.selected|已選取 {0} 個物件|{0} selected
 status.noSelection|未選取|No selection
 status.pixelSelection|像素選取中|Pixel selection
+status.quickMask|快速遮色片：黑色＝遮住、白色＝選取|Quick Mask: black masks, white selects
 status.editingMask|正在編輯遮色片|Editing mask
 storage.quota|裝置儲存空間不足：作品未被覆蓋，請下載備份並釋放空間。|Storage is full: nothing was overwritten. Download a backup and free up space.
 storage.volatile|瀏覽器無法保存本機專案。請在關閉分頁前下載 .formative 備份。|Browser project storage is unavailable. Download a .formative backup before closing this tab.
@@ -1018,6 +1021,7 @@ cmd.select.same.appearance|外觀|Appearance
 cmd.select.same.symbolInstance|符號實體|Symbol Instance
 cmd.select.same.fontFamily|字體系列|Font Family
 cmd.select.fromLayer|載入圖層透明度為選取範圍|Load Layer Transparency
+cmd.select.quickMask|以快速遮色片模式編輯|Edit in Quick Mask Mode
 cmd.filter.gaussianBlur|高斯模糊…|Gaussian Blur…
 cmd.filter.boxBlur|方框模糊…|Box Blur…
 cmd.filter.motionBlur|動態模糊…|Motion Blur…
@@ -1684,6 +1688,7 @@ adjustments.add|新增調整圖層|Add an adjustment layer
 adjustments.addKind|新增「{0}」調整圖層|Add a {0} adjustment layer
 adjustments.hint|調整圖層會改變它下方、同一個群組內的所有內容，不修改原本的像素，可隨時再編輯、隱藏或刪除。選取一個調整圖層即可在這裡編輯它的設定。|An adjustment layer changes everything below it in the same group without changing the original pixels; you can edit, hide or delete it at any time. Select an adjustment layer to edit its settings here.
 label.previewMode|預視|Preview
+label.quickMask|快速遮色片|Quick Mask
 label.outlineMode|外框|Outline
 cmd.edit.toggleFillStroke|切換填色／筆畫|Toggle Fill / Stroke
 history.swapFillStroke|交換填色與筆畫|Swap Fill and Stroke

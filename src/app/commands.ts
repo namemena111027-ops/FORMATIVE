@@ -170,6 +170,11 @@ const pixelTarget = (e: EditorEngine) => {
     return (err as Error).message;
   }
 };
+/** Filters and destructive adjustments: a pixel layer, or the Quick Mask (filtered as a gray image) */
+const filterTarget = (e: EditorEngine) => {
+  const r = pixelTarget(e);
+  return r === 'reason.maskTarget' && e.active()?.quickMask ? true : r;
+};
 const anyPixelTarget = (e: EditorEngine) => {
   const w = writable(e);
   if (w !== true) return w;
@@ -319,7 +324,7 @@ export const COMMANDS: Command[] = [
   { id: 'image.rasterize', menu: 'image', keywords: 'rasterize 點陣化', enabled: single, run: (e) => run(e, () => rasterizeNode(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
   ...ADJUSTMENT_KINDS.map<Command>((k, i) => ({
     id: `image.adjust.${k}`, menu: 'image', sub: 'menu.adjustments', sep: i === 0, shortcut: k === 'invert' ? 'Mod+I' : k === 'levels' ? 'Mod+L' : k === 'curves' ? 'Mod+M' : k === 'hueSaturation' ? 'Mod+U' : undefined,
-    keywords: `adjust ${k} 調整`, enabled: pixelTarget,
+    keywords: `adjust ${k} 調整`, enabled: filterTarget,
     run: (e) => (k === 'invert' ? run(e, () => lay.applyAdjustmentNow(e, { kind: 'invert' })) : dialog(e, { kind: 'adjustment', adjustment: k, destructive: true })),
   })),
   // Object
@@ -444,9 +449,10 @@ export const COMMANDS: Command[] = [
   { id: 'select.expand', menu: 'select', keywords: 'expand grow 擴張', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.expand', 'label.distancePx', '4', (v) => sel.modifySelection(e, 'expand', v)) },
   { id: 'select.contract', menu: 'select', keywords: 'contract shrink 縮減', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.contract', 'label.distancePx', '4', (v) => sel.modifySelection(e, 'contract', v)) },
   { id: 'select.colorRange', menu: 'select', keywords: 'color range 顏色範圍', enabled: hasDoc, run: (e) => prompt(e, 'cmd.select.colorRange', 'label.fuzziness', '40', (v) => sel.selectColorRange(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 }, v)) },
+  { id: 'select.quickMask', menu: 'select', shortcut: 'Q', sep: true, keywords: 'quick mask mode paint selection 快速遮色片 以快速遮色片模式編輯', enabled: hasDoc, checked: (e) => !!e.active()?.quickMask, run: (e) => run(e, () => sel.toggleQuickMask(e)) },
   { id: 'select.fromLayer', menu: 'select', keywords: 'load transparency layer selection 載入選取範圍', enabled: single, run: (e) => run(e, () => sel.selectionFromLayer(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
   // Filter (destructive, with preview)
-  ...FILTERS.map<Command>((f, i) => ({ id: `filter.${f.id}`, menu: 'filter', sub: `menu.filter.${f.category}`, sep: i === 0, keywords: `filter ${f.id} 濾鏡`, enabled: pixelTarget, maturity: f.maturity === 'beta' ? 'beta' : undefined, run: (e) => dialog(e, { kind: 'filter', filter: f.id }) })),
+  ...FILTERS.map<Command>((f, i) => ({ id: `filter.${f.id}`, menu: 'filter', sub: `menu.filter.${f.category}`, sep: i === 0, keywords: `filter ${f.id} 濾鏡`, enabled: filterTarget, maturity: f.maturity === 'beta' ? 'beta' : undefined, run: (e) => dialog(e, { kind: 'filter', filter: f.id }) })),
   { id: 'filter.liquify', menu: 'filter', sep: true, keywords: 'liquify warp 液化', enabled: pixelTarget, run: (e) => e.setTool('liquify'), maturity: 'experimental' },
   // Effect (non-destructive)
   ...FX.map<Command>((t) => ({ id: `effect.${t}`, menu: 'effect', keywords: `effect live ${t} 效果 非破壞`, enabled: hasSel, run: (e) => run(e, () => lay.addEffect(e, t)) })),

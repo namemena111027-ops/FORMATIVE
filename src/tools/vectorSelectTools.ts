@@ -62,7 +62,7 @@ let lasso: { pts: Vec2[]; mode: SelectMode; moved: boolean } | null = null;
  * deselects.
  */
 export const vectorLassoTool: Tool = {
-  meta: { id: 'vectorLasso', icon: 'vectorLasso', shortcut: 'Q', group: 'vectorLasso', workspaces: VECTOR_WORKSPACES, maturity: 'stable' },
+  meta: { id: 'vectorLasso', icon: 'vectorLasso', group: 'vectorLasso', workspaces: VECTOR_WORKSPACES, maturity: 'stable' },
   cursor: () => 'crosshair',
   down(ctx, e) {
     if (!ctx.session || e.button !== 0) return;
