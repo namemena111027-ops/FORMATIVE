@@ -20,6 +20,7 @@ import { renderScene } from '../engine/render/renderer';
 import { createCanvas, ctx2d } from '../engine/render/canvas';
 import type { EditorState } from '../app/types';
 import { tr } from '../app/i18n';
+import { listAutosaves, listProjects } from '../storage/db';
 import { effectiveBindings, sanitizeKeymap } from '../app/keymap';
 import { defaultPanelStates, isWorkspace, migrateShellPrefs, SHELL_VERSION, sanitizeLayouts, sanitizePanelStates, sanitizeWorkspacePanelStates } from '../app/panelLayout';
 import { sanitizeRefPoint } from '../app/ops/vector';
@@ -53,6 +54,23 @@ function savedPanels(prefs: Partial<Prefs>): EditorState['panels'] {
   return { ...defaultPanelStates(ws), ...(sanitizePanelStates(prefs.panels) ?? {}) };
 }
 
+/** autosaves newer than their saved project (or of never-saved work) — what the start screen offers to recover */
+async function recoverableWork(): Promise<number> {
+  try {
+    const [auto, ps] = await Promise.all([listAutosaves(), listProjects()]);
+    return auto.filter((a) => {
+      const p = ps.find((x) => x.id === a.id);
+      return !p || a.time > p.modified;
+    }).length;
+  } catch {
+    return 0;
+  }
+}
+
+function startsAtHome(): boolean {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('start') === 'home';
+}
+
 function defaultLang(): 'zh-TW' | 'en' {
   const l = typeof navigator !== 'undefined' ? navigator.language : 'zh-TW';
   return /^zh/i.test(l) ? 'zh-TW' : 'en';
@@ -67,6 +85,9 @@ export function App() {
   const engine = useMemo(() => {
     const prefs = loadPrefs();
     const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), workspace: isWorkspace(prefs.workspace) ? prefs.workspace : 'essentials', layouts: sanitizeLayouts(prefs.layouts), panels: savedPanels(prefs), panelStates: sanitizeWorkspacePanelStates(prefs.panelStates), refPoint: sanitizeRefPoint(prefs.refPoint), toolbarColumns: prefs.toolbarColumns === 1 ? 1 : 2, dockCollapsed: prefs.dockCollapsed === true, taskBar: prefs.taskBar !== false, narrow: narrowQuery()?.matches ?? false });
+    // the link opens straight into the workspace with a new untitled A4 document
+    // (`?start=home` opens the start screen instead, as do File ▸ Projects and closing every document)
+    if (!startsAtHome()) e.newDocument({ name: tr(e.state.lang, 'doc.untitled', e.nextUntitled()), width: 210, height: 297, units: 'mm', ppi: 72, background: { r: 255, g: 255, b: 255, a: 1 } });
     return e;
   }, []);
   // phone-narrow windows keep the desktop arrangement (tools left, panels right) with the dock shown as icons
@@ -118,6 +139,12 @@ export function App() {
       },
     };
     void loadBuiltinFonts().then(() => engine.notify());
+    // work that was never saved (e.g. after a crash) is offered on the start screen; when the
+    // app opened on a new document instead, a lasting notice leads there
+    if (!startsAtHome())
+      void recoverableWork().then((n) => {
+        if (n > 0) engine.toast('warning', 'toast.recoveryAvailable', undefined, { label: 'action.showRecovery', run: () => engine.store.set({ home: true }) }, true);
+      });
     setServices({
       save: async (target) => {
         const s = target ?? engine.active();

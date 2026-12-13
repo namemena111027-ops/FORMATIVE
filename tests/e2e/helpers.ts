@@ -30,7 +30,7 @@ export async function freshApp(page: Page, opts: { defaults?: boolean } = {}): P
       r.onsuccess = r.onerror = r.onblocked = () => res();
     });
   });
-  await page.goto('./');
+  await page.goto('./?start=home');
   await waitForApp(page);
   if (!opts.defaults)
     await page.evaluate(() => {

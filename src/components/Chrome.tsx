@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { COMMANDS, MENUS, isEnabled, menuCommands, resolvedBrightness, runCommand, type Command, type MenuId } from '../app/commands';
+import { COMMANDS, MENUS, isEnabled, menuCommands, runCommand, type Command, type MenuId } from '../app/commands';
 import { commandShortcut, displayShortcut } from '../app/shortcuts';
 import { useCoveredByHome, useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
@@ -69,6 +69,72 @@ function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
   );
 }
 
+/** each menu's access letter: Alt + the letter opens it; Chinese titles show it as 檔案(F) */
+export const MNEMONIC: Record<MenuId, string> = { file: 'F', edit: 'E', image: 'I', object: 'O', layer: 'L', type: 'T', select: 'S', filter: 'R', effect: 'C', view: 'V', window: 'W', help: 'H' };
+
+function MenuTitle({ label, letter, zh }: { label: string; letter: string; zh: boolean }) {
+  if (zh) return <>{label}({letter})</>;
+  const i = label.toUpperCase().indexOf(letter);
+  if (i < 0) return <>{label}</>;
+  return (
+    <>
+      {label.slice(0, i)}
+      <span className="mnemonic">{label[i]}</span>
+      {label.slice(i + 1)}
+    </>
+  );
+}
+
+/** The notifications list: every message this run (saved, exported, warnings, errors), newest first. */
+function Notices() {
+  const engine = useEngine();
+  const t = useTr();
+  const notices = useEditor((s) => s.notices);
+  const seen = useEditor((s) => s.noticesSeen);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const newest = notices.length ? notices[notices.length - 1].id : 0;
+  useEffect(() => {
+    if (!open) return;
+    engine.store.set({ noticesSeen: newest });
+    const h = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('pointerdown', h);
+    window.addEventListener('keydown', k);
+    return () => {
+      window.removeEventListener('pointerdown', h);
+      window.removeEventListener('keydown', k);
+    };
+  }, [open, newest, engine]);
+  const unread = newest > seen;
+  return (
+    <div className="notices" ref={ref}>
+      <button type="button" className="icon-btn" aria-haspopup="dialog" aria-expanded={open} aria-label={unread ? `${t('menubar.notices')} — ${t('menubar.noticesNew')}` : t('menubar.notices')} title={t('menubar.notices')} onClick={() => setOpen(!open)} data-testid="menubar-notices">
+        <Icon name="bell" />
+        {unread && <span className="notice-dot" aria-hidden="true" />}
+      </button>
+      {open && (
+        <div className="popover notices-pop" role="dialog" aria-label={t('menubar.notices')} data-testid="notices-pop">
+          <div className="notices-head">{t('menubar.notices')}</div>
+          {notices.length === 0 ? (
+            <div className="muted notices-empty">{t('menubar.noticesEmpty')}</div>
+          ) : (
+            <ul className="notices-list">
+              {[...notices].reverse().map((n) => (
+                <li key={n.id} className={`notice ${n.kind}`}>
+                  <span className="notice-msg">{t(n.message)}</span>
+                  {n.detail && <span className="notice-detail">{t(n.detail)}</span>}
+                  <time className="muted">{new Date(n.time).toLocaleTimeString()}</time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MenuBar() {
   const engine = useEngine();
   const t = useTr();
@@ -94,7 +160,7 @@ export function MenuBar() {
     el.style.setProperty('--menu-room', `${Math.max(120, window.innerHeight - at.top - 8)}px`);
   }, [open, at]);
   const workspace = useEditor((s) => s.workspace);
-  const theme = useEditor((s) => s.theme);
+  const dockCollapsed = useEditor((s) => s.dockCollapsed);
   const lang = useEditor((s) => s.lang);
   const covered = useCoveredByHome();
   const ref = useRef<HTMLDivElement>(null);
@@ -116,14 +182,30 @@ export function MenuBar() {
     };
   }, [open]);
   const byMenu = useMemo(() => Object.fromEntries(MENUS.map((m) => [m, menuCommands(m)])), []);
+  // Alt + a menu's letter opens it (as on a desktop editor); not while typing in a field
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || covered) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      const letter = e.code.startsWith('Key') ? e.code.slice(3) : '';
+      const m = MENUS.find((x) => MNEMONIC[x] === letter);
+      if (!m) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const title = ref.current?.querySelector<HTMLElement>(`[data-testid="menu-${m}"]`);
+      if (title) {
+        setOpen(m, title);
+        title.focus();
+      }
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [covered]);
   return (
     <div className="menubar" ref={ref} inert={covered}>
-      <div className="brand" title="FORMATIVE">
+      <button type="button" className="brand" onClick={() => engine.store.set({ home: true })} aria-label={`FORMATIVE — ${t('cmd.file.projects')}`} title={`FORMATIVE — ${t('cmd.file.projects')}`} data-testid="menubar-home">
         <Icon name="formative" size={18} />
-        <span className="sr-only">FORMATIVE</span>
-      </div>
-      <button type="button" className="icon-btn home-btn" onClick={() => engine.store.set({ home: true })} aria-label={t('cmd.file.projects')} title={t('cmd.file.projects')} data-testid="menubar-home">
-        <Icon name="home" size={16} />
       </button>
       <div className="menus" role="menubar" aria-label={t('label.mainMenu')}>
       {MENUS.map((m) => (
@@ -137,8 +219,9 @@ export function MenuBar() {
             data-testid={`menu-${m}`}
             onClick={(e) => setOpen(open === m ? null : m, e.currentTarget)}
             onPointerEnter={(e) => open && open !== m && setOpen(m, e.currentTarget)}
+            aria-keyshortcuts={`Alt+${MNEMONIC[m]}`}
           >
-            {t(`menu.${m}`)}
+            <MenuTitle label={t(`menu.${m}`)} letter={MNEMONIC[m]} zh={lang === 'zh-TW'} />
           </button>
           {open === m && (
             <div className="menu-pop top" role="menu" ref={popRef} style={{ left: at.left, top: at.top }} data-testid={`menu-pop-${m}`}>
@@ -149,18 +232,26 @@ export function MenuBar() {
       ))}
       </div>
       <div className="menubar-right">
-        <select aria-label={t('label.workspace')} className="ws-select" value={workspace} onChange={(e) => engine.setWorkspace(e.target.value as Workspace)} data-testid="workspace-select">
-          {(['essentials', 'vector', 'raster', 'hybrid', 'photo', 'typography', 'illustration'] as Workspace[]).map((w) => (
-            <option key={w} value={w}>
-              {t(`workspace.${w}`)}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="icon-btn" aria-label={`${lang === 'zh-TW' ? '中' : 'EN'} — ${t('cmd.window.language')}`} title={t('cmd.window.language')} onClick={() => engine.store.set({ lang: lang === 'zh-TW' ? 'en' : 'zh-TW' })}>
-          <span className="lang-chip">{lang === 'zh-TW' ? '中' : 'EN'}</span>
+        <Notices />
+        <button type="button" className="icon-btn" aria-label={t('cmd.edit.palette')} title={`${t('cmd.edit.palette')} (${displayShortcut('Mod+K')})`} onClick={() => engine.store.set({ palette: true })} data-testid="menubar-search">
+          <Icon name="search" />
         </button>
-        <button type="button" className="icon-btn" aria-label={`${t('cmd.view.theme')}: ${t(`cmd.view.brightness.${resolvedBrightness(theme)}`)}`} title={`${t('cmd.view.theme')}: ${t(`cmd.view.brightness.${resolvedBrightness(theme)}`)}`} onClick={() => runCommand(engine, 'view.theme')} data-testid="brightness-toggle">
-          <Icon name={resolvedBrightness(theme) === 'light' ? 'moon' : 'sun'} />
+        <span className="menubar-sep" aria-hidden="true" />
+        <label className="ws-pick" title={`${t('label.workspace')}: ${t(`workspace.${workspace}`)}`}>
+          <Icon name="workspaceLayout" />
+          <select aria-label={t('label.workspace')} className="ws-select" value={workspace} onChange={(e) => engine.setWorkspace(e.target.value as Workspace)} data-testid="workspace-select">
+            {(['essentials', 'vector', 'raster', 'hybrid', 'photo', 'typography', 'illustration'] as Workspace[]).map((w) => (
+              <option key={w} value={w}>
+                {t(`workspace.${w}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="icon-btn" aria-pressed={!dockCollapsed} aria-label={t('menubar.panels')} title={t('menubar.panels')} onClick={() => engine.store.set((st) => ({ dockCollapsed: !st.dockCollapsed, stripOpen: null }))} data-testid="menubar-panels">
+          <Icon name="panelsRight" />
+        </button>
+        <button type="button" className="icon-btn" aria-label={t('cmd.view.fullscreen')} title={`${t('cmd.view.fullscreen')} (${displayShortcut('Mod+Shift+F')})`} onClick={() => runCommand(engine, 'view.fullscreen')} data-testid="menubar-fullscreen">
+          <Icon name="fullscreen" />
         </button>
       </div>
     </div>
@@ -213,7 +304,7 @@ export function DocTabs() {
               data-testid="doc-tab"
             >
               <span className="doc-name">{s.doc.name}</span>
-              <span className="doc-meta" data-testid="doc-tab-meta">{`@ ${formatZoom(s.viewport.zoom)} % (${s.quickMask ? t('label.quickMask') : 'RGB'}/${t(s.outlineView ? 'label.outlineMode' : 'label.previewMode')})`}</span>
+              <span className="doc-meta" data-testid="doc-tab-meta">{`${formatZoom(s.viewport.zoom)} % (${s.quickMask ? t('label.quickMask') : 'RGB'}/${t(s.outlineView ? 'label.outlineMode' : 'label.previewMode')})`}</span>
               {s.dirty && <span className="dirty-dot" title={t('save.unsaved')}>●<span className="sr-only">{t('save.unsaved')}</span></span>}
               {s.readOnly && <span className="ro" title={t('label.readOnly')}>🔒<span className="sr-only">{t('label.readOnly')}</span></span>}
               <span

@@ -100,6 +100,8 @@ export type DialogState =
   | { kind: 'projects' }
   | { kind: 'templates' }
   | { kind: 'offset-path' }
+  /** Object ▸ Generate Vector (image trace) */
+  | { kind: 'generate-vector' }
   /** Edit ▸ Find and Replace */
   | { kind: 'find-replace' }
   | { kind: 'blend' }
@@ -152,6 +154,10 @@ export interface EditorState {
   view: ViewSettings;
   dialog: DialogState | null;
   toasts: Toast[];
+  /** every message shown this run (the menu bar's notifications list), newest last */
+  notices: Array<{ id: number; kind: ToastKind; message: string; detail?: string; time: number }>;
+  /** the id of the newest notice the notifications list has shown */
+  noticesSeen: number;
   contextMenu: { x: number; y: number } | null;
   palette: boolean;
   focusMode: boolean;

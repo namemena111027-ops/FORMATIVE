@@ -1821,3 +1821,43 @@ cmd.view.gridOptions|格點選項…|Grid Options…
 grid.every|格點間距|Gridline every
 grid.subdivisions|細分|Subdivisions
 grid.step|靠齊間距：{0}|Snaps every {0}
+doc.untitled|未命名-{0}|Untitled-{0}
+toast.recoveryAvailable|有尚未保存的作品可以復原|Unsaved work can be recovered
+action.showRecovery|查看|Show
+menubar.panels|顯示面板|Show panels
+menubar.notices|通知|Notifications
+menubar.noticesNew|有新通知|new notifications
+menubar.noticesEmpty|目前沒有通知。保存、匯出、警告與錯誤訊息會列在這裡。|No notifications yet. Saves, exports, warnings and errors are listed here.
+ctl.strokeLabel|筆畫：|Stroke:
+ctl.opacityLabel|不透明度：|Opacity:
+ctl.styleLabel|樣式：|Style:
+ctl.docSetup|文件設定|Document Setup
+ctl.preferences|偏好設定|Preferences
+ctl.weightStep|筆畫寬度增減 1 pt（上半部增加、下半部減少；↑／↓ 鍵）|Stroke weight ±1 pt (upper half up, lower half down; ↑/↓ keys)
+ctl.weightPresets|常用筆畫寬度|Common stroke weights
+ctl.needPathStroke|選取有筆畫的路徑後可設定|Select a path with a stroke to set this
+ctl.needSelection|選取物件後可設定|Select an object to set this
+ctl.transparencyPanel|開啟透明度面板|Open the Transparency panel
+ctl.noStyles|（沒有繪圖樣式）|(no graphic styles)
+ctl.selectSame|選取相同|Select Same
+cmd.object.generateVector|產生向量|Generate Vector
+reason.traceSource|選取一個影像或像素圖層以產生向量|Select one image or pixel layer to generate vectors
+error.traceEmpty|沒有可描出的像素（選取的影像是空的或全部透明）|Nothing to trace (the image is empty or fully transparent)
+history.generateVector|產生向量|Generate Vector
+trace.groupName|{0}（向量）|{0} (vector)
+trace.pathName|色塊 {0}|Colour {0}
+trace.mode|模式|Mode
+trace.mode.color|彩色|Colour
+trace.mode.bw|黑白|Black and white
+trace.threshold|臨界值|Threshold
+trace.colors|顏色數|Colours
+trace.ignoreWhite|忽略白色|Ignore white
+trace.tolerance|路徑精確度（越小越貼近像素）|Path fitting (smaller follows the pixels more closely)
+trace.minArea|忽略小於此面積的斑點|Ignore specks smaller than
+trace.note|在本機以描圖演算法計算（不使用 AI 模型，影像不會上傳）。結果放在來源上方的群組中，來源保留不動。超過 100 萬像素的影像會以較低解析度描圖。|Computed on this device with a tracing algorithm (no AI model; the image is not uploaded). The result goes into a group above the source, which is kept. Images over one million pixels are traced at a reduced resolution.
+trace.working|描圖中…|Tracing…
+trace.result|{0} 個色塊路徑|{0} colour paths
+trace.truncated|路徑數量已達上限，只描出了一部分；可提高「忽略斑點」面積或減少顏色數|The path limit was reached and only part was traced; raise the speck size or use fewer colours
+toast.generatedVector|已產生向量|Vectors generated
+ctl.align|對齊|Align
+ctl.layersPanel|開啟圖層面板|Open the Layers panel

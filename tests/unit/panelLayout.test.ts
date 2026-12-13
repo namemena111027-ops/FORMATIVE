@@ -265,10 +265,11 @@ describe('switching workspaces keeps the customisations of each workspace', () =
 });
 
 describe('saved preferences from an earlier arrangement', () => {
-  it('start once from the new workspace defaults and keep every other preference', () => {
-    const old = { theme: 'light', dockWidth: 340, workspace: 'hybrid', layouts: { hybrid: defaultLayout('hybrid') }, panels: { layers: { collapsed: true, visible: true } }, panelStates: {}, toolbarColumns: 1 };
+  it('start once from the new interface defaults and keep every other preference', () => {
+    const old = { theme: 'light', lang: 'en', dockWidth: 340, workspace: 'hybrid', layouts: { hybrid: defaultLayout('hybrid') }, panels: { layers: { collapsed: true, visible: true } }, panelStates: {}, toolbarColumns: 1, dockCollapsed: true, taskBar: false, view: { rulers: true, grid: true } };
     const m = migrateShellPrefs(old);
-    expect(m).toEqual({ theme: 'light', dockWidth: 340, toolbarColumns: 1, shell: SHELL_VERSION });
+    // the arrangement, brightness, rulers and bars start from the design; language, sizes and view settings stay
+    expect(m).toEqual({ lang: 'en', dockWidth: 340, view: { rulers: false, grid: true }, shell: SHELL_VERSION });
     // preferences saved in this arrangement are kept as they are
     const cur = { ...old, shell: SHELL_VERSION };
     expect(migrateShellPrefs(cur)).toBe(cur);

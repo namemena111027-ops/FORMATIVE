@@ -58,6 +58,11 @@ export class EditorEngine {
   readonly store: Store<EditorState>;
   private sessions = new Map<string, DocSession>();
   private toastSeq = 0;
+  private untitledSeq = 0;
+  /** the number of the next "Untitled-N" document (counts up for the whole run, like a desktop editor) */
+  nextUntitled(): number {
+    return ++this.untitledSeq;
+  }
   private currentTool: Tool | null = null;
   ui: Ui = { viewportSize: { width: 1200, height: 800 }, requestRender: () => {} };
   /** listeners for "document changed" (autosave, thumbnails) */
@@ -86,7 +91,7 @@ export class EditorEngine {
       options: DEFAULT_OPTIONS(),
       fill: { r: 255, g: 255, b: 255, a: 1 },
       stroke: { r: 0, g: 0, b: 0, a: 1 },
-      strokeWidth: 2,
+      strokeWidth: 1,
       workspace: 'essentials',
       theme: 'medium',
       lang: 'zh-TW',
@@ -96,9 +101,11 @@ export class EditorEngine {
       panelStates: {},
       panelOrder: DEFAULT_PANELS,
       layouts: {},
-      view: { rulers: true, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
+      view: { rulers: false, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
       dialog: null,
       toasts: [],
+      notices: [],
+      noticesSeen: 0,
       contextMenu: null,
       palette: false,
       focusMode: false,
@@ -266,7 +273,7 @@ export class EditorEngine {
   // ── feedback ───────────────────────────────────────────────────────────
   toast(kind: ToastKind, message: string, detail?: string, action?: { label: string; run: () => void }, sticky = false): number {
     const id = ++this.toastSeq;
-    this.store.set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, message, detail, action, sticky }] }));
+    this.store.set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, message, detail, action, sticky }], notices: [...s.notices.slice(-49), { id, kind, message, detail, time: Date.now() }] }));
     if (!sticky) setTimeout(() => this.dismissToast(id), kind === 'error' ? 9000 : 4500);
     return id;
   }

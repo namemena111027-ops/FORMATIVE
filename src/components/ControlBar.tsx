@@ -13,7 +13,7 @@ import type { PathNode, SceneNode } from '../core/document/types';
 import { getTool } from '../tools/registry';
 import { useCoveredByHome, useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
-import { Badge, IconButton, NumberField, Select } from './ui/controls';
+import { Badge, IconButton, NumberField } from './ui/controls';
 import { ColorPicker, swatchStyle } from './ColorPicker';
 import { ProxySwatch } from './Tools';
 import { ToolOptions } from './Toolbar';
@@ -27,7 +27,9 @@ import { COMMON_FAMILIES } from '../app/ops/fonts';
 import { selectionBounds } from '../tools/common';
 import { fromPx, toPx } from '../core/document/units';
 import type { EditorEngine } from '../app/engine';
-import { togglePanel } from '../app/commands';
+import { COMMANDS, isEnabled, runCommand, togglePanel } from '../app/commands';
+import { WIDTH_PROFILES, profilePreset } from '../app/ops/strokeProfiles';
+import { SAME_KINDS } from '../app/ops/selectSame';
 
 /** Tools whose Control bar is about the selection (as with the Selection tool). */
 const OBJECT_TOOLS = new Set<ToolId>(['select', 'groupSelect', 'direct', 'vectorLasso', 'hand', 'zoom', 'rotate', 'reflect', 'scale', 'shear', 'freeTransform', 'shapeBuilder', 'livePaint', 'width', 'scissors', 'knife', 'join', 'smooth', 'pathEraser', 'addAnchor', 'deleteAnchor', 'convertAnchor']);
@@ -83,8 +85,11 @@ export function ControlBar() {
         </span>
       )}
       {s && mode !== 'tool' && <PaintControls />}
+      {s && mode === 'object' && <StrokeLook />}
       {s && mode === 'object' && <ObjectControls />}
       <ToolOptions tool={tool} paintShown={!!s && mode !== 'tool'} />
+      {s && mode === 'object' && <ControlExtras />}
+      {s && mode === 'object' && <ControlTail />}
     </div>
   );
 }
@@ -125,17 +130,10 @@ function PaintControls({ prefix = 'ctl' }: { prefix?: string }) {
     <span className="ctl-group" data-testid={`${prefix}-paint`}>
       {well('fill')}
       {well('stroke')}
-      <NumberField
-        label={t('ctl.weight')}
-        title={t('opt.strokeWidth')}
-        value={weight}
-        min={0}
-        max={1000}
-        precision={2}
-        unit="px"
-        width={104}
-        testId={`${prefix}-stroke-weight`}
-        onChange={(v) =>
+      <WeightField
+        prefix={prefix}
+        weight={weight}
+        onSet={(v) =>
           engine.guard(() => {
             engine.setColors({ strokeWidth: v });
             if (paths.length) setStrokePatch(engine, { width: v, ...(paths.some((p) => !p.strokes.some((x) => x.enabled !== false)) ? { paint: { type: 'solid', color: engine.state.stroke ?? { r: 0, g: 0, b: 0, a: 1 } } } : {}) }, 0, null);
@@ -224,18 +222,18 @@ function ObjectControls() {
   const g = (f: () => void) => engine.guard(f);
   if (!nodes.length && !s.textEdit)
     return (
-      <span className="ctl-group" data-testid="ctl-document">
-        <button type="button" className="btn small" onClick={() => engine.dialog({ kind: 'document-setup' })} data-testid="ctl-doc-setup">
-          {t('cmd.file.documentSetup')}
-        </button>
-        <button type="button" className="btn small" onClick={() => engine.dialog({ kind: 'preferences' })} data-testid="ctl-preferences">
-          {t('cmd.edit.preferences')}
-        </button>
-      </span>
+      <>
+        <OpacityStyle ids={[]} nodes={[]} />
+        <span className="ctl-group" data-testid="ctl-document">
+          <button type="button" className="btn small ctl-btn" onClick={() => engine.dialog({ kind: 'document-setup' })} data-testid="ctl-doc-setup">
+            {t('ctl.docSetup')}
+          </button>
+          <button type="button" className="btn small ctl-btn" onClick={() => engine.dialog({ kind: 'preferences' })} data-testid="ctl-preferences">
+            {t('ctl.preferences')}
+          </button>
+        </span>
+      </>
     );
-  const opacities = [...new Set(nodes.map((n) => Math.round(n.opacity * 100)))];
-  const styles = graphicStyles(s.doc);
-  const linked = [...new Set(nodes.map((n) => n.graphicStyle ?? ''))];
   const text = s.textEdit || nodes.some((n) => n.type === 'text');
   const ts = text ? currentTextStyle(engine) : null;
   const b = nodes.length ? selectionBounds(s) : null;
@@ -246,18 +244,7 @@ function ObjectControls() {
   const alignTo = ids.length > 1 ? 'selection' : 'artboard';
   return (
     <>
-      <span className="ctl-group">
-        <NumberField label={t('opt.opacity')} value={opacities.length === 1 ? opacities[0] : null} min={0} max={100} precision={0} unit="%" width={118} testId="ctl-opacity" onChange={(v) => g(() => setNodeProps(engine, ids, { opacity: v / 100 }, 'ctl-opacity'))} />
-        {styles.length > 0 && (
-          <Select
-            label={t('ctl.style')}
-            value={linked.length === 1 ? linked[0] : ''}
-            options={[{ value: '', label: '—' }, ...styles.map((x) => ({ value: x.id, label: x.name }))]}
-            onChange={(v) => v && g(() => void applyGraphicStyle(engine, v))}
-            testId="ctl-style"
-          />
-        )}
-      </span>
+      <OpacityStyle ids={ids} nodes={nodes} />
       {ts && (
         <span className="ctl-group" data-testid="ctl-type">
           <label className="field">
@@ -285,5 +272,218 @@ function ObjectControls() {
         </span>
       )}
     </>
+  );
+}
+
+/** stroke weights offered by the weight drop-down, in points */
+const WEIGHT_PRESETS = [0.25, 0.5, 0.75, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 50, 100];
+
+/**
+ * "Stroke:" weight in points: a stepper (upper half +1 pt, lower half −1 pt;
+ * ↑/↓ on the keyboard), the number, and a drop-down of common weights.
+ */
+function WeightField({ prefix, weight, onSet }: { prefix: string; weight: number | null; onSet: (px: number) => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const ppi = engine.active()?.doc.ppi ?? 72;
+  const pt = weight === null ? null : +fromPx(weight, 'pt', ppi).toFixed(3);
+  const set = (v: number) => onSet(toPx(Math.max(0, Math.min(1000, v)), 'pt', ppi));
+  const step = (d: number) => set(pt === null ? Math.max(0, d) : Math.max(0, Math.floor(pt + (d > 0 ? 1 : -1) * 1e-9) + (d > 0 ? 1 : pt % 1 ? 0 : -1)));
+  return (
+    <span className="ctl-weight" data-testid={`${prefix}-weight`}>
+      <span className="ctl-label">{t('ctl.strokeLabel')}</span>
+      <button
+        type="button"
+        className="ctl-stepper"
+        aria-label={t('ctl.weightStep')}
+        title={t('ctl.weightStep')}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          // a keyboard click has no position: it steps up
+          step(e.detail === 0 || e.clientY < r.top + r.height / 2 ? 1 : -1);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            step(e.key === 'ArrowUp' ? 1 : -1);
+          }
+        }}
+        data-testid={`${prefix}-weight-step`}
+      >
+        <Icon name="stepper" size={14} />
+      </button>
+      <NumberField value={pt} min={0} max={1000} precision={2} unit="pt" width={66} ariaLabel={t('opt.strokeWidth')} title={t('opt.strokeWidth')} testId={`${prefix}-stroke-weight`} onChange={set} />
+      <span className="ctl-drop" title={t('ctl.weightPresets')}>
+        <Icon name="chevronDown" size={10} />
+        <select aria-label={t('ctl.weightPresets')} value="" onChange={(e) => e.target.value && set(+e.target.value)} data-testid={`${prefix}-weight-presets`}>
+          <option value="" disabled hidden />
+          {WEIGHT_PRESETS.map((w) => (
+            <option key={w} value={w}>
+              {w} pt
+            </option>
+          ))}
+        </select>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The selected paths' variable width profile and brush (Basic / Calligraphic),
+ * as in the Stroke panel. Without a path selected they show the defaults and
+ * are unavailable.
+ */
+function StrokeLook() {
+  const engine = useEngine();
+  const t = useTr();
+  useEditor((st) => st.rev);
+  const s = engine.active()!;
+  const paths = engine.editableSelection().map((id) => s.doc.nodes[id]).filter((n): n is PathNode => n?.type === 'path');
+  const strokes = paths.map((p) => p.strokes.find((x) => x.enabled !== false)).filter((x) => !!x);
+  const none = strokes.length === 0;
+  const why = none ? t('ctl.needPathStroke') : undefined;
+  const profiles = [...new Set(strokes.map((x) => profilePreset(x!.widthProfile)))];
+  const profile = profiles.length === 1 ? profiles[0] : none ? 'uniform' : '';
+  const brushes = [...new Set(strokes.map((x) => (x!.brush ? 'calligraphic' : 'basic')))];
+  const brush = brushes.length === 1 ? brushes[0] : none ? 'basic' : '';
+  const keys = profile === 'custom' ? [...Object.keys(WIDTH_PROFILES), 'custom'] : Object.keys(WIDTH_PROFILES);
+  return (
+    <span className="ctl-group ctl-look">
+      <label className={`ctl-box ctl-profile${none ? ' disabled' : ''}`} title={why ?? t('stroke.profile')}>
+        <span className={`profile-line p-${profile || 'mixed'}`} aria-hidden="true" />
+        <select aria-label={t('stroke.profile')} disabled={none} value={profile} onChange={(e) => e.target.value !== 'custom' && engine.guard(() => paths.forEach((_, i) => i === 0 && setStrokePatch(engine, { widthProfile: WIDTH_PROFILES[e.target.value] }, 0, null)))} data-testid="ctl-profile">
+          {profile === '' && <option value="">—</option>}
+          {keys.map((k) => (
+            <option key={k} value={k}>
+              {t(`stroke.profile.${k}`)}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevronDown" size={10} />
+      </label>
+      <label className={`ctl-box ctl-brush${none ? ' disabled' : ''}`} title={why ?? t('stroke.brush')}>
+        <span className="brush-dot" aria-hidden="true" />
+        <select
+          aria-label={t('stroke.brush')}
+          disabled={none}
+          value={brush}
+          onChange={(e) => engine.guard(() => setStrokePatch(engine, { brush: e.target.value === 'calligraphic' ? { type: 'calligraphic', angle: 45, roundness: 0.3 } : null }, 0, null))}
+          data-testid="ctl-brush"
+        >
+          {brush === '' && <option value="">—</option>}
+          {(['basic', 'calligraphic'] as const).map((v) => (
+            <option key={v} value={v}>
+              {t(`stroke.brush.${v}`)}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevronDown" size={10} />
+      </label>
+    </span>
+  );
+}
+
+/**
+ * "Opacity:" with a button to the Transparency panel, and "Style:" (graphic
+ * styles). Both act on the selection; without one they are unavailable.
+ */
+function OpacityStyle({ ids, nodes }: { ids: string[]; nodes: SceneNode[] }) {
+  const engine = useEngine();
+  const t = useTr();
+  const s = engine.active()!;
+  const none = ids.length === 0;
+  const opacities = [...new Set(nodes.map((n) => Math.round(n.opacity * 100)))];
+  const styles = graphicStyles(s.doc);
+  const linked = [...new Set(nodes.map((n) => n.graphicStyle ?? ''))];
+  const current = linked.length === 1 ? styles.find((x) => x.id === linked[0]) : undefined;
+  return (
+    <span className="ctl-group ctl-opacity-style">
+      <span className="ctl-label">{t('ctl.opacityLabel')}</span>
+      <NumberField value={none ? 100 : opacities.length === 1 ? opacities[0] : null} disabled={none} title={none ? t('ctl.needSelection') : t('opt.opacity')} ariaLabel={t('opt.opacity')} min={0} max={100} precision={0} unit="%" width={64} testId="ctl-opacity" onChange={(v) => engine.guard(() => setNodeProps(engine, ids, { opacity: v / 100 }, 'ctl-opacity'))} />
+      <button type="button" className="ctl-more" aria-label={t('ctl.transparencyPanel')} title={t('ctl.transparencyPanel')} onClick={() => togglePanel(engine, 'transparency', true)} data-testid="ctl-transparency">
+        <Icon name="chevronRight" size={12} />
+      </button>
+      <span className="ctl-label">{t('ctl.styleLabel')}</span>
+      <label className={`ctl-box ctl-style${none ? ' disabled' : ''}`} title={none ? t('ctl.needSelection') : t('ctl.style')}>
+        <span className="style-swatch" aria-hidden="true" style={current ? { background: cssOfStyle(current) } : undefined} />
+        <select aria-label={t('ctl.style')} disabled={none || styles.length === 0} value={linked.length === 1 ? linked[0] : ''} onChange={(e) => e.target.value && engine.guard(() => void applyGraphicStyle(engine, e.target.value))} data-testid="ctl-style">
+          <option value="">{styles.length ? '—' : t('ctl.noStyles')}</option>
+          {styles.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevronDown" size={10} />
+      </label>
+    </span>
+  );
+}
+
+/** a graphic style's first solid fill as a CSS colour (the style swatch), or white */
+function cssOfStyle(st: { fills?: Array<{ paint: { type: string; color?: { r: number; g: number; b: number; a: number } } }> }): string {
+  const c = st.fills?.find((f) => f.paint.type === 'solid')?.paint.color;
+  return c ? `rgba(${c.r}, ${c.g}, ${c.b}, ${c.a})` : '#fff';
+}
+
+/** Select ▸ Same (a drop-down) and Generate Vector (image trace), after the selection's controls. */
+function ControlExtras() {
+  const engine = useEngine();
+  const t = useTr();
+  useEditor((st) => st.rev);
+  const s = engine.active()!;
+  const sameOk = s.selection.length > 0;
+  const gen = COMMANDS.find((c) => c.id === 'object.generateVector');
+  const genOk = gen ? isEnabled(engine, gen) : 'reason.noDocument';
+  return (
+    <span className="ctl-group ctl-extras">
+      <label className={`ctl-iconsel${sameOk ? '' : ' disabled'}`} title={sameOk ? t('ctl.selectSame') : `${t('ctl.selectSame')}\n${t('reason.noSelection')}`}>
+        <Icon name="selectSimilar" size={16} />
+        <Icon name="chevronDown" size={10} />
+        <select aria-label={t('ctl.selectSame')} disabled={!sameOk} value="" onChange={(e) => e.target.value && runCommand(engine, `select.same.${e.target.value}`)} data-testid="ctl-select-same">
+          <option value="" disabled hidden />
+          {SAME_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {t(`cmd.select.same.${k}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className="new-dot">
+        <IconButton icon="generateVector" label={t('cmd.object.generateVector')} disabled={genOk === true ? false : t(genOk)} onClick={() => runCommand(engine, 'object.generateVector')} testId="ctl-generate-vector" />
+      </span>
+    </span>
+  );
+}
+
+const ALIGN_OPS = ['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'] as const;
+
+/** The bar's right end: isolate the selected group, align (a drop-down), and the Layers panel. */
+function ControlTail() {
+  const engine = useEngine();
+  const t = useTr();
+  useEditor((st) => st.rev);
+  const iso = COMMANDS.find((c) => c.id === 'object.isolate');
+  const isoOk = iso ? isEnabled(engine, iso) : 'reason.noSelection';
+  const ids = engine.editableSelection();
+  const alignOk = ids.length > 0;
+  const alignTo = ids.length > 1 ? 'selection' : 'artboard';
+  return (
+    <span className="ctl-tail">
+      <IconButton icon="group" label={t('cmd.object.isolate')} disabled={isoOk === true ? false : t(isoOk)} onClick={() => runCommand(engine, 'object.isolate')} testId="ctl-isolate" />
+      <label className={`ctl-iconsel${alignOk ? '' : ' disabled'}`} title={alignOk ? t(alignTo === 'artboard' ? 'ctl.alignToArtboard' : 'ctl.alignToSelection') : `${t('ctl.align')}\n${t('reason.noSelection')}`}>
+        <Icon name="alignLeft" size={16} />
+        <Icon name="chevronDown" size={10} />
+        <select aria-label={t('ctl.align')} disabled={!alignOk} value="" onChange={(e) => e.target.value && engine.guard(() => align(engine, e.target.value as (typeof ALIGN_OPS)[number], alignTo))} data-testid="ctl-align-menu">
+          <option value="" disabled hidden />
+          {ALIGN_OPS.map((op) => (
+            <option key={op} value={op}>
+              {t(`align.${op}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <IconButton icon="menu" label={t('ctl.layersPanel')} onClick={() => togglePanel(engine, 'layers', true)} testId="ctl-layers" />
+    </span>
   );
 }

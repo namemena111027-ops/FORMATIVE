@@ -330,12 +330,14 @@ export function sanitizeWorkspacePanelStates(v: unknown): Partial<Record<Workspa
  * the new defaults (workspace, panel layouts and panel states); every other
  * preference is kept.
  */
-export const SHELL_VERSION = 4;
+export const SHELL_VERSION = 5;
 
 export function migrateShellPrefs<T extends object>(p: T & { shell?: number }): T & { shell?: number } {
   if (p.shell === SHELL_VERSION) return p;
   const out: Record<string, unknown> = { ...p };
-  for (const k of ['workspace', 'layouts', 'panels', 'panelStates']) delete out[k];
+  // v5: the interface follows the owner's design (medium grey, no rulers, Properties open, task bar on)
+  for (const k of ['workspace', 'layouts', 'panels', 'panelStates', 'theme', 'dockCollapsed', 'taskBar', 'toolbarColumns']) delete out[k];
+  if (out.view && typeof out.view === 'object') out.view = { ...(out.view as object), rulers: false };
   out.shell = SHELL_VERSION;
   return out as T & { shell?: number };
 }

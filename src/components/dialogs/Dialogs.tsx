@@ -36,6 +36,8 @@ import type { ResampleMethod } from '../../engine/raster/resample';
 import { TEMPLATES } from '../../features/templates';
 import { maskBlend } from '../../engine/filters/filters';
 import { previewMap, QUICK_MASK_PREVIEW } from '../../app/preview';
+import { generateVector } from '../../app/ops/generateVector';
+import { DEFAULT_TRACE, type TraceOptions } from '../../features/imageTrace';
 import { grayToRgba, rgbaToGray } from '../../engine/raster/surface';
 import { type GridTrack, type SplitGridOptions, type SplitTarget, gridError, sizeForTotal, splitDoc, splitGridTargets, splitIntoGrid, trackTotal } from '../../app/ops/splitGrid';
 
@@ -77,7 +79,7 @@ function Modal({ title, children, footer, onClose, wide, testId }: { title: stri
 function NewDocumentDialog({ close }: { close: () => void }) {
   const engine = useEngine();
   const t = useTr();
-  const [name, setName] = useState('Untitled');
+  const [name, setName] = useState(() => t('doc.untitled', engine.nextUntitled()));
   const [w, setW] = useState(1920);
   const [h, setH] = useState(1080);
   const [units, setUnits] = useState<Units>('px');
@@ -633,6 +635,60 @@ function OffsetPathDialog({ close }: { close: () => void }) {
     <Modal title={t('cmd.object.offsetPath')} onClose={close} footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" data-testid="apply-offset" onClick={() => { engine.guard(() => offsetPathOp(engine, d, join)); close(); }}>{t('action.apply')}</button></>}>
       <NumberField label={t('offset.distance')} value={d} unit="px" onChange={setD} width={160} testId="offset-distance" />
       <Select label={t('stroke.join')} value={join} onChange={setJoin} options={(['miter', 'round', 'bevel'] as const).map((v) => ({ value: v, label: t(`stroke.join.${v}`) }))} />
+    </Modal>
+  );
+}
+
+/** the last Generate Vector settings (kept while the app runs) */
+let lastTrace: TraceOptions = { ...DEFAULT_TRACE };
+
+/**
+ * Object ▸ Generate Vector: trace the selected image or pixel layer into
+ * filled paths. Computed on this device with a plain algorithm — no model,
+ * and nothing is uploaded.
+ */
+function GenerateVectorDialog({ close }: { close: () => void }) {
+  const engine = useEngine();
+  const t = useTr();
+  const [o, setO] = useState<TraceOptions>(lastTrace);
+  const [busy, setBusy] = useState(false);
+  const set = (p: Partial<TraceOptions>) => {
+    const next = { ...o, ...p };
+    lastTrace = next;
+    setO(next);
+  };
+  const apply = () => {
+    if (busy) return;
+    setBusy(true);
+    // let the busy state paint before the trace runs on this thread
+    setTimeout(() => {
+      engine.guard(() => {
+        const r = generateVector(engine, o);
+        engine.toast('success', 'toast.generatedVector', t('trace.result', r.paths));
+        if (r.truncated) engine.toast('warning', 'trace.truncated');
+      });
+      close();
+    }, 16);
+  };
+  return (
+    <Modal
+      title={t('cmd.object.generateVector')}
+      onClose={close}
+      testId="dialog-generate-vector"
+      footer={<><span className="muted">{busy ? t('trace.working') : ''}</span><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" disabled={busy} onClick={apply} data-testid="apply-generate-vector">{t('action.apply')}</button></>}
+    >
+      <Select label={t('trace.mode')} value={o.mode} onChange={(v) => set({ mode: v })} options={[{ value: 'color', label: t('trace.mode.color') }, { value: 'bw', label: t('trace.mode.bw') }]} testId="trace-mode" />
+      {o.mode === 'bw' ? (
+        <NumberField label={t('trace.threshold')} value={o.threshold} min={1} max={255} precision={0} onChange={(v) => set({ threshold: v })} width={180} testId="trace-threshold" />
+      ) : (
+        <>
+          <NumberField label={t('trace.colors')} value={o.colors} min={2} max={16} precision={0} onChange={(v) => set({ colors: v })} width={180} testId="trace-colors" />
+          <Check label={t('trace.ignoreWhite')} checked={o.ignoreWhite} onChange={(v) => set({ ignoreWhite: v })} testId="trace-ignore-white" />
+        </>
+      )}
+      <NumberField label={t('trace.tolerance')} value={o.tolerance} min={0.2} max={8} precision={1} step={0.1} unit="px" onChange={(v) => set({ tolerance: v })} width={180} testId="trace-tolerance" />
+      <NumberField label={t('trace.minArea')} value={o.minArea} min={0} max={10000} precision={0} unit="px²" onChange={(v) => set({ minArea: v })} width={180} testId="trace-min-area" />
+      <p className="muted small">{t('trace.note')}</p>
     </Modal>
   );
 }
@@ -1361,6 +1417,8 @@ export function Dialogs() {
       return <PixelOpDialog close={close} adjustmentKind={d.adjustment as Adjustment['kind']} />;
     case 'offset-path':
       return <OffsetPathDialog close={close} />;
+    case 'generate-vector':
+      return <GenerateVectorDialog close={close} />;
     case 'find-replace':
       return <FindReplaceDialog close={close} />;
     case 'transform':

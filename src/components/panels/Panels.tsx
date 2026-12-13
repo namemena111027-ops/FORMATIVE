@@ -28,6 +28,7 @@ import { fromPx, toPx } from '../../core/document/units';
 import { runCommand } from '../../app/commands';
 import { patchOpacityMask } from '../../app/ops/opacityMask';
 import { newId } from '../../core/document/ids';
+import { WIDTH_PROFILES } from '../../app/ops/strokeProfiles';
 import { placeSymbol, redefineSymbol, deleteSymbol, renameSymbol } from '../../app/ops/symbols';
 import { symbolUsage } from '../../core/document/symbols';
 import { localBounds } from '../../engine/render/bounds';
@@ -506,13 +507,7 @@ function MaskSection() {
 
 // ── Appearance: fills & strokes (§6.8-6.9) ─────────────────────────────────
 
-const PROFILES: Record<string, Stroke['widthProfile']> = {
-  uniform: null,
-  taper: [{ t: 0, w: 0.05 }, { t: 0.5, w: 1 }, { t: 1, w: 0.05 }],
-  start: [{ t: 0, w: 0.05 }, { t: 1, w: 1 }],
-  end: [{ t: 0, w: 1 }, { t: 1, w: 0.05 }],
-  bulge: [{ t: 0, w: 0.4 }, { t: 0.5, w: 1.6 }, { t: 1, w: 0.4 }],
-};
+const PROFILES = WIDTH_PROFILES;
 
 /** Stroke ▸ Arrowheads: start and end shape, their scale, swap, and where the tip goes. */
 function ArrowheadFields({ st, onPatch, index }: { st: Stroke; onPatch: (p: Partial<Stroke>) => void; index: number }) {
