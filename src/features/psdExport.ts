@@ -3,8 +3,9 @@ import type { BlendMode, FormativeDocument, GroupNode, ID, SceneNode } from '../
 import { worldMatrix } from '../core/document/tree';
 import type { Rect } from '../core/geometry/rect';
 import { worldBounds } from '../engine/render/bounds';
-import { renderRegion } from '../engine/render/renderer';
-import { ctx2d } from '../engine/render/canvas';
+import { renderScene } from '../engine/render/renderer';
+import { createCanvas, ctx2d, type Ctx2D } from '../engine/render/canvas';
+import { compose, scaling, translate } from '../core/geometry/matrix';
 
 /**
  * Layered PSD writer (8-bit RGB, version 1). Every object becomes a pixel
@@ -193,6 +194,7 @@ export function exportPsd(s: DocSession, o: PsdExportOptions): PsdExportResult {
   const W = Math.max(1, Math.round(o.region.width * o.scale));
   const H = Math.max(1, Math.round(o.region.height * o.scale));
   if (W > MAX_SIDE || H > MAX_SIDE) throw new RangeError(`PSD export is limited to ${MAX_SIDE}×${MAX_SIDE} px (this would be ${W}×${H}).`);
+  if (W * H > 16384 * 16384) throw new RangeError(`Export size ${W}×${H} exceeds the supported maximum.`);
   const doc = s.doc;
   const report = new Set<string>();
   const records: LayerRec[] = [];
@@ -205,6 +207,15 @@ export function exportPsd(s: DocSession, o: PsdExportOptions): PsdExportResult {
     const x1 = Math.min(W, Math.ceil((r.x + r.width - o.region.x) * sx)), y1 = Math.min(H, Math.ceil((r.y + r.height - o.region.y) * sy));
     return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
   };
+
+  // Every layer is drawn on one canvas the size of the whole export with the
+  // same view as the merged image, and read back from its own rectangle. A
+  // canvas cut to the layer's size would be cheaper, but WebKit antialiases
+  // curves differently on canvases of different sizes, so the layers would
+  // not add up to the merged image there.
+  const view = compose(scaling(sx, sy), translate(-o.region.x, -o.region.y));
+  let work: Ctx2D | null = null;
+  const workCtx = () => (work ??= ctx2d(createCanvas(W, H)));
 
   /** One node drawn alone (with its descendants), visible, at full opacity, in Normal mode. */
   const renderAlone = (id: ID, patch: Partial<SceneNode>, px: { x: number; y: number; w: number; h: number }) => {
@@ -220,9 +231,16 @@ export function exportPsd(s: DocSession, o: PsdExportOptions): PsdExportResult {
       ...doc,
       nodes: { ...nodes, [root.id]: { ...root, children: [id] }, [id]: { ...n, parent: root.id, transform: worldMatrix(doc, id), visible: true, opacity: 1, blendMode: 'normal', clipped: false, ...patch } as SceneNode },
     };
-    const region = { x: o.region.x + px.x / sx, y: o.region.y + px.y / sy, width: px.w / sx, height: px.h / sy };
-    const { canvas } = renderRegion(solo, s.res, { region, scale: o.scale, backgrounds: false });
-    return ctx2d(canvas).getImageData(0, 0, px.w, px.h).data;
+    const g = workCtx();
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(px.x, px.y, px.w, px.h);
+    g.beginPath();
+    g.rect(px.x, px.y, px.w, px.h);
+    g.clip();
+    renderScene(g, solo, s.res, { view, width: W, height: H, backgrounds: false });
+    g.restore();
+    return g.getImageData(px.x, px.y, px.w, px.h).data;
   };
 
   const blendOf = (n: SceneNode) => {
@@ -315,8 +333,13 @@ export function exportPsd(s: DocSession, o: PsdExportOptions): PsdExportResult {
   root.children.forEach(visit);
 
   // merged image (straight colour; partly transparent pixels matted with white, as Photoshop stores it)
-  const { canvas } = renderRegion(doc, s.res, { region: o.region, scale: o.scale, backgrounds: o.transparent ? false : o.artboardId ? new Set([o.artboardId]) : true });
-  const merged = ctx2d(canvas).getImageData(0, 0, W, H).data;
+  const g = workCtx();
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.restore();
+  renderScene(g, doc, s.res, { view, width: W, height: H, backgrounds: o.transparent ? false : o.artboardId ? new Set([o.artboardId]) : true });
+  const merged = g.getImageData(0, 0, W, H).data;
   let alpha = false;
   for (let i = 3; i < merged.length; i += 4) if (merged[i] !== 255) { alpha = true; break; }
 
