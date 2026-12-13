@@ -275,12 +275,14 @@ export function Viewport() {
           const view = compose(scaling(dpr), s.viewMatrix());
           // the resolved theme (the 'system' setting resolves to light or dark on <html data-theme>)
           const pat = checkerPattern(g, document.documentElement.dataset.theme !== 'light');
+          const tgrid = !!engine.state.view.transparencyGrid;
           for (const ab of s.doc.artboards) {
             g.save();
             g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
             g.shadowColor = 'rgba(0,0,0,0.35)';
             g.shadowBlur = 12;
-            if (pat && (!ab.background || ab.background.a < 1)) {
+            // View ▸ Show Transparency Grid: every artboard shows the checkerboard instead of its colour
+            if (pat && (tgrid || !ab.background || ab.background.a < 1)) {
               g.setTransform(1, 0, 0, 1, 0, 0);
               const p0 = apply(view, { x: ab.x, y: ab.y });
               const p1 = apply(view, { x: ab.x + ab.width, y: ab.y + ab.height });
@@ -304,7 +306,7 @@ export function Viewport() {
               g.imageSmoothingEnabled = s.viewport.zoom * dpr < 1;
               g.drawImage(img as CanvasImageSource, px.x, px.y);
               g.restore();
-            } else (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr, dim });
+            } else (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: !engine.state.view.transparencyGrid, rasterOverride: previewMap, pixelRatio: dpr, dim });
           } catch (e) {
             // a rendering failure must never corrupt the document (§67)
             console.error(e);

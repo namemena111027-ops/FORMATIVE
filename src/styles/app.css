@@ -932,3 +932,23 @@ input.hue::-webkit-slider-thumb, input.alpha::-webkit-slider-thumb { -webkit-app
 .menu-pop.context .menu-item.has-sub { justify-content: flex-start; }
 .menu-pop.context .menu-item .menu-label { flex: 1 1 auto; text-align: left; }
 .chip-toggle.on { background: color-mix(in srgb, var(--accent) 24%, var(--input)); }
+
+/* Properties with nothing selected, as in the design mock-up: sections divided by rules, labels with colons,
+   rows of three icon toggles beside their title, full-width quick actions */
+.props-nosel { gap: 0; }
+.props-nosel .props-none { padding: 6px 0 10px; color: var(--text); }
+.props-sec { padding: 10px 0; border-top: 1px solid var(--separator); display: flex; flex-direction: column; gap: 8px; }
+.props-sec .sub-title { margin: 0; color: var(--text); font-weight: 400; font-size: 12px; }
+.props-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.props-row .icon-row { margin: 0; gap: 6px; flex-wrap: nowrap; }
+.props-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.props-line.center { justify-content: center; }
+.props-lbl { flex: none; min-width: 72px; text-align: right; color: var(--text); font-size: 12px; }
+.props-select { flex: 1 1 auto; min-width: 0; height: 24px; }
+.props-select.narrow { flex: 0 1 64px; }
+.props-wide { min-width: 60%; }
+.props-nosel .field.num { width: auto; }
+.props-nosel .check { color: var(--text); }
+.quick-actions.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quick-actions.two .full { grid-column: 1 / -1; }
+.quick-actions.two .btn { justify-content: center; min-height: 28px; }

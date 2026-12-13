@@ -17,8 +17,8 @@ export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && 
  * the dock (WORKSPACE_STRIPS); an icon opens its group next to the strip.
  *
  * - Essentials (the default) is laid out like a desktop illustration editor's
- *   Essentials workspace: Properties and Layers as tabs of one expanded group,
- *   every other panel as an icon in the strip.
+ *   Essentials workspace (the design mock-up): Properties alone, expanded;
+ *   every other panel, Layers included, as an icon in the strip.
  * - Illustration ("Essentials Classic"): the classic docked groups — Color and
  *   Align; Swatches, Brush, Symbols, Character and Paragraph; Pathfinder,
  *   Appearance and Graphic Styles; Stroke, Gradient and Transparency; Layers
@@ -31,7 +31,7 @@ export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && 
  *   be open at once.
  */
 export const WORKSPACE_LAYOUTS: Record<Workspace, PanelId[][]> = {
-  essentials: [['properties', 'layers']],
+  essentials: [['properties']],
   vector: [['properties'], ['layers']],
   raster: [['brush', 'properties'], ['adjustments', 'effects'], ['color', 'swatches'], ['layers']],
   photo: [['properties'], ['adjustments'], ['effects'], ['color'], ['brush'], ['layers'], ['history']],
@@ -42,15 +42,17 @@ export const WORKSPACE_LAYOUTS: Record<Workspace, PanelId[][]> = {
 
 /** Essentials' icon strip, top to bottom: each group opens as one tabbed panel. */
 const ESSENTIALS_STRIP: PanelId[][] = [
-  ['color', 'swatches'],
-  ['brush', 'symbols'],
+  // the design mock-up's strip: colour; swatches, brushes, symbols; stroke, gradient, transparency;
+  // appearance, graphic styles; layers and artboards — then the rest
+  ['color'],
+  ['swatches', 'brush', 'symbols'],
   ['stroke', 'gradient', 'transparency'],
   ['appearance', 'graphicStyles'],
+  ['layers', 'artboards'],
   ['align', 'pathfinder', 'transform'],
-  // Character, Paragraph, OpenType together and Glyphs on its own (as in the reference): four tabs do not fit a 300 px flyout
+  // Character, Paragraph, OpenType together and Glyphs on its own: four tabs do not fit a 300 px flyout
   ['character', 'paragraph', 'opentype'],
   ['glyphs'],
-  ['artboards'],
   ['effects', 'adjustments'],
   ['history'],
 ];

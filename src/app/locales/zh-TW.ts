@@ -1889,5 +1889,22 @@ export const zhTW: Record<string, string> = {
  "status.show.size": "工作區域大小",
  "status.show.selection": "選取數量",
  "status.show.undo": "可還原的步驟",
- "status.undoSteps": "{0} 個還原步驟"
+ "status.undoSteps": "{0} 個還原步驟",
+ "cmd.view.transparencyGrid": "顯示透明度格點",
+ "props.unitsLabel": "單位：",
+ "props.artboardLabel": "工作區域：",
+ "prefs.keyIncrementLabel": "鍵盤漸增：",
+ "props.scaleCorners": "縮放圓角",
+ "props.scaleCornersHint": "縮放圓角矩形時，圓角半徑也跟著縮放；關閉時圓角在頁面上維持原本的大小",
+ "unit.px": "像素",
+ "unit.mm": "公釐",
+ "unit.cm": "公分",
+ "unit.pt": "點",
+ "unit.in": "英寸",
+ "cmd.view.snapTo.points": "靠齊點",
+ "cmd.view.snapTo.grid": "靠齊格點",
+ "cmd.view.snapTo.guides": "靠齊參考線",
+ "cmd.view.snapTo.objects": "靠齊物件",
+ "cmd.view.snapTo.artboards": "靠齊工作區域",
+ "menu.snapTo": "靠齊選項"
 };

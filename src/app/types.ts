@@ -59,6 +59,10 @@ export interface ViewSettings {
   /** View ▸ Lock Guides: guides cannot be chosen, moved or deleted on the canvas */
   guidesLocked: boolean;
   pixelGrid: boolean;
+  /** View ▸ Show Transparency Grid: artboards show a checkerboard where nothing is painted */
+  transparencyGrid?: boolean;
+  /** Scale Corners: live rectangle corners scale with the rectangle (on unless false) */
+  scaleCorners?: boolean;
   /** Align ▸ Use Preview Bounds: align and distribute by the painted bounds (stroke width and effects included) */
   previewBounds?: boolean;
   /** Scale Strokes & Effects (Properties panel, Scale dialog): absent or true = strokes and effects scale with the objects */

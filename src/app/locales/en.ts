@@ -1889,5 +1889,22 @@ export const en: Record<string, string> = {
  "status.show.size": "Artboard size",
  "status.show.selection": "Selection count",
  "status.show.undo": "Undo steps",
- "status.undoSteps": "{0} undo steps"
+ "status.undoSteps": "{0} undo steps",
+ "cmd.view.transparencyGrid": "Show Transparency Grid",
+ "props.unitsLabel": "Units:",
+ "props.artboardLabel": "Artboard:",
+ "prefs.keyIncrementLabel": "Keyboard increment:",
+ "props.scaleCorners": "Scale Corners",
+ "props.scaleCornersHint": "When a rounded rectangle is scaled, its corner radii scale too; off keeps them the size they were on the page",
+ "unit.px": "Pixels",
+ "unit.mm": "Millimeters",
+ "unit.cm": "Centimeters",
+ "unit.pt": "Points",
+ "unit.in": "Inches",
+ "cmd.view.snapTo.points": "Snap to Point",
+ "cmd.view.snapTo.grid": "Snap to Grid",
+ "cmd.view.snapTo.guides": "Snap to Guides",
+ "cmd.view.snapTo.objects": "Snap to Objects",
+ "cmd.view.snapTo.artboards": "Snap to Artboards",
+ "menu.snapTo": "Snap Options"
 };

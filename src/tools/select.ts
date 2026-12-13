@@ -2,7 +2,7 @@ import type { Tool, ToolCtx, ToolPointer } from './types';
 import type { DocSession } from '../app/session';
 import type { FormativeDocument, Guide, ID } from '../core/document/types';
 import { transformWorld } from '../core/document/styleScale';
-import { scaleStylesOn } from '../app/ops/transform';
+import { scaleCornersOn, scaleStylesOn } from '../app/ops/transform';
 import { type Mat, apply, compose, invert, multiply, translate, rotation, scaling, about } from '../core/geometry/matrix';
 import { rectCorners, rectFromPoints, type Rect } from '../core/geometry/rect';
 import type { Vec2 } from '../core/geometry/vec';
@@ -88,8 +88,8 @@ function origMatrices(s: DocSession, ids: ID[]): Map<ID, Mat> {
  * matrices; with "Scale Strokes & Effects" off (and the document before the
  * gesture as `base`) their strokes and effects keep their size on the page.
  */
-function applyDelta(s: DocSession, orig: Map<ID, Mat>, D: Mat, base?: FormativeDocument, scaleStyles = true): void {
-  s.update((doc) => transformWorld(doc, base ?? doc, orig, D, scaleStyles || !base));
+function applyDelta(s: DocSession, orig: Map<ID, Mat>, D: Mat, base?: FormativeDocument, scaleStyles = true, scaleCorners = true): void {
+  s.update((doc) => transformWorld(doc, base ?? doc, orig, D, scaleStyles || !base, scaleCorners || !base));
 }
 
 function scope(s: DocSession): ID {
@@ -338,7 +338,7 @@ export const selectTool: Tool = {
         if (Math.abs(sy) < minS) sy = sy < 0 ? -minS : minS;
         const D = compose(f.matrix, translate(fixed.x, fixed.y), scaling(sx, sy), translate(-fixed.x, -fixed.y), inv);
         state.last = { sx, sy, centre: !!e.alt };
-        applyDelta(s, state.orig, D, state.base, scaleStylesOn(ctx.engine));
+        applyDelta(s, state.orig, D, state.base, scaleStylesOn(ctx.engine), scaleCornersOn(ctx.engine));
         return;
       }
       case 'rotate': {

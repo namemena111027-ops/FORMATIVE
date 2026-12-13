@@ -6,7 +6,7 @@ import { type Mat, about, apply, invert, rotation, scaling, translate } from '..
 import { sortByRenderOrder, topLevelOnly, updateNode, walk, worldMatrix } from '../core/document/tree';
 import { applyHomography, homographyFromPoints } from '../engine/raster/warp';
 import { isValidQuad } from '../app/ops/distort';
-import { scaleStylesOn } from '../app/ops/transform';
+import { scaleCornersOn, scaleStylesOn } from '../app/ops/transform';
 import { transformWorld } from '../core/document/styleScale';
 import { mapGeometry } from '../core/geometry/projective';
 import { selectionBounds } from './common';
@@ -258,7 +258,7 @@ export const freeTransformTool: Tool = {
       return;
     }
     const D = affineMatrix(op as Exclude<Op, 'distort' | 'perspective'>, d.hit, d.box, d.start, e.world, e);
-    s.update(() => transformWorld(d.doc0, d.doc0, d.orig, D, scaleStylesOn(ctx.engine)));
+    s.update(() => transformWorld(d.doc0, d.doc0, d.orig, D, scaleStylesOn(ctx.engine), scaleCornersOn(ctx.engine)));
     ctx.engine.ui.requestRender();
   },
   up(ctx) {

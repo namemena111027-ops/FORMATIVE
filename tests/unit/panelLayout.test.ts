@@ -16,10 +16,10 @@ const single = (ids: PanelId[]): WorkspaceLayout => ({ dock: ids.map((id) => ({ 
 const fronts = (l: WorkspaceLayout) => l.dock.map((g) => g.active ?? g.tabs[0]);
 
 describe('workspace default layouts', () => {
-  it('Essentials (the default): Properties and Layers tabbed together, every other panel an icon in the strip', () => {
+  it('Essentials (the default, as the design mock-up): Properties alone, every other panel — Layers too — an icon in the strip', () => {
     const l = defaultLayout('essentials');
-    expect(l.dock).toEqual([{ tabs: ['properties', 'layers'], active: 'properties' }]);
-    expect(strip(l)).toEqual(['color+swatches', 'brush+symbols', 'stroke+gradient+transparency', 'appearance+graphicStyles', 'align+pathfinder+transform', 'character+paragraph+opentype', 'glyphs', 'artboards', 'effects+adjustments', 'history']);
+    expect(l.dock).toEqual([{ tabs: ['properties'], active: 'properties' }]);
+    expect(strip(l)).toEqual(['color', 'swatches+brush+symbols', 'stroke+gradient+transparency', 'appearance+graphicStyles', 'layers+artboards', 'align+pathfinder+transform', 'character+paragraph+opentype', 'glyphs', 'effects+adjustments', 'history']);
     expect(l.floating).toEqual([]);
     expect(new EditorEngine().state.workspace).toBe('essentials');
   });
@@ -178,7 +178,6 @@ describe('Window menu panel commands', () => {
       e.store.set({ [flag]: true });
       togglePanel(e, 'layers');
       expect(e.state.stripOpen, flag).toBe('layers');
-      expect(layoutFor(e.state.layouts, 'essentials').dock[0].active).toBe('layers');
       expect(isPanelShown(layoutFor(e.state.layouts, 'essentials'), e.state.panels, 'layers')).toBe(true);
       togglePanel(e, 'layers');
       expect(e.state.stripOpen).toBeNull();

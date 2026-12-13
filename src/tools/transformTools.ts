@@ -15,7 +15,7 @@ import { type Mat, IDENTITY, about, rotation, scaling } from '../core/geometry/m
 import { sortByRenderOrder, topLevelOnly, worldMatrix } from '../core/document/tree';
 import { selectionBounds } from './common';
 import { duplicateInDoc } from '../app/ops/layers';
-import { reflectAcross, scaleStylesOn } from '../app/ops/transform';
+import { reflectAcross, scaleCornersOn, scaleStylesOn } from '../app/ops/transform';
 import { ACCENT } from './draw';
 
 export type TransformToolId = 'rotate' | 'reflect' | 'scale' | 'shear';
@@ -86,7 +86,7 @@ export function dragMatrix(kind: TransformToolId, o: Vec2, start: Vec2, p: Vec2,
 
 /** objects at D × their original matrices; with "Scale Strokes & Effects" off their appearance keeps the size it has in `base` */
 function setTransforms(ctx: ToolCtx, orig: Map<ID, Mat>, D: Mat, base: FormativeDocument): void {
-  ctx.session!.update((doc) => transformWorld(doc, base, orig, D, scaleStylesOn(ctx.engine)));
+  ctx.session!.update((doc) => transformWorld(doc, base, orig, D, scaleStylesOn(ctx.engine), scaleCornersOn(ctx.engine)));
 }
 
 function makeTool(kind: TransformToolId, group: string, shortcut?: string): Tool {
