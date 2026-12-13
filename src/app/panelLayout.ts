@@ -5,7 +5,7 @@
  */
 import type { PanelState, Workspace } from './types';
 
-export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'adjustments', 'artboards', 'opentype', 'glyphs', 'graphicStyles', 'stroke', 'gradient', 'transparency', 'transform', 'pathfinder', 'character', 'paragraph'] as const;
+export const PANEL_IDS = ['properties', 'appearance', 'color', 'swatches', 'symbols', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'adjustments', 'artboards', 'opentype', 'glyphs', 'graphicStyles', 'stroke', 'gradient', 'transparency', 'transform', 'pathfinder', 'character', 'paragraph', 'colorGuide', 'assetExport'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 export const isPanelId = (x: unknown): x is PanelId => typeof x === 'string' && (PANEL_IDS as readonly string[]).includes(x);
 
@@ -40,21 +40,18 @@ export const WORKSPACE_LAYOUTS: Record<Workspace, PanelId[][]> = {
   illustration: [['color', 'align'], ['swatches', 'brush', 'symbols', 'character', 'paragraph'], ['pathfinder', 'appearance', 'graphicStyles'], ['stroke', 'gradient', 'transparency'], ['layers', 'artboards']],
 };
 
-/** Essentials' icon strip, top to bottom: each group opens as one tabbed panel. */
+/**
+ * Essentials' icon strip, top to bottom: each group opens as one tabbed panel. Exactly the design
+ * mock-up's thirteen icons in five groups — colour, colour guide; swatches, brushes, symbols; stroke,
+ * gradient, transparency; appearance, graphic styles; layers, asset export, artboards. The other
+ * panels open from the Window menu (and then join the strip).
+ */
 const ESSENTIALS_STRIP: PanelId[][] = [
-  // the design mock-up's strip: colour; swatches, brushes, symbols; stroke, gradient, transparency;
-  // appearance, graphic styles; layers and artboards — then the rest
-  ['color'],
+  ['color', 'colorGuide'],
   ['swatches', 'brush', 'symbols'],
   ['stroke', 'gradient', 'transparency'],
   ['appearance', 'graphicStyles'],
-  ['layers', 'artboards'],
-  ['align', 'pathfinder', 'transform'],
-  // Character, Paragraph, OpenType together and Glyphs on its own: four tabs do not fit a 300 px flyout
-  ['character', 'paragraph', 'opentype'],
-  ['glyphs'],
-  ['effects', 'adjustments'],
-  ['history'],
+  ['layers', 'assetExport', 'artboards'],
 ];
 
 /** Each workspace's default icon strip, top to bottom: one entry per group of icons (a group opens as one tabbed panel). */
@@ -332,13 +329,14 @@ export function sanitizeWorkspacePanelStates(v: unknown): Partial<Record<Workspa
  * the new defaults (workspace, panel layouts and panel states); every other
  * preference is kept.
  */
-export const SHELL_VERSION = 5;
+export const SHELL_VERSION = 6;
 
 export function migrateShellPrefs<T extends object>(p: T & { shell?: number }): T & { shell?: number } {
   if (p.shell === SHELL_VERSION) return p;
   const out: Record<string, unknown> = { ...p };
   // v5: the interface follows the owner's design (medium grey, no rulers, Properties open, task bar on)
-  for (const k of ['workspace', 'layouts', 'panels', 'panelStates', 'theme', 'dockCollapsed', 'taskBar', 'toolbarColumns']) delete out[k];
+  // v6: the strip is the design's thirteen icons (Color Guide and Asset Export added); layouts start afresh
+  for (const k of ['workspace', 'layouts', 'panels', 'panelStates', 'theme', 'dockCollapsed', 'taskBar', 'toolbarColumns', 'dockWidth']) delete out[k];
   if (out.view && typeof out.view === 'object') out.view = { ...(out.view as object), rulers: false };
   out.shell = SHELL_VERSION;
   return out as T & { shell?: number };

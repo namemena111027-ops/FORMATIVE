@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 /**
  * Original FORMATIVE icon set (simple 20×20 strokes). Not derived from any
  * vendor icon library (§21.4).
@@ -188,14 +190,122 @@ const P: Record<string, string> = {
   artboardEdit: 'M5 2v13h13 M2 5h13v13 M11 9l3-3 2 2-3 3z',
 };
 
+/**
+ * Icons drawn to the owner's interface design: solid shapes and heavier strokes where the mock-up has
+ * them. Each is a list of parts in the same 20 × 20 box — `f` is filled, `d` is stroked (`w` its width).
+ * They are FORMATIVE's own drawings, sized and placed like the mock-up's, not copies of any vendor's art.
+ */
+type Part = { f: string; o?: number; c?: string; e?: boolean } | { d: string; w?: number; o?: number; c?: string } | { g: string };
+const S: Record<string, Part[]> = {
+  // menu bar
+  bell: [{ f: 'M8.9 2.2c-.9 0-1.5.6-1.5 1.4v.4C5 4.7 3.6 6.8 3.6 9.3v3.6L2 15.2v.9h13.8v-.9l-1.6-2.3V9.3c0-2.5-1.4-4.6-3.8-5.3v-.4c0-.8-.6-1.4-1.5-1.4z M7 17.2h3.8a1.9 1.9 0 0 1-3.8 0z' }],
+  search: [{ d: 'M8.3 2.3a5 5 0 1 1 0 10 5 5 0 0 1 0-10z', w: 2.2 }, { d: 'M12.2 11.9L16.8 16.6', w: 2.8 }],
+  workspaceLayout: [{ f: 'M.6 3.3h8.7v13.9H.6z M10.9 3.3h8.6v6.1h-8.6z M10.9 11.2h8.6v6h-8.6z' }],
+  panelsRight: [{ d: 'M1.7 2.8h17.2v14.4H1.7z', w: 1.9 }, { f: 'M4.2 3.8h2.4v12.4H4.2z' }],
+  winMinimize: [{ d: 'M1.5 13.3h17', w: 3.2 }],
+  winMaximize: [{ d: 'M2.5 3.3h13.3V15H2.5z', w: 3.2 }],
+  winClose: [{ d: 'M2.5 2.5l13.3 13.3 M15.8 2.5L2.5 15.8', w: 3.2 }],
+  // control bar
+  caret: [{ d: 'M2.8 7l7.2 6 7.2-6', w: 3.6 }],
+  caretRight: [{ d: 'M9 3l7 7-7 7', w: 4 }],
+  stepper: [{ d: 'M5.6 7.6l5-5.6 5 5.6 M5.6 11.4l5 5.6 5-5.6', w: 2.5 }],
+  selectSimilar: [{ d: 'M9.6 1.2h8.4v7.6H9.6z', w: 1.9 }, { d: 'M.8 9.2h11.4 M6.4 5.2v12.8 M11.6 12.6l3 3.6', w: 2.3 }],
+  generateVector: [{ d: 'M3.9 8.2v9h13.3v-9 M10.4 8.2h6.8', w: 2 }, { d: 'M7.4 14.8v-2.6a2.2 2.2 0 0 1 4.4 0v2.6', w: 1.8 }, { f: 'M16.6.2l1 2.3 2.4 1-2.4 1-1 2.3-1-2.3-2.3-1 2.3-1z' }],
+  isolateGroup: [{ f: 'M3.6 3h4.6v4.6H3.6z M10.4 3H15v4.6h-4.6z M3.6 9.7h4.6v4.6H3.6z M10.4 9.7H15v4.6h-4.6z' }],
+  alignKey: [{ f: 'M.6 .4h5v4.6h-5z M.6 6.8h5v5h-5z M.6 13.7h5v4.9h-5z' }, { d: 'M7.6 4.4h6.2a4.7 4.7 0 0 1 0 9.4H7.6', w: 2.4 }],
+  layersMenu: [{ f: 'M2.7 4.5h2.4v2.3H2.7z M2.7 7.8h2.4v2.3H2.7z M2.7 11.1h2.4v2.3H2.7z' }, { d: 'M7.8 5.6h8.9 M7.8 8.9h8.9 M7.8 12.2h8.9', w: 2 }],
+  tabClose: [{ d: 'M3 3l14 14 M17 3L3 17', w: 4 }],
+  // toolbar head
+  tbCollapse: [{ d: 'M8 5l-5.4 6L8 17 M15.4 5L10 11l5.4 6', w: 2.4 }],
+  tbExpand: [{ d: 'M3 5l5.4 6L3 17 M10.4 5l5.4 6-5.4 6', w: 2.4 }],
+  // tools: drawn in the 20 × 20 box at the mock-up's glyph sizes (some reach past the box edge, as there)
+  select: [{ d: 'M4.6 1.8L16.8 13.6H10.5L4.6 17.9Z', w: 1.7 }],
+  direct: [{ f: 'M3.8 1.6L18.4 12.4H10.2L3.8 18.8Z' }],
+  vectorWand: [{ d: 'M4.2 17.8L14.6 7.4', w: 2.6 }, { f: 'M7 2.4l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z M14.6 0l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z M16.8 8.2l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z' }],
+  vectorLasso: [{ d: 'M13.2 9.6A6 5.2 0 1 0 9.4 13', w: 1.8 }, { f: 'M8.2 5.4L18.2 14.2H13.2L9 19.2Z' }],
+  pen: [{ f: 'M3.6 18.8L5.4 10.8L10.4 6.4L14 10L9.6 15Z M11.4 5.4L14.4 2.4L18 6L15 9Z' }],
+  curvature: [{ d: 'M1.6 1.8C.6 7.8 1.2 15 7.2 18.6', w: 1.6 }, { f: 'M6 18.8L7.8 10.8L12.8 6.4L16.4 10L12 15Z M13.8 5.4L16.8 2.4L20.4 6L17.4 9Z' }],
+  type: [{ f: 'M3 2.2h15v4.6h-1.6l-.7-2.4h-3.1v11.4h2.6v2H6.4v-2H9V4.4H5.3l-.7 2.4H3z' }],
+  line: [{ d: 'M3.4 17.2L18 2.6', w: 2.2 }],
+  rect: [{ f: 'M2 2h15v15H2z', o: 0.22 }, { d: 'M2 2h15v15H2z', w: 2 }],
+  brush: [{ d: 'M18.4 1.6L11.4 8.6', w: 2.8 }, { f: 'M10.2 7.6l2.6 2.6-1.8 3.2c-1.6 2.8-4.8 4.8-9.2 5.2.6-4.4 2.6-7.6 5.4-9.2z' }],
+  pencil: [{ d: 'M12 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0z', w: 1.9 }, { d: 'M20.6 3.4L13 15', w: 3.2 }, { f: 'M11.66 14.12L14.34 15.88L11.1 17.9Z' }],
+  eraser: [{ f: 'M10.5 2L19 10.5L12.6 16.9L4.1 8.4Z M3.4 9.1L11.9 17.6L10.5 19L2 10.5Z' }],
+  tfRotate: [{ d: 'M4.4 6.6A7.4 7.4 0 1 1 3.6 14', w: 2 }, { f: 'M1.4 2.4L7.6 3.6L3.4 8.6Z' }],
+  tfScale: [{ d: 'M1.8 10.8h10.4v9.4H1.8z M7.8 2.8h13.4v12.6H7.8z', w: 1.6 }],
+  width: [{ f: 'M1.2 11.6C5.6 5.8 15.4 5.8 20 11.6C15.4 14.6 5.6 14.6 1.2 11.6Z M12.4 2.6a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0z M12.4 17a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0z' }, { d: 'M10.6 2.6V17', w: 1.6 }],
+  freeTransform: [{ d: 'M8.8 2.8h12.4v12.6H8.8z', w: 1.6 }, { f: 'M1.2 1.2L11.4 9.6L6.8 10L9.4 15.2L7.6 16L5 10.8L1.2 14.6Z' }],
+  shapeBuilder: [{ d: 'M16.1 7.5a7.6 5 0 1 1-15.2 0 7.6 5 0 0 1 15.2 0z', w: 1.8 }, { f: 'M13.6 8.6L21.4 15.2L17.2 15.4L13.8 19.6Z' }],
+  distort: [{ d: 'M1.8 1.8L10.8 2.6L19.4 18.2H1.8Z', w: 1.7 }, { d: 'M1.8 10.2H14.6 M6.6 2.2L9.8 18.2', w: 1.2 }],
+  marqueeRect: [{ d: 'M2 6V3h3 M8 3h3 M14 3h3v3 M17 9.5v3 M17 15v3h-3 M11 18H8 M5 18H2v-3 M2 12.5v-3', w: 2 }],
+  gradient: [{ g: 'M2 3h15v15H2z' }, { d: 'M2 3h15v15H2z', w: 1.2 }],
+  clone: [{ f: 'M13.5 4a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M2.6 10.6h15.8v4.8H2.6z' }, { d: 'M10.5 6.4V11', w: 3 }, { d: 'M2.6 18h15.8', w: 1.8 }],
+  eyedropper: [{ f: 'M14.2 1.8a3 3 0 0 1 4.2 4.2L15.8 8.6 11.6 4.4z' }, { d: 'M10.2 5.2L15 10', w: 2 }, { d: 'M12.4 7.6L4.2 15.8L2.6 18.2', w: 2.2 }],
+  dodge: [{ f: 'M13 7a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z' }, { d: 'M11.4 11.4L18.4 18.4', w: 2.4 }],
+  smudge: [{ f: 'M4.4 18.6C2.6 17.2 2.4 14.2 4.2 12.2L11.6 4.6a2 2 0 0 1 2.9 2.8L10.4 11.8L15.2 10.4a1.8 1.8 0 0 1 1.3 3.4L10.4 16.8C8.4 18.8 6.2 19.6 4.4 18.6Z' }],
+  crop: [{ d: 'M5.4 1.4V15.6H19.6 M1.4 5.4H15.6V19.6', w: 2.2 }],
+  artboard: [{ d: 'M5.4 7.2h11.4v10.4H5.4z', w: 1.8 }, { d: 'M2.4 1.4v5.4 M-1 7.2h4', w: 1.6 }],
+  scissors: [{ d: 'M7 15a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z M11.6 17.6a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z', w: 1.7 }, { d: 'M6.4 13.2L18.8 2.6 M9.8 15.6L19.4 5.4', w: 2 }],
+  hand: [{ f: 'M5.4 10.4V4.2a1.5 1.5 0 0 1 3 0V9V2.4a1.5 1.5 0 0 1 3 0V9V3.4a1.5 1.5 0 0 1 3 0v6.2V5.8a1.5 1.5 0 0 1 3 0v6.6c0 3.8-2.6 6.4-6.2 6.4-2.6 0-4.2-1-5.6-2.8L2 11.6a1.4 1.4 0 0 1 2.2-1.8z' }],
+  toolbarEdit: [{ d: 'M2.8 .6V19.4', w: 1.6 }, { f: 'M4.6 4.4h8.6v3.8H4.6z M4.6 12.2h14.6v4.6H4.6z' }],
+  zoom: [{ d: 'M13.4 10a5.9 5.9 0 1 1-11.8 0 5.9 5.9 0 0 1 11.8 0z', w: 2 }, { d: 'M11.8 14.4L18.6 19.8', w: 2.6 }],
+  // panel strip: the design's thirteen panel icons, placed as the mock-up places them in each 40 × 30 button
+  pColor: [{ f: 'M10.2 3C5 3 .8 6.2.8 10.2c0 3.4 2.6 5.6 5.4 5.6 1.6 0 2.4-.8 2.4-2 0-1.2.8-1.8 2-1.8h2.4c3.6 0 6.2-2 6.2-5C19.2 4.8 15.2 3 10.2 3z M7 9.4a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0z M10.6 6.2a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z M15 6.6a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z', e: true }],
+  pColorGuide: [{ d: 'M2.6 2.2v14.6', w: 2.4 }, { f: 'M5.6 18.6V2.8c7 0 13 5.6 13.4 15.8z' }],
+  pSwatches: [{ f: 'M1 4.6h18v13H1z', o: 0.35 }, { d: 'M1 4.6h18v13H1z M1 11.1h18 M7 4.6v13 M13 4.6v13', w: 1.6 }],
+  pBrush: [{ f: 'M6 9.4h11v4.4c0 2.6-1.6 4.6-3 5.6v1.2H9v-1.2c-1.6-1-3-3-3-5.6z M10 .6c1.4 1.6 1.8 4 1.2 6.8H8.8C8.2 4.6 8.6 2.2 10 .6z M3 3.6c1.8.6 3 2.2 3.4 4.4L4.6 8.6C3.4 7.4 2.8 5.6 3 3.6z M17 3.6c.2 2-.4 3.8-1.6 5l-1.8-.6c.4-2.2 1.6-3.8 3.4-4.4z' }],
+  symbol: [{ f: 'M14 4.6a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M9 10.2a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M19 10.2a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M9.2 9h1.6l2.6 9H6.6z' }],
+  pStroke: [{ f: 'M1 3.4h18v1.6H1z M1 8h18v2.2H1z M1 12.6h18v3H1z' }],
+  pGradient: [{ g: 'M1.5 2.5h17v13h-17z' }, { d: 'M1.5 2.5h17v13h-17z', w: 1.2 }],
+  pTransparency: [{ f: 'M20 13a7 7 0 1 1-14 0 7 7 0 0 1 14 0z', o: 0.45 }, { f: 'M14.8 8a7.3 7.3 0 1 1-14.6 0 7.3 7.3 0 0 1 14.6 0z' }],
+  pAppearance: [{ f: 'M15.6 10a5.6 5.6 0 1 1-11.2 0 5.6 5.6 0 0 1 11.2 0z' }, { d: 'M10 .8v1.8 M10 17.4v1.8 M.8 10h1.8 M17.4 10h1.8 M3.5 3.5l1.3 1.3 M15.2 15.2l1.3 1.3 M3.5 16.5l1.3-1.3 M15.2 4.8l1.3-1.3', w: 1.6 }],
+  pStyles: [{ d: 'M5.8 2.8h13.4v14.4H5.8z', w: 1.6 }, { d: 'M1.8 9.8h6.4v8.4H1.8z', w: 1.6 }],
+  pLayers: [{ f: 'M10 2L18 7L10 12L2 7Z' }, { d: 'M2.6 10.6L10 15.2L17.4 10.6', w: 1.8 }],
+  pAssetExport: [{ d: 'M10 2.4H1.8v15.4h15.4V10', w: 1.6 }, { d: 'M12 1.6h6.4V8 M18.2 1.8L10.6 9.4', w: 1.8 }],
+  pArtboards: [{ d: 'M1.8-1.2h11v13.6h-11z', w: 1.6 }, { f: 'M6.8 6.8h12.4v11H6.8z', c: '#535353' }, { d: 'M6.8 6.8h12.4v11H6.8z', w: 1.6 }],
+  // colour proxy, draw modes, foot
+  swapCurve: [{ d: 'M5 5h5.4a4.6 4.6 0 0 1 4.6 4.6V15', w: 2.4 }, { f: 'M.6 5L6 1.2v7.6z M15 19.4L11.2 14h7.6z' }],
+  drawNormal: [{ d: 'M12.6 8.5a4.6 4.6 0 1 1-9.2 0 4.6 4.6 0 0 1 9.2 0z', w: 1.5 }, { f: 'M10 8h5.4a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z' }],
+  drawBehind: [{ d: 'M13.1 9a4.6 4.6 0 1 1-9.2 0 4.6 4.6 0 0 1 9.2 0z', w: 1.5 }, { f: 'M12.99 10H16v7h-6v-3.65A4.6 4.6 0 0 0 12.99 10z' }],
+  drawInside: [{ d: 'M14.3 10a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 0 1 7.6 0z', w: 1.5 }],
+  screenMode: [{ f: 'M1.6 7.7h10.7v9.2H1.6z', o: 0.22 }, { d: 'M1.6 7.7h10.7v9.2H1.6z', w: 1.5 }, { f: 'M7.7 3.1h10.7v9.9H7.7z', c: '#6a6a6a' }, { d: 'M7.7 3.1h10.7v9.9H7.7z', w: 1.5 }],
+  // status bar (measured on the owner's mock-up): a filled help dot, the small drop-down caret, the
+  // status-item triangle and the first / previous / next / last artboard buttons
+  helpDot: [{ f: 'M19.4 10a9.4 9.4 0 1 1-18.8 0 9.4 9.4 0 0 1 18.8 0z' }, { d: 'M7.4 7.7a2.7 2.7 0 1 1 3.8 2.4c-.8.4-1.2.9-1.2 1.7v.6 M10 15v.1', w: 2.3, c: '#535353' }],
+  dropCaret: [{ d: 'M3 7l7 6.5 7-6.5', w: 3.2 }],
+  triRight: [{ f: 'M6 1.5L15.5 10 6 18.5z' }],
+  abFirst: [{ f: 'M2.5 2.5h3.3v15H2.5z M17.5 2.5L9.2 10l8.3 7.5z' }],
+  abPrev: [{ f: 'M13.5 2.5L5.5 10l8 7.5z' }],
+  abNext: [{ f: 'M6.5 2.5L14.5 10l-8 7.5z' }],
+  abLast: [{ f: 'M17.5 2.5h-3.3v15h3.3z M2.5 2.5L10.8 10 2.5 17.5z' }],
+  // contextual task bar, nothing selected (20 px, drawn for the owner's mock-up): a solid pencil, a
+  // frame with an anchor and its handle (generate vectors), a picture with a badge (place), three dots
+  taskPencil: [{ f: 'M2.2 17.8L3.4 13.3l8.2-8.1 3.2 3.2-8.2 8.2z M12.9 3.9l1.6-1.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3l-1.6 1.6z' }],
+  taskTrace: [{ d: 'M3 9v8.5h13V9', w: 2 }, { f: 'M9 10h3v3H9z M13 2h4v4h-4z' }, { d: 'M11.3 10L13.6 6.2', w: 1.5 }],
+  taskPlace: [{ d: 'M2.3 3.8h14.4v9.4H2.3z', w: 1.6 }, { f: 'M2.3 13.2l4.2-4.8 3.6 3.9v.9z' }, { f: 'M17.4 14.4a3.9 3.9 0 1 1-7.8 0 3.9 3.9 0 0 1 7.8 0z', c: '#535353' }, { d: 'M16.6 14.4a3.1 3.1 0 1 1-6.2 0 3.1 3.1 0 0 1 6.2 0z', w: 1.6 }],
+  taskDots: [{ f: 'M5.4 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z M11.9 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z M18.4 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z' }],
+  moreDots: [{ f: 'M5.3 10a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z M10.8 10a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z M16.3 10a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z' }],
+};
+
 export function Icon({ name, size = 18, title }: { name: string; size?: number; title?: string }) {
+  const parts = S[name];
+  // an id safe inside url(#…) whatever characters React puts in useId()
+  const gid = `ig${useId().replace(/[^\w-]/g, '')}`;
   const d = P[name] ?? P.rect;
   return (
     <svg className="icon" width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
       {title && <title>{title}</title>}
-      <path d={d} />
+      {parts && parts.some((p) => 'g' in p) && (
+        <defs>
+          <linearGradient id={gid}>
+            <stop offset="0" stopColor="#1c1c1c" />
+            <stop offset="1" stopColor="currentColor" />
+          </linearGradient>
+        </defs>
+      )}
+      {parts ? parts.map((p, i) => ('g' in p ? <path key={i} d={p.g} fill={`url(#${gid})`} stroke="none" /> : 'f' in p ? <path key={i} d={p.f} fill={p.c ?? 'currentColor'} fillOpacity={p.o} fillRule={p.e ? 'evenodd' : undefined} stroke="none" /> : <path key={i} d={p.d} strokeWidth={p.w} strokeOpacity={p.o} stroke={p.c} />)) : <path d={d} />}
     </svg>
   );
 }
 
-export const iconNames = Object.keys(P);
+export const iconNames = [...new Set([...Object.keys(P), ...Object.keys(S)])];

@@ -1,0 +1,258 @@
+/* FORMATIVE — exact sizes of the owner's interface design (a 1440 × 878 mock-up).
+   Every number here was measured on that image: bar heights and rules, where each control starts,
+   field and button boxes, colours. It applies to the desktop layout (a fine pointer, wider than a
+   phone); touch and phone layouts keep the larger targets defined in app.css. */
+@media (pointer: fine) and (min-width: 761px) {
+  :root,
+  :root[data-theme='medium'] {
+    --spec-rule: #444444;
+    --spec-rule-2: #484848;
+    --spec-tab-row: #424242;
+    --spec-field: #474747;
+    --spec-chev: #cfcfcf;
+    --spec-icon: #d6d6d6;
+  }
+
+  /* ── menu bar: 29 px, a rule at y 29; titles and icons sit high, as in the mock-up ── */
+  .menubar { height: 30px; padding: 0 0 7px 0; gap: 0; border-bottom: 1px solid var(--spec-rule); }
+  .menubar .brand { width: 30px; height: 22px; min-height: 22px; margin: 0 55px 0 7px; }
+  .menubar .brand .icon { width: 16px; height: 16px; }
+  .menus { gap: 0; }
+  .menu-title { height: 22px; padding: 0 8px 0 7px; line-height: 22px; border-radius: 2px; }
+  .menubar-right { gap: 0; padding-left: 0; }
+  .menubar-right .icon-btn, .menubar-right .ws-pick { width: 30px; min-width: 30px; height: 22px; padding: 0; border-radius: 2px; color: var(--spec-icon); }
+  .menubar-right .menubar-sep { display: none; }
+  .menubar-right [data-testid='menubar-search'] { margin-left: 3px; }
+  .menubar-right .ws-pick { margin-left: 25px; }
+  .menubar-right [data-testid='menubar-panels'] { margin-left: 7px; }
+  .menubar-right .win-ctl { margin-left: 0; place-items: start center; color: #e6e6e6; }
+  .menubar-right .win-ctl .icon { margin-top: -1px; }
+  .menubar-right [data-testid='menubar-focus'] { margin-left: 8px; }
+  .menubar-right .win-ctl .icon { width: 12px; height: 12px; }
+  .notice-dot { top: -1px; right: 6px; width: 8px; height: 8px; background: #3d8bff; box-shadow: none; }
+
+  /* ── control bar: y 30–65 (rules at 30 and 65), the controls 22 px high ── */
+  .optionsbar, .controlbar { height: 36px; padding: 0; gap: 0; background: var(--bg); border-top: 1px solid var(--spec-rule-2); border-bottom: 1px solid var(--spec-rule-2); box-shadow: inset 2px 0 0 #474747, inset 3px 0 0 #474747; }
+  .controlbar { --ctl-h: 22px; }
+  .controlbar .ctl-group { padding-left: 0; gap: 0; }
+  .controlbar .ctl-selection { width: 103px; min-width: 103px; height: 22px; padding: 0 0 0 20px; border: 0; }
+  .controlbar [data-testid='ctl-paint'] { margin-left: 20px; }
+  .controlbar .ctl-well { height: 22px; min-width: 0; gap: 0; padding: 0; border: 0; border-radius: 0; }
+  .controlbar .ctl-well .ctl-swatch { width: 22px; height: 22px; margin: 0; border: 1px solid #a4a4a4; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint { inset: 0; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint.stroke .hole { inset: 4px; }
+  .controlbar .ctl-well > svg { width: 11px; height: 22px; padding: 0; margin-left: 3px; background: none; color: var(--spec-chev); }
+  .controlbar .ctl-well-wrap + .ctl-well-wrap { margin-left: 11px; }
+  .controlbar .ctl-weight { margin-left: 18px; gap: 0; }
+  .controlbar .ctl-weight .ctl-label { margin-right: 0; width: 36px; }
+  .controlbar .ctl-stepper { width: 24px; height: 22px; margin-left: 1px; }
+  .controlbar .ctl-stepper .icon { width: 16px; height: 16px; }
+  .controlbar .ctl-weight .field.num { width: 45px !important; height: 22px; padding: 0 0 0 4px; background: var(--spec-field); border-radius: 0; justify-content: flex-start; }
+  .controlbar .ctl-weight .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 22px; padding: 0; text-align: left; }
+  .controlbar .ctl-weight .field-unit { margin-left: 4px; }
+  .controlbar .ctl-drop { width: 20px; height: 22px; background: none; color: var(--spec-chev); }
+  .controlbar .ctl-drop .icon, .controlbar .ctl-box > svg, .controlbar .ctl-iconsel > svg + svg { width: 11px; height: 11px; }
+  .controlbar .ctl-look { margin-left: 7px; }
+  .controlbar .ctl-box { overflow: visible; height: 22px; background: #ececec; border: 1px solid #c8c8c8; }
+  .controlbar .ctl-box > svg { right: -17px; width: 16px; height: 22px; padding: 5px 2px 6px; background: none; color: var(--spec-chev); }
+  .controlbar .ctl-box select { padding-right: 6px; }
+  .controlbar .ctl-profile { width: 97px; --pad: 0; }
+  .controlbar .ctl-profile select { text-align: right; text-align-last: right; padding-right: 4px; }
+  .controlbar .profile-line { left: 4px; width: 44px; height: 3px; margin-top: -1.5px; }
+  .controlbar .ctl-brush { width: 93px; margin-left: 26px; --pad: 25px; }
+  .controlbar .brush-dot { left: 8px; width: 6px; height: 6px; }
+  .controlbar .ctl-opacity-style { margin-left: 27px; gap: 0; }
+  .controlbar .ctl-opacity-style > .ctl-label:first-child { text-decoration: none; width: 60px; }
+  .controlbar .ctl-opacity-style > .ctl-label:not(:first-child) { margin-left: 8px; width: 36px; }
+  .controlbar .ctl-opacity-style .field.num { width: 56px !important; height: 22px; padding: 0 0 0 12px; background: var(--spec-field); justify-content: flex-start; }
+  .controlbar .ctl-opacity-style .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 22px; padding: 0; text-align: left; }
+  .controlbar .ctl-more { width: 20px; height: 22px; margin-left: 2px; background: var(--spec-field); }
+  .controlbar .ctl-more .icon { width: 10px; height: 10px; }
+  .controlbar .ctl-style { width: 22px; margin-left: 4px; background: #e4e4e4; border: 1px solid #c8c8c8; }
+  .controlbar .style-swatch { inset: 0; width: auto; height: auto; background: #e4e4e4; }
+  .controlbar [data-testid='ctl-document'] { margin-left: 35px; }
+  .controlbar .ctl-btn { height: 22px; width: 73px; padding: 0; justify-content: center; border: 1px solid #6e6e6e; border-radius: 3px; }
+  .controlbar .ctl-btn + .ctl-btn { margin-left: 9px; }
+  .controlbar .ctl-extras { margin-left: 8px; }
+  .controlbar .ctl-iconsel { height: 22px; gap: 5px; padding: 0 4px; }
+  .controlbar .ctl-extras .new-dot { margin-left: 17px; }
+  .controlbar .ctl-extras .icon-btn { width: 26px; min-width: 26px; height: 22px; padding: 0; }
+  .controlbar .ctl-tail { gap: 0; padding: 0 10px 0 12px; }
+  .controlbar .ctl-tail .icon-btn { width: 26px; min-width: 26px; height: 22px; padding: 0; }
+  .controlbar .ctl-tail .ctl-iconsel { margin: 0 13px 0 4px; padding: 0 2px; }
+  .controlbar .new-dot::after { left: 2px; top: 0; width: 8px; height: 8px; background: #3d8bff; }
+
+  /* ── document tabs: y 66–97 (rules at 96 and 97); one tab 273 px wide ── */
+  .doc-tabs { height: 32px; background: var(--spec-tab-row); border-bottom: 0; box-shadow: inset 0 -1px #474747, inset 0 -2px #3c3c3c; }
+  .doc-tab { position: relative; width: 273px; max-width: 273px; height: 30px; padding: 0 0 0 11px; gap: 0; border-right: 1px solid #4a4a4a; background: var(--bg); color: var(--text); }
+  .doc-tab .doc-name { flex: none; min-width: 72px; }
+  .doc-tab .doc-meta { margin-left: 0; }
+  .doc-tab .tab-close { position: absolute; right: 2px; top: 7px; width: 16px; height: 16px; margin: 0; padding: 0; opacity: 1; color: #e6e6e6; }
+
+  /* ── toolbar, two columns: x 0–81 (rules at 2–3 and 78–81), head 66–78, grip 83–85, tools from y 100 ── */
+  .toolbar.cols-2 {
+    width: 82px; padding: 0; border-right: 0; overflow: hidden;
+    background: linear-gradient(to right, #515151 0 2px, #474747 2px 4px, transparent 4px 78px, #4a4a4a 78px 79px, #404040 79px 81px, #484848 81px 82px), #535353;
+  }
+  .toolbar.cols-2 .toolbar-head { height: 13px; margin: 0; padding: 0; border: 0; justify-content: flex-start; background: #414141; box-shadow: 0 1px 0 #4a4a4a; }
+  .toolbar.cols-2 .toolbar-cols { width: 24px; min-width: 0; height: 13px; padding: 0 0 0 7px; place-items: center start; border-radius: 0; color: #a0a0a0; }
+  .toolbar.cols-2 .toolbar-cols .icon { width: 10px; height: 10px; }
+  .toolbar.cols-2 .toolbar-tools::before { content: ''; display: block; width: 21px; height: 3px; margin: 4px 0 14px 30px; background: #424242; }
+  .toolbar.cols-2 .tool-section {
+    grid-template-columns: 33px 33px; gap: 0; padding-left: 9px;
+    grid-template-rows: 26px 25px 26px 26px 25px 26px 26px 25px 26px 26px 25px 26px 26px 25px 26px; grid-auto-rows: 26px;
+  }
+  .toolbar.cols-2 .tool-section .tool { width: 33px; height: auto; display: grid; place-items: start; padding: 3px 0 0 6px; border-radius: 0; color: #c8c8c8; }
+  .toolbar.cols-2 .tool-section .tool .icon { display: block; width: 20px; height: 20px; overflow: visible; }
+  .toolbar.cols-2 .tool-section .tool:hover { background: #5b5b5b; }
+  .toolbar.cols-2 .tool-section .tool.active { background: none; color: #fff; }
+  .toolbar.cols-2 .tool-corner { right: 3px; bottom: 3px; border-width: 2px; opacity: 1; color: #acacac; }
+  .toolbar.cols-2 .tool.new-dot::after { left: 19px; top: 2px; width: 8px; height: 8px; background: #3d8bff; }
+  /* fill 37 × 38 at (10, 493); stroke 37 × 37 at (29, 513) with an 8 px ring round a 17 px hole */
+  .toolbar.cols-2 .color-proxy-wrap { margin: 8px 0 0 10px; padding: 0; gap: 0; align-items: flex-start; }
+  .toolbar.cols-2 .color-proxy { width: 56px; height: 57px; }
+  .toolbar.cols-2 .proxy-box { border: 1px solid #a0a0a0; }
+  .toolbar.cols-2 .proxy-box.fill { left: 0; top: 0; width: 37px; height: 38px; border-color: #8e8e8e; }
+  .toolbar.cols-2 .proxy-box.stroke { left: 19px; top: 20px; width: 37px; height: 37px; }
+  .toolbar.cols-2 .proxy-box.front { outline: none; }
+  .toolbar.cols-2 .proxy-paint { inset: 0; }
+  .toolbar.cols-2 .proxy-paint.stroke .hole { inset: 9px; background: #535353; outline: 0; box-shadow: 0 0 0 1px #8c8c8c; }
+  .toolbar.cols-2 .proxy-swap { left: 39px; top: -5px; color: #c8c8c8; }
+  .toolbar.cols-2 .proxy-default { left: -5px; top: 40px; }
+  .toolbar.cols-2 .proxy-default .mini-fill { left: 4px; top: 5px; width: 9px; height: 9px; border: 1px solid #8a8a8a; background: #fff; }
+  .toolbar.cols-2 .proxy-default .mini-stroke { left: 8px; top: 9px; width: 9px; height: 9px; border: 1px solid #8a8a8a; background: #000; box-shadow: none; }
+  /* colour / gradient / none and the draw modes: 24 px targets, glyphs on the mock-up's 21 px pitch */
+  .toolbar.cols-2 .proxy-modes { margin: 6px 0 0 -4px; }
+  .toolbar.cols-2 .proxy-mode,
+  .toolbar.cols-2 .draw-modes .tool { position: relative; display: block; width: 24px; height: 24px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .toolbar.cols-2 .proxy-mode .mode-swatch { position: absolute; top: 5px; width: 14px; height: 14px; border: 1px solid #262626; }
+  .toolbar.cols-2 .proxy-mode:nth-child(1) .mode-swatch { left: 6px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(2) .mode-swatch { left: 3px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(3) .mode-swatch { left: 0; }
+  .toolbar.cols-2 .mode-swatch.gradient { background: linear-gradient(90deg, #e2e2e2, #3a3a3a); }
+  .toolbar.cols-2 .proxy-mode.active::before,
+  .toolbar.cols-2 .draw-modes .tool.active::before { content: ''; position: absolute; top: 2px; width: 20px; height: 21px; background: #2b2b2b; }
+  .toolbar.cols-2 .proxy-mode:nth-child(1)::before,
+  .toolbar.cols-2 .draw-modes .tool:nth-child(1)::before { left: 4px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(2)::before,
+  .toolbar.cols-2 .draw-modes .tool:nth-child(2)::before { left: 1px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(3)::before,
+  .toolbar.cols-2 .draw-modes .tool:nth-child(3)::before { left: 0; }
+  .toolbar.cols-2 .draw-modes { justify-content: flex-start; margin: 2px 0 0 6px; }
+  .toolbar.cols-2 .draw-modes .tool { color: #c8c8c8; }
+  .toolbar.cols-2 .draw-modes .tool.active { color: #d6d6d6; }
+  .toolbar.cols-2 .draw-modes .tool.active::before { top: 3px; height: 19px; background: #303030; }
+  .toolbar.cols-2 .draw-modes .tool .icon { position: absolute; top: 1px; width: 20px; height: 20px; }
+  .toolbar.cols-2 .draw-modes .tool:nth-child(1) .icon { left: 4px; }
+  .toolbar.cols-2 .draw-modes .tool:nth-child(2) .icon { left: 1px; }
+  .toolbar.cols-2 .draw-modes .tool:nth-child(3) .icon { left: -2px; }
+  .toolbar.cols-2 .draw-modes .tool:disabled { opacity: 0.25; }
+  /* screen mode (icon 26 px at 28, 608) and the … button (dots at y 655) */
+  .toolbar.cols-2 .toolbar-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin: 2px 0 0; padding: 0; }
+  .toolbar.cols-2 .toolbar-foot .tool { display: grid; place-items: start; padding: 0; border-radius: 0; color: #c8c8c8; }
+  .toolbar.cols-2 .toolbar-foot .tool.active { background: none; color: #fff; }
+  .toolbar.cols-2 .toolbar-foot [data-testid='toolbar-screen-mode'] { width: 30px; height: 26px; margin-left: 26px; padding-left: 2px; }
+  .toolbar.cols-2 [data-testid='toolbar-screen-mode'] .icon { display: block; width: 26px; height: 26px; }
+  .toolbar.cols-2 .toolbar-foot .tool-more { width: 24px; height: 24px; margin: 9px 0 0 28px; padding: 2px; justify-self: auto; }
+  .toolbar.cols-2 .tool-more .icon { display: block; width: 20px; height: 20px; }
+
+  /* ── panel strip: x 1128–1174 (dark rules 1128–1130 and 1172–1173), header 66–78, then groups:
+        a 1 px rule, a grip at +4, 40 × 30 icon buttons from +10, 4 px below — the mock-up's five groups ── */
+  .panel-strip {
+    width: auto; min-width: 47px; padding: 0 3px 0 4px; border-left: 0; overflow: hidden;
+    background: linear-gradient(to right, #3f3f3f 0 3px, #474747 3px 4px, transparent 4px calc(100% - 3px), #3e3e3e calc(100% - 3px) calc(100% - 1px), #494949 calc(100% - 1px)), #535353;
+  }
+  .panel-strip .strip-bar { flex: none; height: 13px; margin: 0 -3px 0 0; padding: 0; justify-content: flex-end; background: #424242; border-bottom: 0; }
+  .panel-strip .strip-bar .dock-bar-btn { width: 24px; height: 13px; padding: 0 0 0 6px; place-items: center start; border-radius: 0; color: #a0a0a0; }
+  .panel-strip .strip-bar .icon { width: 10px; height: 10px; }
+  .panel-strip .strip-group,
+  .panel-strip .strip-group + .strip-group { position: relative; flex: none; gap: 0; padding: 9px 0 4px; align-items: stretch; border-top: 1px solid #444; }
+  .panel-strip .strip-group:last-child { border-bottom: 1px solid #444; }
+  .panel-strip .strip-group::before { content: ''; position: absolute; left: 10px; top: 3px; width: 19px; height: 3px; background: #464646; }
+  .panel-strip .strip-btn { width: 40px; height: 30px; border-radius: 0; color: #cccccc; }
+  .panel-strip .strip-btn .icon { width: 20px; height: 20px; overflow: visible; }
+  .panel-strip .strip-btn:hover { background: #5b5b5b; }
+  .panel-strip .strip-btn.active { background: #3a3a3a; color: #fff; }
+  .panel-strip.names .strip-btn { width: auto; grid-auto-flow: column; justify-content: start; gap: 8px; padding: 0 12px 0 10px; white-space: nowrap; }
+  .dock { border-left: 0; }
+
+  /* ── canvas scroll bars: the window is the full 1046 px (so a fitted page is centred as in the
+        mock-up); the 17 px vertical bar lies over its right edge, from y 98 down to 855 (over the first
+        status row). Track #4b4b4b, thumb #5f5f5f, 17 px arrow boxes ── */
+  .viewport-shell:not(.with-rulers) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .viewport-shell:not(.with-rulers) .canvas-scroll.y { position: absolute; z-index: 3; top: 0; right: 0; bottom: -26px; }
+  .viewport-shell.with-rulers { grid-template: 20px minmax(0, 1fr) / 20px minmax(0, 1fr) 17px; }
+  .canvas-scroll { background: #4b4b4b; }
+  .canvas-scroll.y { width: 17px; }
+  .canvas-scroll .scroll-arrow { color: #929292; }
+  .canvas-scroll.y .scroll-arrow { width: 17px; height: 17px; }
+  .canvas-scroll.x .scroll-arrow { width: 17px; }
+  .canvas-scroll .scroll-arrow:hover { color: #c8c8c8; }
+  .scroll-thumb { border-radius: 0; background: #5f5f5f; }
+  .canvas-scroll.y .scroll-thumb { left: 1px; right: 0; min-height: 0; }
+  .canvas-scroll.x .scroll-thumb { top: 1px; bottom: 1px; min-width: 0; }
+  .scroll-thumb:hover { background: #6b6b6b; }
+
+  /* ── status bar: y 830–877 on #535353, two 24 px rows, the last 17 px under the vertical bar ──
+        row 1: a filled help dot (centre 94, 842), the hints from x 114, 1 px rules 13 px either side */
+  .statusbar { background: #535353; font-size: 11px; }
+  .status-hints { height: 24px; gap: 8px; padding: 0 17px 0 0; background: linear-gradient(#4f4f4f 0 3px, #535353 3px); color: #c6c6c6; }
+  .status-help { width: 24px; height: 24px; border-radius: 0; color: #c2c2c2; }
+  .status-help:hover { background: none; color: #e6e6e6; }
+  .status-help .icon, .status-hints .status-hint { position: relative; top: 1px; }
+  .hint-seg + .hint-seg::before { content: ''; display: inline-block; width: 1px; height: 11px; margin: 0 13px; vertical-align: middle; background: #8f8f8f; }
+  /* the mock-up shows no save state while all is well: it stays for assistive technology, and shows when unsaved or failing */
+  .save-state.saved, .save-state.saving { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* row 2 (y 854–877): 17 px fields at y 858 — zoom 87–138 with its drop-down 139–158, rotation 165–216 with
+     217–236 — the artboard buttons and page field, the status item, its ▶, then the 18 px scroll track
+     624–1110. Each drop-down is a 24 px target; the boxes are drawn inside it */
+  .status-main { height: 24px; gap: 0; padding: 0 17px 0 5px; background: linear-gradient(to bottom, transparent 19px, #4d4d4d 19px 20px, #474747 20px 21px, transparent 21px), #535353; }
+  .status-field { --fld: #444444; height: 24px; background: none; }
+  .status-field .zoom-input { width: 52px; height: 24px; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: #d4d4d4; font-size: 11px; background: no-repeat 0 4px / 100% 17px linear-gradient(var(--fld), var(--fld)); }
+  .status-field .rotation-input { width: 50px !important; padding-left: 5px; background-position: 2px 4px; background-size: calc(100% - 2px) 17px; }
+  .status-field .zoom-input:hover { --fld: #4a4a4a; }
+  .status-field .zoom-input:focus { --fld: #3c3c3c; }
+  .status-field .status-drop { width: 24px; height: 24px; place-items: center start; color: #cfcfcf; background: no-repeat 0 4px / 20px 17px linear-gradient(#4b4b4b, #4b4b4b); }
+  .status-field .status-drop .icon { position: relative; top: 2px; margin-left: 4px; }
+  .status-rotation .status-drop { background: no-repeat 0 4px / 4px 17px linear-gradient(#444, #444), no-repeat 4px 4px / 20px 17px linear-gradient(#4b4b4b, #4b4b4b); }
+  .status-rotation .status-drop .icon { margin-left: 8px; }
+  .status-field .status-drop:hover { filter: brightness(1.18); }
+  .statusbar .artboard-nav .status-btn { width: 24px; height: 24px; color: #cfcfcf; }
+  .statusbar .artboard-nav .status-btn:disabled { opacity: 0.22; }
+  .statusbar .artboard-nav .status-btn .icon { position: relative; }
+  .statusbar [data-testid='ab-first'] .icon { left: 2px; }
+  .statusbar [data-testid='ab-prev'] .icon { left: -4px; }
+  .statusbar [data-testid='ab-next'] .icon { left: -1px; }
+  .statusbar [data-testid='ab-last'] .icon { left: -7px; }
+  .statusbar .artboard-nav .status-select {
+    appearance: none; -webkit-appearance: none; width: 61px; max-width: none; height: 24px; margin: 0; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: #d4d4d4; font-size: 11px;
+    background:
+      no-repeat 45px 9px / 10px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 7l7 6.5 7-6.5' fill='none' stroke='%23cfcfcf' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+      no-repeat 0 4px / 41px 17px linear-gradient(#444, #444),
+      no-repeat 41px 4px / 20px 17px linear-gradient(#4b4b4b, #4b4b4b);
+  }
+  /* the status item 394–599 (a rule at 388–390 before it), then ▶ at 611–615 between rules at 602–605 and 622–623 */
+  .status-main .status-item { position: relative; top: 2px; width: 212px; margin-left: -6px; padding-left: 6px; pointer-events: none; color: #d0d0d0; background: no-repeat 0 2px / 3px 18px linear-gradient(#4e4e4e, #4e4e4e); }
+  .status-main .status-show { width: 24px; height: 24px; place-items: center start; color: #cfcfcf; background: no-repeat 2px 2px / 4px 18px linear-gradient(#4e4e4e, #4e4e4e), no-repeat 22px 2px / 2px 18px linear-gradient(#4e4e4e, #4e4e4e); }
+  .status-main .status-show .icon { margin-left: 8px; }
+  .status-main .status-show:hover { background-color: #5b5b5b; }
+  .statusbar .canvas-scroll.x { height: 18px; min-width: 0; }
+
+  /* ── contextual task bar: 437–756 × 760–796, centred on the window less the vertical scroll bar; a 16 px
+        grip (a 4 × 29 bar), 31 px outlined buttons 4 px apart, then the … button ── */
+  .center > .task-bar:not(.moved) { left: calc(50% - 8px); bottom: 81px; }
+  .task-bar { gap: 4px; padding: 2px 10px 2px 0; background: #535353; border: 1px solid #444; border-radius: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+  .task-bar .task-grip { width: 16px; height: 31px; padding: 0 0 0 5px; place-items: center start; border-radius: 0; }
+  .task-bar .task-grip .icon { display: none; }
+  .task-bar .task-grip::before { content: ''; width: 4px; height: 29px; border-radius: 2px; background: #a9a9a9; }
+  .task-bar .task-btn { height: 31px; min-height: 31px; color: #dcdcdc; font-size: 14px; border-radius: 4px; }
+  .task-bar .task-btn:not(.icon) { min-height: 31px; gap: 7px; padding: 0 9px 0 10px; background: none; border: 1px solid #6a6a6a; border-radius: 4px; font-size: 14px; }
+  .task-bar .task-btn:not(.icon):hover:not(:disabled) { background: #5b5b5b; }
+  .task-bar .task-btn[data-testid='task-tool.pencil'] { min-width: 122px; }
+  .task-bar .task-btn[data-testid='task-object.generateVector'] { min-width: 101px; gap: 4px; padding: 0 10px 0 9px; }
+  .task-bar .task-btn.new-dot::after { left: 8px; top: 4px; width: 8px; height: 8px; background: #3d8bff; }
+  .task-bar .task-btn.icon { width: 24px; }
+  .task-bar [data-testid='task-file.place'] .icon { position: relative; left: 2px; }
+  .task-bar .task-more-wrap { margin-left: 5px; }
+}

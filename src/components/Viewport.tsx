@@ -279,8 +279,10 @@ export function Viewport() {
           for (const ab of s.doc.artboards) {
             g.save();
             g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
-            g.shadowColor = 'rgba(0,0,0,0.35)';
-            g.shadowBlur = 12;
+            // a 2 px dark frame round the artboard (the owner's design), whatever the zoom
+            const fw = 2 / s.viewport.zoom;
+            g.fillStyle = '#1c1c1c';
+            g.fillRect(ab.x - fw, ab.y - fw, ab.width + fw * 2, ab.height + fw * 2);
             // View ▸ Show Transparency Grid: every artboard shows the checkerboard instead of its colour
             if (pat && (tgrid || !ab.background || ab.background.a < 1)) {
               g.setTransform(1, 0, 0, 1, 0, 0);

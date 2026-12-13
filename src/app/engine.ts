@@ -97,7 +97,7 @@ export class EditorEngine {
       workspace: 'essentials',
       theme: 'medium',
       lang: 'zh-TW',
-      dockWidth: 300,
+      dockWidth: 265,
       refPoint: { u: 0.5, v: 0.5 },
       panels: defaultPanelStates(initial?.workspace ?? 'essentials'),
       panelStates: {},

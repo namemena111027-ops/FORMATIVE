@@ -7,7 +7,7 @@ import type { EditorEngine } from '../app/engine';
 type Tr = ReturnType<typeof useTr>;
 
 /** One action of the bar: a real command (enabled as in the menus) or a tool. */
-type Action = { key: string; label: string; icon?: string; run: () => void; disabled?: string; iconOnly?: boolean; dot?: boolean };
+type Action = { key: string; label: string; icon?: string; iconSize?: number; run: () => void; disabled?: string; iconOnly?: boolean; dot?: boolean };
 
 function commandAction(engine: EditorEngine, t: Tr, id: string, icon?: string, label?: string): Action {
   const c = commandById.get(id)!;
@@ -22,9 +22,9 @@ function actionsFor(engine: EditorEngine, t: Tr): Action[] {
   const nodes = engine.selectedNodes();
   if (!nodes.length)
     return [
-      { key: 'tool.pencil', label: t('taskbar.drawPencil'), icon: 'pencil', run: () => engine.setTool('pencil') },
-      { ...commandAction(engine, t, 'object.generateVector', 'generateVector'), dot: true },
-      { ...commandAction(engine, t, 'file.place', 'placeImage'), iconOnly: true },
+      { key: 'tool.pencil', label: t('taskbar.drawPencil'), icon: 'taskPencil', iconSize: 20, run: () => engine.setTool('pencil') },
+      { ...commandAction(engine, t, 'object.generateVector', 'taskTrace'), iconSize: 20, dot: true },
+      { ...commandAction(engine, t, 'file.place', 'taskPlace'), iconSize: 20, iconOnly: true },
     ];
   const out: Action[] = [];
   if (nodes.length > 1) out.push(commandAction(engine, t, 'object.group', 'group'));
@@ -134,13 +134,13 @@ export function TaskBar() {
           onClick={a.run}
           data-testid={`task-${a.key}`}
         >
-          {a.icon && <Icon name={a.icon} size={a.iconOnly ? 16 : 14} />}
+          {a.icon && <Icon name={a.icon} size={a.iconSize ?? (a.iconOnly ? 16 : 14)} />}
           {!a.iconOnly && <span>{a.label}</span>}
         </button>
       ))}
       <span className="task-more-wrap">
         <button type="button" className="task-btn icon" aria-label={t('taskbar.more')} title={t('taskbar.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} data-testid="task-more">
-          <Icon name="more" size={14} />
+          <Icon name="taskDots" size={20} />
         </button>
         {menu && (
           <div className={`menu-pop task-menu${pos && pos.y < 120 ? ' below' : ''}`} role="menu" data-testid="task-menu">

@@ -175,6 +175,8 @@ export function MenuBar() {
   }, [open, at]);
   const workspace = useEditor((s) => s.workspace);
   const dockCollapsed = useEditor((s) => s.dockCollapsed);
+  const focusMode = useEditor((s) => s.focusMode);
+  const hasDoc = useEditor((s) => s.sessions.length > 0);
   const lang = useEditor((s) => s.lang);
   const covered = useCoveredByHome();
   const ref = useRef<HTMLDivElement>(null);
@@ -264,8 +266,15 @@ export function MenuBar() {
         <button type="button" className="icon-btn" aria-pressed={!dockCollapsed} aria-label={t('menubar.panels')} title={t('menubar.panels')} onClick={() => engine.store.set((st) => ({ dockCollapsed: !st.dockCollapsed, stripOpen: null }))} data-testid="menubar-panels">
           <Icon name="panelsRight" />
         </button>
-        <button type="button" className="icon-btn" aria-label={t('cmd.view.fullscreen')} title={`${t('cmd.view.fullscreen')} (${displayShortcut('Mod+Shift+F')})`} onClick={() => runCommand(engine, 'view.fullscreen')} data-testid="menubar-fullscreen">
-          <Icon name="fullscreen" />
+        {/* the three window-style buttons of the design: hide the panels (focus mode), full screen, close the document */}
+        <button type="button" className="icon-btn win-ctl" aria-pressed={focusMode} aria-label={t('cmd.view.focus')} title={`${t('cmd.view.focus')} (F)`} onClick={() => runCommand(engine, 'view.focus')} data-testid="menubar-focus">
+          <Icon name="winMinimize" />
+        </button>
+        <button type="button" className="icon-btn win-ctl" aria-label={t('cmd.view.fullscreen')} title={`${t('cmd.view.fullscreen')} (${displayShortcut('Mod+Shift+F')})`} onClick={() => runCommand(engine, 'view.fullscreen')} data-testid="menubar-fullscreen">
+          <Icon name="winMaximize" />
+        </button>
+        <button type="button" className="icon-btn win-ctl" aria-label={t('cmd.file.close')} title={`${t('cmd.file.close')} (${displayShortcut('Mod+W')})`} disabled={!hasDoc} onClick={() => runCommand(engine, 'file.close')} data-testid="menubar-close">
+          <Icon name="winClose" />
         </button>
       </div>
     </div>
@@ -330,7 +339,7 @@ export function DocTabs() {
                   close();
                 }}
               >
-                <Icon name="close" size={12} />
+                <Icon name="tabClose" size={9} />
               </span>
             </div>
           );
@@ -436,6 +445,13 @@ function toolHints(t: (k: string, ...a: Array<string | number>) => string, tool:
   return text.split(/\s*[;；]\s*/).map((x) => x.replace(/[。.]$/, '')).filter(Boolean);
 }
 
+/** A tool's name without the language's "tool" suffix (選取工具 → 選取), as the status bar shows it. */
+function shortToolName(t: (k: string, ...a: Array<string | number>) => string, tool: string): string {
+  const name = t(`tool.${tool}`);
+  const suffix = t('status.toolSuffix');
+  return suffix && name.length > suffix.length && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
+}
+
 type StatusShow = 'tool' | 'artboard' | 'size' | 'selection' | 'undo';
 const STATUS_SHOW: StatusShow[] = ['tool', 'artboard', 'size', 'selection', 'undo'];
 const ZOOM_PRESETS = [3.13, 6.25, 12.5, 25, 33.33, 50, 66.67, 100, 150, 200, 300, 400, 600, 800, 1200, 1600, 2400, 3200, 6400];
@@ -461,7 +477,7 @@ export function StatusBar() {
   const units = s.doc.units;
   const item =
     show === 'tool'
-      ? t(`tool.${tool}`)
+      ? shortToolName(t, tool)
       : show === 'artboard'
         ? (ab?.name ?? '')
         : show === 'size'
@@ -477,7 +493,7 @@ export function StatusBar() {
     <div className="statusbar" data-testid="statusbar" inert={covered}>
       <div className="status-row status-hints">
         <button type="button" className="status-help" aria-label={t('status.help')} title={t('status.help')} onClick={() => runCommand(engine, 'help.shortcuts')} data-testid="status-help">
-          <Icon name="help" size={14} />
+          <Icon name="helpDot" size={16} />
         </button>
         <span className="status-hint" data-testid="status-hint" title={t(`tooldesc.${tool}`)}>
           {toolHints(t, tool).map((h, i) => (
@@ -502,7 +518,7 @@ export function StatusBar() {
         <span className="status-field status-zoom">
           <ZoomField zoom={s.viewport.zoom} />
           <span className="status-drop">
-            <Icon name="chevronDown" size={10} />
+            <Icon name="dropCaret" size={10} />
             <select aria-label={t('status.zoomPresets')} value="" onChange={(e) => (e.target.value === 'fit' ? engine.fitToScreen() : e.target.value && engine.setZoom(+e.target.value / 100))} data-testid="zoom-presets">
               <option value="" disabled hidden />
               <option value="fit">{t('status.fitWindow')}</option>
@@ -520,7 +536,7 @@ export function StatusBar() {
           {item}
         </span>
         <span className="status-drop status-show" title={t('status.show')}>
-          <Icon name="chevronRight" size={10} />
+          <Icon name="triRight" size={10} />
           <select aria-label={t('status.show')} value={show} onChange={(e) => setShow(e.target.value as StatusShow)} data-testid="status-show">
             {STATUS_SHOW.map((k) => (
               <option key={k} value={k}>
@@ -573,7 +589,7 @@ function RotationField() {
         data-testid="rotation-input"
       />
       <span className="status-drop">
-        <Icon name="chevronDown" size={10} />
+        <Icon name="dropCaret" size={10} />
         <select aria-label={t('status.rotationPresets')} value="" onChange={(e) => e.target.value && rotateView(engine, (+e.target.value * Math.PI) / 180)} data-testid="rotation-presets">
           <option value="" disabled hidden />
           {ROTATION_PRESETS.map((d) => (
@@ -600,18 +616,26 @@ function rotateView(engine: ReturnType<typeof useEngine>, rad: number): void {
 }
 
 /**
+ * The width and height of the scrollable canvas round the artboards, in world units. With an A4 page
+ * fitted in a 1440 × 878 window both thumbs are then at THUMB_MIN, the 28 px of the owner's design.
+ */
+const PASTEBOARD = 24576;
+/** The shortest a scroll thumb gets, in CSS pixels, however little of the canvas the window shows. */
+const THUMB_MIN = 28;
+
+/**
  * A scroll bar for the canvas: the thumb is the part of the scrollable area
- * (the artboards with half a window around them, and wherever the view is)
- * that the window shows. Drag the thumb, click the track to page, or click an
- * arrow to step. Pointer only: the keyboard pans with the Hand tool and the
- * zoom commands, so it is hidden from assistive technology.
+ * (a pasteboard round the artboards, and wherever the view is) that the
+ * window shows. Drag the thumb, click the track to page, or click an arrow to
+ * step. Pointer only: the keyboard pans with the Hand tool and the zoom
+ * commands, so it is hidden from assistive technology.
  */
 export function CanvasScrollbar({ axis }: { axis: 'x' | 'y' }) {
   const engine = useEngine();
   const s = useSession();
   useEditor((x) => x.rev);
   const track = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ start: number; pan: number; range: number; len: number } | null>(null);
+  const drag = useRef<{ start: number; pan: number; perPx: number } | null>(null);
   if (!s) return <div className={`canvas-scroll ${axis}`} aria-hidden="true" />;
   const vs = engine.ui.viewportSize;
   const z = s.viewport.zoom;
@@ -630,12 +654,19 @@ export function CanvasScrollbar({ axis }: { axis: 'x' | 'y' }) {
     a = v0;
     b = v1;
   }
-  const pad = (v1 - v0) / 2;
-  const r0 = Math.min(a - pad, v0);
-  const r1 = Math.max(b + pad, v1);
+  // the scrollable canvas: a pasteboard PASTEBOARD world units across, centred on the artboards (so the
+  // thumb is small, as in the owner's design), and always at least what is on screen
+  const mid = (a + b) / 2;
+  const half = Math.max(PASTEBOARD / 2, (b - a) / 2 + (v1 - v0) / 2);
+  const r0 = Math.min(mid - half, v0);
+  const r1 = Math.max(mid + half, v1);
   const range = Math.max(1e-6, r1 - r0);
   const start = (v0 - r0) / range;
   const size = Math.min(1, (v1 - v0) / range);
+  // the thumb is at least THUMB_MIN long, so it travels the track less its own length
+  const along = size >= 1 ? 0 : Math.max(0, Math.min(1, start / (1 - size)));
+  const thumbLen = `max(${THUMB_MIN}px, ${size * 100}%)`;
+  const thumbAt = `calc((100% - ${thumbLen}) * ${along})`;
   const setPan = (p: number) => {
     s.viewport = axis === 'x' ? { ...s.viewport, panX: p } : { ...s.viewport, panY: p };
     s.touch();
@@ -644,38 +675,41 @@ export function CanvasScrollbar({ axis }: { axis: 'x' | 'y' }) {
   return (
     <div className={`canvas-scroll ${axis}`} aria-hidden="true" data-testid={`scroll-${axis}`}>
       <div className="scroll-arrow" onPointerDown={() => step(-(v1 - v0) * 0.1)}>
-        <Icon name={axis === 'x' ? 'chevronLeft' : 'chevronUp'} size={10} />
+        <Icon name={axis === 'x' ? 'chevronLeft' : 'chevronUp'} size={14} />
       </div>
       <div
         ref={track}
         className="scroll-track"
         onPointerDown={(e) => {
           if (e.target !== e.currentTarget) return;
-          const r = e.currentTarget.getBoundingClientRect();
-          const at = axis === 'x' ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
-          step((at < start ? -1 : 1) * (v1 - v0) * 0.9);
+          const thumb = (e.currentTarget.firstElementChild as HTMLElement).getBoundingClientRect();
+          const before = axis === 'x' ? e.clientX < thumb.left : e.clientY < thumb.top;
+          step((before ? -1 : 1) * (v1 - v0) * 0.9);
         }}
       >
         <div
           className="scroll-thumb"
-          style={axis === 'x' ? { left: `${start * 100}%`, width: `${size * 100}%` } : { top: `${start * 100}%`, height: `${size * 100}%` }}
+          style={axis === 'x' ? { left: thumbAt, width: thumbLen } : { top: thumbAt, height: thumbLen }}
           onPointerDown={(e) => {
             const r = track.current!.getBoundingClientRect();
+            const t = e.currentTarget.getBoundingClientRect();
+            // world units per pixel the thumb moves: the hidden part of the canvas over the free track
+            const free = axis === 'x' ? r.width - t.width : r.height - t.height;
             e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { start: axis === 'x' ? e.clientX : e.clientY, pan, range, len: axis === 'x' ? r.width : r.height };
+            drag.current = { start: axis === 'x' ? e.clientX : e.clientY, pan, perPx: free > 0 ? (range - (v1 - v0)) / free : 0 };
           }}
           onPointerMove={(e) => {
             const d = drag.current;
             if (!d) return;
             const px = (axis === 'x' ? e.clientX : e.clientY) - d.start;
-            setPan(d.pan - (px / d.len) * d.range * z);
+            setPan(d.pan - px * d.perPx * z);
           }}
           onPointerUp={() => (drag.current = null)}
           onPointerCancel={() => (drag.current = null)}
         />
       </div>
       <div className="scroll-arrow" onPointerDown={() => step((v1 - v0) * 0.1)}>
-        <Icon name={axis === 'x' ? 'chevronRight' : 'chevronDown'} size={10} />
+        <Icon name={axis === 'x' ? 'chevronRight' : 'chevronDown'} size={14} />
       </div>
     </div>
   );
@@ -701,8 +735,8 @@ function ArtboardNav() {
   );
   return (
     <span className="artboard-nav" role="group" aria-label={t('status.artboardNav')} data-testid="artboard-nav">
-      {btn('chevronsLeft', t('status.firstArtboard'), 0, 'ab-first', cur === 0)}
-      {btn('chevronLeft', t('status.prevArtboard'), cur - 1, 'ab-prev', cur === 0)}
+      {btn('abFirst', t('status.firstArtboard'), 0, 'ab-first', cur === 0)}
+      {btn('abPrev', t('status.prevArtboard'), cur - 1, 'ab-prev', cur === 0)}
       <select className="status-select" aria-label={t('status.artboard')} value={abs[cur]?.id} onChange={(e) => go(abs.findIndex((a) => a.id === e.target.value))} data-testid="ab-select">
         {abs.map((a, i) => (
           <option key={a.id} value={a.id} title={a.name}>
@@ -710,8 +744,8 @@ function ArtboardNav() {
           </option>
         ))}
       </select>
-      {btn('chevronRight', t('status.nextArtboard'), cur + 1, 'ab-next', cur === abs.length - 1)}
-      {btn('chevronsRight', t('status.lastArtboard'), abs.length - 1, 'ab-last', cur === abs.length - 1)}
+      {btn('abNext', t('status.nextArtboard'), cur + 1, 'ab-next', cur === abs.length - 1)}
+      {btn('abLast', t('status.lastArtboard'), abs.length - 1, 'ab-last', cur === abs.length - 1)}
     </span>
   );
 }

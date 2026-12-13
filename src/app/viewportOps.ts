@@ -13,15 +13,21 @@ export function fitView(s: DocSession, size: { width: number; height: number }, 
   return fitRectView(b.rect() ?? { x: 0, y: 0, width: 800, height: 600 }, size);
 }
 
-/** Viewport that shows the world rect `r` as large as fits, centred, with a margin. */
+/**
+ * Margins round a fitted rect, in screen pixels: the owner's design puts a fitted artboard 22 px below
+ * the document tabs and 10 px above the status hints, with at least 16 px at the sides.
+ */
+export const FIT_MARGIN = { top: 22, bottom: 10, side: 16 };
+
+/** Viewport that shows the world rect `r` as large as fits within the margins, centred across. */
 export function fitRectView(r: { x: number; y: number; width: number; height: number }, size: { width: number; height: number }): Viewport {
-  const margin = 48;
-  const zoom = Math.max(0.01, Math.min(16, Math.min((size.width - margin * 2) / Math.max(1, r.width), (size.height - margin * 2) / Math.max(1, r.height))));
+  const m = FIT_MARGIN;
+  const zoom = Math.max(0.01, Math.min(16, Math.min((size.width - m.side * 2) / Math.max(1, r.width), (size.height - m.top - m.bottom) / Math.max(1, r.height))));
   return {
     zoom,
     rotation: 0,
     // whole screen pixels, so the artboard edges stay crisp at any window size
     panX: Math.round(size.width / 2 - (r.x + r.width / 2) * zoom),
-    panY: Math.round(size.height / 2 - (r.y + r.height / 2) * zoom),
+    panY: Math.round(m.top + (size.height - m.top - m.bottom) / 2 - (r.y + r.height / 2) * zoom),
   };
 }
