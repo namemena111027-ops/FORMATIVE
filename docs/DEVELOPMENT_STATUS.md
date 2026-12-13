@@ -281,6 +281,8 @@ WebKit Service Worker 卡住：`registration=installing`、`phase=evaluated`、i
 | E2E（多項） | 新的「適合視窗」縮放不是整數倍：滑鼠畫出的矩形變成 199.972、虛線最後一段繞過轉角、出血線與選取框起點落在畫布外 | 需要精確位置的測試以 `exactView` 設定測試當初的檢視 |
 | E2E（verification） | 智慧靠齊測試依賴舊的「靠齊物件」預設 | 測試中明確開啟靠齊物件 |
 | E2E（desktopLayout、panels、coverage、artboardsPanel） | 測試假設舊的圖示列分組、停駐區寬度 300、置中的適合視窗 | 依設計稿的 5 組圖示列、265 px 停駐區、新的邊距更新 |
+| CI（WebKit） | 窄停駐區（260 px）中，變形欄位「W 519.62」放不下：設計稿的左右邊距 10／11 px 套用到所有停駐面板，欄位窄了 2～3 px | 設計稿邊距只用在「沒有選取時的屬性面板」（設計稿量測的畫面），其他維持 8 px |
+| CI（WebKit） | PSD 匯出：在小數縮放下拖出的形狀邊緣，PNG 與讀回的 PSD 差 41（上限 40） | 測試先以 `exactView` 設 200 % 再繪製 |
 
 ## 這一輪由測試找到並修正的錯誤
 
