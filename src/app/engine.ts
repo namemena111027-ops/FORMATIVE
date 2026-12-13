@@ -281,6 +281,12 @@ export class EditorEngine {
     return id;
   }
 
+  /** A message for the notifications list only, without a toast (something worth knowing, not urgent). */
+  notice(kind: ToastKind, message: string, detail?: string): void {
+    const id = ++this.toastSeq;
+    this.store.set((s) => ({ notices: [...s.notices.slice(-49), { id, kind, message, detail, time: Date.now() }] }));
+  }
+
   dismissToast(id: number): void {
     this.store.set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
   }

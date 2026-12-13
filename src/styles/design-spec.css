@@ -330,4 +330,57 @@
   .dock .props-nosel .props-sec:last-child > .sub-title { margin-bottom: 10px; }
   .dock .props-nosel .quick-actions.two { column-gap: 11px; row-gap: 11px; }
   .dock .props-nosel .quick-actions.two .btn.small { padding-top: 4px; }
+
+  /* ── control bar, measured element by element against the design (y 37–58 is the 22 px control row) ── */
+  .optionsbar, .controlbar {
+    box-shadow: none;
+    background:
+      linear-gradient(to right, #4d4d4d 0 1px, #525252 1px 2px, #484848 2px 4px, transparent 4px) 0 0 / 100% 100% no-repeat,
+      linear-gradient(to right, #494949 0 1px, #454545 1px 2px, #494949 2px 3px) 8px 7px / 3px 21px no-repeat,
+      var(--bg);
+  }
+  .controlbar .ctl-selection, .controlbar .ctl-label, .controlbar .ctl-btn { font-size: 13px; }
+  .controlbar .ctl-selection, .controlbar .ctl-label { position: relative; top: 1px; }
+  /* fill and stroke: a 22 px swatch, then the drop-down caret on a 17 × 20 darker key */
+  .controlbar .ctl-well .ctl-swatch { border-color: #8e8e8e; }
+  .controlbar .ctl-well.stroke .ctl-swatch { border-color: #8a8a8a; box-shadow: inset 0 0 0 1px #a6a6a6; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint.stroke { inset: 1px; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint.stroke .hole { inset: 5px; outline: 0; background: #919191 linear-gradient(#e6e6e6, #e6e6e6) center / 2px 2px no-repeat; }
+  .controlbar .ctl-well > svg { box-sizing: border-box; width: 17px; height: 20px; padding: 4.5px 3px; margin-left: 1px; background: #4b4b4b; }
+  .controlbar .ctl-stepper .icon { width: 18px; height: 18px; }
+  .controlbar .ctl-drop { box-sizing: border-box; width: 17px; height: 20px; margin-left: 3px; background: #4b4b4b; }
+  .controlbar .ctl-well-wrap + .ctl-well-wrap { margin-left: 7px; }
+  .controlbar .ctl-weight { margin-left: 14px; }
+  /* the light boxes (width profile, brush, graphic style) */
+  .controlbar .ctl-box { background: #e1e1e1; border-color: #7e7e7e; }
+  .controlbar .ctl-style, .controlbar .style-swatch { background: #e1e1e1; }
+  .controlbar .ctl-style { border-color: #7e7e7e; }
+  .controlbar .ctl-box > svg { box-sizing: border-box; top: 0; right: -19px; width: 17px; height: 20px; padding: 4.5px 3px; background: #4b4b4b; }
+  .controlbar .profile-line { left: 7px; width: 53px; }
+  .controlbar .profile-line.p-uniform { height: 2px; margin-top: 0; }
+  .controlbar .brush-dot { left: 7px; width: 5px; height: 5px; margin-top: -2.5px; }
+  /* icon brightness measured on the design: menu bar icons #c4c4c4, window controls dimmer; in the control
+     bar the Select Same and Align To icons show at full strength even with nothing selected (their carets
+     and the Isolate icon are dimmed), the panel-menu icon is a mid grey */
+  .menubar-right .icon-btn, .menubar-right .ws-pick { color: #c4c4c4; }
+  .menubar-right .win-ctl { color: #bababa; }
+  .controlbar .ctl-extras .ctl-iconsel.disabled { opacity: 1; color: #c8c8c8; }
+  .controlbar [data-testid='ctl-generate-vector'] { color: #c6c6c6; }
+  .controlbar .ctl-tail [data-testid='ctl-isolate']:disabled { opacity: 0.25; }
+  .controlbar .ctl-tail .ctl-iconsel.disabled { opacity: 1; }
+  .controlbar .ctl-tail .ctl-iconsel > svg:first-child { color: #c8c8c8; margin-left: 1px; }
+  .controlbar .ctl-tail .ctl-iconsel.disabled > svg + svg { opacity: 0.2; }
+  .controlbar .ctl-tail [data-testid='ctl-layers'] { color: #a0a0a0; }
+  /* menu titles: 13 px, each starting where the design's does (x 99, 155, 214, 275, 332, 390, 449, 508,
+     571), whatever the width of the platform's font */
+  .menu-title { font-size: 13px; line-height: 20px; padding: 0 0 2px 7px; text-align: left; white-space: nowrap; }
+  .menus > .menu:nth-child(1) > .menu-title { width: 56px; }
+  .menus > .menu:nth-child(2) > .menu-title { width: 59px; }
+  .menus > .menu:nth-child(3) > .menu-title { width: 61px; }
+  .menus > .menu:nth-child(4) > .menu-title { width: 57px; }
+  .menus > .menu:nth-child(5) > .menu-title { width: 58px; }
+  .menus > .menu:nth-child(6) > .menu-title { width: 59px; }
+  .menus > .menu:nth-child(7) > .menu-title { width: 59px; }
+  .menus > .menu:nth-child(8) > .menu-title { width: 63px; }
+  .menus > .menu:nth-child(9) > .menu-title { width: 58px; }
 }

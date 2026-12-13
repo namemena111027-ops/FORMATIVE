@@ -14,10 +14,11 @@ export function fitView(s: DocSession, size: { width: number; height: number }, 
 }
 
 /**
- * Margins round a fitted rect, in screen pixels: the owner's design puts a fitted artboard 22 px below
- * the document tabs and 10 px above the status hints, with at least 16 px at the sides.
+ * Margins round a fitted rect, in screen pixels: the owner's design shows its A3 artboard at 59.12 % in a
+ * 732 px tall canvas, 20 px below the document tabs and 7.9 px above the status hints (1191 × 0.5912 =
+ * 704.1 px tall), with at least 16 px at the sides.
  */
-export const FIT_MARGIN = { top: 22, bottom: 10, side: 16 };
+export const FIT_MARGIN = { top: 20, bottom: 7.9, side: 16 };
 
 /** Viewport that shows the world rect `r` as large as fits within the margins, centred across. */
 export function fitRectView(r: { x: number; y: number; width: number; height: number }, size: { width: number; height: number }): Viewport {

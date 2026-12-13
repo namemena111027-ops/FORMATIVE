@@ -616,10 +616,10 @@ function rotateView(engine: ReturnType<typeof useEngine>, rad: number): void {
 }
 
 /**
- * The width and height of the scrollable canvas round the artboards, in world units. With an A4 page
+ * The width and height of the scrollable canvas round the artboards, in world units. With the A3 page
  * fitted in a 1440 × 878 window both thumbs are then at THUMB_MIN, the 28 px of the owner's design.
  */
-const PASTEBOARD = 24576;
+const PASTEBOARD = 65536;
 /** The shortest a scroll thumb gets, in CSS pixels, however little of the canvas the window shows. */
 const THUMB_MIN = 28;
 

@@ -35,7 +35,7 @@ async function threeColourPng(page: Page): Promise<Buffer> {
 }
 
 test.describe('Design shell (the user-supplied layout)', () => {
-  test('the link opens straight into an untitled A4 document with the designed chrome', async ({ page }) => {
+  test('the link opens straight into an untitled A3 document with the designed chrome', async ({ page }) => {
     await openLink(page);
     await expect(page.getByTestId('home')).toHaveCount(0);
     const info = await engineEval<{ name: string; units: string; w: number; h: number; n: number }>(
@@ -45,9 +45,9 @@ test.describe('Design shell (the user-supplied layout)', () => {
     expect(info.name).toMatch(/^(未命名|Untitled)-1$/);
     expect(info.units).toBe('mm');
     expect(info.n).toBe(1);
-    // A4 (210 × 297 mm) at 72 ppi, in whole pixels
-    expect(info.w).toBe(595);
-    expect(info.h).toBe(842);
+    // A3 (297 × 420 mm) at 72 ppi, in whole pixels, fitted at the design's 59.12 %
+    expect(info.w).toBe(842);
+    expect(info.h).toBe(1191);
     await expect(page.getByTestId('doc-tab')).toContainText(/(未命名|Untitled)-1/);
     await expect(page.getByTestId('doc-tab-meta')).toHaveText(/^[\d.]+ % \(RGB\/.+\)$/);
     // the control bar, toolbar extras, status bar and Properties of the design
