@@ -15,7 +15,7 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 | 向量編輯（鋼筆、曲率、錨點、即時形狀、Pathfinder、形狀建立程式、漸層、可變寬度筆畫、Blend／Repeat） | 可用，端對端驗證 |
 | 點陣編輯（分塊像素圖層、筆刷、橡皮擦、選取、快速選取（依顏色）、物件選取（機器學習）、遮色片、濾鏡、扭曲／透視、網格彎曲、液化） | 可用，端對端驗證（後四者 Beta） |
 | 可編輯文字（IME、繁中排版、路徑文字、轉外框、字型匯入與嵌入、OpenType 面板與字符面板） | 可用；直排、轉外框與 OpenType 為 Beta（OpenType 只對內建 Inter 與匯入的字型有效） |
-| 介面（依使用者提供的設計圖，2026-12-13）：打開連結直接進入「未命名-1」A4 文件；控制列、兩欄工具列與繪圖模式、兩列狀態列、右側屬性面板與圖示列 | 可用，端對端驗證（與設計圖的差異見 `docs/DEVELOPMENT_STATUS.md` 第七輪） |
+| 介面（依使用者提供的設計圖，2026-12-13）：打開連結直接進入「未命名-1」A3 文件（59.12 %）；控制列、兩欄工具列與繪圖模式、兩列狀態列、右側屬性面板與圖示列；工作區樣式的下拉清單 | 可用，端對端驗證。版面位置在設計稿 ±2 px 內；圖示與文字字形未達像素級一致（原因與分數見 `docs/design-fidelity.md`） |
 | 產生向量（物件 ▸ 產生向量）：把影像描成每色一個填色路徑；本機計算，不使用 AI、不上傳 | 可用，端對端驗證（只有填色描圖） |
 | 保存／重新載入／當機復原／多分頁保護／空間不足處理 | 可用，端對端驗證 |
 | 匯出 PNG／JPEG／WebP／SVG | 可用，端對端驗證；SVG 經 librsvg 與瀏覽器對照 |
@@ -125,6 +125,7 @@ src/features/  濾鏡登錄、範本、PSD 匯入與匯出、PDF 匯入與匯出
 | [design-case-study.md](docs/design-case-study.md) | 作品集設計個案 |
 | [ai-collaboration.md](docs/ai-collaboration.md) | AI 協作範圍與分工 |
 | [debug-log.md](docs/debug-log.md) | 除錯紀錄 |
+| [design-fidelity.md](docs/design-fidelity.md) | 設計稿還原：量測方式、分數、元件清單、偏差與限制 |
 | [roadmap.md](docs/roadmap.md) | 下一階段路線 |
 | [user-testing-plan.md](docs/user-testing-plan.md) | 使用者測試計畫（尚未執行） |
 

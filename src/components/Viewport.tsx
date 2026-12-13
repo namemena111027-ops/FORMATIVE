@@ -289,20 +289,22 @@ export function Viewport() {
           for (const ab of s.doc.artboards) {
             g.save();
             g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
-            // a 2 px dark frame round the artboard (the owner's design), whatever the zoom
-            const fw = 2 / s.viewport.zoom;
+            // the owner's design: a 2 px dark line centred on the artboard edge (1 px outside, 1 px inside,
+            // under the artwork), whatever the zoom
+            const fw = 1 / s.viewport.zoom;
+            const inset = Math.min(fw, ab.width / 4, ab.height / 4);
             g.fillStyle = '#1c1c1c';
             g.fillRect(ab.x - fw, ab.y - fw, ab.width + fw * 2, ab.height + fw * 2);
             // View ▸ Show Transparency Grid: every artboard shows the checkerboard instead of its colour
             if (pat && (tgrid || !ab.background || ab.background.a < 1)) {
               g.setTransform(1, 0, 0, 1, 0, 0);
-              const p0 = apply(view, { x: ab.x, y: ab.y });
-              const p1 = apply(view, { x: ab.x + ab.width, y: ab.y + ab.height });
+              const p0 = apply(view, { x: ab.x + inset, y: ab.y + inset });
+              const p1 = apply(view, { x: ab.x + ab.width - inset, y: ab.y + ab.height - inset });
               g.fillStyle = pat;
               g.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
             } else {
               g.fillStyle = '#fff';
-              g.fillRect(ab.x, ab.y, ab.width, ab.height);
+              g.fillRect(ab.x + inset, ab.y + inset, ab.width - inset * 2, ab.height - inset * 2);
             }
             g.restore();
           }

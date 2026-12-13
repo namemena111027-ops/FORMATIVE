@@ -269,7 +269,10 @@
   /* ── contextual task bar: 437–756 × 760–796, centred on the window less the vertical scroll bar; a 16 px
         grip (a 4 × 29 bar), 31 px outlined buttons 4 px apart, then the … button ── */
   .center > .task-bar:not(.moved) { left: calc(50% - 8px); bottom: 81px; }
-  .task-bar { gap: 4px; padding: 2px 10px 2px 0; background: #535353; border: 1px solid #444; border-radius: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+  /* the design's task bar has no dark outline: an edge barely darker than its face and a soft shadow two
+     pixels wide all round, a little deeper below (measured on the design: 228 / 157 left, 236 / 149 above,
+     107 / 206 below) */
+  .task-bar { gap: 4px; padding: 2px 10px 2px 0; background: #535353; border: 1px solid #4d4d4d; border-radius: 4px; box-shadow: 0 0 1.5px 0.5px rgba(0, 0, 0, 0.55), 0 1px 1px rgba(0, 0, 0, 0.3); }
   .task-bar .task-grip { width: 16px; height: 31px; padding: 0 0 0 5px; place-items: center start; border-radius: 0; }
   .task-bar .task-grip .icon { display: none; }
   .task-bar .task-grip::before { content: ''; width: 4px; height: 29px; border-radius: 2px; background: #a9a9a9; }
