@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, clickWorld, engineEval, sample, doc, nodesOfType, mod } from './helpers';
+import { freshApp, newDocument, tool, clickWorld, engineEval, exactView, sample, doc, nodesOfType, mod } from './helpers';
 
 /**
  * Stroke ▸ Dash alignment (takeover §9.1, format v18): "Align dashes to
@@ -29,6 +29,10 @@ test('dash alignment: dashes fitted to the corners of a square; SVG, undo, save 
   test.setTimeout(120_000);
   await freshApp(page);
   await newDocument(page, 400, 300, 'Dashes');
+  // 200 % with a whole-pixel pan: the pen clicks land on whole document units, so the square is exactly
+  // 200 × 100 and the exact pattern ends on the top-right corner (a side a fraction short would carry the
+  // last dash round the corner and draw its join)
+  await exactView(page, 2);
   await tool(page, 'pen');
   for (const [x, y] of [[60, 60], [260, 60], [260, 160], [60, 160], [60, 60]] as const) await clickWorld(page, x, y);
   await page.keyboard.press('Escape');

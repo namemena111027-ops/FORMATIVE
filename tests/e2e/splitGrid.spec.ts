@@ -6,7 +6,7 @@
  * on the drawn pixels; undo steps one change at a time.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { doc, dragWorld, engineEval, freshApp, newDocument, nodesOfType, sample, tool, clickWorld } from './helpers';
+import { doc, dragWorld, engineEval, exactView, freshApp, newDocument, nodesOfType, sample, tool, clickWorld } from './helpers';
 
 const paths = async (page: Page) => nodesOfType(await doc(page), 'path').length;
 const steps = (page: Page) => engineEval<number>(page, '(e) => e.active().history.entries().past.length');
@@ -24,6 +24,8 @@ async function setField(page: Page, id: string, v: string) {
 test('rectangle → Split Into Grid (preview, guides) → Shape Builder merge → fill black; undo', async ({ page }) => {
   await freshApp(page);
   await newDocument(page, 400, 300, 'Grid');
+  // 200 % with a whole-pixel pan: the mouse lands on whole document units, so the rectangle is 300 × 200
+  await exactView(page, 2);
   await tool(page, 'rect');
   await dragWorld(page, 50, 50, 350, 250);
   await tool(page, 'select');

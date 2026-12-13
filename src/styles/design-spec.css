@@ -11,6 +11,21 @@
     --spec-field: #474747;
     --spec-chev: #cfcfcf;
     --spec-icon: #d6d6d6;
+    --spec-text: #d4d4d4;
+    --spec-field-dark: #444444;
+    --spec-key: #4b4b4b;
+  }
+  /* the light theme keeps the design's sizes but its own colours (the mock-up is dark grey) */
+  :root[data-theme='light'] {
+    --spec-rule: var(--border);
+    --spec-rule-2: var(--border);
+    --spec-tab-row: var(--panel-2);
+    --spec-field: var(--input);
+    --spec-chev: var(--muted);
+    --spec-icon: var(--text);
+    --spec-text: var(--text);
+    --spec-field-dark: var(--input);
+    --spec-key: var(--panel-2);
   }
 
   /* ── menu bar: 29 px, a rule at y 29; titles and icons sit high, as in the mock-up ── */
@@ -45,11 +60,13 @@
   .controlbar .ctl-well-wrap + .ctl-well-wrap { margin-left: 11px; }
   .controlbar .ctl-weight { margin-left: 18px; gap: 0; }
   .controlbar .ctl-weight .ctl-label { margin-right: 0; width: 36px; }
-  .controlbar .ctl-stepper { width: 24px; height: 22px; margin-left: 1px; }
+  .controlbar .ctl-stepper { width: 24px; height: 24px; margin: -1px 0 -1px 1px; }
   .controlbar .ctl-stepper .icon { width: 16px; height: 16px; }
   .controlbar .ctl-weight .field.num { width: 45px !important; height: 22px; padding: 0 0 0 4px; background: var(--spec-field); border-radius: 0; justify-content: flex-start; }
-  .controlbar .ctl-weight .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 22px; padding: 0; text-align: left; }
-  .controlbar .ctl-weight .field-unit { margin-left: 4px; }
+  /* the value's own box reaches 24 × 24 under the unit (which lets the pointer through), so a one-digit
+     value is still a full-size target; nothing moves */
+  .controlbar .ctl-weight .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 24px; margin: -1px -16px -1px 0; padding: 0 16px 0 0; text-align: left; }
+  .controlbar .ctl-weight .field-unit { position: relative; margin-left: 4px; pointer-events: none; }
   .controlbar .ctl-drop { width: 20px; height: 22px; background: none; color: var(--spec-chev); }
   .controlbar .ctl-drop .icon, .controlbar .ctl-box > svg, .controlbar .ctl-iconsel > svg + svg { width: 11px; height: 11px; }
   .controlbar .ctl-look { margin-left: 7px; }
@@ -63,17 +80,22 @@
   .controlbar .brush-dot { left: 8px; width: 6px; height: 6px; }
   .controlbar .ctl-opacity-style { margin-left: 27px; gap: 0; }
   .controlbar .ctl-opacity-style > .ctl-label:first-child { text-decoration: none; width: 60px; }
-  .controlbar .ctl-opacity-style > .ctl-label:not(:first-child) { margin-left: 8px; width: 36px; }
-  .controlbar .ctl-opacity-style .field.num { width: 56px !important; height: 22px; padding: 0 0 0 12px; background: var(--spec-field); justify-content: flex-start; }
-  .controlbar .ctl-opacity-style .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 22px; padding: 0; text-align: left; }
-  .controlbar .ctl-more { width: 20px; height: 22px; margin-left: 2px; background: var(--spec-field); }
+  .controlbar .ctl-opacity-style > .ctl-label:not(:first-child) { margin-left: 6px; width: 36px; }
+  /* the opacity field: 52 × 20 at x 668–719, y 38–57, #444, its value from x 674 (a pixel above centre); the > key right after it, 20 × 20 */
+  .controlbar .ctl-opacity-style .field.num { width: 52px !important; height: 20px; margin-left: 8px; padding: 0 0 2px 5px; background: var(--spec-field-dark); justify-content: flex-start; }
+  .controlbar .ctl-opacity-style .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 20px; padding: 0; text-align: left; }
+  .controlbar .ctl-more { width: 20px; height: 20px; margin-left: 0; background: var(--spec-key); }
   .controlbar .ctl-more .icon { width: 10px; height: 10px; }
   .controlbar .ctl-style { width: 22px; margin-left: 4px; background: #e4e4e4; border: 1px solid #c8c8c8; }
   .controlbar .style-swatch { inset: 0; width: auto; height: auto; background: #e4e4e4; }
-  .controlbar [data-testid='ctl-document'] { margin-left: 35px; }
-  .controlbar .ctl-btn { height: 22px; width: 73px; padding: 0; justify-content: center; border: 1px solid #6e6e6e; border-radius: 3px; }
-  .controlbar .ctl-btn + .ctl-btn { margin-left: 9px; }
-  .controlbar .ctl-extras { margin-left: 8px; }
+  /* with a selection the align keys follow the 20 px style swatch: 2 px more keeps them clear of its 24 px circle */
+  .controlbar .ctl-align { margin-left: 2px; }
+  .controlbar [data-testid='ctl-document'] { margin-left: 32px; }
+  /* the two text buttons: 78 × 22 outlines on the bar's own grey (x 840–917 and 923–1000, y 37–58); a 22 px
+     height passes WCAG 2.2 target size by spacing (nothing else lies within 1 px above or below) */
+  .controlbar .ctl-btn { height: 22px; min-height: 22px; width: 78px; padding: 2px 0 0; justify-content: center; border: 1px solid #686868; border-radius: 3px; background: transparent; }
+  .controlbar .ctl-btn + .ctl-btn { margin-left: 5px; }
+  .controlbar .ctl-extras { margin-left: 5px; }
   .controlbar .ctl-iconsel { height: 22px; gap: 5px; padding: 0 4px; }
   .controlbar .ctl-extras .new-dot { margin-left: 17px; }
   .controlbar .ctl-extras .icon-btn { width: 26px; min-width: 26px; height: 22px; padding: 0; }
@@ -112,13 +134,18 @@
   .toolbar.cols-2 .color-proxy-wrap { margin: 8px 0 0 10px; padding: 0; gap: 0; align-items: flex-start; }
   .toolbar.cols-2 .color-proxy { width: 56px; height: 57px; }
   .toolbar.cols-2 .proxy-box { border: 1px solid #a0a0a0; }
-  .toolbar.cols-2 .proxy-box.fill { left: 0; top: 0; width: 37px; height: 38px; border-color: #8e8e8e; }
-  .toolbar.cols-2 .proxy-box.stroke { left: 19px; top: 20px; width: 37px; height: 37px; }
+  /* the visible squares are 37 × 38 and 37 × 37 (fill at 10,493, stroke at 29,513); each button reaches a few pixels
+     further out on its free side so the part the other square does not cover stays at least 24 px wide (WCAG 2.2) */
+  .toolbar.cols-2 .proxy-box.fill { left: -5px; top: 0; width: 42px; height: 38px; border: 0; background: none; }
+  .toolbar.cols-2 .proxy-box.stroke { left: 19px; top: 20px; width: 43px; height: 37px; border: 0; background: none; }
+  .toolbar.cols-2 .proxy-box > .proxy-paint { inset: auto; top: 0; box-sizing: border-box; border: 1px solid #a0a0a0; }
+  .toolbar.cols-2 .proxy-box.fill > .proxy-paint { left: 5px; width: 37px; height: 38px; border-color: #8e8e8e; }
+  .toolbar.cols-2 .proxy-box.stroke > .proxy-paint { left: 0; width: 37px; height: 37px; }
   .toolbar.cols-2 .proxy-box.front { outline: none; }
-  .toolbar.cols-2 .proxy-paint { inset: 0; }
   .toolbar.cols-2 .proxy-paint.stroke .hole { inset: 9px; background: #535353; outline: 0; box-shadow: 0 0 0 1px #8c8c8c; }
   .toolbar.cols-2 .proxy-swap { left: 39px; top: -5px; color: #c8c8c8; }
-  .toolbar.cols-2 .proxy-default { left: -5px; top: 40px; }
+  /* 24 × 24 hit area from y 39 so it ends where the colour-mode keys begin (WCAG 2.2: not partly covered) */
+  .toolbar.cols-2 .proxy-default { left: -5px; top: 39px; }
   .toolbar.cols-2 .proxy-default .mini-fill { left: 4px; top: 5px; width: 9px; height: 9px; border: 1px solid #8a8a8a; background: #fff; }
   .toolbar.cols-2 .proxy-default .mini-stroke { left: 8px; top: 9px; width: 9px; height: 9px; border: 1px solid #8a8a8a; background: #000; box-shadow: none; }
   /* colour / gradient / none and the draw modes: 24 px targets, glyphs on the mock-up's 21 px pitch */
@@ -156,11 +183,11 @@
   .toolbar.cols-2 .toolbar-foot .tool-more { width: 24px; height: 24px; margin: 9px 0 0 28px; padding: 2px; justify-self: auto; }
   .toolbar.cols-2 .tool-more .icon { display: block; width: 20px; height: 20px; }
 
-  /* ── panel strip: x 1128–1174 (dark rules 1128–1130 and 1172–1173), header 66–78, then groups:
+  /* ── panel strip: x 1128–1174 (dark rules 1128–1130 and 1172–1173, the latter with a 2 px shade before it), header 66–78, then groups:
         a 1 px rule, a grip at +4, 40 × 30 icon buttons from +10, 4 px below — the mock-up's five groups ── */
   .panel-strip {
     width: auto; min-width: 47px; padding: 0 3px 0 4px; border-left: 0; overflow: hidden;
-    background: linear-gradient(to right, #3f3f3f 0 3px, #474747 3px 4px, transparent 4px calc(100% - 3px), #3e3e3e calc(100% - 3px) calc(100% - 1px), #494949 calc(100% - 1px)), #535353;
+    background: linear-gradient(to right, #3f3f3f 0 3px, #474747 3px 4px, #4f4f4f 4px 5px, #525252 5px 6px, transparent 6px calc(100% - 5px), #4c4c4c calc(100% - 5px) calc(100% - 4px), #464646 calc(100% - 4px) calc(100% - 3px), #3e3e3e calc(100% - 3px) calc(100% - 1px), #494949 calc(100% - 1px)), #535353;
   }
   .panel-strip .strip-bar { flex: none; height: 13px; margin: 0 -3px 0 0; padding: 0; justify-content: flex-end; background: #424242; border-bottom: 0; }
   .panel-strip .strip-bar .dock-bar-btn { width: 24px; height: 13px; padding: 0 0 0 6px; place-items: center start; border-radius: 0; color: #a0a0a0; }
@@ -209,7 +236,7 @@
      624–1110. Each drop-down is a 24 px target; the boxes are drawn inside it */
   .status-main { height: 24px; gap: 0; padding: 0 17px 0 5px; background: linear-gradient(to bottom, transparent 19px, #4d4d4d 19px 20px, #474747 20px 21px, transparent 21px), #535353; }
   .status-field { --fld: #444444; height: 24px; background: none; }
-  .status-field .zoom-input { width: 52px; height: 24px; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: #d4d4d4; font-size: 11px; background: no-repeat 0 4px / 100% 17px linear-gradient(var(--fld), var(--fld)); }
+  .status-field .zoom-input { width: 52px; height: 24px; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: var(--spec-text); font-size: 11px; background: no-repeat 0 4px / 100% 17px linear-gradient(var(--fld), var(--fld)); }
   .status-field .rotation-input { width: 50px !important; padding-left: 5px; background-position: 2px 4px; background-size: calc(100% - 2px) 17px; }
   .status-field .zoom-input:hover { --fld: #4a4a4a; }
   .status-field .zoom-input:focus { --fld: #3c3c3c; }
@@ -226,7 +253,7 @@
   .statusbar [data-testid='ab-next'] .icon { left: -1px; }
   .statusbar [data-testid='ab-last'] .icon { left: -7px; }
   .statusbar .artboard-nav .status-select {
-    appearance: none; -webkit-appearance: none; width: 61px; max-width: none; height: 24px; margin: 0; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: #d4d4d4; font-size: 11px;
+    appearance: none; -webkit-appearance: none; width: 61px; max-width: none; height: 24px; margin: 0; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: var(--spec-text); font-size: 11px;
     background:
       no-repeat 45px 9px / 10px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 7l7 6.5 7-6.5' fill='none' stroke='%23cfcfcf' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
       no-repeat 0 4px / 41px 17px linear-gradient(#444, #444),
@@ -266,17 +293,22 @@
   .dock .panel-head .panel-toggle .icon { display: none; }
   .dock .panel-head .panel-actions { opacity: 0; }
   .dock .panel-head:hover .panel-actions, .dock .panel-head:focus-within .panel-actions { opacity: 1; }
+  /* WCAG 2.2 target size: the » key in the 13 px bar above is under 24 px tall, so a 24 px circle on its
+     centre must clear the next target. The grip and panel menu (hidden until the head is hovered or
+     focused) are 24 × 24 at the foot of the 29 px head, 16 px in from the right edge. */
+  .dock .panel-head .panel-actions { align-self: flex-end; margin-right: 16px; }
+  .dock .panel-head .panel-actions .icon-btn { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
   .dock .panel-body { padding: 0 11px 0 10px; gap: 0; }
 
   /* ── Properties, nothing selected: 13 px text; rules (#474747) from x 1176 to 1431 at y 143, 281, 321,
         362, 403 and 555; fields and buttons 22–23 px; the icon toggles 24 × 22 at 1277, 1310 and 1342 ── */
-  .dock .props-nosel { gap: 0; font-size: 13px; color: #d4d4d4; }
-  .dock .props-nosel .props-none { height: 35px; padding: 10px 0 0; line-height: 17px; color: #d4d4d4; }
+  .dock .props-nosel { gap: 0; font-size: 13px; color: var(--spec-text); }
+  .dock .props-nosel .props-none { height: 35px; padding: 10px 0 0; line-height: 17px; color: var(--spec-text); }
   .dock .props-nosel .props-sec { gap: 0; margin: 0 -3px 0 -9px; padding: 12px 3px 15px 9px; border-top: 1px solid #474747; }
-  .dock .props-nosel .sub-title { margin: 0; line-height: 17px; font-size: 13px; font-weight: 400; color: #d4d4d4; }
+  .dock .props-nosel .sub-title { margin: 0; line-height: 17px; font-size: 13px; font-weight: 400; color: var(--spec-text); }
   .dock .props-nosel .props-sec > .sub-title { margin-bottom: 9px; }
   .dock .props-nosel .props-line { gap: 0; min-height: 0; }
-  .dock .props-nosel .props-lbl { width: 80px; min-width: 80px; padding-right: 0; text-align: right; color: #d4d4d4; font-size: 13px; }
+  .dock .props-nosel .props-lbl { width: 80px; min-width: 80px; padding-right: 0; text-align: right; color: var(--spec-text); font-size: 13px; }
   .dock .props-nosel .props-select {
     appearance: none; -webkit-appearance: none; flex: none; width: 123px; height: 23px; min-height: 0; margin: 0 0 8px; padding: 0 0 0 7px; border: 1px solid #575757; border-radius: 3px; color: #e0e0e0; font-size: 13px;
     background: no-repeat 108px 6px / 10px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 7l7 6.5 7-6.5' fill='none' stroke='%23d0d0d0' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), #494949;
@@ -315,11 +347,11 @@
   .dock .props-nosel .props-sec:nth-last-child(2) > .sub-title { margin-bottom: 10px; }
   .dock .props-nosel .props-sec:nth-last-child(2) > .props-line { height: 20px; margin: 0 0 8px 3px; }
   .dock .props-nosel .field.num { width: auto !important; height: 20px; gap: 0; overflow: hidden; max-width: 127px; }
-  .dock .props-nosel .field.num .field-label { flex: none; width: 66px; min-width: 66px; overflow: visible; color: #d4d4d4; font-size: 13px; }
+  .dock .props-nosel .field.num .field-label { flex: none; width: 66px; min-width: 66px; overflow: visible; color: var(--spec-text); font-size: 13px; }
   .dock .props-nosel .field.num input { flex: none; width: 62px; min-width: 0; height: 20px; padding: 0 0 0 4px; border: 0; border-radius: 0; background: #414141; color: #e6e6e6; font-size: 13px; text-align: left; outline-offset: -2px; }
   @supports (field-sizing: content) { .dock .props-nosel .field.num input { width: auto; max-width: 62px; field-sizing: content; } }
   .dock .props-nosel .field.num .field-unit { flex: none; height: 20px; padding: 0 4px 0 4px; background: #414141; color: #e6e6e6; font-size: 13px; line-height: 20px; }
-  .dock .props-nosel .check { height: 24px; min-height: 24px; margin: 0 0 2px 3px; gap: 5px; color: #d4d4d4; font-size: 13px; }
+  .dock .props-nosel .check { height: 24px; min-height: 24px; margin: 0 0 2px 3px; gap: 5px; color: var(--spec-text); font-size: 13px; }
   .dock .props-nosel .check:last-child { margin-bottom: 0; }
   .dock .props-nosel .check > span { position: relative; top: 2px; }
   .dock .props-nosel .check input[type='checkbox'] { appearance: none; -webkit-appearance: none; flex: none; width: 12px; height: 12px; margin: 0; border: 1px solid #a6a6a6; border-radius: 2px; background: transparent; }
@@ -386,8 +418,8 @@
   /* toolbar colour controls: the None button's slash runs up to the right in a muted red, and the
      default-colours squares sit 2 px further right and down */
   .toolbar.cols-2 .mode-swatch.none { background: #fff linear-gradient(to bottom right, transparent calc(50% - 1.7px), #a8453f calc(50% - 1.2px), #a8453f calc(50% + 1.2px), transparent calc(50% + 1.7px)); }
-  .toolbar.cols-2 .proxy-default .mini-fill { left: 5px; top: 4px; box-sizing: border-box; width: 8px; height: 8px; }
-  .toolbar.cols-2 .proxy-default .mini-stroke { left: 9px; top: 8px; box-sizing: border-box; width: 8px; height: 8px; }
+  .toolbar.cols-2 .proxy-default .mini-fill { left: 5px; top: 5px; box-sizing: border-box; width: 8px; height: 8px; }
+  .toolbar.cols-2 .proxy-default .mini-stroke { left: 9px; top: 9px; box-sizing: border-box; width: 8px; height: 8px; }
   /* document tab: 13 px text, the zoom and mode from x 165, a 7 px close cross */
   .doc-tab { font-size: 13px; }
   .doc-tab .doc-name { min-width: 71px; }

@@ -154,13 +154,16 @@ test.describe('Panel system', () => {
     await expect(page.getByTestId('cmd-window.panel.align')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
 
-    // Reset Workspace restores this workspace's default layout (Essentials: History and Align are icons)
+    // Reset Workspace restores this workspace's default layout (Essentials, as in the owner's design: History
+    // and Align are not among its thirteen icons; the Window menu brings them back)
     await command(page, 'window.resetPanels');
     expect(await layout(page)).toBeNull();
     await expect(page.getByTestId('panel-align')).toHaveCount(0);
     await expect(page.getByTestId('panel-history')).toHaveCount(0);
-    await expect(page.getByTestId('strip-history')).toBeVisible();
-    await expect(page.getByTestId('strip-align')).toBeVisible();
+    await expect(page.getByTestId('strip-history')).toHaveCount(0);
+    await expect(page.getByTestId('strip-align')).toHaveCount(0);
+    await expect(page.getByTestId('strip-layers')).toBeVisible();
+    await expect(page.getByTestId('strip-color')).toBeVisible();
   });
 
   test('Illustrator preset: F7 toggles Layers, Shift+F7 shows Align', async ({ page }) => {

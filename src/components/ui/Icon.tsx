@@ -286,9 +286,10 @@ const S: Record<string, Part[]> = {
   taskDots: [{ f: 'M5.4 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z M11.9 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z M18.4 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z' }],
   // Properties ▸ no selection, the icon toggles (20 px, drawn for the owner's mock-up): rulers, grid,
   // transparency grid; show guides, lock guides, smart guides; snap to point, to grid, to objects
-  rulers: [{ f: 'M1 1h18v4.6H5.6V19H1z' }],
-  gridShow: [{ d: 'M1.6 1.6h16.8v16.8H1.6z M7.2 1.6v16.8 M12.8 1.6v16.8 M1.6 7.2h16.8 M1.6 12.8h16.8', w: 1.8 }],
-  transparencyGrid: [{ d: 'M1.5 1.5h17v17h-17z', w: 1.6 }, { f: 'M1.5 1.5h4.25v4.25h-4.25z M10 1.5h4.25v4.25h-4.25z M5.75 5.75h4.25v4.25h-4.25z M14.25 5.75h4.25v4.25h-4.25z M1.5 10h4.25v4.25h-4.25z M10 10h4.25v4.25h-4.25z M5.75 14.25h4.25v4.25h-4.25z M14.25 14.25h4.25v4.25h-4.25z', o: 0.75 }],
+  // the three view toggles are softer than the other icons in the design: a ruler corner with faint ticks, a fine grid, a low-contrast checker
+  rulers: [{ f: 'M1 1h18v4.6H5.6V19H1z', o: 0.8 }, { d: 'M7.2 2v2.2 M10.8 2v2.2 M14.4 2v2.2 M2.2 8.6h2.2 M2.2 12.2h2.2 M2.2 15.8h2.2', w: 1.1, c: '#535353', o: 0.3 }],
+  gridShow: [{ d: 'M1.6 1.6h16.8v16.8H1.6z M7.2 1.6v16.8 M12.8 1.6v16.8 M1.6 7.2h16.8 M1.6 12.8h16.8', w: 1.5, o: 0.68 }],
+  transparencyGrid: [{ d: 'M1.5 1.5h17v17h-17z', w: 1.5, o: 0.7 }, { f: 'M1.5 1.5h4.25v4.25h-4.25z M10 1.5h4.25v4.25h-4.25z M5.75 5.75h4.25v4.25h-4.25z M14.25 5.75h4.25v4.25h-4.25z M1.5 10h4.25v4.25h-4.25z M10 10h4.25v4.25h-4.25z M5.75 14.25h4.25v4.25h-4.25z M14.25 14.25h4.25v4.25h-4.25z', o: 0.4 }],
   guidesShow: [{ d: 'M5 1v17 M1 8h18 M5 15h13', w: 2 }],
   guidesLock: [{ d: 'M5 1v17 M1 8h17', w: 1.8 }, { f: 'M13 13.5h6.6v5.5H13z' }, { d: 'M14.4 13.5v-1.6a1.9 1.9 0 0 1 3.8 0v1.6', w: 1.4 }],
   snapSmart: [{ d: 'M5 1v18 M3 8h16', w: 1.6 }, { f: 'M6.5 4.5l5.5 3-2.6.6-1 2.6z M13 11h5v8h-5z' }],

@@ -1017,6 +1017,8 @@ test.describe('Document units, strokes, boolean curves, snapping, vector masks (
   test('smart snapping: a dragged object snaps its edge to a nearby object edge', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 400, 300, 'Snap');
+    // the default (the owner's design) snaps to points only: turn on View ▸ Snap To ▸ Objects for this test
+    await engineEval(page, `(e) => e.store.set((s) => ({ view: { ...s.view, snap: { ...s.view.snap, enabled: true, objects: true } } }))`);
     await tool(page, 'rect');
     await dragWorld(page, 50, 100, 150, 200);
     await dragWorld(page, 200, 100, 260, 160);
