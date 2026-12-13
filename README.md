@@ -126,6 +126,7 @@ src/features/  濾鏡登錄、範本、PSD 匯入與匯出、PDF 匯入與匯出
 | [ai-collaboration.md](docs/ai-collaboration.md) | AI 協作範圍與分工 |
 | [debug-log.md](docs/debug-log.md) | 除錯紀錄 |
 | [design-fidelity.md](docs/design-fidelity.md) | 設計稿還原：量測方式、分數、元件清單、偏差與限制 |
+| [final-qa.md](docs/final-qa.md) | 最終品質驗證：測試紀錄（PASS／FAIL）、修正的錯誤、效能數字、已知問題 |
 | [roadmap.md](docs/roadmap.md) | 下一階段路線 |
 | [user-testing-plan.md](docs/user-testing-plan.md) | 使用者測試計畫（尚未執行） |
 
