@@ -107,6 +107,10 @@ export class DocSession {
   version = 0;
   private tx: Tx | null = null;
   private lastCoalesce: { key: string; time: number } | null = null;
+  /** The next change starts an undo step of its own even if it would merge with the last one (a value typed into a field and entered). */
+  endCoalescing(): void {
+    this.lastCoalesce = null;
+  }
   private listeners = new Set<() => void>();
   /** called after every committed change (autosave scheduling) */
   onCommit: (() => void) | null = null;

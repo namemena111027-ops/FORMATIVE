@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { EngineContext } from '../context';
 import { Icon } from './Icon';
 
 /** Numeric field with label, unit, keyboard stepping and drag-scrubbing on the label (§11.7). */
@@ -20,6 +21,7 @@ export function NumberField(props: {
   ariaLabel?: string;
 }) {
   const { value, onChange, min = -1e9, max = 1e9, step = 1, precision = 2 } = props;
+  const engine = useContext(EngineContext);
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const scrub = useRef<{ x: number; v: number } | null>(null);
@@ -54,6 +56,11 @@ export function NumberField(props: {
   const commit = (s: string) => {
     // allow simple arithmetic (e.g. "100/2", "20+5")
     const expr = s.trim();
+    // an emptied field means "no change", not 0 (Number('') is 0: it shrank a width to the minimum)
+    if (!expr) {
+      setText(fmt(value));
+      return;
+    }
     let v = Number(expr);
     if (!Number.isFinite(v)) v = evalArithmetic(expr);
     if (!Number.isFinite(v)) {
@@ -61,6 +68,9 @@ export function NumberField(props: {
       return;
     }
     v = Math.max(min, Math.min(max, v));
+    // each value typed and entered is its own undo step, however soon after the last one
+    // (scrubbing the label and arrow-key steps still merge while they follow each other)
+    engine?.active()?.endCoalescing();
     onChange(v);
     props.onCommit?.();
   };

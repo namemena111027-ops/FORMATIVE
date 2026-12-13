@@ -607,7 +607,9 @@ export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; 
   }
   const sx = b.width > 1e-9 ? w / b.width : 1;
   const sy = b.height > 1e-9 ? h / b.height : 1;
-  if (!(Math.abs(sx) > 1e-6 && Math.abs(sy) > 1e-6)) throw new Error('error.sizeZero');
+  // the new size must be a real, positive size; how far it is from the old one does not matter
+  // (a ratio limit refused 40 mm for an object that had been typed to 10⁹ mm, so it could not be brought back)
+  if (!(Number.isFinite(sx) && Number.isFinite(sy) && Math.abs(sx) > 1e-12 && Math.abs(sy) > 1e-12)) throw new Error('error.sizeZero');
   const p = refPointOf(b, ref);
   const nx = patch.x ?? p.x, ny = patch.y ?? p.y;
   const D = compose(translate(nx, ny), scaling(sx, sy), translate(-p.x, -p.y));

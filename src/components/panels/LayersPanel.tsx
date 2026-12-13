@@ -204,28 +204,22 @@ export function LayersPanel() {
         />
         <label className="field num" title={t('label.opacity')}>
           <span className="field-label">{t('label.opacityShort')}</span>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            data-testid="layer-opacity"
+          <PercentInput
+            testId="layer-opacity"
             value={primary ? Math.round(primary.opacity * 100) : ''}
             disabled={!primary}
-            onChange={(e) => engine.guard(() => setNodeProps(engine, engine.editableSelection(), { opacity: Number(e.target.value) / 100 }, 'opacity'))}
+            onValue={(v) => engine.guard(() => setNodeProps(engine, engine.editableSelection(), { opacity: v }, 'opacity'))}
           />
           <span className="field-unit">%</span>
         </label>
         {primary && primary.type !== 'group' && primary.type !== 'adjustment' && (
           <label className="field num" title={t('label.fillOpacityHint')}>
             <span className="field-label">{t('label.fillOpacityShort')}</span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              data-testid="layer-fill"
-              aria-label={t('label.fillOpacity')}
+            <PercentInput
+              testId="layer-fill"
+              ariaLabel={t('label.fillOpacity')}
               value={Math.round((primary.fillOpacity ?? 1) * 100)}
-              onChange={(e) => engine.guard(() => setNodeProps(engine, engine.editableSelection(), { fillOpacity: Number(e.target.value) / 100 }, 'fill'))}
+              onValue={(v) => engine.guard(() => setNodeProps(engine, engine.editableSelection(), { fillOpacity: v }, 'fill'))}
             />
             <span className="field-unit">%</span>
           </label>
@@ -335,5 +329,41 @@ export function LayersPanel() {
         <IconButton icon="trash" small label={t('action.delete')} disabled={!primary} onClick={() => engine.guard(() => deleteSelection(engine))} testId="delete-layer" />
       </div>
     </div>
+  );
+}
+
+/**
+ * A percentage typed in an opacity field as a 0–1 fraction, or null while the field is empty or
+ * not a number yet: clearing the field to type a new value must not make the layer invisible.
+ */
+export function percentOf(text: string): number | null {
+  if (!text.trim()) return null;
+  const v = Number(text);
+  return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) / 100 : null;
+}
+
+/**
+ * The Layers panel's opacity fields: they change the layer as a number is typed, and while the
+ * field is being edited it shows what was typed (an emptied field stays empty instead of jumping
+ * to 0 % or back to the old value, so "select all, Backspace, 40" gives 40 %).
+ */
+function PercentInput(props: { value: number | ''; disabled?: boolean; testId: string; ariaLabel?: string; onValue: (fraction: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      min={0}
+      max={100}
+      data-testid={props.testId}
+      aria-label={props.ariaLabel}
+      value={draft ?? props.value}
+      disabled={props.disabled}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const v = percentOf(e.target.value);
+        if (v !== null) props.onValue(v);
+      }}
+      onBlur={() => setDraft(null)}
+    />
   );
 }

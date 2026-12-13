@@ -15,7 +15,7 @@ import { filterById, defaultParams } from '../../features/filterRegistry';
 import { jobs } from '../../app/jobs';
 import { paintTarget, activeArtboard } from '../../app/ops/raster';
 import { commitPixels } from '../../app/ops/layers';
-import { defaultAdjustment } from '../../core/document/factory';
+import { artboardSizeOk, defaultAdjustment } from '../../core/document/factory';
 import { AdjustmentControls } from '../panels/AdjustmentControls';
 import { offsetPathOp } from '../../app/ops/vector';
 import { countMatches, findNext, replaceAll, replaceCurrent, showMatch, type TextMatch } from '../../app/ops/findReplace';
@@ -85,12 +85,15 @@ function NewDocumentDialog({ close }: { close: () => void }) {
   const [units, setUnits] = useState<Units>('px');
   const [ppi, setPpi] = useState(72);
   const [bg, setBg] = useState<'white' | 'transparent'>('white');
+  // the size the document would have in pixels: past the pixel layer limit it cannot be made
+  const fits = artboardSizeOk(Math.max(1, toPx(w, units, ppi)), Math.max(1, toPx(h, units, ppi)));
   const create = () => {
+    if (!fits) return;
     engine.newDocument({ name, width: w, height: h, units, ppi, background: bg === 'white' ? { r: 255, g: 255, b: 255, a: 1 } : null });
     close();
   };
   return (
-    <Modal title={t('cmd.file.new')} onClose={close} testId="dialog-new" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={create} data-testid="create-document">{t('action.create')}</button></>}>
+    <Modal title={t('cmd.file.new')} onClose={close} testId="dialog-new" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" onClick={create} disabled={!fits} data-testid="create-document">{t('action.create')}</button></>}>
       <div className="preset-grid">
         {SIZE_PRESETS.map((p) => (
           <button key={p.id} type="button" className="preset" onClick={() => { setW(p.width); setH(p.height); setUnits(p.units); setPpi(p.ppi); }}>
@@ -115,6 +118,11 @@ function NewDocumentDialog({ close }: { close: () => void }) {
         <Select label={t('props.background')} value={bg} onChange={setBg} options={[{ value: 'white', label: t('bg.white') }, { value: 'transparent', label: t('bg.transparent') }]} />
       </Row>
       <div className="muted">{t('new.pixels', Math.round(toPx(w, units, ppi)), Math.round(toPx(h, units, ppi)))}</div>
+      {!fits && (
+        <p className="error" role="alert" data-testid="new-too-large">
+          {t('error.documentTooLarge')}
+        </p>
+      )}
     </Modal>
   );
 }
