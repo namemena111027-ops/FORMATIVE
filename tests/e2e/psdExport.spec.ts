@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { initializeCanvas, readPsd, type Layer } from 'ag-psd';
-import { freshApp, newDocument, tool, dragWorld, clickWorld, engineEval, command, mod } from './helpers';
+import { freshApp, newDocument, tool, dragWorld, clickWorld, engineEval, exactView, command, mod } from './helpers';
 import { writeFileSync } from 'node:fs';
 import { diffStats, parsePng, px, type Img } from '../helpers/images';
 
@@ -93,6 +93,9 @@ test.describe('PSD export', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await freshApp(page);
     await newDocument(page, 300, 200, 'PSD Out');
+    // 200 % with a whole-pixel pan: shapes dragged with the mouse land on whole document units, so their
+    // edges are the same in FORMATIVE's PNG and in the PSD read back (fit to window gives fractional edges)
+    await exactView(page, 2);
 
     // a pixel layer: a red block, then a layer mask from the left half of it
     await command(page, 'layer.newPixel');
