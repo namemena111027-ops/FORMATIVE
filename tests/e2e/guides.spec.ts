@@ -39,6 +39,9 @@ test('guides: choose, move, nudge and delete with the Selection tool; Lock Guide
   test.setTimeout(120_000);
   await freshApp(page);
   await newDocument(page, 400, 300, 'Guides');
+  // rulers start hidden (View ▸ Rulers, Ctrl+R shows them)
+  await page.keyboard.press(`${mod}+r`);
+  await expect(page.locator('.ruler-y')).toBeVisible();
 
   // a vertical guide dragged out of the left ruler to x ≈ 60
   const rb = (await page.locator('.ruler-y').boundingBox())!;

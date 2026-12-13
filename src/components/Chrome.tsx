@@ -28,7 +28,20 @@ function MenuItems({ items, close }: { items: Command[]; close: () => void }) {
         if (g.sub) {
           return (
             <div key={gi} className={`menu-sub${g.items[0].sep && gi ? ' sep' : ''}`} role="none">
-              <div className="menu-item has-sub" role="menuitem" aria-haspopup="true" tabIndex={-1} data-testid={`submenu-${g.sub}`}>
+              <div
+                className="menu-item has-sub"
+                role="menuitem"
+                aria-haspopup="true"
+                tabIndex={-1}
+                data-testid={`submenu-${g.sub}`}
+                onFocus={(e) => {
+                  // on a phone the submenu opens in place, inside the scrolling menu: bring it into view
+                  const pop = e.currentTarget.nextElementSibling as HTMLElement | null;
+                  requestAnimationFrame(() => {
+                    if (pop && getComputedStyle(pop).position === 'static') pop.scrollIntoView({ block: 'nearest' });
+                  });
+                }}
+              >
                 <span>{t(g.sub)}</span>
                 <Icon name="chevronRight" size={12} />
               </div>

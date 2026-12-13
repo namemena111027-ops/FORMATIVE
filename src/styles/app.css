@@ -278,22 +278,25 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .ctl-box select option { color: var(--text); background: var(--panel); }
 .ctl-box > svg { position: absolute; right: 0; top: 0; box-sizing: border-box; width: 24px; height: var(--ctl-h); padding: 7px; background: var(--input); color: var(--text); pointer-events: none; }
 .ctl-box.disabled select { cursor: default; color: #3a3a3a; }
-.ctl-profile { width: 214px; --pad: 140px; }
-.profile-line { position: absolute; left: 10px; top: 50%; width: 120px; height: 3px; margin-top: -1.5px; background: #1b1b1b; pointer-events: none; }
+/* widths as in the supplied design (1440 px wide): the stroke profile and brush boxes are ~112 px */
+.ctl-profile { width: 122px; --pad: 64px; }
+html:lang(en) .ctl-profile { width: 144px; }
+.profile-line { position: absolute; left: 7px; top: 50%; width: 54px; height: 3px; margin-top: -1.5px; background: #1b1b1b; pointer-events: none; }
 .profile-line.p-taper { clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%); height: 7px; margin-top: -3.5px; }
 .profile-line.p-start { clip-path: polygon(0 0, 100% 50%, 0 100%); height: 7px; margin-top: -3.5px; }
 .profile-line.p-end { clip-path: polygon(0 50%, 100% 0, 100% 100%); height: 7px; margin-top: -3.5px; }
 .profile-line.p-bulge { clip-path: ellipse(50% 50%); height: 7px; margin-top: -3.5px; }
-.ctl-brush { width: 210px; --pad: 30px; }
+.ctl-brush { width: 112px; --pad: 30px; }
+html:lang(en) .ctl-brush { width: 136px; }
 .brush-dot { position: absolute; left: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #1b1b1b; pointer-events: none; }
 .ctl-opacity-style { gap: 4px; }
 .ctl-opacity-style > .ctl-label:first-child { text-decoration: underline; text-underline-offset: 3px; }
 .ctl-opacity-style > .ctl-label:not(:first-child) { margin-left: 6px; }
 .ctl-more { display: inline-grid; place-items: center; width: 24px; height: var(--ctl-h); padding: 0; background: var(--input); border: none; border-radius: 0; color: var(--text); }
 .ctl-more:hover, .ctl-drop:hover { background: var(--hover); }
-.ctl-style { width: 64px; --pad: 0; background: transparent; }
+.ctl-style { width: 44px; --pad: 0; background: transparent; }
 .ctl-style select, .ctl-style.disabled select { padding: 0; color: transparent; }
-.style-swatch { position: absolute; left: 0; top: 0; width: 40px; height: var(--ctl-h); background: #f0f0f0; pointer-events: none; }
+.style-swatch { position: absolute; left: 0; top: 0; width: 20px; height: var(--ctl-h); background: #f0f0f0; pointer-events: none; }
 .ctl-btn { height: 28px; padding: 0 14px; background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text); }
 .ctl-btn:hover { background: var(--hover); }
 .ctl-iconsel { position: relative; display: inline-flex; align-items: center; gap: 2px; height: var(--hit-min); padding: 0 4px; color: var(--text); border-radius: 2px; }
@@ -405,7 +408,7 @@ kbd { font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--mu
 .menu-item.active .all-tools-note, .menu-item:hover .all-tools-note { color: #fff; }
 
 /* tabs */
-.doc-tabs { display: flex; height: 32px; background: var(--panel-2); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.doc-tabs { display: flex; height: 32px; background: var(--panel-2); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; position: relative; }
 .doc-tab { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; border-right: 1px solid var(--border); background: none; border-top: 0; border-left: 0; border-bottom: 0; cursor: pointer; white-space: nowrap; color: var(--muted); max-width: 380px; }
 .doc-meta { flex: none; }
 .doc-tab.active { background: var(--panel); color: var(--text); }

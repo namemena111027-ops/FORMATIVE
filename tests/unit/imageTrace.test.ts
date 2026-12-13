@@ -74,6 +74,18 @@ describe('Generate Vector (image trace)', () => {
     ]);
   });
 
+  it('colour: two small colours on a mostly white image each keep their own shape', () => {
+    // white covers ~64 %: seeding by brightness alone would merge red and blue (similar luminance)
+    const b = img(120, 80, (x, y) => (x > 10 && x < 50 && y > 10 && y < 50 ? [220, 20, 20, 255] : x > 70 && x < 100 && y > 20 && y < 70 ? [20, 40, 220, 255] : WHITE));
+    const r = traceImage(b, { ...DEFAULT_TRACE, mode: 'color', colors: 3 });
+    expect(r.layers.map((l) => [l.color.r, l.color.g, l.color.b])).toEqual([
+      [220, 20, 20],
+      [20, 40, 220],
+    ]);
+    // the same with the default six colours (no extra shapes from splitting a flat colour)
+    expect(traceImage(b, DEFAULT_TRACE).layers).toHaveLength(2);
+  });
+
   it('specks under the minimum area are dropped; transparent pixels are never traced', () => {
     const b = img(40, 40, (x, y) => (x > 5 && x < 7 && y > 5 && y < 7 ? [0, 0, 0, 255] : x > 20 ? [0, 0, 0, 0] : WHITE));
     expect(traceImage(b, { ...DEFAULT_TRACE, mode: 'bw', minArea: 6 }).layers).toHaveLength(0);

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { freshApp, newDocument, doc, nodesOfType, tool, clickWorld, dragWorld, sample, makePng, command, engineEval } from './helpers';
+import { freshApp, newDocument, exactView, doc, nodesOfType, tool, clickWorld, dragWorld, sample, makePng, command, engineEval } from './helpers';
 
 test.describe('Core acceptance (§30) B–G', () => {
   test('B: import photo → mask → brush hides area → disabling the mask shows the original', async ({ page }) => {
@@ -39,6 +39,7 @@ test.describe('Core acceptance (§30) B–G', () => {
   test('C: text + shape + group, move/rotate/reorder, undo/redo', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 800, 600, 'Group C');
+    await exactView(page, 1);
     await tool(page, 'rect');
     await dragWorld(page, 100, 100, 300, 250);
     await tool(page, 'type');

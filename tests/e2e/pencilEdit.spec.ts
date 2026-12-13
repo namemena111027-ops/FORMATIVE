@@ -34,6 +34,8 @@ test('Pencil edits the selected path: extend from its end, redraw a stretch, Alt
   test.setTimeout(120_000);
   await freshApp(page);
   await newDocument(page, 500, 400, 'Pencil edit');
+  // the strokes these pixel checks were written for (new paths default to 1 pt)
+  await engineEval(page, '(e) => e.store.set({ strokeWidth: 2 })');
   await page.mouse.move(5, 5);
   await page.keyboard.press('n');
   await expect(page.getByTestId('opt-pencil-edit')).toBeChecked();

@@ -59,6 +59,19 @@ export async function newDocument(page: Page, w = 800, h = 600, name = 'Test'): 
   await page.waitForTimeout(150);
 }
 
+/**
+ * Show the first artboard centred at an exact zoom with a whole-pixel pan, so
+ * whole document units land on whole screen pixels. (Fit to window gives a
+ * zoom that depends on the window layout; tests that check exact positions
+ * set the view they were written for.)
+ */
+export async function exactView(page: Page, zoom: number): Promise<void> {
+  await engineEval(
+    page,
+    `(e) => { const s = e.active(); const ab = s.doc.artboards[0]; const v = e.ui.viewportSize; s.viewport = { ...s.viewport, zoom: ${zoom}, rotation: 0, panX: Math.round(v.width / 2 - (ab.x + ab.width / 2) * ${zoom}), panY: Math.round(v.height / 2 - (ab.y + ab.height / 2) * ${zoom}) }; s.touch(); }`,
+  );
+}
+
 export function doc(page: Page): Promise<DocSnapshot> {
   return page.evaluate(() => {
     const f = (window as unknown as { __formative: { engine: { active(): { doc: unknown } | null } } }).__formative;

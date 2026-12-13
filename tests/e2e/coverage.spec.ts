@@ -620,7 +620,10 @@ test.describe('Workspace chrome', () => {
   test('rulers create guides by dragging; Alt+wheel rotates the view; guides are saved', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 400, 300, 'Rulers');
+    // rulers start hidden (View ▸ Rulers shows them)
+    await command(page, 'view.rulers');
     const ruler = page.locator('.ruler-x');
+    await expect(ruler).toBeVisible();
     const rb = (await ruler.boundingBox())!;
     const target = await toScreen(page, 200, 120);
     await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2);

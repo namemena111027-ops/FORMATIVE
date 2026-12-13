@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, clickWorld, engineEval, doc, nodesOfType, mod } from './helpers';
+import { freshApp, newDocument, clickWorld, engineEval, doc, nodesOfType, mod, exactView } from './helpers';
 
 /**
  * Curvature tool: continuing the selected open path from either end
@@ -20,6 +20,7 @@ test('Curvature tool continues the selected open path from its last and first an
   test.setTimeout(90_000);
   await freshApp(page);
   await newDocument(page, 400, 300, 'Curvature continue');
+  await exactView(page, 2);
   await page.getByTestId('tool-pen').click({ button: 'right' });
   await page.getByTestId('tool-curvature').click();
   for (const [x, y] of [[80, 200], [150, 80], [220, 200]]) await clickWorld(page, x, y);

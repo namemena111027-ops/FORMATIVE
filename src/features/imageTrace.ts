@@ -181,43 +181,83 @@ export function kmeans(data: Uint8ClampedArray, n: number, k: number): { centers
   const stride = Math.max(1, Math.floor(opaque.length / 20000));
   const sample: number[] = [];
   for (let i = 0; i < opaque.length; i += stride) sample.push(opaque[i]);
-  const byLum = [...sample].sort((a, b) => lum(data[a * 4], data[a * 4 + 1], data[a * 4 + 2]) - lum(data[b * 4], data[b * 4 + 1], data[b * 4 + 2]));
-  const kk = Math.min(k, sample.length);
-  const centers: Array<[number, number, number]> = [];
-  for (let c = 0; c < kk; c++) {
-    const p = byLum[Math.min(byLum.length - 1, Math.floor(((c + 0.5) / kk) * byLum.length))];
-    centers.push([data[p * 4], data[p * 4 + 1], data[p * 4 + 2]]);
-  }
-  const nearest = (p: number) => {
+  const dist2 = (p: number, c: readonly number[]) => {
+    const dr = data[p * 4] - c[0], dg = data[p * 4 + 1] - c[1], db = data[p * 4 + 2] - c[2];
+    return dr * dr + dg * dg + db * db;
+  };
+  const nearestIn = (centers: Array<[number, number, number]>, p: number): [number, number] => {
     let best = 0, bd = Infinity;
     for (let c = 0; c < centers.length; c++) {
-      const dr = data[p * 4] - centers[c][0], dg = data[p * 4 + 1] - centers[c][1], db = data[p * 4 + 2] - centers[c][2];
-      const d = dr * dr + dg * dg + db * db;
+      const d = dist2(p, centers[c]);
       if (d < bd) {
         bd = d;
         best = c;
       }
     }
-    return best;
+    return [best, bd];
   };
-  for (let it = 0; it < 10; it++) {
-    const sum = centers.map(() => [0, 0, 0, 0]);
-    for (const p of sample) {
-      const c = nearest(p);
-      sum[c][0] += data[p * 4];
-      sum[c][1] += data[p * 4 + 1];
-      sum[c][2] += data[p * 4 + 2];
-      sum[c][3]++;
+  // k-means++ seeding (a small colour that differs a lot from the dominant one still gets its own
+  // centre) with a fixed seed, so the same image always traces the same; the best of three runs
+  let best: { centers: Array<[number, number, number]>; cost: number } | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const rand = seeded(0x9e3779b9 + attempt * 7919);
+    const centers: Array<[number, number, number]> = [];
+    const first = sample[Math.floor(rand() * sample.length)];
+    centers.push([data[first * 4], data[first * 4 + 1], data[first * 4 + 2]]);
+    const d = sample.map((p) => dist2(p, centers[0]));
+    while (centers.length < k) {
+      let total = 0;
+      for (const v of d) total += v;
+      if (total <= 0) break; // fewer distinct colours than k
+      let r = rand() * total;
+      let pick = d.length - 1;
+      for (let i = 0; i < d.length; i++) {
+        r -= d[i];
+        if (r <= 0) {
+          pick = i;
+          break;
+        }
+      }
+      const p = sample[pick];
+      const c: [number, number, number] = [data[p * 4], data[p * 4 + 1], data[p * 4 + 2]];
+      centers.push(c);
+      for (let i = 0; i < d.length; i++) d[i] = Math.min(d[i], dist2(sample[i], c));
     }
-    let moved = 0;
-    for (let c = 0; c < centers.length; c++) {
-      if (!sum[c][3]) continue;
-      const nc: [number, number, number] = [sum[c][0] / sum[c][3], sum[c][1] / sum[c][3], sum[c][2] / sum[c][3]];
-      moved = Math.max(moved, Math.abs(nc[0] - centers[c][0]) + Math.abs(nc[1] - centers[c][1]) + Math.abs(nc[2] - centers[c][2]));
-      centers[c] = nc;
+    for (let it = 0; it < 20; it++) {
+      const sum = centers.map(() => [0, 0, 0, 0]);
+      for (const p of sample) {
+        const c = nearestIn(centers, p)[0];
+        sum[c][0] += data[p * 4];
+        sum[c][1] += data[p * 4 + 1];
+        sum[c][2] += data[p * 4 + 2];
+        sum[c][3]++;
+      }
+      let moved = 0;
+      for (let c = 0; c < centers.length; c++) {
+        if (!sum[c][3]) continue;
+        const nc: [number, number, number] = [sum[c][0] / sum[c][3], sum[c][1] / sum[c][3], sum[c][2] / sum[c][3]];
+        moved = Math.max(moved, Math.abs(nc[0] - centers[c][0]) + Math.abs(nc[1] - centers[c][1]) + Math.abs(nc[2] - centers[c][2]));
+        centers[c] = nc;
+      }
+      if (moved < 0.5) break;
     }
-    if (moved < 0.5) break;
+    let cost = 0;
+    for (const p of sample) cost += nearestIn(centers, p)[1];
+    if (!best || cost < best.cost) best = { centers, cost };
   }
-  for (const p of opaque) labels[p] = nearest(p);
+  const centers = best!.centers;
+  for (const p of opaque) labels[p] = nearestIn(centers, p)[0];
   return { centers, labels };
 }
+
+/** a small seeded PRNG (mulberry32): the same seed gives the same sequence */
+function seeded(seed: number): () => number {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
