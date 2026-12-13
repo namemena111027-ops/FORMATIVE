@@ -93,7 +93,8 @@ test.describe('PSD export', () => {
 
     const png = parsePng((await exportAs(page, 'png')).bytes);
     const psdFile = await exportAs(page, 'psd');
-    expect(psdFile.name).toBe('PSD Out.psd');
+    // the app names it "PSD Out.psd"; WebKit replaces spaces in download names with underscores
+    expect(psdFile.name).toMatch(/^PSD[ _]Out\.psd$/);
     expect(psdFile.bytes.subarray(0, 4).toString('latin1')).toBe('8BPS');
 
     // ── read by ag-psd ──
@@ -128,7 +129,7 @@ test.describe('PSD export', () => {
     expect(d1.max).toBeLessThanOrEqual(2);
 
     // ── reopened by FORMATIVE ──
-    await page.getByTestId('file-open').setInputFiles({ name: psdFile.name, mimeType: 'image/vnd.adobe.photoshop', buffer: psdFile.bytes });
+    await page.getByTestId('file-open').setInputFiles({ name: 'PSD Out.psd', mimeType: 'image/vnd.adobe.photoshop', buffer: psdFile.bytes });
     await expect.poll(() => engineEval<string>(page, '(e) => e.active().doc.name')).toBe('PSD Out');
     if (await page.getByTestId('dialog-report').count()) await page.keyboard.press('Escape');
     const info = await engineEval<Array<{ name: string; type: string; blend: string; opacity: number; visible: boolean; locked: boolean; clipped: boolean; pass: boolean; mask: boolean; kids: number }>>(page, `(e) => {
