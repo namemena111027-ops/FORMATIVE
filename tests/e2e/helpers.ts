@@ -18,8 +18,11 @@ export interface DocSnapshot {
  * illustration editor's arrangement) for the tests of the layout itself.
  */
 export async function freshApp(page: Page, opts: { defaults?: boolean } = {}): Promise<void> {
-  await page.goto('./');
-  // isolate tests: wipe local projects
+  // isolate tests: wipe local projects. This is done from a static file of the same origin, not
+  // from the app: an app load that is navigated away from right after starting cancels its
+  // in-flight requests (the bundled fonts, the service worker registration), and WebKit reports
+  // each cancelled request as a page error.
+  await page.goto('./favicon.svg');
   await page.evaluate(async () => {
     localStorage.clear();
     await new Promise<void>((res) => {
