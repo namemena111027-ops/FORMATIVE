@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test';
 import { command, doc, dragWorld, engineEval, freshApp, newDocument, nodesOfType, tool, toScreen } from './helpers';
 
-type View = { rulers: boolean; grid: boolean; guides: boolean; guidesLocked: boolean; snap: { enabled: boolean; grid: boolean }; keyIncrement?: number; previewBounds?: boolean; scaleStrokes?: boolean };
+type View = { rulers: boolean; grid: boolean; guides: boolean; guidesLocked: boolean; snap: { enabled: boolean; grid: boolean }; keyIncrement?: number; previewBounds?: boolean; scaleStrokes?: boolean; scaleCorners?: boolean; transparencyGrid?: boolean };
 const view = (page: import('@playwright/test').Page) => engineEval<View>(page, '(e) => e.state.view');
 
 test.describe('Desktop editor shell', () => {
@@ -43,6 +43,14 @@ test.describe('Desktop editor shell', () => {
     expect((await view(page)).keyIncrement).toBe(4);
     await panel.getByTestId('props-preview-bounds').click();
     expect((await view(page)).previewBounds).toBe(true);
+    // the transparency grid toggle (View ▸ Show Transparency Grid)
+    const tg = !!(await view(page)).transparencyGrid;
+    await panel.getByTestId('props-transparency-grid').click();
+    expect(!!(await view(page)).transparencyGrid).toBe(!tg);
+    // Scale Corners and Scale Strokes & Effects are on until turned off
+    await expect(panel.getByTestId('props-scale-corners')).toBeChecked();
+    await panel.getByTestId('props-scale-corners').click();
+    expect((await view(page)).scaleCorners).toBe(false);
 
     // quick actions open the real dialogs and tools
     await panel.getByTestId('props-doc-setup').click();
@@ -54,10 +62,10 @@ test.describe('Desktop editor shell', () => {
     await panel.getByTestId('props-edit-artboards').click();
     expect(await engineEval<string>(page, '(e) => e.state.tool')).toBe('artboard');
 
-    // a new guide from the panel is a document change
+    // a new guide (View ▸ Guides ▸ New Guides) is a document change
     const guides0 = await engineEval<number>(page, '(e) => e.active().doc.guides.length');
     await tool(page, 'select');
-    await panel.getByTestId('props-new-guides').click();
+    await command(page, 'view.newGuides');
     await expect(page.getByTestId('dialog-new-guides')).toBeVisible();
     await page.getByTestId('guides-ok').click();
     await expect.poll(async () => await engineEval<number>(page, '(e) => e.active().doc.guides.length')).toBeGreaterThan(guides0);
@@ -181,11 +189,13 @@ test.describe('Desktop editor shell', () => {
     const m = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       // at phone width the dock is shown as icons on the right (no expanded dock)
-      return { scroll: document.documentElement.scrollHeight, h: window.innerHeight, dock: !!document.querySelector('aside.dock'), strip: r('.panel-strip').bottom, status: r('.statusbar').top, statusBottom: r('.statusbar').bottom };
+      return { scroll: document.documentElement.scrollHeight, h: window.innerHeight, dock: !!document.querySelector('aside.dock'), strip: r('.panel-strip').bottom, stripLeft: r('.panel-strip').left, statusRight: r('.statusbar').right, statusBottom: r('.statusbar').bottom };
     });
     expect(m.scroll).toBeLessThanOrEqual(m.h);
     expect(m.dock).toBe(false);
-    expect(m.strip).toBeLessThanOrEqual(m.status + 0.5);
+    // the status bar runs under the canvas only; the icons are beside it, down to the window's bottom edge
+    expect(m.strip).toBeLessThanOrEqual(m.h + 0.5);
+    expect(m.statusRight).toBeLessThanOrEqual(m.stripLeft + 0.5);
     expect(m.statusBottom).toBeLessThanOrEqual(m.h + 0.5);
   });
 });

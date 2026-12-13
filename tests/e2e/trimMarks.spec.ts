@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, dragWorld, engineEval, doc, mod } from './helpers';
+import { freshApp, newDocument, tool, dragWorld, engineEval, doc, mod, exactView } from './helpers';
 
 /**
  * Object ▸ Create Trim Marks (takeover §15): from the Object menu, around the
@@ -22,6 +22,7 @@ const marks = (page: Page) =>
 test('Create Trim Marks: around the selection, then around the artboard; undo', async ({ page }) => {
   await freshApp(page);
   await newDocument(page, 400, 300, 'Trim');
+  await exactView(page, 2);
   await tool(page, 'rect');
   await dragWorld(page, 100, 80, 300, 220);
   await expect.poll(async () => (await engineEval<string[]>(page, '(e) => e.active().selection')).length).toBe(1);

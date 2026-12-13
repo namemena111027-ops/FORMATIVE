@@ -88,7 +88,7 @@ function shapeTool(id: ToolId, kind: Kind, shortcut?: string): Tool {
         });
         if (kind === 'roundRect') node.name = 'Rounded Rectangle';
         s.begin('history.shape');
-        s.update((doc) => insertNode(doc, node, ip.parent, ip.index));
+        s.update((doc) => insertNode(doc, ctx.engine.placed(ip, node), ip.parent, ip.index));
         s.selection = [node.id];
         drag.nodeId = node.id;
         return;
@@ -111,7 +111,7 @@ function shapeTool(id: ToolId, kind: Kind, shortcut?: string): Tool {
         const p = params(ctx, kind, { x: c.x - 50, y: c.y - 50 }, { x: c.x + 50, y: c.y + 50 }, { ...e, shift: false, alt: false });
         const open = p.kind === 'line' || p.kind === 'spiral' || (p.kind === 'arc' && !p.closed);
         const node = createShape(p, { fills: open || !st.fill ? [] : [makeFill(solid(st.fill))], strokes: st.stroke ? [makeStroke(solid(st.stroke), st.strokeWidth)] : [] });
-        ctx.engine.guard(() => ctx.engine.addNodes('history.shape', [node], { parent: ip.parent, index: ip.index }));
+        ctx.engine.guard(() => ctx.engine.addNodes('history.shape', [node], { parent: ip.parent, index: ip.index, clipped: ip.clipped }));
       }
       drag = null;
     },

@@ -17,6 +17,7 @@ import { ctx2d, type AnyCanvas } from '../../engine/render/canvas';
 import { activeArtboard, registerRaster, nodePixels } from './raster';
 import { selectionBounds } from '../../tools/common';
 import { encodePng } from '../../engine/raster/png';
+import { exportPsd } from '../../features/psdExport';
 import { exportPdf } from '../../features/pdfExport';
 import { pdfToDocument, PdfError, looksLikePdf } from '../../features/pdfImport';
 import { importPsd } from '../../features/psdImport';
@@ -195,7 +196,7 @@ export async function importFiles(engine: EditorEngine, files: File[], at?: { x:
 
 // ── export ──────────────────────────────────────────────────────────────────
 
-export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'formative';
+export type ExportFormat = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'psd' | 'formative';
 
 export interface ExportOptions {
   format: ExportFormat;
@@ -284,6 +285,11 @@ export async function exportDocument(engine: EditorEngine, o: ExportOptions): Pr
         },
       }, { region: reg.region, backgrounds: !o.transparent, adjustments: 'omit' });
       out.push({ name: `${safeName(reg.name)}.svg`, blob: new Blob([r.svg], { type: 'image/svg+xml' }), report: r.report });
+      continue;
+    }
+    if (o.format === 'psd') {
+      const r = exportPsd(s, { region: reg.region, scale: o.scale, transparent: o.transparent, artboardId: reg.artboardId, ppi: (o.ppi ?? s.doc.ppi) * o.scale });
+      out.push({ name: `${safeName(reg.name)}${o.scale !== 1 ? `@${o.scale}x` : ''}.psd`, blob: new Blob([r.bytes as BlobPart], { type: 'image/vnd.adobe.photoshop' }), report: r.report });
       continue;
     }
     const type = o.format === 'png' ? 'image/png' : o.format === 'jpeg' ? 'image/jpeg' : 'image/webp';

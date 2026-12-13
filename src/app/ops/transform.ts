@@ -16,11 +16,13 @@ import type { Rect } from '../../core/geometry/rect';
 import { parentWorldMatrix, sortByRenderOrder, topLevelOnly, updateNode, worldMatrix } from '../../core/document/tree';
 import { selectionBounds, selectionFrame } from '../../tools/common';
 import { duplicateInDoc } from './layers';
-import { keepStyleSize, styleScaleOf } from '../../core/document/styleScale';
+import { keepCornerSize, keepStyleSize, styleScaleOf } from '../../core/document/styleScale';
 import { mulberry32 } from '../../core/geometry/vectorEffects';
 
 /** Scale Strokes & Effects (Properties panel, Scale dialog; on unless turned off) */
 export const scaleStylesOn = (engine: EditorEngine): boolean => engine.state.view.scaleStrokes !== false;
+/** Scale Corners (Properties ▸ Preferences; on unless turned off): live rectangle corners scale with the rectangle */
+export const scaleCornersOn = (engine: EditorEngine): boolean => engine.state.view.scaleCorners !== false;
 
 const RAD = Math.PI / 180;
 
@@ -123,6 +125,7 @@ export function applyWorld(engine: EditorEngine, ids: ID[], D: Mat | ((id: ID, s
     }
     const base = d;
     const scaleStyles = scaleStylesOn(engine);
+    const scaleCorners = scaleCornersOn(engine);
     out.forEach((id, i) => {
       const m = typeof D === 'function' ? D(ids[i], s) : D;
       const pinv = invert(parentWorldMatrix(d, id));
@@ -131,6 +134,7 @@ export function applyWorld(engine: EditorEngine, ids: ID[], D: Mat | ((id: ID, s
       if (!t.every(Number.isFinite)) throw new Error('error.sizeZero');
       d = updateNode(d, id, { transform: t });
       if (!scaleStyles) d = keepStyleSize(d, base, id, 1 / styleScaleOf(m));
+      if (!scaleCorners) d = keepCornerSize(d, base, id, 1 / styleScaleOf(m));
     });
     return d;
   });

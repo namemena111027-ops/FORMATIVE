@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { freshApp, newDocument, engineEval, tool, dragWorld, doc, nodesOfType, mod } from './helpers';
 
-test('Grid Options from Properties: spacing and subdivisions are saved, drawn and snapped to; one undo step', async ({ page }) => {
+test('Grid Options from the View menu: spacing and subdivisions are saved, drawn and snapped to; one undo step', async ({ page }) => {
   await freshApp(page);
   await newDocument(page, 400, 300, 'Grid');
-  const props = page.getByTestId('dock').getByTestId('properties-panel');
-  await props.getByTestId('props-grid-options').click();
+  await page.getByTestId('menu-view').click();
+  await page.getByTestId('cmd-view.gridOptions').click();
   const dlg = page.getByTestId('dialog-grid-options');
   await expect(dlg).toBeVisible();
   await dlg.getByTestId('grid-size').fill('50');

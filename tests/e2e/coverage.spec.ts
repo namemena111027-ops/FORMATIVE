@@ -377,7 +377,7 @@ test.describe('Quick Selection (RAS-14, colour-based)', () => {
     };
     await fill(0, 150, { r: 210, g: 40, b: 40 });
     await fill(150, 150, { r: 40, g: 70, b: 210 });
-    await page.getByTestId('tool-magicWand').click({ button: 'right' });
+    await page.getByTestId('tool-vectorWand').click({ button: 'right' });
     await page.getByTestId('tool-quickSelect').click();
     await engineEval(page, `(e) => e.setOptions((o) => ({ quick: { ...o.quick, size: 20 } }))`);
     const selAt = (x: number, y: number) => engineEval<number>(page, `(e) => { const m = e.active().rasterSelection; return m ? m.sample(${x}, ${y}) : 0; }`);
@@ -620,7 +620,10 @@ test.describe('Workspace chrome', () => {
   test('rulers create guides by dragging; Alt+wheel rotates the view; guides are saved', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 400, 300, 'Rulers');
+    // rulers start hidden (View ▸ Rulers shows them)
+    await command(page, 'view.rulers');
     const ruler = page.locator('.ruler-x');
+    await expect(ruler).toBeVisible();
     const rb = (await ruler.boundingBox())!;
     const target = await toScreen(page, 200, 120);
     await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2);

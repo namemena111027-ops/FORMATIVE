@@ -16,8 +16,8 @@ import { selectionBounds } from '../../tools/common';
 import { worldBounds } from '../../engine/render/bounds';
 import { BoundsBuilder, type Rect } from '../../core/geometry/rect';
 import { keepLinkIfSameColor } from './swatches';
-import { scaleStylesOn } from './transform';
-import { keepStyleSize, styleScaleOf } from '../../core/document/styleScale';
+import { scaleCornersOn, scaleStylesOn } from './transform';
+import { keepCornerSize, keepStyleSize, styleScaleOf } from '../../core/document/styleScale';
 
 const isPath = (n: SceneNode | undefined): n is PathNode => n?.type === 'path';
 
@@ -532,10 +532,12 @@ export function transformSelection(engine: EditorEngine, label: string, m: (c: V
   s.execute(label, (doc) => {
     let d = doc;
     const keep = !scaleStylesOn(engine);
+    const keepCorners = !scaleCornersOn(engine);
     for (const id of ids) {
       const pinv = invert(parentWorldMatrix(d, id));
       if (pinv) d = updateNode(d, id, { transform: multiply(pinv, multiply(D, worldMatrix(d, id))) });
       if (keep) d = keepStyleSize(d, doc, id, 1 / styleScaleOf(D));
+      if (keepCorners) d = keepCornerSize(d, doc, id, 1 / styleScaleOf(D));
     }
     return d;
   });
@@ -612,10 +614,12 @@ export function setFrame(engine: EditorEngine, patch: { x?: number; y?: number; 
   s.execute('history.transform', (doc) => {
     let d = doc;
     const keep = !scaleStylesOn(engine);
+    const keepCorners = !scaleCornersOn(engine);
     for (const id of ids) {
       const pinv = invert(parentWorldMatrix(d, id));
       if (pinv) d = updateNode(d, id, { transform: multiply(pinv, multiply(D, worldMatrix(d, id))) });
       if (keep) d = keepStyleSize(d, doc, id, 1 / styleScaleOf(D));
+      if (keepCorners) d = keepCornerSize(d, doc, id, 1 / styleScaleOf(D));
     }
     return d;
   }, 'frame');

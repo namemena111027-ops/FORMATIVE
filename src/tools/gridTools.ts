@@ -33,6 +33,7 @@ interface Drag {
   groupId: ID | null;
   parent: ID;
   index: number | undefined;
+  clipped?: boolean;
 }
 let drag: Drag | null = null;
 
@@ -113,7 +114,7 @@ function gridTool(id: ToolId, kind: Kind): Tool {
       const s = ctx.session;
       if (!s || e.button !== 0) return;
       const ip = ctx.engine.insertionPoint(s);
-      drag = { start: snapPoint(ctx.engine, s, e.world), last: e, groupId: null, parent: ip.parent, index: ip.index };
+      drag = { start: snapPoint(ctx.engine, s, e.world), last: e, groupId: null, parent: ip.parent, index: ip.index, clipped: ip.clipped };
     },
     move(ctx, e) {
       const s = ctx.session;
@@ -125,7 +126,7 @@ function gridTool(id: ToolId, kind: Kind): Tool {
         const nodes = build(ctx, kind, e);
         const d = drag;
         s.begin('history.grid');
-        s.update((doc) => insertSubtree(doc, nodes, d.parent, d.index));
+        s.update((doc) => insertSubtree(doc, [ctx.engine.placed(d, nodes[0]), ...nodes.slice(1)], d.parent, d.index));
         s.selection = [nodes[0].id];
         drag.groupId = nodes[0].id;
         return;

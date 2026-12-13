@@ -1,6 +1,7 @@
 import type { Effect, Fill, FormativeDocument, ID, PathEffect, SceneNode, Stroke } from './types';
 import { determinant, invert, multiply, type Mat } from '../geometry/matrix';
 import { batchUpdate, parentWorldMatrix } from './tree';
+import { rectRadii, shapeToGeometry, type Corners4 } from '../geometry/shapes';
 
 /**
  * "Scale Strokes & Effects" (Illustrator's General preference and the
@@ -126,7 +127,7 @@ function keepStyleSizeIn(nodes: FormativeDocument['nodes'], base: FormativeDocum
  * effects are not to scale — keep its appearance the size it had in `base`.
  * Every transform gesture and command goes through this.
  */
-export function transformWorld(doc: FormativeDocument, base: FormativeDocument, orig: ReadonlyMap<ID, Mat>, D: Mat | ((id: ID) => Mat | null), scaleStyles: boolean): FormativeDocument {
+export function transformWorld(doc: FormativeDocument, base: FormativeDocument, orig: ReadonlyMap<ID, Mat>, D: Mat | ((id: ID) => Mat | null), scaleStyles: boolean, scaleCorners = true): FormativeDocument {
   if (!orig.size) return doc;
   return batchUpdate(doc, (draft, set) => {
     for (const [id, wm] of orig) {
@@ -138,6 +139,37 @@ export function transformWorld(doc: FormativeDocument, base: FormativeDocument, 
       if (!t.every(Number.isFinite)) continue;
       set(id, { transform: t });
       if (!scaleStyles) keepStyleSizeIn(draft.nodes, base, id, m ? 1 / styleScaleOf(m) : 1);
+      if (!scaleCorners) keepCornerSizeIn(draft.nodes, base, id, m ? 1 / styleScaleOf(m) : 1);
     }
   });
+}
+
+/**
+ * "Scale Corners" off (Properties ▸ Preferences, as Illustrator's General
+ * preference): a live rectangle scaled by D keeps its corner radii the size
+ * they were on the page — each radius is divided by D's mean scale and the
+ * outline rebuilt — instead of growing and shrinking with the rectangle.
+ */
+export function keepCornerSize(doc: FormativeDocument, base: FormativeDocument, id: ID, f: number): FormativeDocument {
+  const nodes = { ...doc.nodes };
+  keepCornerSizeIn(nodes, base, id, f);
+  return { ...doc, nodes };
+}
+
+function keepCornerSizeIn(nodes: FormativeDocument['nodes'], base: FormativeDocument, id: ID, f: number): void {
+  const visit = (nid: ID) => {
+    const b = base.nodes[nid];
+    const cur = nodes[nid];
+    if (!b || !cur) return;
+    if (b.type === 'path' && cur.type === 'path' && b.shape?.kind === 'rect' && cur.shape?.kind === 'rect') {
+      const radii = rectRadii(b.shape).map((r) => r * f) as Corners4<number>;
+      if (radii.some((r) => r > 0)) {
+        const shape = { ...cur.shape, radius: radii[0], radii: b.shape.radii ? radii : null };
+        nodes[nid] = { ...cur, shape, geometry: shapeToGeometry(shape), rev: cur.rev + 1 };
+      }
+    }
+    const kids = (b as { children?: ID[] }).children;
+    if (kids) for (const k of kids) visit(k);
+  };
+  visit(id);
 }

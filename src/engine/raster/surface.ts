@@ -18,6 +18,31 @@ export interface PixelBuffer {
   data: Uint8ClampedArray;
 }
 
+/** A one-channel buffer as opaque gray RGBA, so RGBA filters and adjustments can run on a mask. */
+export function grayToRgba(buf: PixelBuffer): PixelBuffer {
+  if (buf.channels === 4) return buf;
+  const n = buf.width * buf.height;
+  const out = new Uint8ClampedArray(n * 4);
+  for (let i = 0; i < n; i++) {
+    const v = buf.data[i];
+    out[i * 4] = out[i * 4 + 1] = out[i * 4 + 2] = v;
+    out[i * 4 + 3] = 255;
+  }
+  return { width: buf.width, height: buf.height, channels: 4, data: out };
+}
+
+/** Back to one channel: the luminance of each RGBA pixel (a gray image keeps its values exactly). */
+export function rgbaToGray(buf: PixelBuffer): PixelBuffer {
+  if (buf.channels === 1) return buf;
+  const n = buf.width * buf.height;
+  const out = new Uint8ClampedArray(n);
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    out[i] = Math.round(0.299 * buf.data[o] + 0.587 * buf.data[o + 1] + 0.114 * buf.data[o + 2]);
+  }
+  return { width: buf.width, height: buf.height, channels: 1, data: out };
+}
+
 export class Surface {
   readonly width: number;
   readonly height: number;

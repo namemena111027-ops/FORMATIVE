@@ -1,5 +1,6 @@
 import { Store } from './store';
 import { DocSession } from './session';
+import { canDrawInside } from './ops/drawMode';
 import type { DialogState, EditorState, ToastKind, ToolId, ToolOptions, Workspace } from './types';
 import type { FormativeDocument, ID, RGBA, SceneNode, GroupNode } from '../core/document/types';
 import { createDocument, type NewDocumentOptions } from '../core/document/factory';
@@ -58,6 +59,11 @@ export class EditorEngine {
   readonly store: Store<EditorState>;
   private sessions = new Map<string, DocSession>();
   private toastSeq = 0;
+  private untitledSeq = 0;
+  /** the number of the next "Untitled-N" document (counts up for the whole run, like a desktop editor) */
+  nextUntitled(): number {
+    return ++this.untitledSeq;
+  }
   private currentTool: Tool | null = null;
   ui: Ui = { viewportSize: { width: 1200, height: 800 }, requestRender: () => {} };
   /** listeners for "document changed" (autosave, thumbnails) */
@@ -86,7 +92,8 @@ export class EditorEngine {
       options: DEFAULT_OPTIONS(),
       fill: { r: 255, g: 255, b: 255, a: 1 },
       stroke: { r: 0, g: 0, b: 0, a: 1 },
-      strokeWidth: 2,
+      strokeWidth: 1,
+      drawMode: 'normal',
       workspace: 'essentials',
       theme: 'medium',
       lang: 'zh-TW',
@@ -96,9 +103,11 @@ export class EditorEngine {
       panelStates: {},
       panelOrder: DEFAULT_PANELS,
       layouts: {},
-      view: { rulers: true, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
+      view: { rulers: false, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
       dialog: null,
       toasts: [],
+      notices: [],
+      noticesSeen: 0,
       contextMenu: null,
       palette: false,
       focusMode: false,
@@ -266,7 +275,7 @@ export class EditorEngine {
   // ── feedback ───────────────────────────────────────────────────────────
   toast(kind: ToastKind, message: string, detail?: string, action?: { label: string; run: () => void }, sticky = false): number {
     const id = ++this.toastSeq;
-    this.store.set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, message, detail, action, sticky }] }));
+    this.store.set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, message, detail, action, sticky }], notices: [...s.notices.slice(-49), { id, kind, message, detail, time: Date.now() }] }));
     if (!sticky) setTimeout(() => this.dismissToast(id), kind === 'error' ? 9000 : 4500);
     return id;
   }
@@ -337,27 +346,41 @@ export class EditorEngine {
   }
 
   /** Where new objects are inserted: above the active layer, in its parent (Photoshop-style). */
-  insertionPoint(s: DocSession): { parent: ID; index: number | undefined } {
+  /**
+   * Where a new object goes. Draw Normal: above the last selected object (or
+   * the active layer). Draw Behind: below it instead (the bottom when there is
+   * nothing to refer to). Draw Inside: above the selected object and clipped
+   * to it (`clipped`), so what is drawn shows only inside that object.
+   */
+  insertionPoint(s: DocSession): { parent: ID; index: number | undefined; clipped?: boolean } {
     const ref = s.selection[s.selection.length - 1] ?? s.activeLayer;
     const n = ref ? s.doc.nodes[ref] : undefined;
+    const mode = this.state.drawMode;
     // isolation mode: new objects go into the isolated group (on top, unless placed above an object inside it)
-    if (s.isolated && s.doc.nodes[s.isolated] && !(n && s.isInsideIsolation(n.id))) return { parent: s.isolated, index: undefined };
+    if (s.isolated && s.doc.nodes[s.isolated] && !(n && s.isInsideIsolation(n.id))) return { parent: s.isolated, index: mode === 'behind' ? 0 : undefined };
     if (n && n.parent && !isEffectivelyLocked(s.doc, n.parent)) {
       const p = s.doc.nodes[n.parent] as GroupNode;
-      return { parent: p.id, index: p.children.indexOf(n.id) + 1 };
+      const at = p.children.indexOf(n.id);
+      if (mode === 'inside' && canDrawInside(s)) return { parent: p.id, index: at + 1, clipped: true };
+      return { parent: p.id, index: mode === 'behind' ? at : at + 1 };
     }
-    return { parent: s.doc.rootId, index: undefined };
+    return { parent: s.doc.rootId, index: mode === 'behind' ? 0 : undefined };
+  }
+
+  /** a new object as the current draw mode places it (clipped to the object below for Draw Inside) */
+  placed<T extends SceneNode>(ip: { clipped?: boolean }, node: T): T {
+    return ip.clipped ? { ...node, clipped: true } : node;
   }
 
   /** Insert nodes (one transaction) and select them. */
-  addNodes(label: string, nodes: SceneNode[], opts: { parent?: ID; index?: number; select?: boolean } = {}): ID[] {
+  addNodes(label: string, nodes: SceneNode[], opts: { parent?: ID; index?: number; clipped?: boolean; select?: boolean } = {}): ID[] {
     const s = this.requireActive();
-    const ip = opts.parent ? { parent: opts.parent, index: opts.index } : this.insertionPoint(s);
+    const ip = opts.parent ? { parent: opts.parent, index: opts.index, clipped: opts.clipped } : this.insertionPoint(s);
     s.execute(label, (doc) => {
       let d = doc;
       let idx = ip.index;
       for (const n of nodes) {
-        d = insertNode(d, n, ip.parent, idx);
+        d = insertNode(d, this.placed(ip, n), ip.parent, idx);
         if (idx !== undefined) idx++;
       }
       return d;
@@ -407,3 +430,4 @@ function logUnexpected(e: unknown, msg: string): void {
   if (/^(error|reason|toast)\.[A-Za-z0-9_.]+$/.test(msg)) console.info(`[formative] ${msg}`);
   else console.error(e);
 }
+

@@ -8,7 +8,7 @@
 | PNG／JPEG／WebP／GIF | ✓ | ✓（嵌入影像或像素圖層） | 原始位元組 | PNG／JPEG／WebP | 不適用（攤平） | E2E B／D／70.2 |
 | SVG | ✓ | ✓ | 路徑、填色、筆畫、虛線、漸層、文字（單一物件）、群組、transform、單一路徑 clip-path、內嵌影像 | ✓（真向量） | 路徑幾何（`svg.test.ts` 匯出→匯入） | `tests/unit/svg.test.ts`, `fuzz.test.ts`, E2E 惡意 SVG；匯出以 librsvg 與瀏覽器 `<img>` 逐像素對照（`external.spec.ts`） |
 | PDF | ✓ | Beta | 路徑、顏色、透明度、混合、剪裁、影像、文字（可編輯） | Beta | 本程式匯出 → 匯入後外觀相同（平均差 < 0.3／255） | `formats.test.ts`、`pdf-import.test.ts`、`fuzz.test.ts`；匯出以 Poppler 對照（`external-readers.test.ts`、`external.spec.ts`） |
-| PSD | 部分 | Beta | 見下 | – | – | `tests/unit/formats.test.ts`, `psd-independent.test.ts`（ag-psd 產生的檔案）, `fuzz.test.ts` |
+| PSD | 部分 | Beta | 見下 | Beta（8-bit RGB 分層） | 本程式匯出 → 匯入：圖層結構與屬性保留，外觀最大差 1／255 | `tests/unit/formats.test.ts`, `psd-independent.test.ts`（ag-psd 產生的檔案）, `fuzz.test.ts`；匯出：`psdExport.spec.ts`（ag-psd 讀回）、`psdExport.test.ts` |
 | AI（PDF 相容） | ✓ | Beta（經由 PDF 內容） | 同 PDF；Illustrator 專屬資料不可用 | – | – | `external.spec.ts`（.ai 檔名的 PDF 相容檔） |
 
 ## SVG 匯入
@@ -56,6 +56,25 @@
 | 損毀或惡意的尺寸宣告 | 配置記憶體前檢查實際資料量，拒絕並說明（模糊測試 2000 例） |
 | 測試來源 | 本專案的測試產生器與獨立實作 ag-psd 產生的檔案；**尚未以 Photoshop 實際存檔測試** |
 | 圖層效果（lfx2）、向量遮色片 | 未讀取 |
+| 群組穿透、填滿不透明度（iOpa）、鎖定（lspf）、透明度鎖定 | ✓（2026-12-13） |
+
+## PSD 匯出（Beta，2026-12-13）
+
+| 特性 | 結果 |
+|---|---|
+| 8-bit RGB、PSD v1（最大 30000 px）、RLE 通道、ResolutionInfo、合併影像 | ✓ |
+| 每個物件一個像素圖層（裁到非透明範圍）、群組（section divider） | ✓ |
+| 名稱（Unicode `luni`）、不透明度、填滿不透明度、可見度、剪裁、鎖定、透明度鎖定 | ✓ |
+| 混合模式 | 27 種中可對應者；其他以「正常」寫入並報告 |
+| 群組穿透 | ✓（section divider 的混合鍵 `pass`） |
+| 圖層遮色片 | 位於整數像素位置、比例 1、沒有圖層樣式的圖層保留為遮色片（含停用、反轉）；其他畫進像素並報告 |
+| 工作區域背景 | 不透明匯出時成為最下層「Background」圖層 |
+| 文字、向量物件 | 畫成像素並報告（Photoshop 中文字不可編輯；沒有寫入 TySh 文字資料） |
+| 圖層樣式、向量遮色片、不透明度遮色片 | 畫進像素並報告 |
+| 有遮色片／圖層樣式／即時 Repeat 的群組 | 整組成為一個像素圖層並報告 |
+| 調整圖層 | 不輸出為 Photoshop 調整圖層；效果只在合併影像中，並報告 |
+| 圖層像素與合併影像一致性 | Chromium、Firefox：重新開啟後外觀最大差 ≤ 3；WebKit：透過物件大小圖層合成的物件（如 Multiply 50%）邊緣反鋸齒差最多 1/8 像素覆蓋率（瀏覽器光柵化差異），平坦區域相同 |
+| 驗證 | ag-psd（獨立實作）讀回的圖層與屬性正確、合併影像與 PNG 匯出逐像素相同；FORMATIVE 重新開啟後外觀最大差 1；**尚未以 Photoshop 本身開啟驗證** |
 
 ## PDF／AI 匯入（Beta）
 

@@ -28,6 +28,8 @@ import { PANEL_IDS, type PanelId, defaultPanelStates, findPanel, iconicView, isP
 import { createTrimMarks } from './ops/trimMarks';
 import { releasableGroup, releaseToLayers } from './ops/releaseLayers';
 import { splitGridTargets } from './ops/splitGrid';
+import { traceSource } from './ops/generateVector';
+import { canDrawInside } from './ops/drawMode';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
 /** Every command group, menus first (the shortcut list filters by these). */
@@ -104,6 +106,8 @@ export interface Services {
   saveAs(): Promise<void>;
   openFilePicker(): void;
   placeFilePicker(): void;
+  /** pick an image, place it and open Generate Vector for it */
+  traceFilePicker(): void;
   fontFilePicker(): void;
 }
 
@@ -169,6 +173,11 @@ const pixelTarget = (e: EditorEngine) => {
   } catch (err) {
     return (err as Error).message;
   }
+};
+/** Filters and destructive adjustments: a pixel layer, or the Quick Mask (filtered as a gray image) */
+const filterTarget = (e: EditorEngine) => {
+  const r = pixelTarget(e);
+  return r === 'reason.maskTarget' && e.active()?.quickMask ? true : r;
 };
 const anyPixelTarget = (e: EditorEngine) => {
   const w = writable(e);
@@ -319,7 +328,7 @@ export const COMMANDS: Command[] = [
   { id: 'image.rasterize', menu: 'image', keywords: 'rasterize 點陣化', enabled: single, run: (e) => run(e, () => rasterizeNode(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
   ...ADJUSTMENT_KINDS.map<Command>((k, i) => ({
     id: `image.adjust.${k}`, menu: 'image', sub: 'menu.adjustments', sep: i === 0, shortcut: k === 'invert' ? 'Mod+I' : k === 'levels' ? 'Mod+L' : k === 'curves' ? 'Mod+M' : k === 'hueSaturation' ? 'Mod+U' : undefined,
-    keywords: `adjust ${k} 調整`, enabled: pixelTarget,
+    keywords: `adjust ${k} 調整`, enabled: filterTarget,
     run: (e) => (k === 'invert' ? run(e, () => lay.applyAdjustmentNow(e, { kind: 'invert' })) : dialog(e, { kind: 'adjustment', adjustment: k, destructive: true })),
   })),
   // Object
@@ -364,6 +373,29 @@ export const COMMANDS: Command[] = [
   { id: 'object.releaseCompound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+Alt+Shift+8', keywords: 'release compound 釋放複合路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.releaseCompound(e)) },
   { id: 'object.clipPath', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+7', keywords: 'clipping path mask 剪裁路徑 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => vec.makeClippingPath(e)) },
   { id: 'object.releaseClip', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+Alt+7', keywords: 'release clipping 釋放', enabled: hasSel, run: (e) => run(e, () => vec.releaseVectorMask(e)) },
+  // Illustrator's Shift+D: Draw Normal → Draw Behind → Draw Inside (when one object is selected) → …
+  {
+    id: 'object.drawModeNext',
+    menu: 'object',
+    shortcut: 'Shift+D',
+    keywords: 'draw normal behind inside drawing modes 繪圖模式 一般繪圖 繪製在後方 內部繪圖',
+    enabled: (e) => (e.active() ? true : 'reason.noDocument'),
+    run: (e) => {
+      const s = e.active();
+      const order: Array<'normal' | 'behind' | 'inside'> = s && canDrawInside(s) ? ['normal', 'behind', 'inside'] : ['normal', 'behind'];
+      const i = order.indexOf(e.state.drawMode);
+      e.store.set({ drawMode: order[(i + 1) % order.length] });
+    },
+  },
+  // with an image or pixel layer selected it opens the trace options; otherwise it asks for an image to place and trace
+  {
+    id: 'object.generateVector',
+    menu: 'object',
+    sep: true,
+    keywords: 'generate vector image trace vectorize 產生向量 影像描圖 描圖 向量化',
+    enabled: writable,
+    run: (e) => (traceSource(e).startsWith('reason.') ? services?.traceFilePicker() : e.dialog({ kind: 'generate-vector' })),
+  },
   { id: 'object.opacityMask.make', menu: 'object', sub: 'menu.opacityMask', keywords: 'make opacity mask transparency luminance 製作不透明度遮色片 透明度', enabled: (e) => { const ok = canMakeOpacityMask(e); return ok === true ? writable(e) : ok; }, run: (e) => run(e, () => makeOpacityMask(e)) },
   { id: 'object.opacityMask.release', menu: 'object', sub: 'menu.opacityMask', keywords: 'release opacity mask 釋放不透明度遮色片', enabled: (e) => (e.selectedNodes().some((n) => n.opacityMask) ? writable(e) : 'reason.noOpacityMask'), run: (e) => run(e, () => releaseOpacityMask(e)) },
   ...(['union', 'subtract', 'intersect', 'exclude'] as const).map<Command>((op) => ({ id: `object.pathfinder.${op}`, menu: 'object', sub: 'menu.pathfinder', keywords: `pathfinder boolean ${op} 路徑管理員 聯集 減去 交集 差集`, enabled: nPaths(2), run: (e) => run(e, () => vec.pathfinder(e, op)) })),
@@ -444,9 +476,10 @@ export const COMMANDS: Command[] = [
   { id: 'select.expand', menu: 'select', keywords: 'expand grow 擴張', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.expand', 'label.distancePx', '4', (v) => sel.modifySelection(e, 'expand', v)) },
   { id: 'select.contract', menu: 'select', keywords: 'contract shrink 縮減', enabled: hasPixelSel, run: (e) => prompt(e, 'cmd.select.contract', 'label.distancePx', '4', (v) => sel.modifySelection(e, 'contract', v)) },
   { id: 'select.colorRange', menu: 'select', keywords: 'color range 顏色範圍', enabled: hasDoc, run: (e) => prompt(e, 'cmd.select.colorRange', 'label.fuzziness', '40', (v) => sel.selectColorRange(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 }, v)) },
+  { id: 'select.quickMask', menu: 'select', shortcut: 'Q', sep: true, keywords: 'quick mask mode paint selection 快速遮色片 以快速遮色片模式編輯', enabled: hasDoc, checked: (e) => !!e.active()?.quickMask, run: (e) => run(e, () => sel.toggleQuickMask(e)) },
   { id: 'select.fromLayer', menu: 'select', keywords: 'load transparency layer selection 載入選取範圍', enabled: single, run: (e) => run(e, () => sel.selectionFromLayer(e, e.active()!.activeLayer ?? e.active()!.selection[0])) },
   // Filter (destructive, with preview)
-  ...FILTERS.map<Command>((f, i) => ({ id: `filter.${f.id}`, menu: 'filter', sub: `menu.filter.${f.category}`, sep: i === 0, keywords: `filter ${f.id} 濾鏡`, enabled: pixelTarget, maturity: f.maturity === 'beta' ? 'beta' : undefined, run: (e) => dialog(e, { kind: 'filter', filter: f.id }) })),
+  ...FILTERS.map<Command>((f, i) => ({ id: `filter.${f.id}`, menu: 'filter', sub: `menu.filter.${f.category}`, sep: i === 0, keywords: `filter ${f.id} 濾鏡`, enabled: filterTarget, maturity: f.maturity === 'beta' ? 'beta' : undefined, run: (e) => dialog(e, { kind: 'filter', filter: f.id }) })),
   { id: 'filter.liquify', menu: 'filter', sep: true, keywords: 'liquify warp 液化', enabled: pixelTarget, run: (e) => e.setTool('liquify'), maturity: 'experimental' },
   // Effect (non-destructive)
   ...FX.map<Command>((t) => ({ id: `effect.${t}`, menu: 'effect', keywords: `effect live ${t} 效果 非破壞`, enabled: hasSel, run: (e) => run(e, () => lay.addEffect(e, t)) })),
@@ -462,9 +495,19 @@ export const COMMANDS: Command[] = [
   { id: 'view.grid', menu: 'view', shortcut: "Mod+'", keywords: 'grid 格線', checked: (e) => e.state.view.grid, run: (e) => e.store.set((s) => ({ view: { ...s.view, grid: !s.view.grid, snap: { ...s.view.snap, grid: !s.view.grid } } })) },
   { id: 'view.guides', menu: 'view', shortcut: 'Mod+;', keywords: 'guides 參考線', checked: (e) => e.state.view.guides, run: (e) => e.store.set((s) => ({ view: { ...s.view, guides: !s.view.guides } })) },
   { id: 'view.snap', menu: 'view', shortcut: 'Mod+Shift+;', keywords: 'snap smart guides 對齊 吸附 智慧參考線', checked: (e) => e.state.view.snap.enabled, run: (e) => e.store.set((s) => ({ view: { ...s.view, snap: { ...s.view.snap, enabled: !s.view.snap.enabled } } })) },
+  // what Snap pulls to (also Properties ▸ Snap Options); each is a View menu toggle
+  ...(['points', 'grid', 'guides', 'objects', 'artboards'] as const).map<Command>((k) => ({
+    id: `view.snapTo.${k}`,
+    menu: 'view',
+    sub: 'menu.snapTo',
+    keywords: `snap to ${k} 靠齊 吸附`,
+    checked: (e) => e.state.view.snap[k],
+    run: (e) => e.store.set((st) => ({ view: { ...st.view, snap: { ...st.view.snap, [k]: !st.view.snap[k] } } })),
+  })),
   { id: 'view.pixelPreview', menu: 'view', shortcut: 'Mod+Alt+Y', keywords: 'pixel preview antialiasing export pixels 像素預視 鋸齒', enabled: hasDoc, checked: (e) => !!e.active()?.pixelPreview, run: (e) => { const s = e.active()!; s.pixelPreview = !s.pixelPreview; s.touch(); } },
   { id: 'view.outline', menu: 'view', shortcut: 'Mod+Y', keywords: 'outline view wireframe preview 外框檢視 線框', enabled: hasDoc, checked: (e) => !!e.active()?.outlineView, run: (e) => { const s = e.active()!; s.outlineView = !s.outlineView; s.touch(); } },
   { id: 'view.gridOptions', menu: 'view', keywords: 'grid options gridline every subdivisions spacing 格線選項 格線間距 細分', enabled: writable, run: (e) => dialog(e, { kind: 'grid-options' }) },
+  { id: 'view.transparencyGrid', menu: 'view', shortcut: 'Mod+Shift+D', keywords: 'transparency grid checkerboard 透明度格點', checked: (e) => !!e.state.view.transparencyGrid, run: (e) => e.store.set((s) => ({ view: { ...s.view, transparencyGrid: !s.view.transparencyGrid } })) },
   { id: 'view.pixelGrid', menu: 'view', keywords: 'pixel grid 像素格點', checked: (e) => e.state.view.pixelGrid, run: (e) => e.store.set((s) => ({ view: { ...s.view, pixelGrid: !s.view.pixelGrid } })) },
   { id: 'view.newGuides', menu: 'view', keywords: 'new guide guide layout columns rows gutter margin 新增參考線 參考線版面 欄 列 間距 邊界', enabled: writable, run: (e) => dialog(e, { kind: 'new-guides' }) },
   { id: 'view.clearGuides', menu: 'view', keywords: 'clear guides 清除參考線', enabled: writable, run: (e) => run(e, () => docOps.clearGuides(e)) },

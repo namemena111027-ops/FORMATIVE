@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, dragWorld, engineEval, sample, doc, nodesOfType, toScreen, mod } from './helpers';
+import { freshApp, newDocument, tool, dragWorld, engineEval, sample, doc, nodesOfType, toScreen, mod, exactView } from './helpers';
 
 /**
  * Live corners (takeover §6, format v15) with the real mouse and keyboard:
@@ -24,6 +24,7 @@ test('Live corners: drag a widget to round every corner, Alt-click for chamfers,
   test.setTimeout(120_000);
   await freshApp(page);
   await newDocument(page, 400, 300, 'Corners');
+  await exactView(page, 2);
   await tool(page, 'rect');
   await dragWorld(page, 100, 60, 300, 220);
   const id = nodesOfType(await doc(page), 'path')[0].id;

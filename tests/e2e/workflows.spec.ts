@@ -192,7 +192,7 @@ test.describe('Editing robustness', () => {
     await engineEval(page, `async (e) => { const p = window.__formative.persistence; await p.autosave(e.active()); }`);
     const page2 = await context.newPage();
     await page.close();
-    await page2.goto('./');
+    await page2.goto('./?start=home');
     await expect(page2.getByTestId('recovery')).toBeVisible();
     await page2.getByTestId('recover').click();
     await expect(page2.getByTestId('home')).toBeHidden();
@@ -207,7 +207,7 @@ test.describe('Editing robustness', () => {
     await page.keyboard.press('Control+s');
     await expect(page.getByTestId('save-state')).toHaveText(/Saved|已保存/);
     const page2 = await context.newPage();
-    await page2.goto('./');
+    await page2.goto('./?start=home');
     await page2.getByTestId('project-card').first().locator('.project-thumb').click();
     await expect(page2.getByTestId('home')).toBeHidden();
     await expect.poll(() => engineEval<boolean>(page2, `(e) => e.active().readOnly`)).toBe(true);

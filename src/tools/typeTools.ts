@@ -49,7 +49,7 @@ function createAndEdit(ctx: ToolCtx, node: TextNode): void {
   const ip = ctx.engine.insertionPoint(s);
   const pinv = invert(ip.parent === s.doc.rootId ? s.doc.nodes[s.doc.rootId].transform : worldMatrix(s.doc, ip.parent));
   if (pinv) node.transform = multiply(pinv, node.transform);
-  ctx.engine.guard(() => s.execute('history.newText', (doc) => insertNode(doc, node, ip.parent, ip.index)));
+  ctx.engine.guard(() => s.execute('history.newText', (doc) => insertNode(doc, ctx.engine.placed(ip, node), ip.parent, ip.index)));
   beginTextEdit(ctx.engine, node.id);
 }
 

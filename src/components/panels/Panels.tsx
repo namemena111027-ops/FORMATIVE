@@ -28,6 +28,7 @@ import { fromPx, toPx } from '../../core/document/units';
 import { runCommand } from '../../app/commands';
 import { patchOpacityMask } from '../../app/ops/opacityMask';
 import { newId } from '../../core/document/ids';
+import { WIDTH_PROFILES } from '../../app/ops/strokeProfiles';
 import { placeSymbol, redefineSymbol, deleteSymbol, renameSymbol } from '../../app/ops/symbols';
 import { symbolUsage } from '../../core/document/symbols';
 import { localBounds } from '../../engine/render/bounds';
@@ -116,26 +117,49 @@ export function PropertiesPanel() {
           </div>
         </div>
       );
+    const abIndex = Math.max(0, s.doc.artboards.findIndex((a) => a.id === ab?.id));
+    const goArtboard = (i: number) => {
+      const a = s.doc.artboards[Math.max(0, Math.min(s.doc.artboards.length - 1, i))];
+      if (a) g(() => activateArtboard(engine, a.id, true));
+    };
+    // design mock-up: "No Selection", then Document (units, artboard with ◂ ▸, Edit Artboards) and the view sections
     return (
-      <div className="props" data-testid="properties-panel">
-        <div className="sub-title">{t('props.document')}</div>
-        <label className="field">
-          <span className="field-label">{t('label.name')}</span>
-          <input value={s.doc.name} onChange={(e) => g(() => setDocumentProps(engine, { name: e.target.value }))} data-testid="doc-name" />
-        </label>
-        <Select label={t('props.units')} value={units} onChange={(v) => g(() => setDocumentProps(engine, { units: v }))} options={(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => ({ value: u, label: u }))} testId="props-units" />
-        {ab && (
-          <Select
-            label={t('props.artboard')}
-            value={ab.id}
-            onChange={(id) => g(() => activateArtboard(engine, id, true))}
-            options={s.doc.artboards.map((a, i) => ({ value: a.id, label: `${i + 1} · ${a.name}` }))}
-            testId="props-artboard"
-          />
-        )}
-        <div className="quick-actions">
-          <button type="button" className="btn small" onClick={() => engine.setTool('artboard')} data-testid="props-edit-artboards">{t('docsetup.editArtboards')}</button>
-        </div>
+      <div className="props props-nosel" data-testid="properties-panel">
+        <div className="props-none">{t('ctl.noSelection')}</div>
+        <section className="props-sec">
+          <div className="sub-title">{t('props.document')}</div>
+          <label className="props-line">
+            <span className="props-lbl">{t('props.unitsLabel')}</span>
+            <select className="props-select" value={units} onChange={(e) => g(() => setDocumentProps(engine, { units: e.target.value as typeof units }))} data-testid="props-units">
+              {(['px', 'mm', 'cm', 'pt', 'in'] as const).map((u) => (
+                <option key={u} value={u}>
+                  {t(`unit.${u}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {ab && (
+            <div className="props-line">
+              <label className="props-lbl" htmlFor="props-artboard">
+                {t('props.artboardLabel')}
+              </label>
+              <select id="props-artboard" className="props-select narrow" value={ab.id} title={ab.name} onChange={(e) => g(() => activateArtboard(engine, e.target.value, true))} data-testid="props-artboard">
+                {s.doc.artboards.map((a, i) => (
+                  <option key={a.id} value={a.id} title={a.name}>
+                    {i + 1}
+                  </option>
+                ))}
+              </select>
+              <IconButton icon="chevronLeft" small label={t('status.prevArtboard')} disabled={abIndex === 0} onClick={() => goArtboard(abIndex - 1)} testId="props-ab-prev" />
+              <IconButton icon="chevronRight" small label={t('status.nextArtboard')} disabled={abIndex >= s.doc.artboards.length - 1} onClick={() => goArtboard(abIndex + 1)} testId="props-ab-next" />
+            </div>
+          )}
+          <div className="props-line center">
+            <button type="button" className="btn small props-wide" onClick={() => engine.setTool('artboard')} data-testid="props-edit-artboards">
+              {t('docsetup.editArtboards')}
+            </button>
+          </div>
+        </section>
         <DocumentViewSections />
       </div>
     );
@@ -229,40 +253,52 @@ function DocumentViewSections() {
   const inc = fromPx(view.keyIncrement ?? 1, units, s.doc.ppi);
   /** an icon on/off button (aria-pressed), named by its tooltip and accessible name */
   const toggle = (icon: string, label: string, on: boolean, onClick: () => void, testId: string) => <IconButton icon={icon} label={label} active={on} onClick={onClick} testId={testId} />;
-  const action = (icon: string, label: string, onClick: () => void, testId: string) => <IconButton icon={icon} label={label} onClick={onClick} testId={testId} />;
   const snapIcon = { objects: 'snapObject', guides: 'snapGuide', grid: 'snapGrid', artboards: 'snapArtboard', points: 'snapPoint' } as const;
   return (
     <>
-      <div className="sub-title">{t('props.rulersGrids')}</div>
-      <div className="icon-row">
-        {toggle('rulers', t('cmd.view.rulers'), view.rulers, () => cmd('view.rulers'), 'props-rulers')}
-        {toggle('gridShow', t('cmd.view.grid'), view.grid, () => cmd('view.grid'), 'props-grid')}
-        {toggle('pixelGrid', t('cmd.view.pixelGrid'), view.pixelGrid, () => cmd('view.pixelGrid'), 'props-pixel-grid')}
-        {action('gridOptions', t('cmd.view.gridOptions').replace(/…$/, ''), () => cmd('view.gridOptions'), 'props-grid-options')}
-      </div>
-      <div className="sub-title">{t('props.guides')}</div>
-      <div className="icon-row">
-        {toggle('guidesShow', t('cmd.view.guides'), view.guides, () => cmd('view.guides'), 'props-guides')}
-        {toggle('guidesLock', t('cmd.view.lockGuides'), view.guidesLocked, () => cmd('view.lockGuides'), 'props-lock-guides')}
-        {action('guidesNew', t('cmd.view.newGuides').replace(/…$/, ''), () => cmd('view.newGuides'), 'props-new-guides')}
-        {action('guidesClear', t('cmd.view.clearGuides'), () => cmd('view.clearGuides'), 'props-clear-guides')}
-      </div>
-      <div className="sub-title">{t('props.snapOptions')}</div>
-      <div className="icon-row">
-        {toggle('snapSmart', t('cmd.view.snap'), view.snap.enabled, () => setSnap({ enabled: !view.snap.enabled }), 'props-snap')}
-        {(['objects', 'guides', 'grid', 'artboards', 'points'] as const).map((k) => (
-          <span key={k} className="icon-row-item">{toggle(snapIcon[k], t(`props.snap.${k}`), view.snap[k], () => setSnap({ [k]: !view.snap[k] }), `props-snap-${k}`)}</span>
-        ))}
-      </div>
-      <div className="sub-title">{t('prefs.title')}</div>
-      <NumberField label={t('prefs.keyIncrement')} title={t('prefs.keyIncrementHint')} value={inc} min={0.001} max={10000} precision={3} unit={units} width={200} onChange={(v) => setView({ keyIncrement: Math.max(0.001, toPx(v, units, s.doc.ppi)) })} testId="props-key-increment" />
-      <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={!!view.previewBounds} onChange={(v) => setView({ previewBounds: v })} testId="props-preview-bounds" />
-      <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={view.scaleStrokes !== false} onChange={(v) => setView({ scaleStrokes: v })} testId="props-scale-strokes-pref" />
-      <div className="sub-title">{t('props.quickActions')}</div>
-      <div className="quick-actions">
-        <button type="button" className="btn small" onClick={() => cmd('file.documentSetup')} data-testid="props-doc-setup">{t('cmd.file.documentSetup').replace(/…$/, '')}</button>
-        <button type="button" className="btn small" onClick={() => cmd('edit.preferences')} data-testid="props-preferences">{t('cmd.edit.preferences').replace(/…$/, '')}</button>
-      </div>
+      <section className="props-sec props-row">
+        <div className="sub-title">{t('props.rulersGrids')}</div>
+        <div className="icon-row">
+          {toggle('rulers', t('cmd.view.rulers'), view.rulers, () => cmd('view.rulers'), 'props-rulers')}
+          {toggle('gridShow', t('cmd.view.grid'), view.grid, () => cmd('view.grid'), 'props-grid')}
+          {toggle('transparencyGrid', t('cmd.view.transparencyGrid'), !!view.transparencyGrid, () => cmd('view.transparencyGrid'), 'props-transparency-grid')}
+        </div>
+      </section>
+      <section className="props-sec props-row">
+        <div className="sub-title">{t('props.guides')}</div>
+        <div className="icon-row">
+          {toggle('guidesShow', t('cmd.view.guides'), view.guides, () => cmd('view.guides'), 'props-guides')}
+          {toggle('guidesLock', t('cmd.view.lockGuides'), view.guidesLocked, () => cmd('view.lockGuides'), 'props-lock-guides')}
+          {toggle('snapSmart', t('cmd.view.snap'), view.snap.enabled, () => setSnap({ enabled: !view.snap.enabled }), 'props-snap')}
+        </div>
+      </section>
+      <section className="props-sec props-row">
+        <div className="sub-title">{t('props.snapOptions')}</div>
+        <div className="icon-row">
+          {(['points', 'grid', 'objects'] as const).map((k) => (
+            <span key={k} className="icon-row-item">
+              {toggle(snapIcon[k], t(`props.snap.${k}`), view.snap[k], () => setSnap({ [k]: !view.snap[k] }), `props-snap-${k}`)}
+            </span>
+          ))}
+        </div>
+      </section>
+      <section className="props-sec">
+        <div className="sub-title">{t('prefs.title')}</div>
+        <div className="props-line">
+          <NumberField label={t('prefs.keyIncrementLabel')} title={t('prefs.keyIncrementHint')} value={inc} min={0.001} max={10000} precision={4} unit={units} width={190} onChange={(v) => setView({ keyIncrement: Math.max(0.001, toPx(v, units, s.doc.ppi)) })} testId="props-key-increment" />
+        </div>
+        <Check label={t('align.previewBounds')} title={t('align.previewBoundsHint')} checked={!!view.previewBounds} onChange={(v) => setView({ previewBounds: v })} testId="props-preview-bounds" />
+        <Check label={t('props.scaleCorners')} title={t('props.scaleCornersHint')} checked={view.scaleCorners !== false} onChange={(v) => setView({ scaleCorners: v })} testId="props-scale-corners" />
+        <Check label={t('props.scaleStrokes')} title={t('props.scaleStrokesHint')} checked={view.scaleStrokes !== false} onChange={(v) => setView({ scaleStrokes: v })} testId="props-scale-strokes-pref" />
+      </section>
+      <section className="props-sec">
+        <div className="sub-title">{t('props.quickActions')}</div>
+        <div className="quick-actions two">
+          <button type="button" className="btn small" onClick={() => cmd('file.documentSetup')} data-testid="props-doc-setup">{t('ctl.docSetup')}</button>
+          <button type="button" className="btn small" onClick={() => cmd('edit.preferences')} data-testid="props-preferences">{t('ctl.preferences')}</button>
+          <button type="button" className="btn small full" onClick={() => cmd('object.generateVector')} data-testid="props-generate-vector">{t('cmd.object.generateVector')}</button>
+        </div>
+      </section>
     </>
   );
 }
@@ -506,13 +542,7 @@ function MaskSection() {
 
 // ── Appearance: fills & strokes (§6.8-6.9) ─────────────────────────────────
 
-const PROFILES: Record<string, Stroke['widthProfile']> = {
-  uniform: null,
-  taper: [{ t: 0, w: 0.05 }, { t: 0.5, w: 1 }, { t: 1, w: 0.05 }],
-  start: [{ t: 0, w: 0.05 }, { t: 1, w: 1 }],
-  end: [{ t: 0, w: 1 }, { t: 1, w: 0.05 }],
-  bulge: [{ t: 0, w: 0.4 }, { t: 0.5, w: 1.6 }, { t: 1, w: 0.4 }],
-};
+const PROFILES = WIDTH_PROFILES;
 
 /** Stroke ▸ Arrowheads: start and end shape, their scale, swap, and where the tip goes. */
 function ArrowheadFields({ st, onPatch, index }: { st: Stroke; onPatch: (p: Partial<Stroke>) => void; index: number }) {

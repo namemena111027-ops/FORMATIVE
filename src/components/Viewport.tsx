@@ -11,15 +11,17 @@ import { importFiles } from '../app/ops/io';
 import { applyTextInput, endTextEdit, setComposition, setTextSelection, verticalCaret } from '../app/ops/text';
 import { plainText, caretAt } from '../engine/text/layout';
 import { cachedLayout } from '../engine/render/bounds';
+import { quickMaskCanvas } from '../engine/render/resources';
 import { worldMatrix } from '../core/document/tree';
 import type { TextNode } from '../core/document/types';
 import { isMac, textEditCommand } from '../app/shortcuts';
 import { runCommand } from '../app/commands';
 import { drawGuides } from '../tools/guides';
 import { addGuide, moveGuide } from '../app/ops/document';
+import { CanvasScrollbar } from './Chrome';
 import { pasteFromSystem, copySelection, writeSystemClipboard } from '../app/ops/clipboard';
 import { takePendingPaste } from '../app/shortcuts';
-import { previewMap } from '../app/preview';
+import { previewMap, QUICK_MASK_PREVIEW } from '../app/preview';
 import { ISOLATION_DIM } from '../app/ops/isolation';
 import { IsolationBar } from './IsolationBar';
 
@@ -273,12 +275,14 @@ export function Viewport() {
           const view = compose(scaling(dpr), s.viewMatrix());
           // the resolved theme (the 'system' setting resolves to light or dark on <html data-theme>)
           const pat = checkerPattern(g, document.documentElement.dataset.theme !== 'light');
+          const tgrid = !!engine.state.view.transparencyGrid;
           for (const ab of s.doc.artboards) {
             g.save();
             g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
             g.shadowColor = 'rgba(0,0,0,0.35)';
             g.shadowBlur = 12;
-            if (pat && (!ab.background || ab.background.a < 1)) {
+            // View ▸ Show Transparency Grid: every artboard shows the checkerboard instead of its colour
+            if (pat && (tgrid || !ab.background || ab.background.a < 1)) {
               g.setTransform(1, 0, 0, 1, 0, 0);
               const p0 = apply(view, { x: ab.x, y: ab.y });
               const p1 = apply(view, { x: ab.x + ab.width, y: ab.y + ab.height });
@@ -302,7 +306,7 @@ export function Viewport() {
               g.imageSmoothingEnabled = s.viewport.zoom * dpr < 1;
               g.drawImage(img as CanvasImageSource, px.x, px.y);
               g.restore();
-            } else (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: true, rasterOverride: previewMap, pixelRatio: dpr, dim });
+            } else (s.outlineView ? renderOutline : renderScene)(g, s.doc, s.res, { view, width: c.width, height: c.height, backgrounds: !engine.state.view.transparencyGrid, rasterOverride: previewMap, pixelRatio: dpr, dim });
           } catch (e) {
             // a rendering failure must never corrupt the document (§67)
             console.error(e);
@@ -344,10 +348,14 @@ export function Viewport() {
           g.stroke();
         }
         const lp = bleeds ? apply(vm, { x: ab.x - bl.left, y: ab.y - bl.top }) : p;
-        // artboard name in the theme's label colour: the old fixed light grey had almost no contrast on the light pasteboard
-        g.fillStyle = labelInk;
-        g.fillText(ab.name, lp.x, lp.y - 5);
-        g.strokeStyle = ab.id === s.artboardId ? '#2f8cff' : 'rgba(0,0,0,0.25)';
+        // artboard name in the theme's label colour (the old fixed light grey had almost no contrast on the light
+        // pasteboard); a single artboard goes unlabelled as in the design mock-up, unless the Artboard tool is in use
+        if (s.doc.artboards.length > 1 || st.tool === 'artboard') {
+          g.fillStyle = labelInk;
+          g.fillText(ab.name, lp.x, lp.y - 5);
+        }
+        // a dark hairline round the artboard; with several, the active one is the darkest
+        g.strokeStyle = ab.id === s.artboardId || s.doc.artboards.length === 1 ? '#161616' : 'rgba(0,0,0,0.4)';
         g.lineWidth = 1;
         g.strokeRect(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, Math.round(q.x - p.x), Math.round(q.y - p.y));
       }
@@ -403,6 +411,15 @@ export function Viewport() {
       if (st.view.guides) {
         const editable = !st.view.guidesLocked;
         drawGuides(g, s, o2().width, o2().height, editable ? s.selectedGuide : null, editable && (st.tool === 'select' || st.tool === 'groupSelect') ? selectHoverGuide() : null);
+      }
+      // Quick Mask: masked areas in translucent red
+      if (s.quickMask) {
+        const q = s.quickMask;
+        g.save();
+        g.transform(vm[0], vm[1], vm[2], vm[3], vm[4], vm[5]);
+        g.imageSmoothingEnabled = s.viewport.zoom < 2;
+        g.drawImage((previewMap.get(QUICK_MASK_PREVIEW) ?? quickMaskCanvas(q.surface)) as CanvasImageSource, q.x, q.y);
+        g.restore();
       }
       // pixel selection: marching ants
       if (s.rasterSelection) {
@@ -754,6 +771,7 @@ export function Viewport() {
         <TextInput />
         <IsolationBar />
       </div>
+      <CanvasScrollbar axis="y" />
     </div>
   );
 }

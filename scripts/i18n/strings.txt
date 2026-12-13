@@ -203,6 +203,7 @@ export.allArtboards|所有工作區域（批次）|All artboards (batch)
 export.currentArtboard|目前工作區域|Current artboard
 export.format|格式|Format
 export.formativeNote|完整可編輯的原生專案檔（含圖層、遮色片、文字、效果與像素）。|Fully editable native project (layers, masks, text, effects, pixels).
+export.psdNote|8 位元 RGB。每個物件成為一個像素圖層，群組保留為圖層群組，並保留名稱、不透明度、填滿、混合模式、穿透、可見度、剪裁遮色片、鎖定與圖層遮色片。文字與向量會點陣化，無法表達的內容列於報告。|8-bit RGB. Each object becomes a pixel layer and groups stay layer groups, keeping names, opacity, fill, blend modes, Pass Through, visibility, clipping masks, locks and layer masks. Type and vectors are rasterized; anything that cannot be expressed is listed in the report.
 export.pdfNote|一個工作區域一頁、實際尺寸。單純向量以 PDF 向量輸出；漸層、文字、遮色片與效果會以 2× 影像嵌入並列於報告。尚未提供 CMYK／ICC／PDF/X。|One page per artboard at physical size. Plain vectors stay vector; gradients, text, masks and effects are embedded as 2× images and listed in the report. No CMYK/ICC/PDF/X yet.
 export.quality|品質|Quality
 export.scale|縮放|Scale
@@ -231,6 +232,7 @@ format.webp|WebP|WebP
 format.svg|SVG（向量）|SVG (vector)
 format.pdf|PDF|PDF
 format.formative|FORMATIVE 專案|FORMATIVE project
+format.psd|PSD（Photoshop 圖層）|PSD (Photoshop layers)
 fparam.radius|半徑|Radius
 fparam.angle|角度|Angle
 fparam.distance|距離|Distance
@@ -348,6 +350,8 @@ history.scale|縮放|Scale
 history.selectAll|全選像素|Select all pixels
 history.selectLayer|載入圖層選取範圍|Load layer selection
 history.selection|選取範圍|Selection
+history.quickMask|快速遮色片模式|Quick Mask Mode
+history.quickMaskExit|離開快速遮色片|Exit Quick Mask
 history.selection.invert|反轉選取|Invert selection
 history.selection.feather|羽化|Feather
 history.selection.expand|擴張|Expand
@@ -662,6 +666,7 @@ status.tool|工具|Tool
 status.selected|已選取 {0} 個物件|{0} selected
 status.noSelection|未選取|No selection
 status.pixelSelection|像素選取中|Pixel selection
+status.quickMask|快速遮色片：黑色＝遮住、白色＝選取|Quick Mask: black masks, white selects
 status.editingMask|正在編輯遮色片|Editing mask
 storage.quota|裝置儲存空間不足：作品未被覆蓋，請下載備份並釋放空間。|Storage is full: nothing was overwritten. Download a backup and free up space.
 storage.volatile|瀏覽器無法保存本機專案。請在關閉分頁前下載 .formative 備份。|Browser project storage is unavailable. Download a .formative backup before closing this tab.
@@ -1018,6 +1023,7 @@ cmd.select.same.appearance|外觀|Appearance
 cmd.select.same.symbolInstance|符號實體|Symbol Instance
 cmd.select.same.fontFamily|字體系列|Font Family
 cmd.select.fromLayer|載入圖層透明度為選取範圍|Load Layer Transparency
+cmd.select.quickMask|以快速遮色片模式編輯|Edit in Quick Mask Mode
 cmd.filter.gaussianBlur|高斯模糊…|Gaussian Blur…
 cmd.filter.boxBlur|方框模糊…|Box Blur…
 cmd.filter.motionBlur|動態模糊…|Motion Blur…
@@ -1684,6 +1690,7 @@ adjustments.add|新增調整圖層|Add an adjustment layer
 adjustments.addKind|新增「{0}」調整圖層|Add a {0} adjustment layer
 adjustments.hint|調整圖層會改變它下方、同一個群組內的所有內容，不修改原本的像素，可隨時再編輯、隱藏或刪除。選取一個調整圖層即可在這裡編輯它的設定。|An adjustment layer changes everything below it in the same group without changing the original pixels; you can edit, hide or delete it at any time. Select an adjustment layer to edit its settings here.
 label.previewMode|預視|Preview
+label.quickMask|快速遮色片|Quick Mask
 label.outlineMode|外框|Outline
 cmd.edit.toggleFillStroke|切換填色／筆畫|Toggle Fill / Stroke
 history.swapFillStroke|交換填色與筆畫|Swap Fill and Stroke
@@ -1814,3 +1821,87 @@ cmd.view.gridOptions|格點選項…|Grid Options…
 grid.every|格點間距|Gridline every
 grid.subdivisions|細分|Subdivisions
 grid.step|靠齊間距：{0}|Snaps every {0}
+doc.untitled|未命名-{0}|Untitled-{0}
+toast.recoveryAvailable|有尚未保存的作品可以復原|Unsaved work can be recovered
+action.showRecovery|查看|Show
+menubar.panels|顯示面板|Show panels
+menubar.notices|通知|Notifications
+menubar.noticesNew|有新通知|new notifications
+menubar.noticesEmpty|目前沒有通知。保存、匯出、警告與錯誤訊息會列在這裡。|No notifications yet. Saves, exports, warnings and errors are listed here.
+ctl.strokeLabel|筆畫：|Stroke:
+ctl.opacityLabel|不透明度：|Opacity:
+ctl.styleLabel|樣式：|Style:
+ctl.docSetup|文件設定|Document Setup
+ctl.preferences|偏好設定|Preferences
+ctl.weightStep|筆畫寬度增減 1 pt（上半部增加、下半部減少；↑／↓ 鍵）|Stroke weight ±1 pt (upper half up, lower half down; ↑/↓ keys)
+ctl.weightPresets|常用筆畫寬度|Common stroke weights
+ctl.needPathStroke|選取有筆畫的路徑後可設定|Select a path with a stroke to set this
+ctl.needSelection|選取物件後可設定|Select an object to set this
+ctl.transparencyPanel|開啟透明度面板|Open the Transparency panel
+ctl.noStyles|（沒有繪圖樣式）|(no graphic styles)
+ctl.selectSame|選取相同|Select Same
+cmd.object.generateVector|產生向量|Generate Vector
+reason.traceSource|選取一個影像或像素圖層以產生向量|Select one image or pixel layer to generate vectors
+error.traceEmpty|沒有可描出的像素（選取的影像是空的或全部透明）|Nothing to trace (the image is empty or fully transparent)
+history.generateVector|產生向量|Generate Vector
+trace.groupName|{0}（向量）|{0} (vector)
+trace.pathName|色塊 {0}|Colour {0}
+trace.mode|模式|Mode
+trace.mode.color|彩色|Colour
+trace.mode.bw|黑白|Black and white
+trace.threshold|臨界值|Threshold
+trace.colors|顏色數|Colours
+trace.ignoreWhite|忽略白色|Ignore white
+trace.tolerance|路徑精確度（越小越貼近像素）|Path fitting (smaller follows the pixels more closely)
+trace.minArea|忽略小於此面積的斑點|Ignore specks smaller than
+trace.note|在本機以描圖演算法計算（不使用 AI 模型，影像不會上傳）。結果放在來源上方的群組中，來源保留不動。超過 100 萬像素的影像會以較低解析度描圖。|Computed on this device with a tracing algorithm (no AI model; the image is not uploaded). The result goes into a group above the source, which is kept. Images over one million pixels are traced at a reduced resolution.
+trace.working|描圖中…|Tracing…
+trace.result|{0} 個色塊路徑|{0} colour paths
+trace.truncated|路徑數量已達上限，只描出了一部分；可提高「忽略斑點」面積或減少顏色數|The path limit was reached and only part was traced; raise the speck size or use fewer colours
+toast.generatedVector|已產生向量|Vectors generated
+ctl.align|對齊|Align
+ctl.layersPanel|開啟圖層面板|Open the Layers panel
+toolbar.edit|編輯工具列（所有工具）|Edit Toolbar (all tools)
+drawMode.label|繪圖模式|Drawing modes
+drawMode.normal|一般繪圖|Draw Normal
+drawMode.behind|繪製在後方|Draw Behind
+drawMode.inside|內部繪圖|Draw Inside
+drawMode.needOne|選取一個物件後可在其內部繪圖|Select one object to draw inside it
+cmd.object.drawModeNext|切換繪圖模式|Cycle Drawing Modes
+history.drawInside|內部繪圖|Draw Inside
+hint.select|按一下物件即可選取；Shift+按一下即可選取多個物件；Alt+拖曳物件即可複製|Click an object to select it; Shift+click to select several objects; Alt+drag an object to copy it
+hint.direct|按一下錨點或線段即可選取；拖曳即可移動錨點；Alt+拖曳把手即可分離成轉角|Click an anchor or segment to select it; Drag to move anchors; Alt+drag a handle to make a corner
+hint.pen|按一下即可新增錨點；拖曳即可拉出曲線；按一下起點即可封閉路徑；Enter 或 Esc 結束|Click to add an anchor; Drag to pull out a curve; Click the first anchor to close the path; Enter or Esc finishes
+hint.type|按一下即可輸入點文字；拖曳即可建立區域文字；Esc 結束編輯|Click to type point text; Drag to make area text; Esc stops editing
+hint.rect|拖曳即可繪製矩形；Shift+拖曳為正方形；Alt+拖曳從中心繪製|Drag to draw a rectangle; Shift+drag for a square; Alt+drag from the centre
+hint.hand|拖曳即可平移畫面；按住空白鍵可暫時切換成手形工具|Drag to pan; Hold Space to use the Hand tool for a moment
+hint.zoom|按一下即可放大；Alt+按一下即可縮小；拖曳即可放大框選範圍|Click to zoom in; Alt+click to zoom out; Drag to zoom into an area
+status.help|鍵盤快速鍵|Keyboard shortcuts
+status.zoomPresets|縮放比例|Zoom levels
+status.fitWindow|符合視窗大小|Fit in window
+status.rotation|檢視旋轉|View rotation
+status.rotationPresets|常用旋轉角度|Rotation angles
+status.show|狀態列顯示|Show in status bar
+status.show.tool|目前工具|Current tool
+status.show.artboard|工作區域名稱|Artboard name
+status.show.size|工作區域大小|Artboard size
+status.show.selection|選取數量|Selection count
+status.show.undo|可還原的步驟|Undo steps
+status.undoSteps|{0} 個還原步驟|{0} undo steps
+cmd.view.transparencyGrid|顯示透明度格點|Show Transparency Grid
+props.unitsLabel|單位：|Units:
+props.artboardLabel|工作區域：|Artboard:
+prefs.keyIncrementLabel|鍵盤漸增：|Keyboard increment:
+props.scaleCorners|縮放圓角|Scale Corners
+props.scaleCornersHint|縮放圓角矩形時，圓角半徑也跟著縮放；關閉時圓角在頁面上維持原本的大小|When a rounded rectangle is scaled, its corner radii scale too; off keeps them the size they were on the page
+unit.px|像素|Pixels
+unit.mm|公釐|Millimeters
+unit.cm|公分|Centimeters
+unit.pt|點|Points
+unit.in|英寸|Inches
+cmd.view.snapTo.points|靠齊點|Snap to Point
+cmd.view.snapTo.grid|靠齊格點|Snap to Grid
+cmd.view.snapTo.guides|靠齊參考線|Snap to Guides
+cmd.view.snapTo.objects|靠齊物件|Snap to Objects
+cmd.view.snapTo.artboards|靠齊工作區域|Snap to Artboards
+menu.snapTo|靠齊選項|Snap Options

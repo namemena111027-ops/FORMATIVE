@@ -95,7 +95,9 @@ export const ILLUSTRATOR_CHANGES: Record<ActionId, string[]> = {
   // tools
   'tool:rect': ['M'],
   'tool:ellipse': ['L'],
-  'tool:lasso': [], // L is the Ellipse tool in Illustrator; Q is the (vector) Lasso, also Q here
+  'tool:lasso': [], // L is the Ellipse tool in Illustrator
+  'tool:vectorLasso': ['Q'], // Q is the Lasso in Illustrator; in FORMATIVE's own keys Q is Quick Mask, as in Photoshop
+  'cmd:select.quickMask': [],
   'tool:magicWand': [], // W is the Blend tool in Illustrator (not implemented); Y is the (vector) Magic Wand, also Y here
   'tool:scissors': ['C'],
   'tool:eraser': ['Shift+E'],

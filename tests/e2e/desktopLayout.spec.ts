@@ -4,9 +4,10 @@ import { freshApp, newDocument, tool, dragWorld, clickWorld, command, engineEval
 /**
  * The first-run arrangement is a desktop illustration editor's: menu bar,
  * Control bar, document tabs over the canvas, the toolbar to the LEFT of the
- * canvas, the panels (icon strip and dock) to the RIGHT, the status bar at the
- * bottom — at every desktop size and also on tablets and phones, where nothing
- * is stacked above or below the canvas.
+ * canvas, the panels (icon strip and dock) to the RIGHT, the status bar under
+ * the canvas (the panels run down beside it, as in the supplied design) — at
+ * every desktop size and also on tablets and phones, where nothing is stacked
+ * above or below the canvas.
  */
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -45,15 +46,18 @@ async function expectDesktopArrangement(page: Page, opts: { dock: boolean }) {
     expect(dock).not.toBeNull();
     expect(dock!.x).toBeGreaterThanOrEqual(strip.x + strip.w - 1);
     expect(dock!.x + dock!.w).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
-    expect(dock!.y + dock!.h).toBeLessThanOrEqual(status.y + 1);
+    expect(dock!.y + dock!.h).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   } else expect(dock).toBeNull();
+  // the status bar runs under the canvas only: the panels are beside it, not over it
+  expect(status.x + status.w).toBeLessThanOrEqual(strip.x + 1);
+  expect(strip.y + strip.h).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
   // nothing under the canvas but the status bar; the page does not scroll
   expect(Math.abs(vp.y + vp.h - status.y)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([page.viewportSize()!.width, page.viewportSize()!.height]);
 }
 
 for (const [w, h] of [[1920, 1080], [1600, 900], [1440, 900], [1366, 768]] as const) {
-  test(`desktop ${w}×${h}: Essentials — tools left, Properties and Layers tabbed on the right, the other panels as icons`, async ({ page }) => {
+  test(`desktop ${w}×${h}: Essentials — tools left, Properties docked on the right, the other panels (Layers too) as icons`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await start(page);
     expect(await engineEval<string>(page, '(e) => e.state.workspace')).toBe('essentials');
@@ -61,12 +65,11 @@ for (const [w, h] of [[1920, 1080], [1600, 900], [1440, 900], [1366, 768]] as co
     // the nine menus of a desktop illustration editor, in order
     const menus = await page.locator('.menus > .menu > [data-testid^="menu-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
     expect(menus).toEqual(['menu-file', 'menu-edit', 'menu-object', 'menu-type', 'menu-select', 'menu-effect', 'menu-view', 'menu-window', 'menu-help']);
-    // Properties in front, Layers as the second tab of the same group
+    // Properties alone in the dock; Layers is one of the icons beside it
     const dock = page.getByTestId('dock');
-    await expect(dock.getByTestId('panel-tab-properties')).toHaveAttribute('aria-selected', 'true');
-    await expect(dock.getByTestId('panel-tab-layers')).toBeVisible();
     await expect(dock.getByTestId('properties-panel')).toBeVisible();
-    for (const id of ['color', 'swatches', 'stroke', 'gradient', 'transparency', 'appearance', 'align', 'pathfinder', 'transform', 'character', 'paragraph'])
+    await expect(dock.getByTestId('panel-layers')).toHaveCount(0);
+    for (const id of ['color', 'swatches', 'stroke', 'gradient', 'transparency', 'appearance', 'layers', 'align', 'pathfinder', 'transform', 'character', 'paragraph'])
       await expect(page.getByTestId(`strip-${id}`)).toBeVisible();
   });
 }
@@ -92,7 +95,10 @@ test('tablet 820×1180 and phone 390×844: the same arrangement; on a phone the 
   expect(d.x).toBeGreaterThanOrEqual(tb.x + tb.w - 1);
   // no Expand button on a phone; the tabs of the group switch inside the drawer
   await expect(drawer.getByTestId('strip-expand')).toHaveCount(0);
-  await drawer.getByTestId('strip-tab-properties').click();
+  await drawer.getByTestId('strip-tab-artboards').click();
+  await expect(drawer.getByTestId('panel-artboards')).toBeVisible();
+  // Properties (docked on wider windows) is an icon of its own here
+  await page.getByTestId('strip-properties').click();
   await expect(drawer.getByTestId('properties-panel')).toBeVisible();
   await page.getByTestId('strip-properties').click();
   await expect(drawer).toHaveCount(0);
@@ -121,7 +127,7 @@ test('the dock collapses to icons from its bar and expands again; the choice is 
   await expect(page.getByTestId('dock')).toHaveCount(0);
   expect(await engineEval<boolean>(page, '(e) => e.state.dockCollapsed')).toBe(true);
   await page.getByTestId('dock-expand').click();
-  await expect(page.getByTestId('dock').getByTestId('panel-tab-properties')).toBeVisible();
+  await expect(page.getByTestId('dock').getByTestId('properties-panel')).toBeVisible();
 });
 
 test('Properties: with nothing selected the document, artboard and view toggles; the Artboard tool shows the artboard fields', async ({ page }) => {

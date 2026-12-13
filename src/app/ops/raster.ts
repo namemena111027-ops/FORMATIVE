@@ -26,12 +26,19 @@ export interface PaintTarget {
   /** world → surface pixel coordinates */
   worldToSurface: Mat;
   surfaceToWorld: Mat;
+  /** the Quick Mask (not a layer or a layer mask) */
+  quickMask?: boolean;
 }
 
 /** Resolve what a pixel tool paints on: the active pixel layer, or the active layer's mask. */
 export function paintTarget(s: DocSession): PaintTarget {
   const id = s.activeLayer ?? s.selection[s.selection.length - 1];
   const n = id ? s.doc.nodes[id] : undefined;
+  // Quick Mask mode: every paint tool paints the selection mask, whatever layer is active
+  if (s.quickMask) {
+    const q = s.quickMask;
+    return { node: n ?? s.doc.nodes[s.doc.rootId], surface: q.surface, isMask: true, quickMask: true, surfaceToWorld: translate(q.x, q.y), worldToSurface: translate(-q.x, -q.y) };
+  }
   if (!n) throw new PaintTargetError('error.noPixelLayer', 'new-layer');
   if (n.locked) throw new PaintTargetError('error.layerLocked', 'none');
   if (!n.visible) throw new PaintTargetError('error.layerHidden', 'none');

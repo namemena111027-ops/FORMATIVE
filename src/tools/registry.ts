@@ -44,47 +44,44 @@ export function getTool(id: ToolId): Tool {
 }
 
 /**
- * Toolbar layout, in the order of a desktop illustration editor's toolbar:
- * one button per group (its first tool until another is used; the rest in
- * the group's flyout), in sections (selection, drawing, modifying, pixel
- * tools, navigation) that the toolbar separates with a rule.
+ * Toolbar layout: one button per group (its first tool until another is
+ * used; the rest in the group's flyout), in one continuous two-column grid
+ * in the order of the design mock-up. `section` names the group's kind
+ * (selection, drawing, modifying, pixel tools, navigation) for the All Tools
+ * drawer.
  */
 export const TOOLBAR: Array<{ group: string; tools: ToolId[]; section: number }> = [
-  // select
+  // The toolbar of the design mock-up: two columns, row by row (left, right).
+  // Tools with no slot of their own live in a slot's group (press and hold, or right-click).
   { section: 0, group: 'select', tools: ['select'] },
   { section: 0, group: 'direct', tools: ['direct', 'groupSelect'] },
-  { section: 0, group: 'vectorWand', tools: ['vectorWand'] },
-  { section: 0, group: 'vectorLasso', tools: ['vectorLasso'] },
-  // draw
+  { section: 0, group: 'wand', tools: ['vectorWand', 'magicWand', 'quickSelect', 'objectSelect'] },
+  { section: 0, group: 'lasso', tools: ['vectorLasso', 'lasso', 'polyLasso'] },
   { section: 1, group: 'pen', tools: ['pen', 'addAnchor', 'deleteAnchor', 'convertAnchor'] },
   { section: 1, group: 'curvature', tools: ['curvature'] },
   { section: 1, group: 'type', tools: ['type', 'typePath'] },
   { section: 1, group: 'line', tools: ['line', 'arc', 'spiral', 'rectGrid', 'polarGrid'] },
   { section: 1, group: 'shape', tools: ['rect', 'roundRect', 'ellipse', 'polygon', 'star'] },
+  { section: 3, group: 'brush', tools: ['brush'] },
   { section: 1, group: 'pencil', tools: ['pencil', 'smooth', 'pathEraser', 'join'] },
-  { section: 1, group: 'scissors', tools: ['scissors', 'knife'] },
-  // modify
+  { section: 3, group: 'eraser', tools: ['eraser', 'magicEraser'] },
   { section: 2, group: 'rotate', tools: ['rotate', 'reflect'] },
   { section: 2, group: 'scale', tools: ['scale', 'shear'] },
   { section: 2, group: 'width', tools: ['width'] },
   { section: 2, group: 'freeTransform', tools: ['freeTransform'] },
   { section: 2, group: 'shapeBuilder', tools: ['shapeBuilder', 'livePaint'] },
-  { section: 2, group: 'gradient', tools: ['gradient', 'paintBucket'] },
-  { section: 2, group: 'eyedropper', tools: ['eyedropper'] },
-  { section: 2, group: 'artboard', tools: ['artboard'] },
-  // pixels
+  { section: 3, group: 'distort', tools: ['distort', 'warp', 'liquify'] },
   { section: 3, group: 'marquee', tools: ['marqueeRect', 'marqueeEllipse'] },
-  { section: 3, group: 'lasso', tools: ['lasso', 'polyLasso'] },
-  { section: 3, group: 'magicWand', tools: ['magicWand', 'quickSelect', 'objectSelect'] },
-  { section: 3, group: 'crop', tools: ['crop', 'distort', 'warp'] },
-  { section: 3, group: 'brush', tools: ['brush'] },
-  { section: 3, group: 'eraser', tools: ['eraser', 'magicEraser'] },
+  { section: 2, group: 'gradient', tools: ['gradient', 'paintBucket'] },
   { section: 3, group: 'retouch', tools: ['clone', 'heal'] },
+  { section: 2, group: 'eyedropper', tools: ['eyedropper'] },
   { section: 3, group: 'tone', tools: ['dodge', 'burn', 'sponge'] },
   { section: 3, group: 'smudge', tools: ['smudge'] },
-  { section: 3, group: 'liquify', tools: ['liquify'] },
-  // navigate
+  { section: 3, group: 'crop', tools: ['crop'] },
+  { section: 2, group: 'artboard', tools: ['artboard'] },
+  { section: 1, group: 'scissors', tools: ['scissors', 'knife'] },
   { section: 4, group: 'hand', tools: ['hand'] },
+  // (the Edit Toolbar button takes the slot left of Zoom)
   { section: 4, group: 'zoom', tools: ['zoom'] },
 ];
 

@@ -91,7 +91,7 @@ test.describe('Feature verification', () => {
   });
 
   async function controlledBySw(page: import('@playwright/test').Page) {
-    await page.goto('./');
+    await page.goto('./?start=home');
     await expect(page.getByTestId('home')).toBeVisible();
     // wait until the service worker controls the page, then load once more under it
     await swControlled(page);
@@ -134,7 +134,7 @@ test.describe('Feature verification', () => {
     test.skip(browserName === 'webkit', "Playwright's WebKit fails every navigation while emulating offline (internal error), even when a service worker answers; the cache contents are verified in WebKit by the test above");
     await controlledBySw(page);
     await context.setOffline(true);
-    await page.goto('./');
+    await page.goto('./?start=home');
     await expect(page.getByTestId('home')).toBeVisible();
     await page.getByTestId('home-new').click();
     await page.getByTestId('create-document').click();
