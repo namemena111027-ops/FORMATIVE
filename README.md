@@ -6,7 +6,7 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 
 - **Local-first**：不需登入；作品只存在你的裝置（IndexedDB），不會自動上傳。
 - **繁體中文為主要介面語言**，並提供英文；支援中文輸入法、中英混排與禁則斷行。
-- 預期公開網址：<https://namemena111027-ops.github.io/FORMATIVE/>（**尚未部署**，見下方〈部署〉）
+- 公開網址：<https://namemena111027-ops.github.io/FORMATIVE/>（已部署，2026-12-13 PR #12；見下方〈部署〉）
 
 ## 目前狀態（誠實摘要）
 

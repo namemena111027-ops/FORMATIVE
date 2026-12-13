@@ -8,7 +8,7 @@
 | 原生格式版本 | 20（v1～v19 檔案自動遷移） |
 | 開發分支 | `claude/formative-professional-editor-o72vpm` |
 | 最後可用 commit | 以 `git log -1` 為準；CI 綠燈的 commit 都可視為可用版本 |
-| 部署狀態 | **已部署**：PR #4 合併到 `main`（8837bca），CI 部署與部署後 Smoke Test 通過（第三輪外殼）。第四輪（Illustrator 基本功能版面）已由 PR #9 合併（8c7cd52）；第五輪（下方）在開發分支，合併後才會部署。先前：PR #3（90a12d6）、PR #2（dcbfa04，CI #87）、PR #1（7e04b87，CI #43） |
+| 部署狀態 | **已部署（2026-12-13）**：第六輪（快速遮色片、PSD 匯出）與第七輪（依使用者設計圖的介面、產生向量、繪圖模式）由 PR #12 合併到 `main`（f128042）；CI run 49080416780 的型別／Lint／單元測試／建置、Chromium／Firefox／WebKit E2E、GitHub Pages 部署與部署後 Smoke Test 全部通過，並以瀏覽器打開正式網址確認直接進入「未命名-1」新介面、沒有執行錯誤。先前：第五輪 PR #10（64b7535）與 PR #11（ed8b5bd）、第四輪 PR #9（8c7cd52）、第三輪 PR #4（8837bca）、PR #3（90a12d6）、PR #2（dcbfa04，CI #87）、PR #1（7e04b87，CI #43） |
 | 預期網址 | https://namemena111027-ops.github.io/FORMATIVE/ |
 | 最後更新 | 2026-12-13 |
 
@@ -284,7 +284,7 @@ WebKit Service Worker 卡住：`registration=installing`、`phase=evaluated`、i
 
 ## 下一步（優先順序）
 
-1. 由儲存庫擁有者合併到 `main` 並啟用 GitHub Pages（Settings → Pages → Source：GitHub Actions）→ CI 部署並執行部署後 Smoke Test。（本工作環境的權限檢查拒絕了推送到 `main`。）
+1. ~~由儲存庫擁有者合併到 `main` 並啟用 GitHub Pages~~：已完成，見上方「部署狀態」。之後每次合併到 `main` 都由 CI 部署並執行部署後 Smoke Test。
 2. 依 `user-testing-plan.md` 進行真實使用者測試；在真機測試平板＋筆與實際中文輸入法；以螢幕閱讀器實測。
 3. 濾鏡與效果效能：WebGL2 或 WASM 路徑，並把效果計算移到 Worker。
 4. 以 Illustrator／Acrobat／Photoshop 的實際檔案測試 PDF／AI／PSD 匯入。
