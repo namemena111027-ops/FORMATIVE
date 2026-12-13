@@ -300,6 +300,9 @@ describe('snapping (VEC-21)', () => {
     const a = rect(100, 100, 50, 50, 'A');
     const { e, s } = engineWith((d) => ({ ...insertNode(d, a), guides: [{ id: 'g1', axis: 'x', position: 333 }] }));
     expect(e.state.view.snap.enabled).toBe(true);
+    // snapping to objects starts off, as the design's Properties show it; this test turns it on
+    expect(e.state.view.snap.objects).toBe(false);
+    e.store.set((st) => ({ view: { ...st.view, snap: { ...st.view.snap, objects: true } } }));
     // a point 2 px from the guide snaps onto it; one 2 px from A's right edge snaps there
     expect(snapPoint(e, s, { x: 331, y: 10 }).x).toBeCloseTo(333);
     expect(snapPoint(e, s, { x: 152, y: 10 }).x).toBeCloseTo(150);

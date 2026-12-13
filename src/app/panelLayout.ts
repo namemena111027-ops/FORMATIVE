@@ -335,9 +335,13 @@ export function migrateShellPrefs<T extends object>(p: T & { shell?: number }): 
   if (p.shell === SHELL_VERSION) return p;
   const out: Record<string, unknown> = { ...p };
   // v5: the interface follows the owner's design (medium grey, no rulers, Properties open, task bar on)
-  // v6: the strip is the design's thirteen icons (Color Guide and Asset Export added); layouts start afresh
+  // v6: the strip is the design's thirteen icons (Color Guide and Asset Export added); layouts start afresh,
+  // and Scale Corners, Scale Strokes & Effects and snapping to objects start off, as the design shows them
   for (const k of ['workspace', 'layouts', 'panels', 'panelStates', 'theme', 'dockCollapsed', 'taskBar', 'toolbarColumns', 'dockWidth']) delete out[k];
-  if (out.view && typeof out.view === 'object') out.view = { ...(out.view as object), rulers: false };
+  if (out.view && typeof out.view === 'object') {
+    const v = out.view as { snap?: unknown };
+    out.view = { ...v, rulers: false, scaleCorners: false, scaleStrokes: false, ...(v.snap && typeof v.snap === 'object' ? { snap: { ...v.snap, objects: false } } : {}) };
+  }
   out.shell = SHELL_VERSION;
   return out as T & { shell?: number };
 }

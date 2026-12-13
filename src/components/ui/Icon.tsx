@@ -199,7 +199,7 @@ type Part = { f: string; o?: number; c?: string; e?: boolean } | { d: string; w?
 const S: Record<string, Part[]> = {
   // menu bar
   bell: [{ f: 'M8.9 2.2c-.9 0-1.5.6-1.5 1.4v.4C5 4.7 3.6 6.8 3.6 9.3v3.6L2 15.2v.9h13.8v-.9l-1.6-2.3V9.3c0-2.5-1.4-4.6-3.8-5.3v-.4c0-.8-.6-1.4-1.5-1.4z M7 17.2h3.8a1.9 1.9 0 0 1-3.8 0z' }],
-  search: [{ d: 'M8.3 2.3a5 5 0 1 1 0 10 5 5 0 0 1 0-10z', w: 2.2 }, { d: 'M12.2 11.9L16.8 16.6', w: 2.8 }],
+  search: [{ d: 'M6.6 1.2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z', w: 2 }, { d: 'M11 11.6L19.2 17.6', w: 2.6 }],
   workspaceLayout: [{ f: 'M.6 3.3h8.7v13.9H.6z M10.9 3.3h8.6v6.1h-8.6z M10.9 11.2h8.6v6h-8.6z' }],
   panelsRight: [{ d: 'M1.7 2.8h17.2v14.4H1.7z', w: 1.9 }, { f: 'M4.2 3.8h2.4v12.4H4.2z' }],
   winMinimize: [{ d: 'M1.5 13.3h17', w: 3.2 }],

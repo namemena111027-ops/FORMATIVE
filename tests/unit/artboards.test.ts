@@ -13,6 +13,7 @@ import { exportPdf } from '../../src/features/pdfExport';
 import { migrate } from '../../src/core/serialization/migrations';
 import { checkDocumentSchema } from '../../src/core/serialization/schema';
 import { FORMAT_VERSION, type FormativeDocument } from '../../src/core/document/types';
+import { FIT_MARGIN } from '../../src/app/viewportOps';
 
 function scene(rects: Array<[number, number, number, number]>, opts: { secondArtboard?: boolean } = {}) {
   let doc: FormativeDocument = createDocument({ width: 400, height: 300 });
@@ -200,9 +201,10 @@ describe('Artboards panel', () => {
     activateArtboard(e, b, true);
     expect(s.artboardId).toBe(b);
     expect(s.history.entries().past.length).toBe(past);
-    // the 200 × 200 artboard at x 600 fills the view (margin 48): zoom (800 − 96) / 200, centred
-    expect(s.viewport.zoom).toBeCloseTo(3.52, 5);
-    expect(s.viewport.panX).toBeCloseTo(500 - 700 * 3.52, 5);
+    // the 200 × 200 artboard at x 600 fills the view's height inside the fit margins, centred across
+    const z = (800 - FIT_MARGIN.top - FIT_MARGIN.bottom) / 200;
+    expect(s.viewport.zoom).toBeCloseTo(z, 5);
+    expect(s.viewport.panX).toBe(Math.round(500 - 700 * z));
     expect(() => activateArtboard(e, 'nope')).toThrow('error.noArtboard');
   });
 });

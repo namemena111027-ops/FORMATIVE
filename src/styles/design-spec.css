@@ -383,4 +383,14 @@
   .menus > .menu:nth-child(7) > .menu-title { width: 59px; }
   .menus > .menu:nth-child(8) > .menu-title { width: 63px; }
   .menus > .menu:nth-child(9) > .menu-title { width: 58px; }
+  /* toolbar colour controls: the None button's slash runs up to the right in a muted red, and the
+     default-colours squares sit 2 px further right and down */
+  .toolbar.cols-2 .mode-swatch.none { background: #fff linear-gradient(to bottom right, transparent calc(50% - 1.7px), #a8453f calc(50% - 1.2px), #a8453f calc(50% + 1.2px), transparent calc(50% + 1.7px)); }
+  .toolbar.cols-2 .proxy-default .mini-fill { left: 5px; top: 4px; box-sizing: border-box; width: 8px; height: 8px; }
+  .toolbar.cols-2 .proxy-default .mini-stroke { left: 9px; top: 8px; box-sizing: border-box; width: 8px; height: 8px; }
+  /* document tab: 13 px text, the zoom and mode from x 165, a 7 px close cross */
+  .doc-tab { font-size: 13px; }
+  .doc-tab .doc-name { min-width: 71px; }
+  .doc-tab .tab-close .icon { width: 8px; height: 8px; margin-left: 1px; }
+  .doc-tab .doc-name, .doc-tab .doc-meta { position: relative; top: 1px; }
 }
