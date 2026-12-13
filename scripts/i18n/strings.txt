@@ -203,6 +203,7 @@ export.allArtboards|所有工作區域（批次）|All artboards (batch)
 export.currentArtboard|目前工作區域|Current artboard
 export.format|格式|Format
 export.formativeNote|完整可編輯的原生專案檔（含圖層、遮色片、文字、效果與像素）。|Fully editable native project (layers, masks, text, effects, pixels).
+export.psdNote|8 位元 RGB。每個物件成為一個像素圖層，群組保留為圖層群組，並保留名稱、不透明度、填滿、混合模式、穿透、可見度、剪裁遮色片、鎖定與圖層遮色片。文字與向量會點陣化，無法表達的內容列於報告。|8-bit RGB. Each object becomes a pixel layer and groups stay layer groups, keeping names, opacity, fill, blend modes, Pass Through, visibility, clipping masks, locks and layer masks. Type and vectors are rasterized; anything that cannot be expressed is listed in the report.
 export.pdfNote|一個工作區域一頁、實際尺寸。單純向量以 PDF 向量輸出；漸層、文字、遮色片與效果會以 2× 影像嵌入並列於報告。尚未提供 CMYK／ICC／PDF/X。|One page per artboard at physical size. Plain vectors stay vector; gradients, text, masks and effects are embedded as 2× images and listed in the report. No CMYK/ICC/PDF/X yet.
 export.quality|品質|Quality
 export.scale|縮放|Scale
@@ -231,6 +232,7 @@ format.webp|WebP|WebP
 format.svg|SVG（向量）|SVG (vector)
 format.pdf|PDF|PDF
 format.formative|FORMATIVE 專案|FORMATIVE project
+format.psd|PSD（Photoshop 圖層）|PSD (Photoshop layers)
 fparam.radius|半徑|Radius
 fparam.angle|角度|Angle
 fparam.distance|距離|Distance

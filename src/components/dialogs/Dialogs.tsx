@@ -147,12 +147,12 @@ function ExportDialog({ close }: { close: () => void }) {
       setBusy(false);
     }
   };
-  const raster = format === 'png' || format === 'jpeg' || format === 'webp';
+  const raster = format === 'png' || format === 'jpeg' || format === 'webp' || format === 'psd';
   const ab = activeArtboard(s);
   return (
     <Modal title={t('cmd.file.export')} onClose={close} testId="dialog-export" footer={<><button type="button" className="btn" onClick={close}>{t('action.cancel')}</button><button type="button" className="btn primary" disabled={busy} onClick={run} data-testid="do-export">{busy ? t('action.working') : t('action.export')}</button></>}>
       <Row>
-        <Select label={t('export.format')} value={format} onChange={setFormat} options={(['png', 'jpeg', 'webp', 'svg', 'pdf', 'formative'] as const).map((f) => ({ value: f, label: t(`format.${f}`) }))} testId="export-format" />
+        <Select label={t('export.format')} value={format} onChange={setFormat} options={(['png', 'jpeg', 'webp', 'psd', 'svg', 'pdf', 'formative'] as const).map((f) => ({ value: f, label: t(`format.${f}`) }))} testId="export-format" />
         {format !== 'formative' && format !== 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }, { value: 'selection', label: t('export.selection') }]} testId="export-target" />}
         {format === 'pdf' && <Select label={t('export.target')} value={target} onChange={setTarget} options={[{ value: 'artboard', label: t('export.currentArtboard') }, { value: 'all-artboards', label: t('export.allArtboards') }]} />}
       </Row>
@@ -164,7 +164,8 @@ function ExportDialog({ close }: { close: () => void }) {
             {ab && <span className="muted">{Math.round(ab.width * scale)} × {Math.round(ab.height * scale)} px · {Math.round(s.doc.ppi * scale)} ppi</span>}
           </Row>
           {format !== 'jpeg' && <Check label={t('export.transparent')} checked={transparent} onChange={setTransparent} testId="export-transparent" />}
-          {format !== 'png' && <Slider label={t('export.quality')} value={quality} min={1} max={100} onChange={setQuality} unit="%" />}
+          {(format === 'jpeg' || format === 'webp') && <Slider label={t('export.quality')} value={quality} min={1} max={100} onChange={setQuality} unit="%" />}
+          {format === 'psd' && <div className="muted">{t('export.psdNote')}</div>}
         </>
       )}
       {format === 'svg' && (

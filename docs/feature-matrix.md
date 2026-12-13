@@ -1,6 +1,6 @@
 # FORMATIVE 功能對照矩陣（Feature Matrix）
 
-> 最後更新：2026-12-12 · 對應 commit：見 `docs/DEVELOPMENT_STATUS.md`
+> 最後更新：2026-12-13 · 對應 commit：見 `docs/DEVELOPMENT_STATUS.md`
 > 參考產品欄僅表示「長期比較基準」（§1.4），不代表已達到同等功能。
 
 ## 狀態定義（§36）
@@ -119,6 +119,7 @@
 | RAS-14 | 快速選取（筆刷依顏色延伸選取） | PS | engine/raster/select, tools/quickSelectTool | ✓ | – | – | u:selection, e2e:coverage | **依顏色判斷，非 AI** | VERIFIED (Beta) |
 | RAS-20 | 物件選取（機器學習）：點按物件，由 MediaPipe MagicTouch 模型（Google，Apache-2.0）在瀏覽器中以 WebAssembly／CPU 執行並選取；Shift 加入、Alt 減去；可取樣所有圖層 | PS | features/mlSelect, tools/objectSelectTool | ✓ | ✓ | ✓ | u:mlSelect（模型 SHA-256 檢查、遮罩重取樣）, e2e:ml（正式建置＋CSP：合成照片 IoU 0.99、Alt 減去、Undo、所有請求都在本網站、首次使用後已快取可離線） | 第一次使用需下載約 21 MB（只來自本網站）；模型輸入 512×512，大圖先縮小（長邊 1024）再放大遮罩，邊緣不是像素精確；可能把相鄰物件合併、漏掉細部（模型卡所列）；需要 WebGL（MediaPipe 以 WebGL 上傳影像，即使以 CPU 推論）；沒有 WebGL 時工具明確告知。CI：Chromium、WebKit 實際選取通過；**Firefox：CI 的 headless Firefox 沒有 WebGL，只驗證了明確的錯誤訊息，選取結果未在 Firefox 驗證** | VERIFIED (Beta) |
 | RAS-21 | 選取主體（不需點按，自動找出主體） | PS | – | – | – | – | – | 未整合：找不到授權已確認的主體分割模型（DeepLab-v3 模型卡無法取得），不以啟發式方法假裝 | SPECIFIED |
+| RAS-22 | 快速遮色片（選取 ▸ 以快速遮色片模式編輯，Q；工具列按鈕）：選取範圍轉為畫布大小的灰階遮色片，未選取處 50% 紅色疊色；筆刷、橡皮擦、漸層、油漆桶、填滿畫在遮色片上；濾鏡與破壞性調整以灰階影像套用（含即時預視）；離開時轉回選取範圍；進入／離開各一個還原步驟；文件分頁與狀態列顯示模式 | PS | app/ops/selection, app/ops/raster, components/Viewport | ✓ | – | – | u:quickMask（6：轉換往返、無選取時全選、暫時選取限制繪製、Undo／Redo、濾鏡與調整、圖層遮色片仍拒絕濾鏡）, e2e:quickMask（選取 → Q → 黑色筆刷 → 工具列按鈕離開：畫過的區域不再被選取；紅色疊色像素；Undo／Redo；高斯模糊對話框柔化邊緣） | 沒有快速遮色片選項（疊色顏色／不透明度、以顏色表示選取區域）；不能液化；仿製／修復在遮色片上只畫灰階；不隨文件保存；Illustrator 鍵盤配置的 Q 是向量套索 | VERIFIED（Chromium 本機） |
 | RAS-15 | 裁切（比例、非破壞／刪除像素） | PS | ops/document, tools/crop | ✓ | ✓ | ✓ | e2e:70.2 | 不支援旋轉裁切 | VERIFIED |
 | RAS-16 | 影像尺寸（最接近、雙線性、Bicubic、Lanczos-3）、版面尺寸（9 錨點） | PS | engine/raster/resample | ✓ | ✓ | ✓ | u:raster.filters, e2e:features | – | VERIFIED |
 | RAS-17 | 填滿／清除選取像素、拷貝的圖層 | PS | brush, ops/layers | ✓ | ✓ | ✓ | e2e:filter | – | VERIFIED |
@@ -191,6 +192,7 @@
 | IO-15 | PDF／AI（PDF 相容）匯入：路徑、填色／筆畫／虛線、透明度、16 種混合、剪裁路徑、Form XObject、JPEG／Flate 影像（含 SMask）、文字（ToUnicode）、多頁 → 多畫板 | i:pdf-import（本程式匯出的 PDF 往返、cairo 產生的 PDF、損毀 xref、加密拒絕）, i:fuzz（2000 個突變）, e2e:external（範本 → PDF → 匯入 → PNG 與原圖比對；.ai） | 漸層網格（shading）、圖樣、內嵌影像、soft mask、Type 3 字型不匯入並報告；CMYK 無色彩管理；文字以最接近的字型顯示；Illustrator 專屬資料不可用 | VERIFIED (Beta) |
 | IO-16 | 匯出 `.formative`（下載或 File System Access API） | e2e:coverage（匯出後重新開啟內容相同） | – | VERIFIED |
 | IO-17 | 檔案 ▸ 為螢幕匯出（Ctrl／⌘+Alt+E，兩種快捷鍵預設相同）：勾選畫板（全部／個別），格式清單每列為縮放（0.5×–4×）、檔名字尾、類型（PNG、JPEG、WebP、SVG、PDF），可新增／移除；iOS（1×、@2x、@3x）與 Android（ldpi–xxxhdpi）預設集；檔名前置詞；依格式建立子資料夾（PNG 2x、SVG…）；透明背景；對話框列出將產生的檔案；重複的檔名加上編號而不互相覆蓋；多個檔案時下載一個 zip；每個檔案都經由與「檔案 ▸ 匯出」相同的匯出器，在瀏覽器內完成、不上傳 | AI | app/ops/exportScreens, components/dialogs | ✓ | ✓ | ✓ | u:exportScreens（4：命名與順序、重複檔名、子資料夾、預設集與不安全字元）, e2e:exportScreens（快捷鍵與選單；iOS 預設＋前置詞＋子資料夾 → zip 內三個 PNG 分別為 1×、2×、3× 尺寸；單一 SVG 直接下載；未勾選時不能匯出）, e2e:a11y（對話框無障礙稽核） | 沒有 Illustrator 的「資源」分頁（匯出個別物件）與自訂寬度／高度的縮放；SVG／PDF 不縮放；JPEG／WebP 品質固定 92% | VERIFIED |
+| IO-18 | 匯出 PSD（8-bit RGB 分層）：每個物件一個像素圖層、群組為圖層群組；名稱（Unicode）、不透明度、填滿不透明度、混合模式、穿透、可見度、剪裁、鎖定、透明度鎖定、整數像素位置的圖層遮色片、解析度、合併影像（RLE）；不透明背景時工作區域背景成為最下層圖層；可縮放、可選工作區域／全部／選取範圍；無法表達的內容列於報告 | PS | features/psdExport | – | – | ✓ | u:psdExport（PackBits 以獨立解碼器往返）, e2e:psdExport（ag-psd 讀回圖層順序、名稱、混合、不透明度、鎖定、剪裁、穿透、隱藏、遮色片像素；合併影像與 PNG 匯出最大差 0；以 FORMATIVE 重新開啟後結構相同、外觀最大差 1） | 文字、向量、圖層樣式、向量／不透明度遮色片畫進像素（Photoshop 中文字不可編輯）；調整圖層只在合併影像中；有遮色片／樣式／即時 Repeat 的群組成為一個圖層；沒有 16-bit、CMYK、PSB；**未以 Photoshop 本身開啟驗證** | VERIFIED (Beta)（Chromium 本機） |
 
 ## 8. 工作區、UI、無障礙
 
@@ -236,14 +238,14 @@
 
 | 狀態 | 數量 |
 |---|---|
-| VERIFIED | 171 |
+| VERIFIED | 173 |
 | TESTED | 2 |
 | INTEGRATED | 0 |
 | IMPLEMENTED | 0 |
 | SPECIFIED | 1（RAS-21 選取主體） |
 | RELEASED | 0 |
-| **合計** | **174** |
+| **合計** | **176** |
 
-完成率解讀：「VERIFIED + TESTED」= 173／174 ≈ 99%（其中 VERIFIED 171／174 ≈ 98%）（以本矩陣列出的 174 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
+完成率解讀：「VERIFIED + TESTED」= 175／176 ≈ 99%（其中 VERIFIED 173／176 ≈ 98%）（以本矩陣列出的 176 項為母數，依每列最後一欄的狀態統計）。這**不是**與 Illustrator／Photoshop 的功能同等性百分比——兩者的完整功能遠多於本矩陣的項目（§92.4）；許多項目標示 Beta，限制欄列出了尚缺的部分（例如 CMYK／ICC、PSD 文字與調整圖層、PDF 漸層網格）。
 
 瀏覽器範圍：VERIFIED 的端對端測試在 GitHub Actions 上以 Chromium、Firefox、WebKit 三種引擎執行（少數需 Chrome DevTools Protocol 的測試只在 Chromium 執行，見 `release-test-matrix.md`）。**沒有任何項目是 RELEASED**：網站已部署（見上方部署狀態），但尚未逐項在公開網址重新驗證；本分支的新功能要在合併到 `main` 並重新部署後才會出現在公開網址。

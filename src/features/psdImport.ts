@@ -105,7 +105,8 @@ interface LayerRec {
   top: number; left: number; bottom: number; right: number;
   channels: Array<{ id: number; length: number }>;
   blend: string; opacity: number; clipping: number; flags: number;
-  name: string; section: number; kind: 'pixel' | 'text' | 'smart' | 'adjustment';
+  name: string; section: number; sectionKey: string; kind: 'pixel' | 'text' | 'smart' | 'adjustment';
+  fillOpacity: number; locked: boolean;
   mask: { top: number; left: number; bottom: number; right: number; def: number; disabled: boolean; invert: boolean } | null;
 }
 
@@ -156,7 +157,7 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
       const count = Math.abs(r.i16());
       const recs: LayerRec[] = [];
       for (let i = 0; i < count; i++) {
-        const rec: LayerRec = { top: r.i32(), left: r.i32(), bottom: r.i32(), right: r.i32(), channels: [], blend: 'norm', opacity: 255, clipping: 0, flags: 0, name: '', section: 0, kind: 'pixel', mask: null };
+        const rec: LayerRec = { top: r.i32(), left: r.i32(), bottom: r.i32(), right: r.i32(), channels: [], blend: 'norm', opacity: 255, clipping: 0, flags: 0, name: '', section: 0, sectionKey: '', kind: 'pixel', fillOpacity: 255, locked: false, mask: null };
         const nc = r.u16();
         for (let c = 0; c < nc; c++) rec.channels.push({ id: r.i16(), length: r.u32() });
         if (r.str(4) !== '8BIM') throw new PsdError('Damaged layer record.');
@@ -192,7 +193,11 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
             for (let k = 0; k < n && r.o + 2 <= dataStart + len; k++) s += String.fromCharCode(r.u16());
             // eslint-disable-next-line no-control-regex
             rec.name = s.replace(/\u0000+$/, '');
-          } else if (key === 'lsct' && len >= 4) rec.section = r.u32();
+          } else if (key === 'lsct' && len >= 4) {
+            rec.section = r.u32();
+            if (len >= 12 && r.str(4) === '8BIM') rec.sectionKey = r.str(4);
+          } else if (key === 'iOpa' && len >= 1) rec.fillOpacity = r.u8();
+          else if (key === 'lspf' && len >= 4) rec.locked = (r.u32() & 0x80000007) !== 0;
           else if (key === 'TySh' || key === 'tySh') rec.kind = 'text';
           else if (key === 'SoLd' || key === 'PlLd' || key === 'SoLE') rec.kind = 'smart';
           else if (ADJ_KEYS.has(key)) rec.kind = 'adjustment';
@@ -231,7 +236,11 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
           g.group.name = rec.name || 'Group';
           g.group.opacity = rec.opacity / 255;
           g.group.visible = !(rec.flags & 2);
-          g.group.blendMode = BLEND[rec.blend] ?? 'normal';
+          // the folder's own blend key ('pass' = Pass Through) is in its section divider
+          const key = rec.sectionKey || rec.blend;
+          g.group.blendMode = BLEND[key] ?? 'normal';
+          if (key === 'pass') g.group.passThrough = true;
+          g.group.locked = rec.locked;
           groupKids.set(g.group.id, g.nodes);
           pushNode(g.group);
           continue;
@@ -263,6 +272,9 @@ export function parsePsdToDocument(bytes: Uint8Array, fileName: string): { doc: 
         node.visible = !(rec.flags & 2);
         node.blendMode = BLEND[rec.blend] ?? 'normal';
         node.clipped = rec.clipping === 1;
+        node.locked = rec.locked;
+        node.lockAlpha = !!(rec.flags & 1);
+        if (rec.fillOpacity < 255) node.fillOpacity = rec.fillOpacity / 255;
         if (rec.mask && data[-2]) {
           const mw = rec.mask.right - rec.mask.left, mh = rec.mask.bottom - rec.mask.top;
           const ms = new Surface(mw, mh, 1, rec.mask.def);

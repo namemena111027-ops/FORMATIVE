@@ -17,7 +17,7 @@ FORMATIVE 是一套在瀏覽器中執行的創作軟體：向量路徑、像素�
 | 可編輯文字（IME、繁中排版、路徑文字、轉外框、字型匯入與嵌入、OpenType 面板與字符面板） | 可用；直排、轉外框與 OpenType 為 Beta（OpenType 只對內建 Inter 與匯入的字型有效） |
 | 保存／重新載入／當機復原／多分頁保護／空間不足處理 | 可用，端對端驗證 |
 | 匯出 PNG／JPEG／WebP／SVG | 可用，端對端驗證；SVG 經 librsvg 與瀏覽器對照 |
-| 匯出 PDF、匯入 PDF／AI（PDF 相容）、匯入 PSD | 部分支援（Beta），PDF 經 Poppler 對照；限制見 `docs/format-compatibility.md` |
+| 匯出 PDF、匯入 PDF／AI（PDF 相容）、匯入與匯出 PSD | 部分支援（Beta），PDF 經 Poppler 對照；限制見 `docs/format-compatibility.md` |
 | Symbols（建立、置入、重新定義後所有實體更新、中斷連結；原生格式 v2） | 可用，端對端驗證（Beta） |
 | 即時 Repeat（格狀／放射）與即時 Blend：修改原始物件或參數，複本即時更新（原生格式 v3） | 可用，端對端驗證（Beta） |
 | Live Paint（封閉路徑交疊形成的區域以油漆桶上色，路徑移動後顏色跟著區域） | 可用，端對端驗證（Beta） |
@@ -75,7 +75,7 @@ ZIP 容器：`mimetype`、`manifest.json`（每個項目的 SHA-256 與大小）
 | PNG／JPEG／WebP／GIF | 影像（嵌入或像素圖層） | PNG（含 DPI）／JPEG／WebP |
 | SVG | 向量、文字、漸層、單一路徑 clip-path（清除不安全內容並報告） | 真向量；像素圖層以 PNG 嵌入；調整圖層省略並報告 |
 | PDF | Beta：路徑、文字、影像、透明度、混合、剪裁 | Beta：向量路徑＋影像退回 |
-| PSD | Beta：8-bit RGB 圖層／群組／遮色片 | 不支援 |
+| PSD | Beta：8-bit RGB 圖層／群組／遮色片 | Beta：8-bit RGB 分層（文字與向量點陣化） |
 | AI | Beta：PDF 相容的 .ai（經由 PDF 內容） | 不支援 |
 
 詳見 [`docs/format-compatibility.md`](docs/format-compatibility.md)。
@@ -91,7 +91,7 @@ src/app/       EditorEngine、DocSession（交易）、指令登錄、快捷鍵�
 src/tools/     工具登錄（選取、鋼筆、筆刷……，每個工具皆為明確狀態機）
 src/components React UI（選單、工具列、面板、對話框、Viewport）
 src/storage/   IndexedDB、自動保存、當機復原、分頁鎖
-src/features/  濾鏡登錄、範本、PSD 匯入、PDF 匯入與匯出
+src/features/  濾鏡登錄、範本、PSD 匯入與匯出、PDF 匯入與匯出
 ```
 
 設計決策與理由：[`docs/architecture.md`](docs/architecture.md)。
