@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, doc, nodesOfType, tool, clickWorld, dragWorld, engineEval, toScreen, sample, mod } from './helpers';
+import { freshApp, newDocument, doc, nodesOfType, tool, clickWorld, dragWorld, engineEval, exactView, toScreen, sample, mod } from './helpers';
 import { parsePng } from '../helpers/images';
 
 /**
@@ -61,6 +61,8 @@ test.describe('Core acceptance', () => {
   test('畫布 canvas: zoom about the cursor, pan, select and move are exact at every zoom; view changes never touch the document', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 800, 600, 'Canvas');
+    // start at 100 %: after zooming in about the rectangle, the marquee corners below are still on the canvas
+    await exactView(page, 1);
     const id = await rect(page, 100, 100, 300, 250, RED);
     const docBefore = await doc(page);
     const n0 = await steps(page);

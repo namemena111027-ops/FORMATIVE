@@ -47,10 +47,10 @@ test.describe('Desktop editor shell', () => {
     const tg = !!(await view(page)).transparencyGrid;
     await panel.getByTestId('props-transparency-grid').click();
     expect(!!(await view(page)).transparencyGrid).toBe(!tg);
-    // Scale Corners and Scale Strokes & Effects are on until turned off
-    await expect(panel.getByTestId('props-scale-corners')).toBeChecked();
+    // Scale Corners and Scale Strokes & Effects are off (as in the design) until turned on
+    await expect(panel.getByTestId('props-scale-corners')).not.toBeChecked();
     await panel.getByTestId('props-scale-corners').click();
-    expect((await view(page)).scaleCorners).toBe(false);
+    expect((await view(page)).scaleCorners).toBe(true);
 
     // quick actions open the real dialogs and tools
     await panel.getByTestId('props-doc-setup').click();
@@ -158,12 +158,13 @@ test.describe('Desktop editor shell', () => {
     expect(await active()).toBe(abs[1]);
     await page.getByTestId('ab-select').selectOption(abs[0]);
     expect(await active()).toBe(abs[0]);
-    // the chosen artboard is fitted in the window: its centre is the viewport's centre
+    // the chosen artboard is fitted in the window: centred across, and down the room between the fit
+    // margins (20 px under the tabs, 7.9 px over the status bar, as in the owner's design)
     const ab = await engineEval<{ x: number; y: number; width: number; height: number }>(page, `(e) => e.active().doc.artboards[0]`);
     const c = await toScreen(page, ab.x + ab.width / 2, ab.y + ab.height / 2);
     const vb = (await page.getByTestId('viewport').boundingBox())!;
     expect(Math.abs(c.x - (vb.x + vb.width / 2))).toBeLessThan(2);
-    expect(Math.abs(c.y - (vb.y + vb.height / 2))).toBeLessThan(2);
+    expect(Math.abs(c.y - (vb.y + 20 + (vb.height - 20 - 7.9) / 2))).toBeLessThan(2);
   });
 
   test('icon-strip flyout closes on a press elsewhere and on Esc; at phone width nothing runs under the status bar (the dock is icons)', async ({ page }) => {

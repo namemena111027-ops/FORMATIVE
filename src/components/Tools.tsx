@@ -12,7 +12,7 @@ import type { ToolId } from '../app/types';
 import { useEditor, useEngine, useSession, useTr } from './context';
 import { Icon } from './ui/Icon';
 import { Badge } from './ui/controls';
-import { commandShortcut, displayShortcut, toolShortcut } from '../app/shortcuts';
+import { displayShortcut, toolShortcut } from '../app/shortcuts';
 import { ColorPicker } from './ColorPicker';
 import { tr } from '../app/i18n';
 import { runCommand } from '../app/commands';
@@ -111,7 +111,7 @@ export function Toolbar() {
           onClick={() => engine.store.set({ toolbarColumns: cols === 2 ? 1 : 2 })}
           data-testid="toolbar-columns"
         >
-          <Icon name={cols === 2 ? 'chevronsLeft' : 'chevronsRight'} size={12} />
+          <Icon name={cols === 2 ? 'tbCollapse' : 'tbExpand'} size={10} />
         </button>
       </div>
       <div className="toolbar-tools">
@@ -131,11 +131,10 @@ export function Toolbar() {
       <DrawModes />
       <div className="toolbar-foot">
         <button type="button" className="tool" aria-label={t('cmd.view.focus')} title={`${t('cmd.view.focus')} (F)`} onClick={() => runCommand(engine, 'view.focus')} data-testid="toolbar-screen-mode">
-          <Icon name="screenMode" size={18} />
+          <Icon name="screenMode" size={26} />
         </button>
-        <QuickMaskButton />
         <button type="button" className={`tool tool-more${drawer ? ' active' : ''}`} aria-label={t('toolbar.allTools')} title={t('toolbar.allTools')} aria-expanded={drawer} onClick={() => setDrawer(!drawer)} data-testid="toolbar-all-tools">
-          <Icon name="more" size={18} />
+          <Icon name="moreDots" size={20} />
         </button>
       </div>
       {fly && <Flyout fly={fly} group={groups.find((g) => g.group === fly.group)} close={() => setFly(null)} />}
@@ -181,31 +180,6 @@ function DrawModes() {
         );
       })}
     </div>
-  );
-}
-
-/** Edit in Quick Mask Mode (Q): paint the selection; pressed while the mode is on. */
-function QuickMaskButton() {
-  const engine = useEngine();
-  const t = useTr();
-  const s = useSession();
-  const keymap = useEditor((st) => st.keymap);
-  const on = !!s?.quickMask;
-  const key = commandShortcut(keymap, 'select.quickMask');
-  const label = t('cmd.select.quickMask');
-  return (
-    <button
-      type="button"
-      className={`tool${on ? ' active' : ''}`}
-      aria-label={label}
-      title={key ? `${label} (${displayShortcut(key)})` : label}
-      aria-pressed={on}
-      disabled={!s}
-      onClick={() => runCommand(engine, 'select.quickMask')}
-      data-testid="quick-mask-toggle"
-    >
-      <Icon name="quickMask" size={18} />
-    </button>
   );
 }
 

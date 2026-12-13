@@ -14,6 +14,7 @@ import {
   clampFloating, dockFloating, expandStripGroup, findPanel, groupsIn, iconicView, iconizeGroup, layoutFor, moveFloating, movePanel, setActiveTab,
 } from '../app/panelLayout';
 import { togglePanel } from '../app/commands';
+import { AssetExportPanel, ColorGuidePanel } from './panels/GuideExportPanels';
 import type { EditorEngine } from '../app/engine';
 
 const PANELS: Record<PanelId, React.ComponentType> = {
@@ -40,6 +41,8 @@ const PANELS: Record<PanelId, React.ComponentType> = {
   pathfinder: PathfinderPanel,
   character: () => <TypographyPanel part="character" />,
   paragraph: () => <TypographyPanel part="paragraph" />,
+  colorGuide: ColorGuidePanel,
+  assetExport: AssetExportPanel,
 };
 
 /** Each panel's icon in the strip (original icons). */
@@ -56,7 +59,7 @@ export const PANEL_ICONS: Record<PanelId, string> = {
   align: 'alignLeft',
   brush: 'pBrush',
   adjustments: 'adjust',
-  artboards: 'artboard',
+  artboards: 'pArtboards',
   opentype: 'pOpentype',
   glyphs: 'pGlyphs',
   graphicStyles: 'pStyles',
@@ -67,6 +70,8 @@ export const PANEL_ICONS: Record<PanelId, string> = {
   pathfinder: 'union',
   character: 'pCharacter',
   paragraph: 'pParagraph',
+  colorGuide: 'pColorGuide',
+  assetExport: 'pAssetExport',
 };
 
 /** a panel tab being dragged (pointer-based, so pen and touch work too) */
@@ -112,6 +117,8 @@ export function PanelDock() {
   const panels = useEditor((s) => s.panels);
   const layouts = useEditor((s) => s.layouts);
   const width = useEditor((s) => s.dockWidth);
+  // the strip shows each panel's name beside its icon (the strip header's toggle)
+  const [names, setNames] = useState(false);
   const resize = useRef<{ x: number; w: number } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -248,11 +255,16 @@ export function PanelDock() {
   return (
     <>
       {(stripGroups.length > 0 || (iconic && !narrow)) && (
-        <nav className={`panel-strip${iconic ? ' iconic' : ''}`} aria-label={t('panelui.strip')} data-testid="panel-strip">
-          {iconic && !narrow && (
+        <nav className={`panel-strip${iconic ? ' iconic' : ''}${names && !narrow ? ' names' : ''}`} aria-label={t('panelui.strip')} data-testid="panel-strip">
+          {!narrow && (
             <div className="dock-bar strip-bar">
-              <button type="button" className="dock-bar-btn" aria-label={t('panelui.expandDock')} title={t('panelui.expandDock')} onClick={() => setDockCollapsed(false)} data-testid="dock-expand">
-                <Icon name="chevronsLeft" size={14} />
+              {iconic && (
+                <button type="button" className="dock-bar-btn" aria-label={t('panelui.expandDock')} title={t('panelui.expandDock')} onClick={() => setDockCollapsed(false)} data-testid="dock-expand">
+                  <Icon name="chevronsLeft" size={14} />
+                </button>
+              )}
+              <button type="button" className="dock-bar-btn strip-names" aria-pressed={names} aria-label={t(names ? 'panelui.hideNames' : 'panelui.showNames')} title={t(names ? 'panelui.hideNames' : 'panelui.showNames')} onClick={() => setNames(!names)} data-testid="strip-names">
+                <Icon name={names ? 'tbExpand' : 'tbCollapse'} size={10} />
               </button>
             </div>
           )}
@@ -261,6 +273,7 @@ export function PanelDock() {
               {tabs.map((id) => (
                 <button key={id} type="button" className={`strip-btn${stripOpen === id ? ' active' : ''}`} aria-label={t(`panel.${id}`)} title={t(`panel.${id}`)} aria-expanded={stripOpen === id} onClick={() => togglePanel(engine, id)} data-testid={`strip-${id}`}>
                   <Icon name={PANEL_ICONS[id]} size={18} />
+                  {names && !narrow && <span className="strip-name">{t(`panel.${id}`)}</span>}
                 </button>
               ))}
             </div>
@@ -272,7 +285,7 @@ export function PanelDock() {
       <aside className="dock" style={{ width }} aria-label={t('label.panels')} data-testid="dock">
         <div className="dock-bar">
           <button type="button" className="dock-bar-btn" aria-label={t('panelui.collapseDock')} title={t('panelui.collapseDock')} onClick={() => setDockCollapsed(true)} data-testid="dock-collapse">
-            <Icon name="chevronsRight" size={14} />
+            <Icon name="tbExpand" size={10} />
           </button>
         </div>
         <div
@@ -328,6 +341,8 @@ function StripFlyout({ index, active, layout, view, iconic, narrow }: { index: n
   const t = useTr();
   const panels = useEditor((s) => s.panels);
   const dockWidth = useEditor((s) => s.dockWidth);
+  // the strip's width as drawn (it is wider with panel names shown)
+  const stripW = (typeof document !== 'undefined' && document.querySelector<HTMLElement>('[data-testid="panel-strip"]')?.offsetWidth) || 41;
   const g = (view.strip ?? [])[index];
   // groups that come from the collapsed dock go back with the whole dock; the strip's own groups expand alone
   const fromDock = iconic && index < layout.dock.length;
@@ -373,7 +388,7 @@ function StripFlyout({ index, active, layout, view, iconic, narrow }: { index: n
       className={`strip-flyout${narrow ? ' drawer' : ''}`}
       role="dialog"
       aria-label={t(`panel.${active}`)}
-      style={narrow ? { right: 41, top, bottom: 'var(--bar-status)' } : { right: (iconic ? 0 : dockWidth) + 41, top, maxHeight: `calc(100vh - ${top + 32}px)` }}
+      style={narrow ? { right: stripW, top, bottom: 'var(--bar-status)' } : { right: (iconic ? 0 : dockWidth) + stripW, top, maxHeight: `calc(100vh - ${top + 32}px)` }}
       onKeyDown={(e) => {
         const el = e.target as HTMLElement;
         if (e.key === 'Escape' && !e.defaultPrevented && !el.closest('input, select, textarea')) {
@@ -408,7 +423,7 @@ function StripFlyout({ index, active, layout, view, iconic, narrow }: { index: n
             </button>
           )}
           <button type="button" className="icon-btn" aria-label={t('panelui.collapseFlyout')} title={t('panelui.collapseFlyout')} onClick={() => close(true)} data-testid="strip-close">
-            <Icon name="chevronsRight" size={14} />
+            <Icon name="tbExpand" size={10} />
           </button>
         </div>
       </header>

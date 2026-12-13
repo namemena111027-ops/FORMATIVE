@@ -71,7 +71,7 @@ describe('Scale Strokes & Effects off', () => {
     expect((back.nodes[b.id] as PathNode).strokes[0].width).toBe(2);
   });
 
-  it('the commands: Scale dialog, Transform Again and the W field keep the look when off; rotation never changes it; on (default) as before', () => {
+  it('the commands: Scale dialog, Transform Again and the W field keep the look when off; rotation never changes it; on as before', () => {
     let doc: FormativeDocument = createDocument({ width: 400, height: 300 });
     const a = sq(8);
     doc = insertNode(doc, a);
@@ -79,7 +79,9 @@ describe('Scale Strokes & Effects off', () => {
     const s = e.openDocument(doc, new RenderResources(monoMeasurer));
     s.setSelection([a.id]);
     const w = () => (s.doc.nodes[a.id] as PathNode).strokes[0].width;
-    // default: on
+    // on (the design starts with it off)
+    expect(e.state.view.scaleStrokes).toBe(false);
+    e.store.set((st) => ({ view: { ...st.view, scaleStrokes: true } }));
     scaleAbout(e, 200, 200);
     expect(w()).toBe(8);
     s.undo();

@@ -30,12 +30,11 @@ test.describe('Select ▸ Edit in Quick Mask Mode', () => {
     await dragWorld(page, 50, 50, 250, 200);
     expect(await selAt(page, 150, 120)).toBe(255);
 
-    // Q enters the mode: the selection becomes the mask; the toolbar button, tab and status bar say so
+    // Q enters the mode: the selection becomes the mask; the tab and the status bar say so
     await page.mouse.move(5, 5);
     await page.keyboard.press('q');
     await expect.poll(() => inQuickMask(page)).toBe(true);
     expect(await selAt(page, 150, 120)).toBeNull();
-    await expect(page.getByTestId('quick-mask-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('doc-tab-meta')).toContainText(/快速遮色片|Quick Mask/);
     await expect(page.getByTestId('status-quick-mask')).toBeVisible();
     // masked areas are tinted red, the selected area is not
@@ -57,10 +56,10 @@ test.describe('Select ▸ Edit in Quick Mask Mode', () => {
     // the pixel layer itself was not painted
     expect(await layerVersion()).toBe(layerBefore);
 
-    // the toolbar button leaves the mode: the band is no longer selected
-    await page.getByTestId('quick-mask-toggle').click();
+    // Q again leaves the mode: the band is no longer selected
+    await page.mouse.move(5, 5);
+    await page.keyboard.press('q');
     await expect.poll(() => inQuickMask(page)).toBe(false);
-    await expect(page.getByTestId('quick-mask-toggle')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('status-quick-mask')).toHaveCount(0);
     expect(await selAt(page, 100, 120)).toBe(0);
     expect(await selAt(page, 200, 120)).toBe(255);

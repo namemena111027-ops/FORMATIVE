@@ -69,8 +69,11 @@ for (const [w, h] of [[1920, 1080], [1600, 900], [1440, 900], [1366, 768]] as co
     const dock = page.getByTestId('dock');
     await expect(dock.getByTestId('properties-panel')).toBeVisible();
     await expect(dock.getByTestId('panel-layers')).toHaveCount(0);
-    for (const id of ['color', 'swatches', 'stroke', 'gradient', 'transparency', 'appearance', 'layers', 'align', 'pathfinder', 'transform', 'character', 'paragraph'])
+    // the owner's design: five icon groups (colour; swatches, brushes, symbols; stroke, gradient,
+    // transparency; appearance, graphic styles; layers, asset export, artboards)
+    for (const id of ['color', 'colorGuide', 'swatches', 'brush', 'symbols', 'stroke', 'gradient', 'transparency', 'appearance', 'graphicStyles', 'layers', 'assetExport', 'artboards'])
       await expect(page.getByTestId(`strip-${id}`)).toBeVisible();
+    expect(await page.locator('[data-testid=panel-strip] .strip-group').count()).toBe(5);
   });
 }
 
@@ -207,7 +210,7 @@ test('contextual task bar: real next steps for the selection, moved by its grip,
   await expect(page.getByTestId('task-bar')).toBeVisible();
 });
 
-test('the separate panels work from the icon strip: Stroke, Gradient, Transparency, Transform, Pathfinder, Character', async ({ page }) => {
+test('the separate panels work: Stroke, Gradient, Transparency from the icon strip; Transform, Pathfinder, Character from the Window menu', async ({ page }) => {
   await start(page);
   await tool(page, 'rect');
   await dragWorld(page, 100, 100, 300, 250);
@@ -230,30 +233,32 @@ test('the separate panels work from the icon strip: Stroke, Gradient, Transparen
   await fly.getByTestId('transparency-opacity').fill('55');
   await fly.getByTestId('transparency-opacity').press('Enter');
   expect(await sel('[n.blendMode, Math.round(n.opacity * 100)]')).toEqual(['multiply', 55]);
-  // Transform: width of the selection
-  await page.getByTestId('strip-transform').click();
-  await fly.getByTestId('prop-w').fill('120');
-  await fly.getByTestId('prop-w').press('Enter');
+  // Transform (Window menu; it docks under Properties): width of the selection
+  await page.keyboard.press('Escape');
+  await command(page, 'window.panel.transform');
+  const tf = page.getByTestId('dock').getByTestId('panel-transform');
+  await tf.getByTestId('prop-w').fill('120');
+  await tf.getByTestId('prop-w').press('Enter');
   // the Control bar shows the same selection's width
   await expect.poll(async () => Number(await page.getByTestId('ctl-w').inputValue())).toBeCloseTo(120, 1);
   // Pathfinder: unite both rectangles into one shape
   await command(page, 'select.allObjects');
-  await page.getByTestId('strip-pathfinder').click();
+  await command(page, 'window.panel.pathfinder');
   const before = await engineEval<number>(page, '(e) => Object.values(e.active().doc.nodes).filter((n) => n.type === "path").length');
   expect(before).toBe(2);
-  await fly.getByTestId('pathfinder-union').click();
+  await page.getByTestId('dock').getByTestId('panel-pathfinder').getByTestId('pathfinder-union').click();
   expect(await engineEval<number>(page, '(e) => Object.values(e.active().doc.nodes).filter((n) => n.type === "path").length')).toBe(1);
   // Character: the size of the selected text (the panel asks for text while a path is selected)
-  await page.getByTestId('strip-character').click();
-  await expect(fly.getByTestId('strip-tab-paragraph')).toBeVisible();
-  await expect(fly.getByTestId('character-panel')).toHaveCount(0);
+  await command(page, 'window.panel.character');
+  const ch = page.getByTestId('dock').getByTestId('panel-character');
+  await expect(ch).toBeVisible();
+  await expect(ch.getByTestId('character-panel')).toHaveCount(0);
   await tool(page, 'type');
   await clickWorld(page, 60, 520);
   await page.keyboard.type('Hi');
   await page.keyboard.press(`${mod}+a`);
-  await page.getByTestId('strip-character').click();
-  await expect(fly.getByTestId('character-panel')).toBeVisible();
-  await fly.getByTestId('font-size').fill('40');
-  await fly.getByTestId('font-size').press('Enter');
+  await expect(ch.getByTestId('character-panel')).toBeVisible();
+  await ch.getByTestId('font-size').fill('40');
+  await ch.getByTestId('font-size').press('Enter');
   await expect.poll(() => engineEval<number[]>(page, '(e) => { const n = Object.values(e.active().doc.nodes).find((x) => x.type === "text"); return n.runs.map((r) => r.style.fontSize); }')).toEqual([40]);
 });

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, clickWorld, dragWorld, doc, command, toScreen } from './helpers';
+import { freshApp, newDocument, tool, clickWorld, dragWorld, doc, command, toScreen, exactView } from './helpers';
 
 /** Artboard options (size presets, orientation, name, position, Fit to Artwork Bounds / Selected Art) and document bleed — through the panel, menus and the canvas. */
 
@@ -63,6 +63,9 @@ test.describe('Artboards and bleed (takeover §artboards)', () => {
   });
 
   test('bleed: typed in the panel, drawn as a red outline around the artboard, written to the PDF as bleed and trim boxes', async ({ page }) => {
+    // 200 %: the artboard and 36 units of bleed on either side lie on the canvas (fit to window leaves
+    // only 16 px at the sides of a width-limited artboard)
+    await exactView(page, 2);
     const panel = await artboardProps(page);
     expect(await bleedLineAt(page, -18, 150)).toBe(false);
     await panel.getByTestId('bleed-all').fill('18');

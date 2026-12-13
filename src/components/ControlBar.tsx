@@ -120,7 +120,7 @@ function PaintControls({ prefix = 'ctl' }: { prefix?: string }) {
           <span className="ctl-swatch">
             <ProxySwatch v={v} stroke={which === 'stroke'} />
           </span>
-          <Icon name="chevronDown" size={10} />
+          <Icon name="caret" size={11} />
         </button>
         {open?.target === which && <PaintPopover target={which} left={open.left} top={open.top} close={() => setOpen(null)} prefix={prefix} />}
       </span>
@@ -310,11 +310,11 @@ function WeightField({ prefix, weight, onSet }: { prefix: string; weight: number
         }}
         data-testid={`${prefix}-weight-step`}
       >
-        <Icon name="stepper" size={14} />
+        <Icon name="stepper" size={16} />
       </button>
       <NumberField value={pt} min={0} max={1000} precision={2} unit="pt" width={66} ariaLabel={t('opt.strokeWidth')} title={t('opt.strokeWidth')} testId={`${prefix}-stroke-weight`} onChange={set} />
       <span className="ctl-drop" title={t('ctl.weightPresets')}>
-        <Icon name="chevronDown" size={10} />
+        <Icon name="caret" size={11} />
         <select aria-label={t('ctl.weightPresets')} value="" onChange={(e) => e.target.value && set(+e.target.value)} data-testid={`${prefix}-weight-presets`}>
           <option value="" disabled hidden />
           {WEIGHT_PRESETS.map((w) => (
@@ -359,7 +359,7 @@ function StrokeLook() {
             </option>
           ))}
         </select>
-        <Icon name="chevronDown" size={10} />
+        <Icon name="caret" size={11} />
       </label>
       <label className={`ctl-box ctl-brush${none ? ' disabled' : ''}`} title={why ?? t('stroke.brush')}>
         <span className="brush-dot" aria-hidden="true" />
@@ -377,7 +377,7 @@ function StrokeLook() {
             </option>
           ))}
         </select>
-        <Icon name="chevronDown" size={10} />
+        <Icon name="caret" size={11} />
       </label>
     </span>
   );
@@ -401,7 +401,7 @@ function OpacityStyle({ ids, nodes }: { ids: string[]; nodes: SceneNode[] }) {
       <span className="ctl-label">{t('ctl.opacityLabel')}</span>
       <NumberField value={none ? 100 : opacities.length === 1 ? opacities[0] : null} disabled={none} title={none ? t('ctl.needSelection') : t('opt.opacity')} ariaLabel={t('opt.opacity')} min={0} max={100} precision={0} unit="%" width={64} testId="ctl-opacity" onChange={(v) => engine.guard(() => setNodeProps(engine, ids, { opacity: v / 100 }, 'ctl-opacity'))} />
       <button type="button" className="ctl-more" aria-label={t('ctl.transparencyPanel')} title={t('ctl.transparencyPanel')} onClick={() => togglePanel(engine, 'transparency', true)} data-testid="ctl-transparency">
-        <Icon name="chevronRight" size={12} />
+        <Icon name="caretRight" size={10} />
       </button>
       <span className="ctl-label">{t('ctl.styleLabel')}</span>
       <label className={`ctl-box ctl-style${none ? ' disabled' : ''}`} title={none ? t('ctl.needSelection') : t('ctl.style')}>
@@ -414,7 +414,7 @@ function OpacityStyle({ ids, nodes }: { ids: string[]; nodes: SceneNode[] }) {
             </option>
           ))}
         </select>
-        <Icon name="chevronDown" size={10} />
+        <Icon name="caret" size={11} />
       </label>
     </span>
   );
@@ -438,8 +438,8 @@ function ControlExtras() {
   return (
     <span className="ctl-group ctl-extras">
       <label className={`ctl-iconsel${sameOk ? '' : ' disabled'}`} title={sameOk ? t('ctl.selectSame') : `${t('ctl.selectSame')}\n${t('reason.noSelection')}`}>
-        <Icon name="selectSimilar" size={16} />
-        <Icon name="chevronDown" size={10} />
+        <Icon name="selectSimilar" size={18} />
+        <Icon name="caret" size={11} />
         <select aria-label={t('ctl.selectSame')} disabled={!sameOk} value="" onChange={(e) => e.target.value && runCommand(engine, `select.same.${e.target.value}`)} data-testid="ctl-select-same">
           <option value="" disabled hidden />
           {SAME_KINDS.map((k) => (
@@ -470,10 +470,10 @@ function ControlTail() {
   const alignTo = ids.length > 1 ? 'selection' : 'artboard';
   return (
     <span className="ctl-tail">
-      <IconButton icon="group" label={t('cmd.object.isolate')} disabled={isoOk === true ? false : t(isoOk)} onClick={() => runCommand(engine, 'object.isolate')} testId="ctl-isolate" />
+      <IconButton icon="isolateGroup" label={t('cmd.object.isolate')} disabled={isoOk === true ? false : t(isoOk)} onClick={() => runCommand(engine, 'object.isolate')} testId="ctl-isolate" />
       <label className={`ctl-iconsel${alignOk ? '' : ' disabled'}`} title={alignOk ? t(alignTo === 'artboard' ? 'ctl.alignToArtboard' : 'ctl.alignToSelection') : `${t('ctl.align')}\n${t('reason.noSelection')}`}>
-        <Icon name="alignLeft" size={16} />
-        <Icon name="chevronDown" size={10} />
+        <Icon name="alignKey" size={16} />
+        <Icon name="caret" size={11} />
         <select aria-label={t('ctl.align')} disabled={!alignOk} value="" onChange={(e) => e.target.value && engine.guard(() => align(engine, e.target.value as (typeof ALIGN_OPS)[number], alignTo))} data-testid="ctl-align-menu">
           <option value="" disabled hidden />
           {ALIGN_OPS.map((op) => (
@@ -483,7 +483,7 @@ function ControlTail() {
           ))}
         </select>
       </label>
-      <IconButton icon="menu" label={t('ctl.layersPanel')} onClick={() => togglePanel(engine, 'layers', true)} testId="ctl-layers" />
+      <IconButton icon="layersMenu" label={t('ctl.layersPanel')} onClick={() => togglePanel(engine, 'layers', true)} testId="ctl-layers" />
     </span>
   );
 }

@@ -46,7 +46,8 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
 export const DEFAULT_PANELS = ['properties', 'appearance', 'color', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'swatches', 'symbols'];
 
 export interface Ui {
-  viewportSize: { width: number; height: number };
+  /** the canvas size; coverRight: the width of chrome drawn over its right edge (an overlay scroll bar) */
+  viewportSize: { width: number; height: number; coverRight?: number };
   requestRender: () => void;
 }
 
@@ -97,13 +98,14 @@ export class EditorEngine {
       workspace: 'essentials',
       theme: 'medium',
       lang: 'zh-TW',
-      dockWidth: 300,
+      dockWidth: 265,
       refPoint: { u: 0.5, v: 0.5 },
       panels: defaultPanelStates(initial?.workspace ?? 'essentials'),
       panelStates: {},
       panelOrder: DEFAULT_PANELS,
       layouts: {},
-      view: { rulers: false, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
+      // the owner's design: Scale Corners and Scale Strokes & Effects off, and only snap to point among the snap options
+      view: { rulers: false, grid: false, guides: true, guidesLocked: false, pixelGrid: true, scaleCorners: false, scaleStrokes: false, snap: { enabled: true, grid: false, guides: true, objects: false, artboards: true, points: true } },
       dialog: null,
       toasts: [],
       notices: [],
@@ -278,6 +280,12 @@ export class EditorEngine {
     this.store.set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, message, detail, action, sticky }], notices: [...s.notices.slice(-49), { id, kind, message, detail, time: Date.now() }] }));
     if (!sticky) setTimeout(() => this.dismissToast(id), kind === 'error' ? 9000 : 4500);
     return id;
+  }
+
+  /** A message for the notifications list only, without a toast (something worth knowing, not urgent). */
+  notice(kind: ToastKind, message: string, detail?: string): void {
+    const id = ++this.toastSeq;
+    this.store.set((s) => ({ notices: [...s.notices.slice(-49), { id, kind, message, detail, time: Date.now() }] }));
   }
 
   dismissToast(id: number): void {

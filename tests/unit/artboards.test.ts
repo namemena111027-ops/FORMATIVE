@@ -13,6 +13,7 @@ import { exportPdf } from '../../src/features/pdfExport';
 import { migrate } from '../../src/core/serialization/migrations';
 import { checkDocumentSchema } from '../../src/core/serialization/schema';
 import { FORMAT_VERSION, type FormativeDocument } from '../../src/core/document/types';
+import { FIT_MARGIN, fitRectView } from '../../src/app/viewportOps';
 
 function scene(rects: Array<[number, number, number, number]>, opts: { secondArtboard?: boolean } = {}) {
   let doc: FormativeDocument = createDocument({ width: 400, height: 300 });
@@ -200,9 +201,32 @@ describe('Artboards panel', () => {
     activateArtboard(e, b, true);
     expect(s.artboardId).toBe(b);
     expect(s.history.entries().past.length).toBe(past);
-    // the 200 × 200 artboard at x 600 fills the view (margin 48): zoom (800 − 96) / 200, centred
-    expect(s.viewport.zoom).toBeCloseTo(3.52, 5);
-    expect(s.viewport.panX).toBeCloseTo(500 - 700 * 3.52, 5);
+    // the 200 × 200 artboard at x 600 fills the view's height inside the fit margins, centred across
+    const z = (800 - FIT_MARGIN.top - FIT_MARGIN.bottom) / 200;
+    expect(s.viewport.zoom).toBeCloseTo(z, 5);
+    expect(s.viewport.panX).toBe(Math.round(500 - 700 * z));
     expect(() => activateArtboard(e, 'nope')).toThrow('error.noArtboard');
+  });
+});
+
+describe('fit to window with a scroll bar over the canvas edge', () => {
+  const a3 = { x: 0, y: 0, width: 842, height: 1191 };
+  it('the design canvas (fitted by height) stays centred across the whole canvas at 59.12 %', () => {
+    const v = fitRectView(a3, { width: 1046, height: 732, coverRight: 17 });
+    expect(v.zoom).toBeCloseTo(0.591184, 5);
+    expect(v.panX).toBe(274);
+    expect(v.panY).toBe(20);
+  });
+  it('a narrow canvas (fitted by width) keeps the side margin clear of the scroll bar', () => {
+    const v = fitRectView(a3, { width: 379, height: 878, coverRight: 17 });
+    expect(v.zoom).toBeCloseTo((379 - 17 - FIT_MARGIN.side * 2) / 842, 6);
+    expect(v.panX).toBe(FIT_MARGIN.side);
+    // the right edge ends side margin before the scroll bar
+    expect(v.panX + 842 * v.zoom).toBeLessThanOrEqual(379 - 17 - FIT_MARGIN.side + 1e-9);
+  });
+  it('without a cover it centres as before', () => {
+    const v = fitRectView(a3, { width: 379, height: 878 });
+    expect(v.panX).toBe(Math.round(379 / 2 - 421 * v.zoom));
+    expect(v.panX).toBe(FIT_MARGIN.side);
   });
 });

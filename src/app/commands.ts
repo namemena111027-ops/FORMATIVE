@@ -522,7 +522,7 @@ export const COMMANDS: Command[] = [
   ...WORKSPACES.map<Command>((w, i) => ({ id: `window.workspace.${w}`, menu: 'window', sub: 'menu.workspace', sep: i === 0, keywords: `workspace ${w} 工作區`, checked: (e) => e.state.workspace === w, run: (e) => e.setWorkspace(w) })),
   { id: 'window.taskBar', menu: 'window', sep: true, keywords: 'contextual task bar 內容相關工作列', checked: (e) => e.state.taskBar, run: (e) => e.store.set((s) => ({ taskBar: !s.taskBar })) },
   ...PANEL_IDS.map<Command>((p, i) => ({ id: `window.panel.${p}`, menu: 'window', sep: i === 0, keywords: `panel ${p} 面板`, checked: (e) => isPanelShown(layoutFor(e.state.layouts, e.state.workspace), e.state.panels, p), run: (e) => togglePanel(e, p) })),
-  { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set((s) => ({ panels: defaultPanelStates(s.workspace), dockWidth: 300, stripOpen: null, layouts: { ...s.layouts, [s.workspace]: undefined } })) },
+  { id: 'window.resetPanels', menu: 'window', sep: true, keywords: 'reset workspace panels 重設工作區', run: (e) => e.store.set((s) => ({ panels: defaultPanelStates(s.workspace), dockWidth: 265, stripOpen: null, layouts: { ...s.layouts, [s.workspace]: undefined } })) },
   { id: 'window.language', menu: 'window', keywords: 'language 語言 english 中文', run: (e) => e.store.set((s) => ({ lang: s.lang === 'zh-TW' ? 'en' : 'zh-TW' })) },
   // Help
   { id: 'edit.keyboardShortcuts', menu: 'edit', shortcut: 'Mod+Alt+Shift+K', sep: true, keywords: 'keyboard shortcuts customize preset illustrator 鍵盤快速鍵 自訂', run: (e) => dialog(e, { kind: 'shortcuts' }) },

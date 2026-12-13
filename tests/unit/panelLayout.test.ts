@@ -19,7 +19,8 @@ describe('workspace default layouts', () => {
   it('Essentials (the default, as the design mock-up): Properties alone, every other panel — Layers too — an icon in the strip', () => {
     const l = defaultLayout('essentials');
     expect(l.dock).toEqual([{ tabs: ['properties'], active: 'properties' }]);
-    expect(strip(l)).toEqual(['color', 'swatches+brush+symbols', 'stroke+gradient+transparency', 'appearance+graphicStyles', 'layers+artboards', 'align+pathfinder+transform', 'character+paragraph+opentype', 'glyphs', 'effects+adjustments', 'history']);
+    // the design's thirteen icons in five groups
+    expect(strip(l)).toEqual(['color+colorGuide', 'swatches+brush+symbols', 'stroke+gradient+transparency', 'appearance+graphicStyles', 'layers+assetExport+artboards']);
     expect(l.floating).toEqual([]);
     expect(new EditorEngine().state.workspace).toBe('essentials');
   });
@@ -164,10 +165,10 @@ describe('Window menu panel commands', () => {
   });
   it('a panel shown as an icon opens beside the strip and closes there when chosen again', () => {
     const e = new EditorEngine({ workspace: 'essentials' });
-    togglePanel(e, 'align');
-    expect(e.state.stripOpen).toBe('align');
-    expect(layoutFor(e.state.layouts, 'essentials')).toEqual(setActiveTab(defaultLayout('essentials'), 'align'));
-    togglePanel(e, 'align');
+    togglePanel(e, 'brush');
+    expect(e.state.stripOpen).toBe('brush');
+    expect(layoutFor(e.state.layouts, 'essentials')).toEqual(setActiveTab(defaultLayout('essentials'), 'brush'));
+    togglePanel(e, 'brush');
     expect(e.state.stripOpen).toBeNull();
   });
   it('with the dock collapsed to icons (or a phone-narrow window) docked panels open beside the strip', () => {
@@ -265,10 +266,11 @@ describe('switching workspaces keeps the customisations of each workspace', () =
 
 describe('saved preferences from an earlier arrangement', () => {
   it('start once from the new interface defaults and keep every other preference', () => {
-    const old = { theme: 'light', lang: 'en', dockWidth: 340, workspace: 'hybrid', layouts: { hybrid: defaultLayout('hybrid') }, panels: { layers: { collapsed: true, visible: true } }, panelStates: {}, toolbarColumns: 1, dockCollapsed: true, taskBar: false, view: { rulers: true, grid: true } };
+    const old = { theme: 'light', lang: 'en', dockWidth: 340, workspace: 'hybrid', layouts: { hybrid: defaultLayout('hybrid') }, panels: { layers: { collapsed: true, visible: true } }, panelStates: {}, toolbarColumns: 1, dockCollapsed: true, taskBar: false, view: { rulers: true, grid: true, scaleCorners: true, snap: { enabled: true, objects: true, points: true } } };
     const m = migrateShellPrefs(old);
-    // the arrangement, brightness, rulers and bars start from the design; language, sizes and view settings stay
-    expect(m).toEqual({ lang: 'en', dockWidth: 340, view: { rulers: false, grid: true }, shell: SHELL_VERSION });
+    // the arrangement, dock width, brightness, rulers, bars and the three options the design shows off start
+    // from the design; language and the other view settings stay
+    expect(m).toEqual({ lang: 'en', view: { rulers: false, grid: true, scaleCorners: false, scaleStrokes: false, snap: { enabled: true, objects: false, points: true } }, shell: SHELL_VERSION });
     // preferences saved in this arrangement are kept as they are
     const cur = { ...old, shell: SHELL_VERSION };
     expect(migrateShellPrefs(cur)).toBe(cur);

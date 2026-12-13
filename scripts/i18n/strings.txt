@@ -579,6 +579,8 @@ panel.history|步驟記錄|History
 panel.align|對齊|Align
 panel.brush|筆刷|Brush
 panel.pathfinder|路徑管理員|Pathfinder
+panel.colorGuide|色彩參考|Color Guide
+panel.assetExport|資源轉存|Asset Export
 panel.noDocument|沒有開啟的文件。|No document open.
 props.artboard|工作區域|Artboard
 props.background|背景|Background
@@ -1615,7 +1617,7 @@ align.gapAuto|自動|Auto
 align.gapNeedsKey|指定間距需要關鍵物件：以選取工具再按一下已選取的物件|A spacing value needs a key object: click a selected object again with the Selection tool
 align.to|對齊|Align To
 align.toKeyObject|對齊關鍵物件|Align to key object
-align.previewBounds|使用預視範圍|Use Preview Bounds
+align.previewBounds|使用預覽邊界|Use Preview Bounds
 align.previewBoundsHint|以物件畫出的範圍（含筆畫寬度與效果）對齊與均分，而不是以路徑本身|Align and distribute by what objects paint (stroke width and effects included) instead of by their paths
 align.keyHint|以選取工具再按一下已選取的其中一個物件，它就成為關鍵物件（粗外框）|Click one of the selected objects again with the Selection tool to make it the key object (thick outline)
 error.noKeyObject|沒有關鍵物件：以選取工具再按一下已選取的其中一個物件。|No key object: click one of the selected objects again with the Selection tool.
@@ -1742,6 +1744,8 @@ panelui.expand|展開到面板區|Expand into the dock
 panelui.collapseFlyout|收合|Collapse
 panelui.collapseDock|收合為圖示|Collapse to icons
 panelui.expandDock|展開面板|Expand panels
+panelui.showNames|顯示面板名稱|Show panel names
+panelui.hideNames|只顯示圖示|Show icons only
 panelui.iconize|收合為圖示|Collapse to icons
 props.rulersGrids|尺標和格點|Rulers & Grids
 props.guides|參考線|Guides
@@ -1788,6 +1792,20 @@ cmd.window.panel.transform|變形|Transform
 cmd.window.panel.pathfinder|路徑管理員|Pathfinder
 cmd.window.panel.character|字元|Character
 cmd.window.panel.paragraph|段落|Paragraph
+cmd.window.panel.colorGuide|色彩參考|Color Guide
+cmd.window.panel.assetExport|資源轉存|Asset Export
+guide.rule|色彩調和規則|Harmony rule
+guide.rule.complementary|互補色|Complementary
+guide.rule.analogous|類比色|Analogous
+guide.rule.triad|三元色|Triad
+guide.rule.splitComplementary|分割互補色|Split Complementary
+guide.rule.tetrad|四元色|Tetrad
+guide.rule.monochromatic|單色|Monochromatic
+guide.harmony|調和色彩|Harmony colours
+guide.variations|暗色與淺色|Shades and tints
+guide.use|使用顏色|Use colour
+assetExport.run|轉存 {0} 個檔案|Export {0} files
+assetExport.more|更多選項…|More options…
 pathfinder.shapeModes|形狀模式|Shape Modes
 pathfinder.pathfinders|路徑管理員|Pathfinders
 stroke.weight|寬度|Weight
@@ -1803,7 +1821,7 @@ taskbar.move|移動工作列|Move the task bar
 taskbar.more|更多選項|More options
 taskbar.reset|重設工作列位置|Reset bar position
 taskbar.hide|隱藏工作列|Hide bar
-taskbar.drawPencil|繪製（鉛筆）|Draw (Pencil)
+taskbar.drawPencil|繪製 (鉛筆)|Draw (Pencil)
 find.find|尋找|Find
 find.replaceWith|取代為|Replace With
 find.matchCase|大小寫須相符|Match Case
@@ -1882,6 +1900,7 @@ status.fitWindow|符合視窗大小|Fit in window
 status.rotation|檢視旋轉|View rotation
 status.rotationPresets|常用旋轉角度|Rotation angles
 status.show|狀態列顯示|Show in status bar
+status.toolSuffix|工具|Tool
 status.show.tool|目前工具|Current tool
 status.show.artboard|工作區域名稱|Artboard name
 status.show.size|工作區域大小|Artboard size

@@ -53,7 +53,8 @@ test('Artboards panel: new, rename, reorder, show, delete; each change is one un
   await engineEval(page, '(e) => { e.setZoom(0.3); }');
   await panel.getByTestId('artboard-show-0').click();
   expect(await active(page)).toBe(d.artboards[0].id);
-  // fitted: zoomed in again, the artboard's centre in the middle of the view
+  // fitted: zoomed in again, the artboard's centre in the middle of the view (down the room between the
+  // fit margins: 20 px under the tabs, 7.9 px over the status bar, as in the owner's design)
   const fit = await engineEval<{ zoom: number; cx: number; cy: number; w: number; h: number }>(page, `(e) => {
     const s = e.active(); const a = s.doc.artboards[0];
     const c = s.worldToScreen({ x: a.x + a.width / 2, y: a.y + a.height / 2 });
@@ -61,7 +62,7 @@ test('Artboards panel: new, rename, reorder, show, delete; each change is one un
   }`);
   expect(fit.zoom).toBeGreaterThan(0.3);
   expect(Math.abs(fit.cx - fit.w / 2)).toBeLessThan(2);
-  expect(Math.abs(fit.cy - fit.h / 2)).toBeLessThan(2);
+  expect(Math.abs(fit.cy - (20 + (fit.h - 20 - 7.9) / 2))).toBeLessThan(2);
   await expect(panel.getByTestId('artboard-name-0')).toHaveAttribute('aria-current', 'true');
 
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).include('[data-testid="artboards-panel"]').analyze();

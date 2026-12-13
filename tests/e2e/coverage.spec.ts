@@ -425,7 +425,8 @@ test.describe('Panels (UI-04) and Liquify (RAS-07)', () => {
     expect(Math.round((await page.getByTestId('dock').boundingBox())!.width)).toBe(Math.round(w1));
     await command(page, 'window.resetPanels');
     await expect(page.getByTestId('panel-effects').locator('.panel-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(Math.round((await page.getByTestId('dock').boundingBox())!.width)).toBe(300);
+    // the default width: the owner's design has a 265 px dock
+    expect(Math.round((await page.getByTestId('dock').boundingBox())!.width)).toBe(265);
   });
 
   test('liquify pushes pixels along the stroke; the stroke is one undo step', async ({ page }) => {

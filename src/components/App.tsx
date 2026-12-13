@@ -8,6 +8,7 @@ import { Toolbar } from './Tools';
 import { Viewport } from './Viewport';
 import { PanelDock } from './PanelDock';
 import { Dialogs } from './dialogs/Dialogs';
+import { SelectPopupHost } from './ui/SelectPopup';
 import { Home } from './Home';
 import { installShortcuts } from '../app/shortcuts';
 import { Persistence } from '../storage/persistence';
@@ -86,9 +87,13 @@ export function App() {
   const engine = useMemo(() => {
     const prefs = loadPrefs();
     const e = new EditorEngine({ lang: defaultLang(), ...prefs, options: { ...new EditorEngine().state.options, ...(prefs.options ?? {}) }, keymap: sanitizeKeymap(prefs.keymap), workspace: isWorkspace(prefs.workspace) ? prefs.workspace : 'essentials', layouts: sanitizeLayouts(prefs.layouts), panels: savedPanels(prefs), panelStates: sanitizeWorkspacePanelStates(prefs.panelStates), refPoint: sanitizeRefPoint(prefs.refPoint), toolbarColumns: prefs.toolbarColumns === 1 ? 1 : 2, dockCollapsed: prefs.dockCollapsed === true, taskBar: prefs.taskBar !== false, narrow: narrowQuery()?.matches ?? false });
-    // the link opens straight into the workspace with a new untitled A4 document
+    // the link opens straight into the workspace with a new untitled A3 document, as in the owner's design
+    // (its artboard and its 59.12 % zoom, both on screen there, fit A3 at that zoom and no other page size)
     // (`?start=home` opens the start screen instead, as do File ▸ Projects and closing every document)
-    if (!startsAtHome()) e.newDocument({ name: tr(e.state.lang, 'doc.untitled', e.nextUntitled()), width: 210, height: 297, units: 'mm', ppi: 72, background: { r: 255, g: 255, b: 255, a: 1 } });
+    if (!startsAtHome()) e.newDocument({ name: tr(e.state.lang, 'doc.untitled', e.nextUntitled()), width: 297, height: 420, units: 'mm', ppi: 72, background: { r: 255, g: 255, b: 255, a: 1 } });
+    // the first notification of every visit says where the work is kept (the bell shows it as unread, as the
+    // owner's design does, until the list is opened)
+    e.notice('info', 'about.privacy', 'home.localFirst');
     return e;
   }, []);
   // phone-narrow windows keep the desktop arrangement (tools left, panels right) with the dock shown as icons
@@ -255,6 +260,7 @@ function Shell() {
       <Dialogs />
       <CommandPalette />
       <ContextMenu />
+      <SelectPopupHost />
       <Toasts />
     </div>
   );

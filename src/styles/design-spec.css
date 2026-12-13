@@ -1,0 +1,442 @@
+/* FORMATIVE — exact sizes of the owner's interface design (a 1440 × 878 mock-up).
+   Every number here was measured on that image: bar heights and rules, where each control starts,
+   field and button boxes, colours. It applies to the desktop layout (a fine pointer, wider than a
+   phone); touch and phone layouts keep the larger targets defined in app.css. */
+@media (pointer: fine) and (min-width: 761px) {
+  :root,
+  :root[data-theme='medium'] {
+    --spec-rule: #444444;
+    --spec-rule-2: #484848;
+    --spec-tab-row: #424242;
+    --spec-field: #474747;
+    --spec-chev: #cfcfcf;
+    --spec-icon: #d6d6d6;
+    --spec-text: #d4d4d4;
+    --spec-field-dark: #444444;
+    --spec-key: #4b4b4b;
+  }
+  /* the light theme keeps the design's sizes but its own colours (the mock-up is dark grey) */
+  :root[data-theme='light'] {
+    --spec-rule: var(--border);
+    --spec-rule-2: var(--border);
+    --spec-tab-row: var(--panel-2);
+    --spec-field: var(--input);
+    --spec-chev: var(--muted);
+    --spec-icon: var(--text);
+    --spec-text: var(--text);
+    --spec-field-dark: var(--input);
+    --spec-key: var(--panel-2);
+  }
+
+  /* ── menu bar: 29 px, a rule at y 29; titles and icons sit high, as in the mock-up ── */
+  .menubar { height: 30px; padding: 0 0 7px 0; gap: 0; border-bottom: 1px solid var(--spec-rule); }
+  .menubar .brand { width: 30px; height: 22px; min-height: 22px; margin: 0 55px 0 7px; }
+  .menubar .brand .icon { width: 16px; height: 16px; }
+  .menus { gap: 0; }
+  .menu-title { height: 22px; padding: 0 8px 0 7px; line-height: 22px; border-radius: 2px; }
+  .menubar-right { gap: 0; padding-left: 0; }
+  .menubar-right .icon-btn, .menubar-right .ws-pick { width: 30px; min-width: 30px; height: 22px; padding: 0; border-radius: 2px; color: var(--spec-icon); }
+  .menubar-right .menubar-sep { display: none; }
+  .menubar-right [data-testid='menubar-search'] { margin-left: 3px; }
+  .menubar-right .ws-pick { margin-left: 25px; }
+  .menubar-right [data-testid='menubar-panels'] { margin-left: 7px; }
+  .menubar-right .win-ctl { margin-left: 0; place-items: start center; color: #e6e6e6; }
+  .menubar-right .win-ctl .icon { margin-top: -1px; }
+  .menubar-right [data-testid='menubar-focus'] { margin-left: 8px; }
+  .menubar-right .win-ctl .icon { width: 12px; height: 12px; }
+  .notice-dot { top: -1px; right: 6px; width: 8px; height: 8px; background: #3d8bff; box-shadow: none; }
+
+  /* ── control bar: y 30–65 (rules at 30 and 65), the controls 22 px high ── */
+  .optionsbar, .controlbar { height: 36px; padding: 0; gap: 0; background: var(--bg); border-top: 1px solid var(--spec-rule-2); border-bottom: 1px solid var(--spec-rule-2); box-shadow: inset 2px 0 0 #474747, inset 3px 0 0 #474747; }
+  .controlbar { --ctl-h: 22px; }
+  .controlbar .ctl-group { padding-left: 0; gap: 0; }
+  .controlbar .ctl-selection { width: 103px; min-width: 103px; height: 22px; padding: 0 0 0 20px; border: 0; }
+  .controlbar [data-testid='ctl-paint'] { margin-left: 20px; }
+  .controlbar .ctl-well { height: 22px; min-width: 0; gap: 0; padding: 0; border: 0; border-radius: 0; }
+  .controlbar .ctl-well .ctl-swatch { width: 22px; height: 22px; margin: 0; border: 1px solid #a4a4a4; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint { inset: 0; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint.stroke .hole { inset: 4px; }
+  .controlbar .ctl-well > svg { width: 11px; height: 22px; padding: 0; margin-left: 3px; background: none; color: var(--spec-chev); }
+  .controlbar .ctl-well-wrap + .ctl-well-wrap { margin-left: 11px; }
+  .controlbar .ctl-weight { margin-left: 18px; gap: 0; }
+  .controlbar .ctl-weight .ctl-label { margin-right: 0; width: 36px; }
+  .controlbar .ctl-stepper { width: 24px; height: 24px; margin: -1px 0 -1px 1px; }
+  .controlbar .ctl-stepper .icon { width: 16px; height: 16px; }
+  .controlbar .ctl-weight .field.num { width: 45px !important; height: 22px; padding: 0 0 0 4px; background: var(--spec-field); border-radius: 0; justify-content: flex-start; }
+  /* the value's own box reaches 24 × 24 under the unit (which lets the pointer through), so a one-digit
+     value is still a full-size target; nothing moves */
+  .controlbar .ctl-weight .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 24px; margin: -1px -16px -1px 0; padding: 0 16px 0 0; text-align: left; }
+  .controlbar .ctl-weight .field-unit { position: relative; margin-left: 4px; pointer-events: none; }
+  .controlbar .ctl-drop { width: 20px; height: 22px; background: none; color: var(--spec-chev); }
+  .controlbar .ctl-drop .icon, .controlbar .ctl-box > svg, .controlbar .ctl-iconsel > svg + svg { width: 11px; height: 11px; }
+  .controlbar .ctl-look { margin-left: 7px; }
+  .controlbar .ctl-box { overflow: visible; height: 22px; background: #ececec; border: 1px solid #c8c8c8; }
+  .controlbar .ctl-box > svg { right: -17px; width: 16px; height: 22px; padding: 5px 2px 6px; background: none; color: var(--spec-chev); }
+  .controlbar .ctl-box select { padding-right: 6px; }
+  .controlbar .ctl-profile { width: 97px; --pad: 0; }
+  .controlbar .ctl-profile select { text-align: right; text-align-last: right; padding-right: 4px; }
+  .controlbar .profile-line { left: 4px; width: 44px; height: 3px; margin-top: -1.5px; }
+  .controlbar .ctl-brush { width: 93px; margin-left: 26px; --pad: 25px; }
+  .controlbar .brush-dot { left: 8px; width: 6px; height: 6px; }
+  .controlbar .ctl-opacity-style { margin-left: 27px; gap: 0; }
+  .controlbar .ctl-opacity-style > .ctl-label:first-child { text-decoration: none; width: 60px; }
+  .controlbar .ctl-opacity-style > .ctl-label:not(:first-child) { margin-left: 6px; width: 36px; }
+  /* the opacity field: 52 × 20 at x 668–719, y 38–57, #444, its value from x 674 (a pixel above centre); the > key right after it, 20 × 20 */
+  .controlbar .ctl-opacity-style .field.num { width: 52px !important; height: 20px; margin-left: 8px; padding: 0 0 2px 5px; background: var(--spec-field-dark); justify-content: flex-start; }
+  .controlbar .ctl-opacity-style .field.num input { flex: none; width: auto; min-width: 0; field-sizing: content; height: 20px; padding: 0; text-align: left; }
+  .controlbar .ctl-more { width: 20px; height: 20px; margin-left: 0; background: var(--spec-key); }
+  .controlbar .ctl-more .icon { width: 10px; height: 10px; }
+  .controlbar .ctl-style { width: 22px; margin-left: 4px; background: #e4e4e4; border: 1px solid #c8c8c8; }
+  .controlbar .style-swatch { inset: 0; width: auto; height: auto; background: #e4e4e4; }
+  /* with a selection the align keys follow the 20 px style swatch: 2 px more keeps them clear of its 24 px circle */
+  .controlbar .ctl-align { margin-left: 2px; }
+  .controlbar [data-testid='ctl-document'] { margin-left: 32px; }
+  /* the two text buttons: 78 × 22 outlines on the bar's own grey (x 840–917 and 923–1000, y 37–58); a 22 px
+     height passes WCAG 2.2 target size by spacing (nothing else lies within 1 px above or below) */
+  .controlbar .ctl-btn { height: 22px; min-height: 22px; width: 78px; padding: 2px 0 0; justify-content: center; border: 1px solid #686868; border-radius: 3px; background: transparent; }
+  .controlbar .ctl-btn + .ctl-btn { margin-left: 5px; }
+  .controlbar .ctl-extras { margin-left: 5px; }
+  .controlbar .ctl-iconsel { height: 22px; gap: 5px; padding: 0 4px; }
+  .controlbar .ctl-extras .new-dot { margin-left: 17px; }
+  .controlbar .ctl-extras .icon-btn { width: 26px; min-width: 26px; height: 22px; padding: 0; }
+  .controlbar .ctl-tail { gap: 0; padding: 0 10px 0 12px; }
+  .controlbar .ctl-tail .icon-btn { width: 26px; min-width: 26px; height: 22px; padding: 0; }
+  .controlbar .ctl-tail .ctl-iconsel { margin: 0 13px 0 4px; padding: 0 2px; }
+  .controlbar .new-dot::after { left: 2px; top: 0; width: 8px; height: 8px; background: #3d8bff; }
+
+  /* ── document tabs: y 66–97 (rules at 96 and 97); one tab 273 px wide ── */
+  .doc-tabs { height: 32px; background: var(--spec-tab-row); border-bottom: 0; box-shadow: inset 0 -1px #474747, inset 0 -2px #3c3c3c; }
+  .doc-tab { position: relative; width: 273px; max-width: 273px; height: 30px; padding: 0 0 0 11px; gap: 0; border-right: 1px solid #4a4a4a; background: var(--bg); color: var(--text); }
+  .doc-tab .doc-name { flex: none; min-width: 72px; }
+  .doc-tab .doc-meta { margin-left: 0; }
+  .doc-tab .tab-close { position: absolute; right: 2px; top: 7px; width: 16px; height: 16px; margin: 0; padding: 0; opacity: 1; color: #e6e6e6; }
+
+  /* ── toolbar, two columns: x 0–81 (rules at 2–3 and 78–81), head 66–78, grip 83–85, tools from y 100 ── */
+  .toolbar.cols-2 {
+    width: 82px; padding: 0; border-right: 0; overflow: hidden;
+    background: linear-gradient(to right, #515151 0 2px, #474747 2px 4px, transparent 4px 78px, #4a4a4a 78px 79px, #404040 79px 81px, #484848 81px 82px), #535353;
+  }
+  .toolbar.cols-2 .toolbar-head { height: 13px; margin: 0; padding: 0; border: 0; justify-content: flex-start; background: #414141; box-shadow: 0 1px 0 #4a4a4a; }
+  .toolbar.cols-2 .toolbar-cols { width: 24px; min-width: 0; height: 13px; padding: 0 0 0 7px; place-items: center start; border-radius: 0; color: #a0a0a0; }
+  .toolbar.cols-2 .toolbar-cols .icon { width: 10px; height: 10px; }
+  .toolbar.cols-2 .toolbar-tools::before { content: ''; display: block; width: 21px; height: 3px; margin: 4px 0 14px 30px; background: #424242; }
+  .toolbar.cols-2 .tool-section {
+    grid-template-columns: 33px 33px; gap: 0; padding-left: 9px;
+    grid-template-rows: 26px 25px 26px 26px 25px 26px 26px 25px 26px 26px 25px 26px 26px 25px 26px; grid-auto-rows: 26px;
+  }
+  .toolbar.cols-2 .tool-section .tool { width: 33px; height: auto; display: grid; place-items: start; padding: 3px 0 0 6px; border-radius: 0; color: #c8c8c8; }
+  .toolbar.cols-2 .tool-section .tool .icon { display: block; width: 20px; height: 20px; overflow: visible; }
+  .toolbar.cols-2 .tool-section .tool:hover { background: #5b5b5b; }
+  .toolbar.cols-2 .tool-section .tool.active { background: none; color: #fff; }
+  .toolbar.cols-2 .tool-corner { right: 3px; bottom: 3px; border-width: 2px; opacity: 1; color: #acacac; }
+  .toolbar.cols-2 .tool.new-dot::after { left: 19px; top: 2px; width: 8px; height: 8px; background: #3d8bff; }
+  /* fill 37 × 38 at (10, 493); stroke 37 × 37 at (29, 513) with an 8 px ring round a 17 px hole */
+  .toolbar.cols-2 .color-proxy-wrap { margin: 8px 0 0 10px; padding: 0; gap: 0; align-items: flex-start; }
+  .toolbar.cols-2 .color-proxy { width: 56px; height: 57px; }
+  .toolbar.cols-2 .proxy-box { border: 1px solid #a0a0a0; }
+  /* the visible squares are 37 × 38 and 37 × 37 (fill at 10,493, stroke at 29,513); each button reaches a few pixels
+     further out on its free side so the part the other square does not cover stays at least 24 px wide (WCAG 2.2) */
+  .toolbar.cols-2 .proxy-box.fill { left: -5px; top: 0; width: 42px; height: 38px; border: 0; background: none; }
+  .toolbar.cols-2 .proxy-box.stroke { left: 19px; top: 20px; width: 43px; height: 37px; border: 0; background: none; }
+  .toolbar.cols-2 .proxy-box > .proxy-paint { inset: auto; top: 0; box-sizing: border-box; border: 1px solid #a0a0a0; }
+  .toolbar.cols-2 .proxy-box.fill > .proxy-paint { left: 5px; width: 37px; height: 38px; border-color: #8e8e8e; }
+  .toolbar.cols-2 .proxy-box.stroke > .proxy-paint { left: 0; width: 37px; height: 37px; }
+  .toolbar.cols-2 .proxy-box.front { outline: none; }
+  .toolbar.cols-2 .proxy-paint.stroke .hole { inset: 9px; background: #535353; outline: 0; box-shadow: 0 0 0 1px #8c8c8c; }
+  .toolbar.cols-2 .proxy-swap { left: 39px; top: -5px; color: #c8c8c8; }
+  /* 24 × 24 hit area from y 39 so it ends where the colour-mode keys begin (WCAG 2.2: not partly covered) */
+  .toolbar.cols-2 .proxy-default { left: -5px; top: 39px; }
+  .toolbar.cols-2 .proxy-default .mini-fill { left: 4px; top: 5px; width: 9px; height: 9px; border: 1px solid #8a8a8a; background: #fff; }
+  .toolbar.cols-2 .proxy-default .mini-stroke { left: 8px; top: 9px; width: 9px; height: 9px; border: 1px solid #8a8a8a; background: #000; box-shadow: none; }
+  /* colour / gradient / none and the draw modes: 24 px targets, glyphs on the mock-up's 21 px pitch */
+  .toolbar.cols-2 .proxy-modes { margin: 6px 0 0 -4px; }
+  .toolbar.cols-2 .proxy-mode,
+  .toolbar.cols-2 .draw-modes .tool { position: relative; display: block; width: 24px; height: 24px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .toolbar.cols-2 .proxy-mode .mode-swatch { position: absolute; top: 5px; width: 14px; height: 14px; border: 1px solid #262626; }
+  .toolbar.cols-2 .proxy-mode:nth-child(1) .mode-swatch { left: 6px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(2) .mode-swatch { left: 3px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(3) .mode-swatch { left: 0; }
+  .toolbar.cols-2 .mode-swatch.gradient { background: linear-gradient(90deg, #e2e2e2, #3a3a3a); }
+  .toolbar.cols-2 .proxy-mode.active::before,
+  .toolbar.cols-2 .draw-modes .tool.active::before { content: ''; position: absolute; top: 2px; width: 20px; height: 21px; background: #2b2b2b; }
+  .toolbar.cols-2 .proxy-mode:nth-child(1)::before,
+  .toolbar.cols-2 .draw-modes .tool:nth-child(1)::before { left: 4px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(2)::before,
+  .toolbar.cols-2 .draw-modes .tool:nth-child(2)::before { left: 1px; }
+  .toolbar.cols-2 .proxy-mode:nth-child(3)::before,
+  .toolbar.cols-2 .draw-modes .tool:nth-child(3)::before { left: 0; }
+  .toolbar.cols-2 .draw-modes { justify-content: flex-start; margin: 2px 0 0 6px; }
+  .toolbar.cols-2 .draw-modes .tool { color: #c8c8c8; }
+  .toolbar.cols-2 .draw-modes .tool.active { color: #d6d6d6; }
+  .toolbar.cols-2 .draw-modes .tool.active::before { top: 3px; height: 19px; background: #303030; }
+  .toolbar.cols-2 .draw-modes .tool .icon { position: absolute; top: 1px; width: 20px; height: 20px; }
+  .toolbar.cols-2 .draw-modes .tool:nth-child(1) .icon { left: 4px; }
+  .toolbar.cols-2 .draw-modes .tool:nth-child(2) .icon { left: 1px; }
+  .toolbar.cols-2 .draw-modes .tool:nth-child(3) .icon { left: -2px; }
+  .toolbar.cols-2 .draw-modes .tool:disabled { opacity: 0.25; }
+  /* screen mode (icon 26 px at 28, 608) and the … button (dots at y 655) */
+  .toolbar.cols-2 .toolbar-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin: 2px 0 0; padding: 0; }
+  .toolbar.cols-2 .toolbar-foot .tool { display: grid; place-items: start; padding: 0; border-radius: 0; color: #c8c8c8; }
+  .toolbar.cols-2 .toolbar-foot .tool.active { background: none; color: #fff; }
+  .toolbar.cols-2 .toolbar-foot [data-testid='toolbar-screen-mode'] { width: 30px; height: 26px; margin-left: 26px; padding-left: 2px; }
+  .toolbar.cols-2 [data-testid='toolbar-screen-mode'] .icon { display: block; width: 26px; height: 26px; }
+  .toolbar.cols-2 .toolbar-foot .tool-more { width: 24px; height: 24px; margin: 9px 0 0 28px; padding: 2px; justify-self: auto; }
+  .toolbar.cols-2 .tool-more .icon { display: block; width: 20px; height: 20px; }
+
+  /* ── panel strip: x 1128–1174 (dark rules 1128–1130 and 1172–1173, the latter with a 2 px shade before it), header 66–78, then groups:
+        a 1 px rule, a grip at +4, 40 × 30 icon buttons from +10, 4 px below — the mock-up's five groups ── */
+  .panel-strip {
+    width: auto; min-width: 47px; padding: 0 3px 0 4px; border-left: 0; overflow: hidden;
+    background: linear-gradient(to right, #3f3f3f 0 3px, #474747 3px 4px, #4f4f4f 4px 5px, #525252 5px 6px, transparent 6px calc(100% - 5px), #4c4c4c calc(100% - 5px) calc(100% - 4px), #464646 calc(100% - 4px) calc(100% - 3px), #3e3e3e calc(100% - 3px) calc(100% - 1px), #494949 calc(100% - 1px)), #535353;
+  }
+  .panel-strip .strip-bar { flex: none; height: 13px; margin: 0 -3px 0 0; padding: 0; justify-content: flex-end; background: #424242; border-bottom: 0; }
+  .panel-strip .strip-bar .dock-bar-btn { width: 24px; height: 13px; padding: 0 0 0 6px; place-items: center start; border-radius: 0; color: #a0a0a0; }
+  .panel-strip .strip-bar .icon { width: 10px; height: 10px; }
+  .panel-strip .strip-group,
+  .panel-strip .strip-group + .strip-group { position: relative; flex: none; gap: 0; padding: 9px 0 4px; align-items: stretch; border-top: 1px solid #444; }
+  .panel-strip .strip-group:last-child { border-bottom: 1px solid #444; }
+  .panel-strip .strip-group::before { content: ''; position: absolute; left: 10px; top: 3px; width: 19px; height: 3px; background: #464646; }
+  .panel-strip .strip-btn { width: 40px; height: 30px; border-radius: 0; color: #cccccc; }
+  .panel-strip .strip-btn .icon { width: 20px; height: 20px; overflow: visible; }
+  .panel-strip .strip-btn:hover { background: #5b5b5b; }
+  .panel-strip .strip-btn.active { background: #3a3a3a; color: #fff; }
+  .panel-strip.names .strip-btn { width: auto; grid-auto-flow: column; justify-content: start; gap: 8px; padding: 0 12px 0 10px; white-space: nowrap; }
+  .dock { border-left: 0; }
+
+  /* ── canvas scroll bars: the window is the full 1046 px (so a fitted page is centred as in the
+        mock-up); the 17 px vertical bar lies over its right edge, from y 98 down to 855 (over the first
+        status row). Track #4b4b4b, thumb #5f5f5f, 17 px arrow boxes ── */
+  .viewport-shell:not(.with-rulers) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .viewport-shell:not(.with-rulers) .canvas-scroll.y { position: absolute; z-index: 3; top: 0; right: 0; bottom: -26px; }
+  .viewport-shell.with-rulers { grid-template: 20px minmax(0, 1fr) / 20px minmax(0, 1fr) 17px; }
+  .canvas-scroll { background: #4b4b4b; }
+  .canvas-scroll.y { width: 17px; }
+  .canvas-scroll .scroll-arrow { color: #929292; }
+  .canvas-scroll.y .scroll-arrow { width: 17px; height: 17px; }
+  .canvas-scroll.x .scroll-arrow { width: 17px; }
+  .canvas-scroll .scroll-arrow:hover { color: #c8c8c8; }
+  .scroll-thumb { border-radius: 0; background: #5f5f5f; }
+  .canvas-scroll.y .scroll-thumb { left: 1px; right: 0; min-height: 0; }
+  .canvas-scroll.x .scroll-thumb { top: 1px; bottom: 1px; min-width: 0; }
+  .scroll-thumb:hover { background: #6b6b6b; }
+
+  /* ── status bar: y 830–877 on #535353, two 24 px rows, the last 17 px under the vertical bar ──
+        row 1: a filled help dot (centre 94, 842), the hints from x 114, 1 px rules 13 px either side */
+  .statusbar { background: #535353; font-size: 11px; }
+  .status-hints { height: 24px; gap: 8px; padding: 0 17px 0 0; background: linear-gradient(#4f4f4f 0 3px, #535353 3px); color: #c6c6c6; }
+  .status-help { width: 24px; height: 24px; border-radius: 0; color: #c2c2c2; }
+  .status-help:hover { background: none; color: #e6e6e6; }
+  .status-help .icon, .status-hints .status-hint { position: relative; top: 1px; }
+  .hint-seg + .hint-seg::before { content: ''; display: inline-block; width: 1px; height: 11px; margin: 0 13px; vertical-align: middle; background: #8f8f8f; }
+  /* the mock-up shows no save state while all is well: it stays for assistive technology, and shows when unsaved or failing */
+  .save-state.saved, .save-state.saving { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* row 2 (y 854–877): 17 px fields at y 858 — zoom 87–138 with its drop-down 139–158, rotation 165–216 with
+     217–236 — the artboard buttons and page field, the status item, its ▶, then the 18 px scroll track
+     624–1110. Each drop-down is a 24 px target; the boxes are drawn inside it */
+  .status-main { height: 24px; gap: 0; padding: 0 17px 0 5px; background: linear-gradient(to bottom, transparent 19px, #4d4d4d 19px 20px, #474747 20px 21px, transparent 21px), #535353; }
+  .status-field { --fld: #444444; height: 24px; background: none; }
+  .status-field .zoom-input { width: 52px; height: 24px; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: var(--spec-text); font-size: 11px; background: no-repeat 0 4px / 100% 17px linear-gradient(var(--fld), var(--fld)); }
+  .status-field .rotation-input { width: 50px !important; padding-left: 5px; background-position: 2px 4px; background-size: calc(100% - 2px) 17px; }
+  .status-field .zoom-input:hover { --fld: #4a4a4a; }
+  .status-field .zoom-input:focus { --fld: #3c3c3c; }
+  .status-field .status-drop { width: 24px; height: 24px; place-items: center start; color: #cfcfcf; background: no-repeat 0 4px / 20px 17px linear-gradient(#4b4b4b, #4b4b4b); }
+  .status-field .status-drop .icon { position: relative; top: 2px; margin-left: 4px; }
+  .status-rotation .status-drop { background: no-repeat 0 4px / 4px 17px linear-gradient(#444, #444), no-repeat 4px 4px / 20px 17px linear-gradient(#4b4b4b, #4b4b4b); }
+  .status-rotation .status-drop .icon { margin-left: 8px; }
+  .status-field .status-drop:hover { filter: brightness(1.18); }
+  .statusbar .artboard-nav .status-btn { width: 24px; height: 24px; color: #cfcfcf; }
+  .statusbar .artboard-nav .status-btn:disabled { opacity: 0.22; }
+  .statusbar .artboard-nav .status-btn .icon { position: relative; }
+  .statusbar [data-testid='ab-first'] .icon { left: 2px; }
+  .statusbar [data-testid='ab-prev'] .icon { left: -4px; }
+  .statusbar [data-testid='ab-next'] .icon { left: -1px; }
+  .statusbar [data-testid='ab-last'] .icon { left: -7px; }
+  .statusbar .artboard-nav .status-select {
+    appearance: none; -webkit-appearance: none; width: 61px; max-width: none; height: 24px; margin: 0; padding: 4px 0 0 3px; border: 0; border-radius: 0; color: var(--spec-text); font-size: 11px;
+    background:
+      no-repeat 45px 9px / 10px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 7l7 6.5 7-6.5' fill='none' stroke='%23cfcfcf' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+      no-repeat 0 4px / 41px 17px linear-gradient(#444, #444),
+      no-repeat 41px 4px / 20px 17px linear-gradient(#4b4b4b, #4b4b4b);
+  }
+  /* the status item 394–599 (a rule at 388–390 before it), then ▶ at 611–615 between rules at 602–605 and 622–623 */
+  .status-main .status-item { position: relative; top: 2px; width: 212px; margin-left: -6px; padding-left: 6px; pointer-events: none; color: #d0d0d0; background: no-repeat 0 2px / 3px 18px linear-gradient(#4e4e4e, #4e4e4e); }
+  .status-main .status-show { width: 24px; height: 24px; place-items: center start; color: #cfcfcf; background: no-repeat 2px 2px / 4px 18px linear-gradient(#4e4e4e, #4e4e4e), no-repeat 22px 2px / 2px 18px linear-gradient(#4e4e4e, #4e4e4e); }
+  .status-main .status-show .icon { margin-left: 8px; }
+  .status-main .status-show:hover { background-color: #5b5b5b; }
+  .statusbar .canvas-scroll.x { height: 18px; min-width: 0; }
+
+  /* ── contextual task bar: 437–756 × 760–796, centred on the window less the vertical scroll bar; a 16 px
+        grip (a 4 × 29 bar), 31 px outlined buttons 4 px apart, then the … button ── */
+  .center > .task-bar:not(.moved) { left: calc(50% - 8px); bottom: 81px; }
+  /* the design's task bar has no dark outline: an edge barely darker than its face and a soft shadow two
+     pixels wide all round, a little deeper below (measured on the design: 228 / 157 left, 236 / 149 above,
+     107 / 206 below) */
+  .task-bar { gap: 4px; padding: 2px 10px 2px 0; background: #535353; border: 1px solid #4d4d4d; border-radius: 4px; box-shadow: 0 0 1.5px 0.5px rgba(0, 0, 0, 0.55), 0 1px 1px rgba(0, 0, 0, 0.3); }
+  .task-bar .task-grip { width: 16px; height: 31px; padding: 0 0 0 5px; place-items: center start; border-radius: 0; }
+  .task-bar .task-grip .icon { display: none; }
+  .task-bar .task-grip::before { content: ''; width: 4px; height: 29px; border-radius: 2px; background: #a9a9a9; }
+  .task-bar .task-btn { height: 31px; min-height: 31px; color: #dcdcdc; font-size: 14px; border-radius: 4px; }
+  .task-bar .task-btn:not(.icon) { min-height: 31px; gap: 7px; padding: 0 9px 0 10px; background: none; border: 1px solid #6a6a6a; border-radius: 4px; font-size: 14px; }
+  .task-bar .task-btn:not(.icon):hover:not(:disabled) { background: #5b5b5b; }
+  .task-bar .task-btn[data-testid='task-tool.pencil'] { min-width: 122px; }
+  .task-bar .task-btn[data-testid='task-object.generateVector'] { min-width: 101px; gap: 4px; padding: 0 10px 0 9px; }
+  .task-bar .task-btn.new-dot::after { left: 8px; top: 4px; width: 8px; height: 8px; background: #3d8bff; }
+  .task-bar .task-btn.icon { width: 24px; }
+  .task-bar [data-testid='task-file.place'] .icon { position: relative; left: 2px; }
+  .task-bar .task-more-wrap { margin-left: 5px; }
+
+  /* ── right dock: a 13 px bar (» at 1428), then a 29 px tab row (#414141) with the panel's name in a
+        44 px tab that runs into the body; the grip and panel menu show on hover or focus ── */
+  .dock .dock-bar { height: 13px; background: #414141; border-bottom: 0; }
+  .dock .dock-bar-btn .icon { width: 8px; height: 8px; }
+  .dock .dock-bar-btn { width: 24px; height: 13px; padding: 0 0 0 12px; place-items: center start; border-radius: 0; color: #a0a0a0; }
+  .dock .panel-head { height: 29px; padding: 0; background: #414141; box-shadow: inset 0 1px 0 #3d3d3d, inset 0 -1px 0 #3c3c3c; }
+  .dock .panel-head .panel-toggle { align-self: stretch; justify-content: center; min-width: 44px; min-height: 0; padding: 0 9px; border-radius: 0; background: #535353; box-shadow: 1px 0 0 #454545, 3px 0 0 #3c3c3c; color: #d8d8d8; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .dock .panel-head .panel-toggle .icon { display: none; }
+  .dock .panel-head .panel-actions { opacity: 0; }
+  .dock .panel-head:hover .panel-actions, .dock .panel-head:focus-within .panel-actions { opacity: 1; }
+  /* WCAG 2.2 target size: the » key in the 13 px bar above is under 24 px tall, so a 24 px circle on its
+     centre must clear the next target. The grip and panel menu (hidden until the head is hovered or
+     focused) are 24 × 24 at the foot of the 29 px head, 16 px in from the right edge. */
+  .dock .panel-head .panel-actions { align-self: flex-end; margin-right: 16px; }
+  .dock .panel-head .panel-actions .icon-btn { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
+  /* the design's 10 / 11 px side margins are measured on Properties with nothing selected; other views keep
+     8 px, which the two-column transform fields need in the narrow (260 px) dock */
+  .dock .panel-body { padding: 0 8px; gap: 0; }
+  .dock .panel-body:has(> .props-nosel) { padding: 0 11px 0 10px; }
+
+  /* ── Properties, nothing selected: 13 px text; rules (#474747) from x 1176 to 1431 at y 143, 281, 321,
+        362, 403 and 555; fields and buttons 22–23 px; the icon toggles 24 × 22 at 1277, 1310 and 1342 ── */
+  .dock .props-nosel { gap: 0; font-size: 13px; color: var(--spec-text); }
+  .dock .props-nosel .props-none { height: 35px; padding: 10px 0 0; line-height: 17px; color: var(--spec-text); }
+  .dock .props-nosel .props-sec { gap: 0; margin: 0 -3px 0 -9px; padding: 12px 3px 15px 9px; border-top: 1px solid #474747; }
+  .dock .props-nosel .sub-title { margin: 0; line-height: 17px; font-size: 13px; font-weight: 400; color: var(--spec-text); }
+  .dock .props-nosel .props-sec > .sub-title { margin-bottom: 9px; }
+  .dock .props-nosel .props-line { gap: 0; min-height: 0; }
+  .dock .props-nosel .props-lbl { width: 80px; min-width: 80px; padding-right: 0; text-align: right; color: var(--spec-text); font-size: 13px; }
+  .dock .props-nosel .props-select {
+    appearance: none; -webkit-appearance: none; flex: none; width: 123px; height: 23px; min-height: 0; margin: 0 0 8px; padding: 0 0 0 7px; border: 1px solid #575757; border-radius: 3px; color: #e0e0e0; font-size: 13px;
+    background: no-repeat 108px 6px / 10px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 7l7 6.5 7-6.5' fill='none' stroke='%23d0d0d0' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), #494949;
+  }
+  .dock .props-nosel .props-select.narrow {
+    width: 79px; height: 22px; margin: 0 0 9px; padding-left: 4px;
+    background: no-repeat 64px 5px / 10px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 7l7 6.5 7-6.5' fill='none' stroke='%23d0d0d0' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(to right, #454545 0 58px, #4a4a4a 58px);
+  }
+  .dock .props-nosel .props-line .icon-btn.small { width: 24px; height: 24px; min-width: 24px; margin: -1px 0 8px; color: #c8c8c8; }
+  .dock .props-nosel .props-line .icon-btn.small[data-testid='props-ab-prev'] { margin-left: 5px; }
+  .dock .props-nosel [data-testid='props-ab-prev'] .icon { position: relative; left: 2px; }
+  .dock .props-nosel [data-testid='props-ab-next'] .icon { position: relative; left: -1px; }
+  .dock .props-nosel .props-line .icon-btn.small .icon { width: 18px; height: 18px; }
+  .dock .props-nosel .props-line .icon-btn.small:disabled { opacity: 0.3; }
+  .dock .props-nosel .props-line.center { justify-content: flex-start; }
+  .dock .props-nosel .props-line.center .btn.small { margin: 0 auto 0 80px; padding-top: 2px; }
+  .dock .props-nosel .btn.small { height: 22px; min-height: 22px; padding: 0 6px; border: 1px solid #666666; border-radius: 2px; background: #555555; color: #d6d6d6; font-size: 13px; justify-content: center; }
+  .dock .props-nosel .btn.small:hover { background: #5e5e5e; }
+  .dock .props-nosel .props-wide { width: 124px; min-width: 124px; }
+
+  /* the three toggle rows: 40, 41 and 41 px between rules */
+  .dock .props-nosel .props-row { padding: 9px 3px 8px 9px; align-items: center; }
+  .dock .props-nosel .props-row + .props-row { padding-bottom: 9px; }
+  .dock .props-nosel .props-row > .sub-title { margin: 0; }
+  .dock .props-nosel .props-row .icon-row { gap: 0; margin: 0 63px 0 auto; }
+  .dock .props-nosel .props-row .icon-btn { width: 24px; min-width: 24px; height: 22px; min-height: 0; padding: 0; border-radius: 2px; color: #c4c4c4; }
+  .dock .props-nosel .props-row .icon-btn .icon { width: 20px; height: 20px; overflow: visible; }
+  .dock .props-nosel .props-row .icon-row > :nth-child(2), .dock .props-nosel .props-row .icon-row > :nth-child(2) .icon-btn { margin-left: 9px; }
+  .dock .props-nosel .props-row .icon-row > :nth-child(3), .dock .props-nosel .props-row .icon-row > :nth-child(3) .icon-btn { margin-left: 8px; }
+  .dock .props-nosel .props-row .icon-row-item:nth-child(n) { margin-left: 0; }
+  .dock .props-nosel .props-row .icon-btn.active { background: #313131; color: #ececec; box-shadow: none; }
+  .dock .props-nosel .props-row .icon-btn:hover:not(.active) { background: #5b5b5b; }
+
+  /* Preferences: title, the 20 px key increment field at 1254–1315, three 24 px check rows (boxes 12 px at 1188) */
+  .dock .props-nosel .props-sec:nth-last-child(2) { padding: 9px 3px 11px 9px; }
+  .dock .props-nosel .props-sec:nth-last-child(2) > .sub-title { margin-bottom: 10px; }
+  .dock .props-nosel .props-sec:nth-last-child(2) > .props-line { height: 20px; margin: 0 0 8px 3px; }
+  .dock .props-nosel .field.num { width: auto !important; height: 20px; gap: 0; overflow: hidden; max-width: 127px; }
+  .dock .props-nosel .field.num .field-label { flex: none; width: 66px; min-width: 66px; overflow: visible; color: var(--spec-text); font-size: 13px; }
+  .dock .props-nosel .field.num input { flex: none; width: 62px; min-width: 0; height: 20px; padding: 0 0 0 4px; border: 0; border-radius: 0; background: #414141; color: #e6e6e6; font-size: 13px; text-align: left; outline-offset: -2px; }
+  @supports (field-sizing: content) { .dock .props-nosel .field.num input { width: auto; max-width: 62px; field-sizing: content; } }
+  .dock .props-nosel .field.num .field-unit { flex: none; height: 20px; padding: 0 4px 0 4px; background: #414141; color: #e6e6e6; font-size: 13px; line-height: 20px; }
+  .dock .props-nosel .check { height: 24px; min-height: 24px; margin: 0 0 2px 3px; gap: 5px; color: var(--spec-text); font-size: 13px; }
+  .dock .props-nosel .check:last-child { margin-bottom: 0; }
+  .dock .props-nosel .check > span { position: relative; top: 2px; }
+  .dock .props-nosel .check input[type='checkbox'] { appearance: none; -webkit-appearance: none; flex: none; width: 12px; height: 12px; margin: 0; border: 1px solid #a6a6a6; border-radius: 2px; background: transparent; }
+  .dock .props-nosel .check input[type='checkbox']:checked { border-color: #3d8bff; background: no-repeat center / 12px 12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), #3d8bff; }
+
+  /* Quick Actions: two 22 px buttons 1185–1300 and 1312–1428 at y 599, the wide one at 632 */
+  .dock .props-nosel .props-sec:last-child { padding: 16px 3px 15px 9px; }
+  .dock .props-nosel .props-sec:last-child > .sub-title { margin-bottom: 10px; }
+  .dock .props-nosel .quick-actions.two { column-gap: 11px; row-gap: 11px; }
+  .dock .props-nosel .quick-actions.two .btn.small { padding-top: 4px; }
+
+  /* ── control bar, measured element by element against the design (y 37–58 is the 22 px control row) ── */
+  .optionsbar, .controlbar {
+    box-shadow: none;
+    background:
+      linear-gradient(to right, #4d4d4d 0 1px, #525252 1px 2px, #484848 2px 4px, transparent 4px) 0 0 / 100% 100% no-repeat,
+      linear-gradient(to right, #494949 0 1px, #454545 1px 2px, #494949 2px 3px) 8px 7px / 3px 21px no-repeat,
+      var(--bg);
+  }
+  .controlbar .ctl-selection, .controlbar .ctl-label, .controlbar .ctl-btn { font-size: 13px; }
+  .controlbar .ctl-selection, .controlbar .ctl-label { position: relative; top: 1px; }
+  /* fill and stroke: a 22 px swatch, then the drop-down caret on a 17 × 20 darker key */
+  .controlbar .ctl-well .ctl-swatch { border-color: #8e8e8e; }
+  .controlbar .ctl-well.stroke .ctl-swatch { border-color: #8a8a8a; box-shadow: inset 0 0 0 1px #a6a6a6; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint.stroke { inset: 1px; }
+  .controlbar .ctl-well .ctl-swatch .proxy-paint.stroke .hole { inset: 5px; outline: 0; background: #919191 linear-gradient(#e6e6e6, #e6e6e6) center / 2px 2px no-repeat; }
+  .controlbar .ctl-well > svg { box-sizing: border-box; width: 17px; height: 20px; padding: 4.5px 3px; margin-left: 1px; background: #4b4b4b; }
+  .controlbar .ctl-stepper .icon { width: 18px; height: 18px; }
+  .controlbar .ctl-drop { box-sizing: border-box; width: 17px; height: 20px; margin-left: 3px; background: #4b4b4b; }
+  .controlbar .ctl-well-wrap + .ctl-well-wrap { margin-left: 7px; }
+  .controlbar .ctl-weight { margin-left: 14px; }
+  /* the light boxes (width profile, brush, graphic style) */
+  .controlbar .ctl-box { background: #e1e1e1; border-color: #7e7e7e; }
+  .controlbar .ctl-style, .controlbar .style-swatch { background: #e1e1e1; }
+  .controlbar .ctl-style { border-color: #7e7e7e; }
+  .controlbar .ctl-box > svg { box-sizing: border-box; top: 0; right: -19px; width: 17px; height: 20px; padding: 4.5px 3px; background: #4b4b4b; }
+  .controlbar .profile-line { left: 7px; width: 53px; }
+  .controlbar .profile-line.p-uniform { height: 2px; margin-top: 0; }
+  .controlbar .brush-dot { left: 7px; width: 5px; height: 5px; margin-top: -2.5px; }
+  /* icon brightness measured on the design: menu bar icons #c4c4c4, window controls dimmer; in the control
+     bar the Select Same and Align To icons show at full strength even with nothing selected (their carets
+     and the Isolate icon are dimmed), the panel-menu icon is a mid grey */
+  .menubar-right .icon-btn, .menubar-right .ws-pick { color: #c4c4c4; }
+  .menubar-right .win-ctl { color: #bababa; }
+  .controlbar .ctl-extras .ctl-iconsel.disabled { opacity: 1; color: #c8c8c8; }
+  .controlbar [data-testid='ctl-generate-vector'] { color: #c6c6c6; }
+  .controlbar .ctl-tail [data-testid='ctl-isolate']:disabled { opacity: 0.25; }
+  .controlbar .ctl-tail .ctl-iconsel.disabled { opacity: 1; }
+  .controlbar .ctl-tail .ctl-iconsel > svg:first-child { color: #c8c8c8; margin-left: 1px; }
+  .controlbar .ctl-tail .ctl-iconsel.disabled > svg + svg { opacity: 0.2; }
+  .controlbar .ctl-tail [data-testid='ctl-layers'] { color: #a0a0a0; }
+  /* menu titles: 13 px, each starting where the design's does (x 99, 155, 214, 275, 332, 390, 449, 508,
+     571), whatever the width of the platform's font */
+  .menu-title { font-size: 13px; line-height: 20px; padding: 0 0 2px 7px; text-align: left; white-space: nowrap; }
+  .menus > .menu:nth-child(1) > .menu-title { width: 56px; }
+  .menus > .menu:nth-child(2) > .menu-title { width: 59px; }
+  .menus > .menu:nth-child(3) > .menu-title { width: 61px; }
+  .menus > .menu:nth-child(4) > .menu-title { width: 57px; }
+  .menus > .menu:nth-child(5) > .menu-title { width: 58px; }
+  .menus > .menu:nth-child(6) > .menu-title { width: 59px; }
+  .menus > .menu:nth-child(7) > .menu-title { width: 59px; }
+  .menus > .menu:nth-child(8) > .menu-title { width: 63px; }
+  .menus > .menu:nth-child(9) > .menu-title { width: 58px; }
+  /* toolbar colour controls: the None button's slash runs up to the right in a muted red, and the
+     default-colours squares sit 2 px further right and down */
+  .toolbar.cols-2 .mode-swatch.none { background: #fff linear-gradient(to bottom right, transparent calc(50% - 1.7px), #a8453f calc(50% - 1.2px), #a8453f calc(50% + 1.2px), transparent calc(50% + 1.7px)); }
+  .toolbar.cols-2 .proxy-default .mini-fill { left: 5px; top: 5px; box-sizing: border-box; width: 8px; height: 8px; }
+  .toolbar.cols-2 .proxy-default .mini-stroke { left: 9px; top: 9px; box-sizing: border-box; width: 8px; height: 8px; }
+  /* document tab: 13 px text, the zoom and mode from x 165, a 7 px close cross */
+  .doc-tab { font-size: 13px; }
+  .doc-tab .doc-name { min-width: 71px; }
+  .doc-tab .tab-close .icon { width: 8px; height: 8px; margin-left: 1px; }
+  .doc-tab .doc-name, .doc-tab .doc-meta { position: relative; top: 1px; }
+}
+
+/* a narrower desktop window (761–1100 px): the mark keeps less room after it, and when the nine titles
+   still do not fit they scroll sideways (as on a phone) under a fade where they meet the icons */
+@media (pointer: fine) and (min-width: 761px) and (max-width: 1100px) {
+  .menubar .brand { margin-right: 8px; }
+  .menubar-right { position: relative; }
+  .menubar-right::before { content: ''; position: absolute; top: 0; bottom: 0; left: -18px; width: 18px; background: linear-gradient(to right, transparent, var(--bg)); pointer-events: none; }
+}

@@ -40,6 +40,16 @@ function checkerPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPat
 }
 
 /** Hidden textarea driving in-place text editing; IME composition stays native (§44.1). */
+/** How far the vertical canvas scroll bar reaches over the canvas's right edge (it lies on the canvas in the design layout). */
+function rightCover(el: HTMLElement): number {
+  const bar = el.closest('.viewport-shell')?.querySelector('.canvas-scroll.y');
+  if (!bar) return 0;
+  const a = el.getBoundingClientRect();
+  const b = bar.getBoundingClientRect();
+  if (!b.width || b.left >= a.right || b.right <= a.left || b.bottom <= a.top || b.top >= a.bottom) return 0;
+  return Math.max(0, a.right - b.left);
+}
+
 function TextInput() {
   const engine = useEngine();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -222,7 +232,7 @@ export function Viewport() {
     const el = wrap.current!;
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
-      engine.ui.viewportSize = { width: r.width, height: r.height };
+      engine.ui.viewportSize = { width: r.width, height: r.height, coverRight: rightCover(el) };
       const dpr = window.devicePixelRatio || 1;
       for (const c of [main.current!, over.current!]) {
         c.width = Math.max(1, Math.round(r.width * dpr));
@@ -241,7 +251,7 @@ export function Viewport() {
     if (!activeId) return;
     const raf = requestAnimationFrame(() => {
       const r = wrap.current?.getBoundingClientRect();
-      if (r && r.width > 0) engine.ui.viewportSize = { width: r.width, height: r.height };
+      if (r && r.width > 0) engine.ui.viewportSize = { width: r.width, height: r.height, coverRight: rightCover(wrap.current!) };
       engine.fitToScreen();
     });
     return () => cancelAnimationFrame(raf);
@@ -279,18 +289,22 @@ export function Viewport() {
           for (const ab of s.doc.artboards) {
             g.save();
             g.setTransform(view[0], view[1], view[2], view[3], view[4], view[5]);
-            g.shadowColor = 'rgba(0,0,0,0.35)';
-            g.shadowBlur = 12;
+            // the owner's design: a 2 px dark line centred on the artboard edge (1 px outside, 1 px inside,
+            // under the artwork), whatever the zoom
+            const fw = 1 / s.viewport.zoom;
+            const inset = Math.min(fw, ab.width / 4, ab.height / 4);
+            g.fillStyle = '#1c1c1c';
+            g.fillRect(ab.x - fw, ab.y - fw, ab.width + fw * 2, ab.height + fw * 2);
             // View ▸ Show Transparency Grid: every artboard shows the checkerboard instead of its colour
             if (pat && (tgrid || !ab.background || ab.background.a < 1)) {
               g.setTransform(1, 0, 0, 1, 0, 0);
-              const p0 = apply(view, { x: ab.x, y: ab.y });
-              const p1 = apply(view, { x: ab.x + ab.width, y: ab.y + ab.height });
+              const p0 = apply(view, { x: ab.x + inset, y: ab.y + inset });
+              const p1 = apply(view, { x: ab.x + ab.width - inset, y: ab.y + ab.height - inset });
               g.fillStyle = pat;
               g.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
             } else {
               g.fillStyle = '#fff';
-              g.fillRect(ab.x, ab.y, ab.width, ab.height);
+              g.fillRect(ab.x + inset, ab.y + inset, ab.width - inset * 2, ab.height - inset * 2);
             }
             g.restore();
           }
