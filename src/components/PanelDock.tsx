@@ -285,7 +285,7 @@ export function PanelDock() {
       <aside className="dock" style={{ width }} aria-label={t('label.panels')} data-testid="dock">
         <div className="dock-bar">
           <button type="button" className="dock-bar-btn" aria-label={t('panelui.collapseDock')} title={t('panelui.collapseDock')} onClick={() => setDockCollapsed(true)} data-testid="dock-collapse">
-            <Icon name="chevronsRight" size={14} />
+            <Icon name="tbExpand" size={10} />
           </button>
         </div>
         <div
@@ -423,7 +423,7 @@ function StripFlyout({ index, active, layout, view, iconic, narrow }: { index: n
             </button>
           )}
           <button type="button" className="icon-btn" aria-label={t('panelui.collapseFlyout')} title={t('panelui.collapseFlyout')} onClick={() => close(true)} data-testid="strip-close">
-            <Icon name="chevronsRight" size={14} />
+            <Icon name="tbExpand" size={10} />
           </button>
         </div>
       </header>

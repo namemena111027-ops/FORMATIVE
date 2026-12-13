@@ -103,7 +103,8 @@ export class EditorEngine {
       panelStates: {},
       panelOrder: DEFAULT_PANELS,
       layouts: {},
-      view: { rulers: false, grid: false, guides: true, guidesLocked: false, pixelGrid: true, snap: { enabled: true, grid: false, guides: true, objects: true, artboards: true, points: true } },
+      // the owner's design: Scale Corners and Scale Strokes & Effects off, and only snap to point among the snap options
+      view: { rulers: false, grid: false, guides: true, guidesLocked: false, pixelGrid: true, scaleCorners: false, scaleStrokes: false, snap: { enabled: true, grid: false, guides: true, objects: false, artboards: true, points: true } },
       dialog: null,
       toasts: [],
       notices: [],

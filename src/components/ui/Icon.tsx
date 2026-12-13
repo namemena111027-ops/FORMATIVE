@@ -284,6 +284,17 @@ const S: Record<string, Part[]> = {
   taskTrace: [{ d: 'M3 9v8.5h13V9', w: 2 }, { f: 'M9 10h3v3H9z M13 2h4v4h-4z' }, { d: 'M11.3 10L13.6 6.2', w: 1.5 }],
   taskPlace: [{ d: 'M2.3 3.8h14.4v9.4H2.3z', w: 1.6 }, { f: 'M2.3 13.2l4.2-4.8 3.6 3.9v.9z' }, { f: 'M17.4 14.4a3.9 3.9 0 1 1-7.8 0 3.9 3.9 0 0 1 7.8 0z', c: '#535353' }, { d: 'M16.6 14.4a3.1 3.1 0 1 1-6.2 0 3.1 3.1 0 0 1 6.2 0z', w: 1.6 }],
   taskDots: [{ f: 'M5.4 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z M11.9 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z M18.4 10a1.9 1.9 0 1 1-3.8 0 1.9 1.9 0 0 1 3.8 0z' }],
+  // Properties ▸ no selection, the icon toggles (20 px, drawn for the owner's mock-up): rulers, grid,
+  // transparency grid; show guides, lock guides, smart guides; snap to point, to grid, to objects
+  rulers: [{ f: 'M1 1h18v4.6H5.6V19H1z' }],
+  gridShow: [{ d: 'M1.6 1.6h16.8v16.8H1.6z M7.2 1.6v16.8 M12.8 1.6v16.8 M1.6 7.2h16.8 M1.6 12.8h16.8', w: 1.8 }],
+  transparencyGrid: [{ d: 'M1.5 1.5h17v17h-17z', w: 1.6 }, { f: 'M1.5 1.5h4.25v4.25h-4.25z M10 1.5h4.25v4.25h-4.25z M5.75 5.75h4.25v4.25h-4.25z M14.25 5.75h4.25v4.25h-4.25z M1.5 10h4.25v4.25h-4.25z M10 10h4.25v4.25h-4.25z M5.75 14.25h4.25v4.25h-4.25z M14.25 14.25h4.25v4.25h-4.25z', o: 0.75 }],
+  guidesShow: [{ d: 'M5 1v17 M1 8h18 M5 15h13', w: 2 }],
+  guidesLock: [{ d: 'M5 1v17 M1 8h17', w: 1.8 }, { f: 'M13 13.5h6.6v5.5H13z' }, { d: 'M14.4 13.5v-1.6a1.9 1.9 0 0 1 3.8 0v1.6', w: 1.4 }],
+  snapSmart: [{ d: 'M5 1v18 M3 8h16', w: 1.6 }, { f: 'M6.5 4.5l5.5 3-2.6.6-1 2.6z M13 11h5v8h-5z' }],
+  snapPoint: [{ f: 'M2.3 3.5h3.4v13H2.3z' }, { d: 'M10 5h5a4 4 0 0 1 0 8h-5', w: 2.4 }],
+  snapGrid: [{ d: 'M6 1v17 M.8 8h10', w: 1.8 }, { d: 'M11.5 6h3.5a3.5 3.5 0 0 1 0 7h-3.5', w: 2.2 }],
+  snapObject: [{ d: 'M6 2.2v2.6 M6 7.8v2.6 M6 13.4v2.6', w: 2.2 }, { d: 'M11.5 6h3.2a3.2 3.2 0 0 1 0 6.4h-3.2', w: 2.2 }],
   moreDots: [{ f: 'M5.3 10a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z M10.8 10a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z M16.3 10a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0z' }],
 };
 
