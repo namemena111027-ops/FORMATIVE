@@ -394,3 +394,11 @@
   .doc-tab .tab-close .icon { width: 8px; height: 8px; margin-left: 1px; }
   .doc-tab .doc-name, .doc-tab .doc-meta { position: relative; top: 1px; }
 }
+
+/* a narrower desktop window (761–1100 px): the mark keeps less room after it, and when the nine titles
+   still do not fit they scroll sideways (as on a phone) under a fade where they meet the icons */
+@media (pointer: fine) and (min-width: 761px) and (max-width: 1100px) {
+  .menubar .brand { margin-right: 8px; }
+  .menubar-right { position: relative; }
+  .menubar-right::before { content: ''; position: absolute; top: 0; bottom: 0; left: -18px; width: 18px; background: linear-gradient(to right, transparent, var(--bg)); pointer-events: none; }
+}

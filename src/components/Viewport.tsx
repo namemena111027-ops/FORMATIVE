@@ -40,6 +40,16 @@ function checkerPattern(ctx: CanvasRenderingContext2D, dark: boolean): CanvasPat
 }
 
 /** Hidden textarea driving in-place text editing; IME composition stays native (§44.1). */
+/** How far the vertical canvas scroll bar reaches over the canvas's right edge (it lies on the canvas in the design layout). */
+function rightCover(el: HTMLElement): number {
+  const bar = el.closest('.viewport-shell')?.querySelector('.canvas-scroll.y');
+  if (!bar) return 0;
+  const a = el.getBoundingClientRect();
+  const b = bar.getBoundingClientRect();
+  if (!b.width || b.left >= a.right || b.right <= a.left || b.bottom <= a.top || b.top >= a.bottom) return 0;
+  return Math.max(0, a.right - b.left);
+}
+
 function TextInput() {
   const engine = useEngine();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -222,7 +232,7 @@ export function Viewport() {
     const el = wrap.current!;
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
-      engine.ui.viewportSize = { width: r.width, height: r.height };
+      engine.ui.viewportSize = { width: r.width, height: r.height, coverRight: rightCover(el) };
       const dpr = window.devicePixelRatio || 1;
       for (const c of [main.current!, over.current!]) {
         c.width = Math.max(1, Math.round(r.width * dpr));
@@ -241,7 +251,7 @@ export function Viewport() {
     if (!activeId) return;
     const raf = requestAnimationFrame(() => {
       const r = wrap.current?.getBoundingClientRect();
-      if (r && r.width > 0) engine.ui.viewportSize = { width: r.width, height: r.height };
+      if (r && r.width > 0) engine.ui.viewportSize = { width: r.width, height: r.height, coverRight: rightCover(wrap.current!) };
       engine.fitToScreen();
     });
     return () => cancelAnimationFrame(raf);

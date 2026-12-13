@@ -46,7 +46,8 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
 export const DEFAULT_PANELS = ['properties', 'appearance', 'color', 'typography', 'effects', 'layers', 'history', 'align', 'brush', 'swatches', 'symbols'];
 
 export interface Ui {
-  viewportSize: { width: number; height: number };
+  /** the canvas size; coverRight: the width of chrome drawn over its right edge (an overlay scroll bar) */
+  viewportSize: { width: number; height: number; coverRight?: number };
   requestRender: () => void;
 }
 

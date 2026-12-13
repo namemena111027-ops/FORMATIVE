@@ -6,8 +6,9 @@ import { freshApp, newDocument, tool, dragWorld, engineEval, sample, doc, nodesO
  * the Scale dialog: off, scaling a square with a 10 px stroke and a drop
  * shadow by its corner handle keeps the stroke 10 px and the shadow offset
  * on the page (the stored values are halved for a 2× scale); one undo step
- * puts everything back; the W field and the Scale dialog honour it too; on
- * (the default) the stroke grows with the object as before.
+ * puts everything back; the W field and the Scale dialog honour it too; on,
+ * the stroke grows with the object as before. Off is the default, as in the
+ * owner's design.
  */
 
 type St = { w: number; m: number[]; dx: number };
@@ -26,10 +27,9 @@ test('Scale Strokes & Effects off: handles, W field and Scale dialog keep the st
   await engineEval(page, `(e) => { const s = e.active(); s.execute('k', (d) => { const n = d.nodes['${id}']; return { ...d, nodes: { ...d.nodes, [n.id]: { ...n, fills: [{ id: 'f', enabled: true, opacity: 1, paint: { type: 'solid', color: { r: 250, g: 230, b: 120, a: 1 } } }], strokes: [{ ...n.strokes[0], width: 10, enabled: true, paint: { type: 'solid', color: { r: 0, g: 0, b: 0, a: 1 } } }], effects: [{ id: 'sh', enabled: true, type: 'dropShadow', dx: 6, dy: 0, blur: 0, color: { r: 0, g: 0, b: 255, a: 1 }, opacity: 1 }], rev: n.rev + 1 } } }; }); }`);
   const before = await state(page, id);
 
-  // off: the corner handle doubles the square, the stroke stays 10 px wide on the page
+  // off (the default, as in the design): the corner handle doubles the square, the stroke stays 10 px wide on the page
   const box = page.getByTestId('prop-scale-strokes');
-  await expect(box).toBeChecked();
-  await box.uncheck();
+  await expect(box).not.toBeChecked();
   const n0 = await engineEval<number>(page, '(e) => e.active().history.entries().past.length');
   await dragWorld(page, 150, 150, 250, 250);
   let st = await state(page, id);
@@ -46,11 +46,14 @@ test('Scale Strokes & Effects off: handles, W field and Scale dialog keep the st
   await page.keyboard.press(`${mod}+z`);
   expect(await state(page, id)).toEqual(before);
 
-  // the W field: half the width, the stroke stays 10 px on the page
+  // the W field: half the width, the stroke stays 10 px on the page (the dragged square is about
+  // 100 px wide: with snapping to objects off, as in the design, the drag need not land on whole pixels)
+  const geomW = await engineEval<number>(page, `(e) => { const xs = e.active().doc.nodes['${id}'].geometry.subpaths[0].points.map((q) => q.x); return Math.max(...xs) - Math.min(...xs); }`);
+  expect(geomW).toBeCloseTo(100, 0);
   await page.getByTestId('prop-w').fill('50');
   await page.getByTestId('prop-w').press('Enter');
   st = await state(page, id);
-  expect(st.m[0]).toBeCloseTo(0.5, 3);
+  expect(st.m[0] * geomW).toBeCloseTo(50, 2);
   expect(st.w * st.m[0]).toBeCloseTo(10, 3);
   await page.keyboard.press(`${mod}+z`);
 
@@ -66,7 +69,7 @@ test('Scale Strokes & Effects off: handles, W field and Scale dialog keep the st
   expect(st.dx * st.m[0]).toBeCloseTo(6, 3);
   await page.keyboard.press(`${mod}+z`);
 
-  // on again (the default): the stroke grows with the square, as before
+  // on: the stroke grows with the square, as before
   await box.check();
   await dragWorld(page, 150, 150, 250, 250);
   st = await state(page, id);
