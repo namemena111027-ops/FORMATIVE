@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { freshApp, newDocument, tool, dragWorld, toScreen, engineEval, sample, mod } from './helpers';
+import { freshApp, newDocument, exactView, tool, dragWorld, toScreen, engineEval, sample, mod } from './helpers';
 
 /**
  * View ▸ Pixel Preview (takeover §2.3) with the menu and Ctrl/⌘+Alt+Y: at
@@ -25,6 +25,9 @@ const spread = (a: number[], b: number[]) => Math.max(...a.slice(0, 3).map((v, i
 test('Pixel Preview: an edge pixel is one flat block in the colour of the 1× export; menu and Ctrl/⌘+Alt+Y; no undo step', async ({ page, browserName }) => {
   await freshApp(page);
   await newDocument(page, 400, 300, 'Pixel preview');
+  // whole-pixel mapping, so the ellipse is drawn at the whole-number coordinates this check was written for
+  // (with fractional coordinates WebKit antialiases the edge differently on the export canvas: CI, f79dc54)
+  await exactView(page, 2);
   await tool(page, 'ellipse');
   await dragWorld(page, 20, 20, 140, 100);
   await tool(page, 'select');
