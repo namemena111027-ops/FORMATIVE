@@ -188,7 +188,7 @@ WebKit Service Worker 卡住：`registration=installing`、`phase=evaluated`、i
 - 濾鏡與破壞性調整可以套用在快速遮色片上（以灰階影像計算；對話框的即時預視直接顯示為紅色疊色）。一般圖層遮色片仍不能套用濾鏡（指令停用並說明原因）。
 - 進入與離開各是一個編輯器還原步驟（不標記文件已修改）；Undo 可回到快速遮色片並保留筆畫。
 - 介面：工具列底部按鈕（`aria-pressed`）、文件分頁顯示「快速遮色片」、狀態列提示。FORMATIVE 鍵盤配置中 Q＝快速遮色片（與 Photoshop 相同）；Illustrator 鍵盤配置中 Q 仍是向量套索。
-- 測試：`tests/unit/quickMask.test.ts`（6 項）、`tests/e2e/quickMask.spec.ts`（選取 → Q → 黑色筆刷 → Q：被畫的區域離開選取範圍；紅色疊色像素；Undo／Redo；高斯模糊柔化邊緣）。
+- 測試：`tests/unit/quickMask.test.ts`（6 項）、`tests/e2e/quickMask.spec.ts`（選取 → Q → 黑色筆刷 → Q：被畫的區域離開選取範圍；紅色疊色像素；Undo／Redo；高斯模糊對話框的即時預視在選取邊緣內側顯示紅色疊色、但按「套用」前遮色片數值不變；套用後邊緣柔化）。
 
 ### PSD 匯出（檔案 ▸ 匯出 ▸ PSD）
 
@@ -197,6 +197,7 @@ WebKit Service Worker 卡住：`registration=installing`、`phase=evaluated`、i
 - 畫進像素並列於報告：文字（Photoshop 中不可編輯）、向量物件、圖層樣式、向量遮色片與不透明度遮色片、旋轉或縮放圖層的遮色片、有遮色片／樣式／即時 Repeat 的群組（整組一個圖層）。調整圖層不輸出為 Photoshop 調整圖層（只在合併影像中）。
 - PSD 匯入同時補讀：群組的穿透（section divider 的混合鍵）、填滿不透明度、鎖定、透明度鎖定。
 - 測試：`tests/e2e/psdExport.spec.ts`：含像素圖層＋遮色片、Multiply 50% 鎖定矩形、剪裁矩形、穿透群組、文字、隱藏圖層的文件 → 匯出 PSD → 以 ag-psd（獨立實作，只在測試中使用）讀回，圖層順序、名稱、屬性、遮色片內容都正確，合併影像與 PNG 匯出逐像素相同（最大差 0）→ 以 FORMATIVE 重新開啟，結構與屬性保留，再匯出 PNG 與原文件最大差 1。`tests/unit/psdExport.test.ts`：PackBits 以獨立解碼器往返。
+- 跨瀏覽器發現：CI 的 WebKit 中，重新開啟後再匯出的 PNG 在橢圓描邊的曲線邊緣與原文件差到 75（Chromium 最大 1）。由測試保留的證據（匯出前後 PNG、PSD、差異統計）分析：PSD 的合併影像與原文件完全相同，差異來自每個圖層單獨繪製時使用的小畫布——WebKit 對不同尺寸畫布上的曲線反鋸齒不同。修正：所有圖層改在與合併影像同尺寸、同視圖的共用畫布上繪製，剪裁到圖層矩形再讀回（合併影像也重用此畫布，不多佔記憶體）。
 - **未驗證**：本環境沒有 Photoshop，尚未以 Photoshop 本身開啟匯出的檔案。
 
 ## 這一輪由測試找到並修正的錯誤

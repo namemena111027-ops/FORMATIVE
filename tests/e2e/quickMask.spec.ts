@@ -81,9 +81,18 @@ test.describe('Select ▸ Edit in Quick Mask Mode', () => {
     // filters run on the Quick Mask: Gaussian Blur through its dialog softens the selection's edge
     await page.keyboard.press('q');
     await expect.poll(() => inQuickMask(page)).toBe(true);
+    await expect.poll(async () => (await overlayAt(page, 20, 20))[0]).toBeGreaterThan(200);
+    expect((await overlayAt(page, 247, 120))[3]).toBe(0);
     await command(page, 'filter.gaussianBlur');
     await expect(page.getByTestId('dialog-pixel-op')).toBeVisible();
     await expect(page.getByTestId('apply-pixel-op')).toBeEnabled({ timeout: 15000 });
+    // the live preview shows the blurred mask as the red tint without changing the mask yet
+    expect((await overlayAt(page, 20, 20))[0]).toBeGreaterThan(200);
+    await expect.poll(async () => {
+      const [r, g, b, a] = await overlayAt(page, 247, 120);
+      return r > 200 && g < 40 && b < 40 && a > 0;
+    }).toBe(true);
+    expect(await qmAt(page, 247, 120)).toBe(255);
     await page.getByTestId('apply-pixel-op').click();
     await expect(page.getByTestId('dialog-pixel-op')).toHaveCount(0);
     const edge = await qmAt(page, 250, 120);
