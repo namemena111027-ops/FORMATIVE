@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { freshApp, newDocument, tool, command, clickWorld, dragWorld, doc, nodesOfType, sample, engineEval, toScreen } from './helpers';
+import { freshApp, newDocument, tool, command, clickWorld, dragWorld, doc, nodesOfType, sample, engineEval, toScreen, makePng } from './helpers';
 import { FORMAT_VERSION } from '../../src/core/document/types';
 
 /**
@@ -17,6 +17,64 @@ const select = (page: Page, ids: string[]) => engineEval(page, `(e) => e.select(
 const selAt = (page: Page, x: number, y: number) =>
   engineEval<number>(page, `(e) => { const m = e.active().rasterSelection; if (!m) return 0; const ix = Math.floor(${x} - m.x), iy = Math.floor(${y} - m.y); return ix < 0 || iy < 0 || ix >= m.width || iy >= m.height ? 0 : m.data[iy * m.width + ix]; }`);
 const points = async (page: Page, id: string) => (await doc(page)).nodes[id].geometry!.subpaths[0].points;
+
+test.describe('Layer merging (Photoshop Layer menu)', () => {
+  /** a pixel layer with a red stripe, a blue rectangle above it (50 % opacity, Multiply) and a hidden green one on top */
+  async function stack(page: Page) {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Merge');
+    await command(page, 'layer.newPixel');
+    await tool(page, 'brush');
+    await engineEval(page, `(e) => { e.setColors({ fill: { r: 220, g: 20, b: 20, a: 1 } }); e.setOptions({ brush: { ...e.state.options.brush, size: 30, hardness: 1 } }); }`);
+    await dragWorld(page, 60, 80, 340, 80, 16);
+    await tool(page, 'rect');
+    await dragWorld(page, 150, 50, 250, 150);
+    await dragWorld(page, 20, 200, 80, 260);
+    const [blue, green] = nodesOfType(await doc(page), 'path').map((n) => n.id);
+    await fill(page, blue, [0, 0, 255]);
+    await fill(page, green, [0, 200, 0]);
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('p', (d) => ({ ...d, nodes: { ...d.nodes, ['${blue}']: { ...d.nodes['${blue}'], opacity: 0.5, blendMode: 'multiply', rev: d.nodes['${blue}'].rev + 1 }, ['${green}']: { ...d.nodes['${green}'], visible: false, rev: d.nodes['${green}'].rev + 1 } } })); }`);
+    return { blue, green };
+  }
+  const probe = async (page: Page) => [await rgb(page, 100, 80), await rgb(page, 200, 80), await rgb(page, 200, 120), await rgb(page, 300, 200), await rgb(page, 50, 230)];
+
+  test('Merge Down (Ctrl+E) keeps the picture: blend mode and opacity act as before; one undo step', async ({ page }) => {
+    const { blue } = await stack(page);
+    const before = await probe(page);
+    expect(before[1][2]).toBeLessThan(200); // the multiply over red is not plain blue
+    await select(page, [blue]);
+    await page.keyboard.press('Control+e');
+    await expect.poll(async () => nodesOfType(await doc(page), 'path').length).toBe(1); // only the hidden green rectangle is left
+    const merged = nodesOfType(await doc(page), 'raster');
+    expect(merged).toHaveLength(1);
+    expect(merged[0].name).toBe('Pixel Layer');
+    const after = await probe(page);
+    for (let i = 0; i < before.length; i++) for (let k = 0; k < 3; k++) expect(Math.abs(after[i][k] - before[i][k]), `probe ${i}`).toBeLessThanOrEqual(2);
+    await page.keyboard.press('Control+z');
+    expect(nodesOfType(await doc(page), 'path')).toHaveLength(2);
+  });
+
+  test('Merge Visible keeps hidden layers; Flatten Image puts everything on the white background and discards hidden layers', async ({ page }) => {
+    const { green } = await stack(page);
+    const before = await probe(page);
+    await command(page, 'layer.mergeVisible');
+    let d = await doc(page);
+    expect(nodesOfType(d, 'raster')).toHaveLength(1);
+    expect(nodesOfType(d, 'path').map((n) => n.id)).toEqual([green]); // the hidden one stays
+    const after = await probe(page);
+    for (let i = 0; i < before.length; i++) for (let k = 0; k < 3; k++) expect(Math.abs(after[i][k] - before[i][k]), `probe ${i}`).toBeLessThanOrEqual(2);
+    await page.keyboard.press('Control+z');
+    await command(page, 'layer.flatten');
+    d = await doc(page);
+    expect(nodesOfType(d, 'path')).toHaveLength(0);
+    const [bg] = nodesOfType(d, 'raster');
+    expect(bg.name).toBe('Background');
+    // the empty area is now opaque white pixels in the layer itself
+    const alpha = await engineEval<number>(page, `(e) => { const s = e.active(); const n = s.doc.nodes['${bg.id}']; return s.res.rasters.get(n.rasterId).readRect(350, 280, 1, 1)[3]; }`);
+    expect(alpha).toBe(255);
+    expect(await rgb(page, 50, 230)).toEqual(WHITE); // the hidden green rectangle was discarded
+  });
+});
 
 test.describe('Vector tools and commands (VEC-04, VEC-08, VEC-17, VEC-19)', () => {
   test('add / delete / convert anchor tools edit the path where clicked', async ({ page }) => {
@@ -235,6 +293,96 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     expect(await rgb(page, 215, 250)).toEqual(WHITE);
   });
 
+  test('clone stamp "Sample all layers" copies from the layers below onto an empty layer', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    await command(page, 'layer.newPixel');
+    const top = await engineEval<string>(page, '(e) => e.active().selection[0]');
+    await tool(page, 'clone');
+    // current layer only (the default): the new layer is empty, so nothing is copied
+    await clickWorld(page, 200, 80, { modifiers: ['Alt'] });
+    await dragWorld(page, 200, 200, 230, 200, 6);
+    expect(await rgb(page, 215, 200)).toEqual(WHITE);
+    await page.getByTestId('opt-clone-sample-all').check();
+    await clickWorld(page, 200, 80, { modifiers: ['Alt'] });
+    await dragWorld(page, 200, 200, 230, 200, 6);
+    const c = await rgb(page, 215, 200);
+    expect(c[0]).toBeGreaterThan(180);
+    expect(c[1]).toBeLessThan(80);
+    // the copy is on the top layer: hiding it shows white again; the stripe layer is untouched
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('hide', (d) => ({ ...d, nodes: { ...d.nodes, ['${top}']: { ...d.nodes['${top}'], visible: false, rev: d.nodes['${top}'].rev + 1 } } })); }`);
+    expect(await rgb(page, 215, 200)).toEqual(WHITE);
+  });
+
+  test('pixel selection: Ctrl+C then Ctrl+Shift+V pastes just those pixels in place on a new layer; Ctrl+X cuts; Ctrl+V centres', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    const rasters = async () => nodesOfType(await doc(page), 'raster').map((n) => n.id);
+    const [orig] = await rasters();
+    await tool(page, 'marqueeRect');
+    await dragWorld(page, 100, 60, 160, 100);
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+Shift+v');
+    await expect.poll(async () => (await rasters()).length).toBe(2);
+    expect(await selAt(page, 130, 80)).toBe(0); // pasting drops the pixel selection
+    // with the original hidden only the copied block shows, at the same spot
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('hide', (d) => ({ ...d, nodes: { ...d.nodes, ['${orig}']: { ...d.nodes['${orig}'], visible: false, rev: d.nodes['${orig}'].rev + 1 } } })); }`);
+    expect((await rgb(page, 130, 80))[1]).toBeLessThan(80);
+    expect(await rgb(page, 200, 80)).toEqual(WHITE);
+    expect(await rgb(page, 90, 80)).toEqual(WHITE);
+    await page.keyboard.press('Control+z'); // un-hide
+    await page.keyboard.press('Control+z'); // un-paste: one step, and the selection is back
+    expect(await rasters()).toEqual([orig]);
+    expect(await selAt(page, 130, 80)).toBe(255);
+    // cut: a hole in the layer, then Paste puts the block back on a new layer
+    await engineEval(page, `(e) => e.select(['${orig}'])`);
+    await page.keyboard.press('Control+x');
+    await expect.poll(async () => (await rgb(page, 130, 80)).join()).toBe(WHITE.join());
+    expect((await rgb(page, 200, 80))[1]).toBeLessThan(80);
+    await page.keyboard.press('Control+v');
+    await expect.poll(async () => (await rasters()).length).toBe(2);
+  });
+
+  test('paint bucket fills the clicked stripe, magic eraser erases it, All layers fills on an empty layer above; one undo step each', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    await engineEval(page, `(e) => e.setColors({ fill: { r: 20, g: 40, b: 230, a: 1 } })`);
+    await tool(page, 'paintBucket');
+    await expect(page.getByTestId('opt-bucket-tolerance')).toBeVisible();
+    await clickWorld(page, 200, 80);
+    expect(await rgb(page, 200, 80)).toEqual([20, 40, 230]);
+    expect(await rgb(page, 200, 150)).toEqual(WHITE); // the empty area below the stripe is not filled
+    await page.keyboard.press('Control+z');
+    expect((await rgb(page, 200, 80))[0]).toBeGreaterThan(180);
+    await tool(page, 'magicEraser');
+    await clickWorld(page, 200, 80);
+    expect(await rgb(page, 200, 80)).toEqual(WHITE);
+    await page.keyboard.press('Control+z');
+    expect((await rgb(page, 200, 80))[0]).toBeGreaterThan(180);
+    // All layers: the stripe on the layer below decides the area; the fill goes on the empty layer above
+    await command(page, 'layer.newPixel');
+    const top = await engineEval<string>(page, '(e) => e.active().selection[0]');
+    await tool(page, 'paintBucket');
+    await page.getByTestId('opt-bucket-all-layers').check();
+    await clickWorld(page, 200, 80);
+    expect(await rgb(page, 200, 80)).toEqual([20, 40, 230]);
+    expect(await rgb(page, 200, 150)).toEqual(WHITE);
+    await engineEval(page, `(e) => { const s = e.active(); s.execute('hide', (d) => ({ ...d, nodes: { ...d.nodes, ['${top}']: { ...d.nodes['${top}'], visible: false, rev: d.nodes['${top}'].rev + 1 } } })); }`);
+    expect((await rgb(page, 200, 80))[0]).toBeGreaterThan(180);
+  });
+
+  test('a screenshot pasted from the system clipboard is placed into the document', async ({ page }) => {
+    await freshApp(page);
+    await newDocument(page, 400, 300, 'Paste');
+    const png = await makePng(page, 40, 30, [0, 128, 255]);
+    await page.evaluate((bytes) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([new Uint8Array(bytes)], 'screenshot.png', { type: 'image/png' }));
+      // Firefox's ClipboardEvent constructor ignores `clipboardData`, so set it on the event itself
+      const ev = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'clipboardData', { value: dt });
+      document.body.dispatchEvent(ev);
+    }, [...png]);
+    await expect.poll(async () => nodesOfType(await doc(page), 'image').length).toBe(1);
+  });
+
   test('dodge lightens, burn darkens and sponge desaturates painted pixels', async ({ page }) => {
     await pixelLayerWithStripe(page);
     const before = await rgb(page, 100, 80);
@@ -251,6 +399,50 @@ test.describe('Raster selection and retouching tools (RAS-04, RAS-06, RAS-09, RA
     const sp = await rgb(page, 300, 80);
     const sat = (c: number[]) => Math.max(...c) - Math.min(...c);
     expect(sat(sp)).toBeLessThan(sat(before));
+  });
+
+  test('smudge drags the stripe colour into the white below; strength sets how far; one undo step', async ({ page }) => {
+    await pixelLayerWithStripe(page);
+    await tool(page, 'smudge');
+    await expect(page.getByTestId('opt-smudge-strength')).toBeVisible();
+    const pinkness = async (x: number) => {
+      // how far below the stripe red reaches: sum of (255 − green) down the column
+      let sum = 0;
+      for (let y = 100; y <= 150; y += 5) sum += 255 - (await rgb(page, x, y))[1];
+      return sum;
+    };
+    expect(await pinkness(120)).toBe(0);
+    await engineEval(page, `(e) => e.setOptions({ smudge: { ...e.state.options.smudge, size: 24, strength: 0.4 } })`);
+    await dragWorld(page, 120, 80, 120, 150, 14);
+    const weak = await pinkness(120);
+    await engineEval(page, `(e) => e.setOptions({ smudge: { ...e.state.options.smudge, size: 24, strength: 0.85 } })`);
+    await dragWorld(page, 280, 80, 280, 150, 14);
+    const strong = await pinkness(280);
+    expect(weak).toBeGreaterThan(0);
+    expect(strong).toBeGreaterThan(weak);
+    // where the smear fades, the colour is a mix of the stripe and the white
+    // (red stays, green and blue rise together: not black, not another colour).
+    // Measured (Chromium): 40 % fades out about 20 px below the stripe, 85 %
+    // carries the stripe colour almost to the end of the 70 px stroke.
+    const column = async (x: number) => {
+      const out: number[][] = [];
+      for (let y = 95; y <= 165; y += 2) out.push(await rgb(page, x, y));
+      return out;
+    };
+    for (const x of [120, 280]) {
+      const mixed = (await column(x)).filter((c) => c[1] > 40 && c[1] < 230);
+      expect(mixed.length).toBeGreaterThan(0);
+      for (const c of mixed) {
+        expect(c[0]).toBeGreaterThan(215);
+        expect(Math.abs(c[1] - c[2])).toBeLessThan(6);
+      }
+    }
+    const fadesAt = async (x: number) => (await column(x)).findIndex((c) => c[1] > 128);
+    expect(await fadesAt(280)).toBeGreaterThan((await fadesAt(120)) + 10);
+    // each stroke is one undo step
+    await command(page, 'edit.undo');
+    expect(await pinkness(280)).toBe(0);
+    expect(await pinkness(120)).toBe(weak);
   });
 });
 

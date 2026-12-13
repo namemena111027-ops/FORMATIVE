@@ -25,7 +25,7 @@ export const defaultBrush = (color: RGBA = { r: 0, g: 0, b: 0, a: 1 }): BrushSet
   size: 24, hardness: 0.8, opacity: 1, flow: 1, spacing: 0.15, smoothing: 0.2, pressureSize: true, pressureOpacity: false, color,
 });
 
-export type StrokeMode = 'paint' | 'erase' | 'mask' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge';
+export type StrokeMode = 'paint' | 'erase' | 'mask' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge' | 'smudge';
 
 export interface StrokeOptions {
   mode: StrokeMode;
@@ -39,10 +39,21 @@ export interface StrokeOptions {
   cloneOffset?: { dx: number; dy: number };
   /** clone/heal source surface (defaults to the painted surface, sampled pre-stroke) */
   cloneSource?: Surface;
+  /** clone/heal "Sample all layers": straight RGBA of the source at surface pixel (x, y), read from the merged document; replaces cloneSource */
+  cloneSample?: (x: number, y: number, out: number[]) => void;
   /** dodge/burn range and exposure 0..1; sponge: saturate (+) / desaturate (−) via `spongeSaturate` */
   toneRange?: 'shadows' | 'midtones' | 'highlights';
   exposure?: number;
   spongeSaturate?: boolean;
+  /** smudge: how much of the carried colour survives each dab, 0..1 (0 = no effect, 1 = drags the first colour forever) */
+  smudgeStrength?: number;
+  /** smudge: start the stroke carrying the brush colour instead of the pixels under the first dab */
+  fingerPainting?: boolean;
+  /**
+   * smudge: read colours from this sampler instead of the painted surface (Sample All Layers).
+   * It returns the straight (not premultiplied) RGBA at surface pixel (x, y), 0..255.
+   */
+  smudgeSample?: (x: number, y: number, out: number[]) => void;
 }
 
 export interface InputPoint {
@@ -77,6 +88,9 @@ export class StrokeSession {
   private ended = false;
   /** heal: per-dab colour offset (target mean − source mean) */
   private healOffset: [number, number, number] = [0, 0, 0];
+  /** smudge: premultiplied RGBA the finger carries, one entry per pixel of the largest dab */
+  private carry: Float32Array | null = null;
+  private carryR = 0;
 
   constructor(readonly surface: Surface, readonly brush: BrushSettings, readonly opts: StrokeOptions) {
     if (opts.mode === 'mask' && surface.channels !== 1) throw new Error('Mask strokes need a 1-channel surface');
@@ -126,6 +140,9 @@ export class StrokeSession {
   private dabSpacing(pressure: number): number {
     const sizeFactor = this.brush.pressureSize ? Math.max(0.05, Math.min(1, pressure)) : 1;
     const diameter = Math.max(1, this.brush.size * sizeFactor);
+    // smudge drags colour one dab step at a time and each dab overwrites (no coverage cap):
+    // steps over ~1 px leave bands at the tip's trailing edge with the step as period
+    if (this.opts.mode === 'smudge') return Math.max(1, diameter * 0.02);
     return Math.max(0.5, this.brush.spacing * diameter);
   }
 
@@ -164,6 +181,7 @@ export class StrokeSession {
     const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(s.height - 1, Math.ceil(cy + radius));
     if (x1 < x0 || y1 < y0) return null;
     const mode = this.opts.mode;
+    if (mode === 'smudge') return this.smudgeDab(cx, cy, radius, x0, y0, x1, y1);
     if (mode === 'heal') this.computeHealOffset(cx, cy, radius);
     const base = [0, 0, 0, 0];
     const srcPx = [0, 0, 0, 0];
@@ -208,7 +226,8 @@ export class StrokeSession {
             let sr: number, sg: number, sb: number, sa: number;
             if (mode === 'clone' || mode === 'heal') {
               const off = this.opts.cloneOffset ?? { dx: 0, dy: 0 };
-              this.sourcePixel(this.opts.cloneSource ?? s, Math.round(x + off.dx), Math.round(y + off.dy), srcPx);
+              if (this.opts.cloneSample) this.opts.cloneSample(Math.round(x + off.dx), Math.round(y + off.dy), srcPx);
+              else this.sourcePixel(this.opts.cloneSource ?? s, Math.round(x + off.dx), Math.round(y + off.dy), srcPx);
               sr = srcPx[0]; sg = srcPx[1]; sb = srcPx[2]; sa = (srcPx[3] / 255) * A;
               if (mode === 'heal') {
                 sr += this.healOffset[0]; sg += this.healOffset[1]; sb += this.healOffset[2];
@@ -244,6 +263,92 @@ export class StrokeSession {
     return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
   }
 
+  /**
+   * Smudge (finger) dab. The finger carries a premultiplied colour per tip
+   * pixel; at each dab it mixes with what is under it (strength = how much of
+   * the carried colour survives), is laid down with the tip's falloff and is
+   * then carried on. Works on the current pixels, not the pre-stroke ones, so
+   * colour is dragged along the stroke.
+   */
+  private smudgeDab(cx: number, cy: number, radius: number, x0: number, y0: number, x1: number, y1: number) {
+    const s = this.surface;
+    const b = this.brush;
+    const strength = Math.max(0, Math.min(1, this.opts.smudgeStrength ?? 0.5));
+    const sel = this.opts.selection;
+    const sample = this.opts.smudgeSample;
+    const icx = Math.round(cx), icy = Math.round(cy);
+    let first = false;
+    if (!this.carry) {
+      this.carryR = Math.ceil(Math.max(radius, b.size / 2)) + 1;
+      const d = this.carryR * 2 + 1;
+      this.carry = new Float32Array(d * d * 4);
+      first = true;
+    }
+    const R = this.carryR, D = R * 2 + 1;
+    const carry = this.carry;
+    const px = [0, 0, 0, 0];
+    const col = b.color;
+    let lastTi = -1;
+    let tile = null as unknown as Uint8ClampedArray;
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const lx = x - icx + R, ly = y - icy + R;
+        if (lx < 0 || ly < 0 || lx >= D || ly >= D) continue;
+        const ci = (ly * D + lx) * 4;
+        const ti = s.tileIndex((x / TILE) | 0, (y / TILE) | 0);
+        if (ti !== lastTi) {
+          lastTi = ti;
+          tile = s.writableTile(ti);
+        }
+        const o = ((y % TILE) * TILE + (x % TILE)) * 4;
+        // what the finger touches (premultiplied)
+        if (sample) sample(x, y, px);
+        else for (let k = 0; k < 4; k++) px[k] = tile[o + k];
+        const pa = px[3] / 255;
+        const ur = px[0] * pa, ug = px[1] * pa, ub = px[2] * pa, ua = px[3];
+        if (first) {
+          if (this.opts.fingerPainting) {
+            carry[ci] = col.r * col.a; carry[ci + 1] = col.g * col.a; carry[ci + 2] = col.b * col.a; carry[ci + 3] = col.a * 255;
+          } else {
+            carry[ci] = ur; carry[ci + 1] = ug; carry[ci + 2] = ub; carry[ci + 3] = ua;
+          }
+        }
+        let a = dabAlpha(Math.hypot(x + 0.5 - cx, y + 0.5 - cy), radius, b.hardness);
+        if (a <= 0) continue;
+        if (sel) {
+          a *= sel(x, y);
+          if (a <= 0) continue;
+        }
+        // mix: the carried colour keeps `strength`, the rest is picked up here
+        const mr = carry[ci] * strength + ur * (1 - strength);
+        const mg = carry[ci + 1] * strength + ug * (1 - strength);
+        const mb = carry[ci + 2] * strength + ub * (1 - strength);
+        const ma = carry[ci + 3] * strength + ua * (1 - strength);
+        carry[ci] = mr; carry[ci + 1] = mg; carry[ci + 2] = mb; carry[ci + 3] = ma;
+        // lay it down over the layer's own current pixel
+        const ba = tile[o + 3] / 255;
+        const br = tile[o] * ba, bg = tile[o + 1] * ba, bb = tile[o + 2] * ba, bA = tile[o + 3];
+        if (this.opts.lockAlpha) {
+          const na = ma > 0 ? 255 / ma : 0;
+          tile[o] = tile[o] + (mr * na - tile[o]) * a * (ma / 255);
+          tile[o + 1] = tile[o + 1] + (mg * na - tile[o + 1]) * a * (ma / 255);
+          tile[o + 2] = tile[o + 2] + (mb * na - tile[o + 2]) * a * (ma / 255);
+          continue;
+        }
+        const rA = bA + (ma - bA) * a;
+        if (rA <= 0.001) {
+          tile[o] = tile[o + 1] = tile[o + 2] = tile[o + 3] = 0;
+          continue;
+        }
+        const k = 255 / rA;
+        tile[o] = (br + (mr - br) * a) * k;
+        tile[o + 1] = (bg + (mg - bg) * a) * k;
+        tile[o + 2] = (bb + (mb - bb) * a) * k;
+        tile[o + 3] = rA;
+      }
+    return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+  }
+
   private computeHealOffset(cx: number, cy: number, radius: number) {
     const off = this.opts.cloneOffset ?? { dx: 0, dy: 0 };
     const src = this.opts.cloneSource ?? this.surface;
@@ -259,7 +364,8 @@ export class StrokeSession {
       this.sourcePixel(this.surface, x, y, px);
       if (px[3] === 0) continue;
       t[0] += px[0]; t[1] += px[1]; t[2] += px[2];
-      this.sourcePixel(src, Math.round(x + off.dx), Math.round(y + off.dy), px);
+      if (this.opts.cloneSample) this.opts.cloneSample(Math.round(x + off.dx), Math.round(y + off.dy), px);
+      else this.sourcePixel(src, Math.round(x + off.dx), Math.round(y + off.dy), px);
       sm[0] += px[0]; sm[1] += px[1]; sm[2] += px[2];
       n++;
     }

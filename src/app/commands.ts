@@ -5,14 +5,16 @@ import type { EditorState, Workspace } from './types';
 import { FILTERS } from '../features/filterRegistry';
 import * as vec from './ops/vector';
 import * as lay from './ops/layers';
+import { flattenImage, mergeCandidates, mergeLayers, mergeVisible } from './ops/merge';
 import * as docOps from './ops/document';
 import * as sel from './ops/selection';
 import { SAME_KINDS, selectSame, reselect } from './ops/selectSame';
 import { transformAgain } from './ops/transform';
 import { rasterizeNode, newRasterLayer, paintTarget } from './ops/raster';
-import { copySelection, pasteInternal, hasInternalClip } from './ops/clipboard';
+import { copySelection, pasteInternal, hasInternalClip, writeSystemClipboard } from './ops/clipboard';
 import { exportDocument, download, importFiles, packageBytes } from './ops/io';
 import { defaultProxy, swapProxy } from './ops/colorProxy';
+import { changeCase } from './ops/findReplace';
 import { textToOutlines, convertWidth, toggleWritingMode } from './ops/fonts';
 import * as sym from './ops/symbols';
 import * as live from './ops/live';
@@ -181,7 +183,12 @@ const anyPixelTarget = (e: EditorEngine) => {
 const hasPixelSel = (e: EditorEngine) => (e.active()?.rasterSelection ? true : 'reason.noPixelSelection');
 const hasMask = (e: EditorEngine) => {
   const s = e.active();
-  return s && e.editableSelection().some((id) => s.doc.nodes[id]?.mask) ? true : 'reason.noMask';
+  return s && e.layerTargets().some((id) => s.doc.nodes[id]?.mask) ? true : 'reason.noMask';
+};
+/** the first targeted layer's mask (selection, else the active layer) */
+const maskOf = (e: EditorEngine) => {
+  const s = e.active();
+  return s ? e.layerTargets().map((id) => s.doc.nodes[id]?.mask).find(Boolean) : undefined;
 };
 const single = (e: EditorEngine) => {
   const s = e.active();
@@ -279,8 +286,8 @@ export const COMMANDS: Command[] = [
   // Edit
   { id: 'edit.undo', menu: 'edit', shortcut: 'Mod+Z', keywords: 'undo 復原', enabled: (e) => (e.active()?.history.canUndo || e.active()?.inTransaction ? true : 'reason.nothingToUndo'), run: (e) => e.active()?.undo() },
   { id: 'edit.redo', menu: 'edit', shortcut: 'Mod+Shift+Z', keywords: 'redo 重做', enabled: (e) => (e.active()?.history.canRedo ? true : 'reason.nothingToRedo'), run: (e) => e.active()?.redo() },
-  { id: 'edit.cut', menu: 'edit', shortcut: 'Mod+X', sep: true, keywords: 'cut 剪下', enabled: hasSel, run: (e) => void e.guardAsync(() => copySelection(e, true)) },
-  { id: 'edit.copy', menu: 'edit', shortcut: 'Mod+C', keywords: 'copy 複製', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection ? true : 'reason.noSelection'), run: (e) => void e.guardAsync(() => copySelection(e)) },
+  { id: 'edit.cut', menu: 'edit', shortcut: 'Mod+X', sep: true, keywords: 'cut 剪下', enabled: hasSel, run: (e) => void e.guardAsync(async () => writeSystemClipboard(await copySelection(e, true))) },
+  { id: 'edit.copy', menu: 'edit', shortcut: 'Mod+C', keywords: 'copy 複製', enabled: (e) => (e.active()?.selection.length || e.active()?.rasterSelection ? true : 'reason.noSelection'), run: (e) => void e.guardAsync(async () => writeSystemClipboard(await copySelection(e))) },
   { id: 'edit.paste', menu: 'edit', shortcut: 'Mod+V', keywords: 'paste 貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, false)) },
   { id: 'edit.pasteInPlace', menu: 'edit', shortcut: 'Mod+Shift+V', keywords: 'paste in place 原位貼上', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true)) },
   { id: 'edit.pasteInFront', menu: 'edit', shortcut: 'Mod+F', keywords: 'paste in front 貼至上層 原位', enabled: (e) => (hasInternalClip() ? writable(e) : 'reason.clipboardEmpty'), run: (e) => run(e, () => pasteInternal(e, true, 'front')) },
@@ -293,6 +300,7 @@ export const COMMANDS: Command[] = [
     if (g) deleteGuide(e, g.id);
     else lay.deleteSelection(e);
   }) },
+  { id: 'edit.findReplace', menu: 'edit', sep: true, keywords: 'find replace search text 尋找 取代 搜尋 文字', enabled: writable, run: (e) => dialog(e, { kind: 'find-replace' }) },
   { id: 'edit.fillPixels', menu: 'edit', shortcut: 'Shift+F5', sep: true, keywords: 'fill 填滿', enabled: anyPixelTarget, run: (e) => run(e, () => lay.fillPixels(e, e.state.fill ?? { r: 0, g: 0, b: 0, a: 1 })) },
   { id: 'edit.palette', menu: 'edit', shortcut: 'Mod+K', sep: true, keywords: 'command search 指令 搜尋', run: (e) => e.store.set({ palette: true }) },
   { id: 'edit.preferences', menu: 'edit', keywords: 'preferences settings keyboard increment brightness language 偏好設定 設定 鍵盤漸增 亮度 語言', run: (e) => e.dialog({ kind: 'preferences' }) },
@@ -376,11 +384,18 @@ export const COMMANDS: Command[] = [
   // Release to Layers: each object of the selected group into a group of its own (Build: with copies of those below)
   ...(['sequence', 'build'] as const).map<Command>((m) => ({ id: `layer.release.${m}`, menu: 'layer', keywords: `release to layers ${m} sublayers frames animation 釋放至圖層 ${m === 'build' ? '建立 累加' : '順序'} 動畫 影格`, enabled: (e) => { const r = releasableGroup(e); return 'reason' in r ? r.reason : true; }, run: (e) => run(e, () => releaseToLayers(e, m)) })),
   { id: 'layer.viaCopy', menu: 'layer', shortcut: 'Mod+J', keywords: 'layer via copy duplicate 拷貝的圖層', enabled: hasSel, run: (e) => run(e, () => (e.active()?.rasterSelection ? lay.layerViaCopy(e) : lay.duplicateSelection(e, 0))) },
+  {
+    id: 'layer.merge', menu: 'layer', shortcut: 'Mod+E', keywords: 'merge down merge layers combine 向下合併 合併圖層',
+    enabled: (e) => { const s = e.active(); if (!s) return 'reason.noDocument'; const c = mergeCandidates(s); return typeof c === 'string' ? c : writable(e); },
+    run: (e) => run(e, () => mergeLayers(e)),
+  },
+  { id: 'layer.mergeVisible', menu: 'layer', keywords: 'merge visible 合併可見圖層', enabled: writable, run: (e) => run(e, () => mergeVisible(e)) },
+  { id: 'layer.flatten', menu: 'layer', keywords: 'flatten image 影像平面化 平面化', enabled: writable, run: (e) => run(e, () => flattenImage(e)) },
   { id: 'layer.mask.reveal', menu: 'layer', sub: 'menu.layerMask', sep: true, keywords: 'layer mask reveal all 圖層遮色片 全部顯示', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'reveal')) },
   { id: 'layer.mask.hide', menu: 'layer', sub: 'menu.layerMask', keywords: 'layer mask hide all 全部隱藏', enabled: single, run: (e) => run(e, () => lay.addLayerMask(e, 'hide')) },
   { id: 'layer.mask.selection', menu: 'layer', sub: 'menu.layerMask', keywords: 'mask from selection 從選取範圍', enabled: (e) => (e.active()?.rasterSelection ? single(e) : 'reason.noPixelSelection'), run: (e) => run(e, () => lay.addLayerMask(e, 'selection')) },
-  { id: 'layer.mask.toggle', menu: 'layer', sub: 'menu.layerMask', keywords: 'disable enable mask 停用 啟用遮色片', enabled: hasMask, run: (e) => run(e, () => lay.patchLayerMask(e, { enabled: !e.selectedNodes().find((n) => n.mask)?.mask?.enabled })) },
-  { id: 'layer.mask.invert', menu: 'layer', sub: 'menu.layerMask', keywords: 'invert mask 反轉遮色片', enabled: hasMask, run: (e) => run(e, () => lay.patchLayerMask(e, { inverted: !e.selectedNodes().find((n) => n.mask)?.mask?.inverted })) },
+  { id: 'layer.mask.toggle', menu: 'layer', sub: 'menu.layerMask', keywords: 'disable enable mask 停用 啟用遮色片', enabled: hasMask, run: (e) => run(e, () => lay.patchLayerMask(e, { enabled: !maskOf(e)?.enabled })) },
+  { id: 'layer.mask.invert', menu: 'layer', sub: 'menu.layerMask', keywords: 'invert mask 反轉遮色片', enabled: hasMask, run: (e) => run(e, () => lay.patchLayerMask(e, { inverted: !maskOf(e)?.inverted })) },
   { id: 'layer.mask.apply', menu: 'layer', sub: 'menu.layerMask', keywords: 'apply mask 套用遮色片', enabled: hasMask, run: (e) => run(e, () => lay.applyLayerMask(e)) },
   { id: 'layer.mask.delete', menu: 'layer', sub: 'menu.layerMask', keywords: 'delete mask 刪除遮色片', enabled: hasMask, run: (e) => run(e, () => lay.deleteLayerMask(e)) },
   ...ADJUSTMENT_KINDS.map<Command>((k, i) => ({ id: `layer.adjustment.${k}`, menu: 'layer', sub: 'menu.newAdjustment', sep: i === 0, keywords: `adjustment layer ${k} 調整圖層`, enabled: writable, run: (e) => run(e, () => lay.addAdjustmentLayer(e, k)) })),
@@ -390,6 +405,10 @@ export const COMMANDS: Command[] = [
   // Type
   { id: 'type.outlines', menu: 'type', shortcut: 'Mod+Shift+O', keywords: 'create outlines text to path 建立外框 文字轉外框', enabled: hasType('text'), run: (e) => void e.guardAsync(() => textToOutlines(e)), maturity: 'beta' },
   { id: 'type.importFont', menu: 'type', keywords: 'import font 字型 匯入字型', enabled: writable, run: () => services?.fontFilePicker() },
+  { id: 'type.case.upper', menu: 'type', sub: 'menu.changeCase', keywords: 'change case UPPERCASE uppercase caps 大寫 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'upper')) },
+  { id: 'type.case.lower', menu: 'type', sub: 'menu.changeCase', keywords: 'change case lowercase 小寫 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'lower')) },
+  { id: 'type.case.title', menu: 'type', sub: 'menu.changeCase', keywords: 'change case Title Case 字首大寫 標題 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'title')) },
+  { id: 'type.case.sentence', menu: 'type', sub: 'menu.changeCase', keywords: 'change case Sentence case 句首大寫 變更大小寫', enabled: hasType('text'), run: (e) => run(e, () => changeCase(e, 'sentence')) },
   { id: 'type.fullWidth', menu: 'type', sep: true, keywords: 'full width 全形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'full')) },
   { id: 'type.halfWidth', menu: 'type', keywords: 'half width 半形', enabled: hasType('text'), run: (e) => run(e, () => convertWidth(e, 'half')) },
   { id: 'type.vertical', menu: 'type', keywords: 'vertical text orientation 直排 橫排', enabled: hasType('text'), run: (e) => run(e, () => toggleWritingMode(e)), maturity: 'beta' },
@@ -445,6 +464,7 @@ export const COMMANDS: Command[] = [
   { id: 'view.snap', menu: 'view', shortcut: 'Mod+Shift+;', keywords: 'snap smart guides 對齊 吸附 智慧參考線', checked: (e) => e.state.view.snap.enabled, run: (e) => e.store.set((s) => ({ view: { ...s.view, snap: { ...s.view.snap, enabled: !s.view.snap.enabled } } })) },
   { id: 'view.pixelPreview', menu: 'view', shortcut: 'Mod+Alt+Y', keywords: 'pixel preview antialiasing export pixels 像素預視 鋸齒', enabled: hasDoc, checked: (e) => !!e.active()?.pixelPreview, run: (e) => { const s = e.active()!; s.pixelPreview = !s.pixelPreview; s.touch(); } },
   { id: 'view.outline', menu: 'view', shortcut: 'Mod+Y', keywords: 'outline view wireframe preview 外框檢視 線框', enabled: hasDoc, checked: (e) => !!e.active()?.outlineView, run: (e) => { const s = e.active()!; s.outlineView = !s.outlineView; s.touch(); } },
+  { id: 'view.gridOptions', menu: 'view', keywords: 'grid options gridline every subdivisions spacing 格線選項 格線間距 細分', enabled: writable, run: (e) => dialog(e, { kind: 'grid-options' }) },
   { id: 'view.pixelGrid', menu: 'view', keywords: 'pixel grid 像素格點', checked: (e) => e.state.view.pixelGrid, run: (e) => e.store.set((s) => ({ view: { ...s.view, pixelGrid: !s.view.pixelGrid } })) },
   { id: 'view.newGuides', menu: 'view', keywords: 'new guide guide layout columns rows gutter margin 新增參考線 參考線版面 欄 列 間距 邊界', enabled: writable, run: (e) => dialog(e, { kind: 'new-guides' }) },
   { id: 'view.clearGuides', menu: 'view', keywords: 'clear guides 清除參考線', enabled: writable, run: (e) => run(e, () => docOps.clearGuides(e)) },
@@ -517,7 +537,7 @@ export function togglePanel(e: EditorEngine, id: PanelId, show?: boolean): void 
 
 function brushSize(e: EditorEngine, k: number): void {
   const f = (v: number) => Math.max(1, Math.min(2000, v * k));
-  e.setOptions((o) => ({ brush: { ...o.brush, size: f(o.brush.size) }, eraser: { ...o.eraser, size: f(o.eraser.size) }, clone: { ...o.clone, size: f(o.clone.size) }, tone: { ...o.tone, size: f(o.tone.size) } }));
+  e.setOptions((o) => ({ brush: { ...o.brush, size: f(o.brush.size) }, eraser: { ...o.eraser, size: f(o.eraser.size) }, clone: { ...o.clone, size: f(o.clone.size) }, tone: { ...o.tone, size: f(o.tone.size) }, smudge: { ...o.smudge, size: f(o.smudge.size) } }));
 }
 
 export function runCommand(e: EditorEngine, id: string): void {

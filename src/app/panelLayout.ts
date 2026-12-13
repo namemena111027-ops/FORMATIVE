@@ -47,7 +47,9 @@ const ESSENTIALS_STRIP: PanelId[][] = [
   ['stroke', 'gradient', 'transparency'],
   ['appearance', 'graphicStyles'],
   ['align', 'pathfinder', 'transform'],
-  ['character', 'paragraph', 'opentype', 'glyphs'],
+  // Character, Paragraph, OpenType together and Glyphs on its own (as in the reference): four tabs do not fit a 300 px flyout
+  ['character', 'paragraph', 'opentype'],
+  ['glyphs'],
   ['artboards'],
   ['effects', 'adjustments'],
   ['history'],

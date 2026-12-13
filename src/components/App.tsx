@@ -11,7 +11,8 @@ import { Dialogs } from './dialogs/Dialogs';
 import { Home } from './Home';
 import { installShortcuts } from '../app/shortcuts';
 import { Persistence } from '../storage/persistence';
-import { setServices, runCommand, resolvedBrightness } from '../app/commands';
+import { TOOLS } from '../tools/registry';
+import { setServices, runCommand, resolvedBrightness, COMMANDS, isEnabled } from '../app/commands';
 import { importFiles, packageBytes, download } from '../app/ops/io';
 import { importFontFile, loadBuiltinFonts } from '../app/ops/fonts';
 import { mergedPixels } from '../app/ops/raster';
@@ -88,6 +89,10 @@ export function App() {
       engine,
       persistence,
       run: (id: string) => runCommand(engine, id),
+      /** every command id and whether it is enabled now (error sweep test) */
+      commands: () => COMMANDS.map((c) => ({ id: c.id, menu: c.menu, enabled: isEnabled(engine, c) === true })),
+      /** every registered tool id (error sweep test) */
+      tools: () => TOOLS.map((t) => t.meta.id),
       /** effective key bindings of the current keymap */
       keymap: () => effectiveBindings(engine.state.keymap),
       /** record dispatched command ids instead of running them (shortcut tests) */

@@ -121,6 +121,24 @@ describe('brush engine', () => {
     expect(s.getPixel(100, 50)[3]).toBe(0);
   });
 
+  it('clone stamp "Sample all layers" reads the source from the merged document, not the painted layer', () => {
+    // the painted layer is empty; the merged picture is blue left of x = 50
+    const s = new Surface(200, 100);
+    const merged = (x: number, _y: number, out: number[]) => {
+      if (x < 50) { out[0] = 0; out[1] = 0; out[2] = 255; out[3] = 255; } else out[0] = out[1] = out[2] = out[3] = 0;
+    };
+    const cl = new StrokeSession(s, { ...defaultBrush(), size: 20, hardness: 1, smoothing: 0 }, { mode: 'clone', cloneOffset: { dx: -125, dy: 0 }, cloneSample: merged });
+    cl.addPoint({ x: 150, y: 50, pressure: 1 });
+    cl.end();
+    expect(s.getPixel(150, 50)).toEqual([0, 0, 255, 255]);
+    // without it the (empty) layer is the source: nothing is painted
+    const t = new Surface(200, 100);
+    const c2 = new StrokeSession(t, { ...defaultBrush(), size: 20, hardness: 1, smoothing: 0 }, { mode: 'clone', cloneOffset: { dx: -125, dy: 0 } });
+    c2.addPoint({ x: 150, y: 50, pressure: 1 });
+    c2.end();
+    expect(t.getPixel(150, 50)[3]).toBe(0);
+  });
+
   it('healing matches target colour context', () => {
     const s = new Surface(200, 100);
     fillSurface(s, { r: 200, g: 200, b: 200, a: 1 }, (x) => (x >= 100 ? 1 : 0));
@@ -153,6 +171,95 @@ describe('brush engine', () => {
     ss.end();
     const p = sp.getPixel(25, 25);
     expect(Math.abs(p[0] - p[2])).toBeLessThan(3);
+  });
+
+  describe('smudge', () => {
+    // left half red, right half blue; drag from inside the red into the blue
+    const twoColours = () => {
+      const s = new Surface(120, 40);
+      fillSurface(s, { r: 255, g: 0, b: 0, a: 1 }, undefined, { x: 0, y: 0, width: 60, height: 40 });
+      fillSurface(s, { r: 0, g: 0, b: 255, a: 1 }, undefined, { x: 60, y: 0, width: 60, height: 40 });
+      return s;
+    };
+    const drag = (s: Surface, opts: Partial<import('../../src/engine/raster/brush').StrokeOptions>, from = 40, to = 90) => {
+      const st = new StrokeSession(s, { ...defaultBrush({ r: 0, g: 255, b: 0, a: 1 }), size: 16, hardness: 0.8, smoothing: 0 }, { mode: 'smudge', ...opts });
+      for (let x = from; x <= to; x += 2) st.addPoint({ x, y: 20, pressure: 1 });
+      return st.end();
+    };
+
+    it('drags the first colour across the edge, more with more strength', () => {
+      // total red dragged into the blue half along the stroke's centre line
+      const reds = [0.2, 0.5, 0.8, 0.95].map((strength) => {
+        const s = twoColours();
+        drag(s, { smudgeStrength: strength });
+        let sum = 0;
+        for (let x = 60; x < 120; x++) sum += s.getPixel(x, 20)[0];
+        return sum;
+      });
+      expect(reds[0]).toBeGreaterThan(0);
+      for (let i = 1; i < reds.length; i++) expect(reds[i]).toBeGreaterThan(reds[i - 1]);
+      // the middle of the dragged region lies between the two colours
+      const s = twoColours();
+      drag(s, { smudgeStrength: 0.6 });
+      const row = Array.from({ length: 60 }, (_, i) => s.getPixel(60 + i, 20));
+      const mixed = row.filter((p) => p[0] > 40 && p[0] < 215);
+      expect(mixed.length).toBeGreaterThan(2);
+      // a real mix of the two colours: red + blue stays ≈ 255, no green appears, still opaque
+      for (const p of mixed) {
+        expect(Math.abs(p[0] + p[2] - 255)).toBeLessThanOrEqual(6);
+        expect(p[1]).toBe(0);
+        expect(p[3]).toBe(255);
+      }
+      // red decreases monotonically along the stroke
+      for (let i = 1; i < row.length; i++) expect(row[i][0]).toBeLessThanOrEqual(row[i - 1][0] + 1);
+      // away from the stroke nothing changes
+      expect(s.getPixel(70, 2)).toEqual([0, 0, 255, 255]);
+    });
+
+    it('strength 0 changes nothing; the stroke is one undo patch', () => {
+      const s = twoColours();
+      const before = s.toBuffer().data.slice();
+      const patch = drag(s, { smudgeStrength: 0 });
+      expect(Array.from(s.toBuffer().data)).toEqual(Array.from(before));
+      const s2 = twoColours();
+      const patch2 = drag(s2, { smudgeStrength: 0.7 })!;
+      expect(s2.getPixel(70, 20)[0]).toBeGreaterThan(0);
+      patch2.undo();
+      expect(Array.from(s2.toBuffer().data)).toEqual(Array.from(before));
+      patch2.redo();
+      expect(s2.getPixel(70, 20)[0]).toBeGreaterThan(0);
+      void patch;
+    });
+
+    it('finger painting starts with the brush colour; selection and transparency are respected', () => {
+      const s = twoColours();
+      drag(s, { smudgeStrength: 0.8, fingerPainting: true }, 30, 50);
+      expect(s.getPixel(30, 20)[1]).toBeGreaterThan(100);
+      // smudging colour into transparent pixels makes them partly opaque
+      const t = new Surface(120, 40);
+      fillSurface(t, { r: 255, g: 0, b: 0, a: 1 }, undefined, { x: 0, y: 0, width: 60, height: 40 });
+      drag(t, { smudgeStrength: 0.5 });
+      const alphas: number[] = [];
+      for (let x = 60; x < 120; x++) alphas.push(t.getPixel(x, 20)[3]);
+      // opaque near the edge, fading out along the stroke, never more than the source
+      expect(alphas[0]).toBeGreaterThan(200);
+      expect(alphas.some((a) => a > 0 && a < 255)).toBe(true);
+      expect(alphas[alphas.length - 1]).toBe(0);
+      expect(t.getPixel(62, 20)[0]).toBeGreaterThan(250);
+      // a selection that excludes the right half keeps it blue
+      const u = twoColours();
+      drag(u, { smudgeStrength: 0.9, selection: (x) => (x < 60 ? 1 : 0) });
+      expect(u.getPixel(70, 20)).toEqual([0, 0, 255, 255]);
+    });
+
+    it('sample all layers reads colours from the sampler', () => {
+      const s = new Surface(120, 40);
+      // empty layer; the "composite" below is solid green
+      drag(s, { smudgeStrength: 0.8, smudgeSample: (_x, _y, out) => { out[0] = 0; out[1] = 200; out[2] = 0; out[3] = 255; } });
+      const p = s.getPixel(60, 20);
+      expect(p[3]).toBeGreaterThan(100);
+      expect(p[1]).toBeGreaterThan(150);
+    });
   });
 
   it('cancel restores the surface', () => {

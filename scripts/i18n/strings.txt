@@ -20,11 +20,13 @@ action.duplicate|複製|Duplicate
 action.export|匯出|Export
 action.hide|隱藏|Hide
 action.show|顯示|Show
+action.soloLayer|顯示／隱藏；Alt＋點按只顯示這個圖層，再按一次還原|Show / hide; Alt+click to show only this layer, again to restore
 action.lock|鎖定|Lock
 action.unlock|解鎖|Unlock
 action.moveDown|下移|Move down
 action.newPixelLayer|新增像素圖層|New pixel layer
 action.ok|確定|OK
+action.done|完成|Done
 action.open|開啟|Open
 action.preview|預覽|Preview
 action.rasterize|點陣化|Rasterize
@@ -156,6 +158,8 @@ error.joinNeedsOpen|連接需要開放路徑。|Join needs open paths.
 error.lastArtboard|文件至少要保留一個工作區域。|A document needs at least one artboard.
 error.layerHidden|圖層已隱藏，無法繪製。|The layer is hidden.
 error.layerLocked|圖層已鎖定，無法修改。|The layer is locked.
+error.nothingBelow|下方沒有可合併的圖層。|There is no layer below to merge into.
+error.nothingToMerge|沒有可合併的圖層。|There is nothing to merge.
 error.liquifyMask|液化不能用於遮色片。|Liquify cannot run on a mask.
 error.maskMissing|遮色片缺少像素資料。|The mask has no pixel data.
 error.needText|請選取文字物件。|Select a text object.
@@ -268,6 +272,8 @@ history.colorRange|顏色範圍|Color range
 history.compound|製作複合路徑|Make compound path
 history.convertAnchor|轉換錨點|Convert anchor
 history.convertWidth|全半形轉換|Width conversion
+history.replaceText|取代文字|Replace text
+history.changeCase|變更大小寫|Change case
 history.crop|裁切|Crop
 history.curvature|曲率工具|Curvature
 history.delete|刪除|Delete
@@ -308,6 +314,9 @@ history.invertMask|反轉遮色片|Invert mask
 history.join|連接|Join
 history.layerProps|圖層屬性|Layer properties
 history.layerViaCopy|拷貝的圖層|Layer via copy
+history.mergeLayers|合併圖層|Merge layers
+history.mergeVisible|合併可見圖層|Merge visible
+history.flatten|影像平面化|Flatten image
 history.liquify|液化|Liquify
 history.lockAlpha|鎖定透明像素|Lock transparency
 history.makeClip|製作剪裁路徑|Make clipping path
@@ -368,6 +377,9 @@ history.heal|修復筆刷|Healing
 history.dodge|加亮|Dodge
 history.burn|加深|Burn
 history.sponge|海綿|Sponge
+history.smudge|塗抹|Smudge
+history.paintBucket|油漆桶|Paint Bucket
+history.magicEraser|魔術橡皮擦|Magic Eraser
 history.arrange.forward|上移一層|Bring forward
 history.arrange.backward|下移一層|Send backward
 history.arrange.front|移至最前|Bring to front
@@ -453,6 +465,7 @@ menu.view|檢視|View
 menu.window|視窗|Window
 menu.help|說明|Help
 menu.adjustments|調整|Adjustments
+menu.changeCase|變更大小寫|Change Case
 menu.arrange|排列順序|Arrange
 menu.selectSame|相同|Same
 menu.artboards|工作區域|Artboards
@@ -512,6 +525,9 @@ opt.deleteSplitsHint|開啟：按 Delete 會連同兩側的線段一起刪除，
 opt.sample|取樣|Sample
 opt.sampleLayer|目前圖層|Current layer
 opt.sampleMerged|所有圖層|All layers
+opt.sampleAll|取樣所有圖層|Sample all layers
+opt.strength|強度|Strength
+opt.fingerPainting|手指繪畫|Finger painting
 opt.selHint|Shift 增加、Alt 減去、Shift+Alt 交集|Shift adds, Alt subtracts, Shift+Alt intersects
 opt.selectionMode|選取模式|Selection mode
 opt.sel.replace|新選取範圍|New selection
@@ -798,6 +814,9 @@ tool.heal|修復筆刷工具|Healing Brush
 tool.dodge|加亮工具|Dodge
 tool.burn|加深工具|Burn
 tool.sponge|海綿工具|Sponge
+tool.smudge|塗抹工具|Smudge
+tool.paintBucket|油漆桶工具|Paint Bucket
+tool.magicEraser|魔術橡皮擦工具|Magic Eraser
 tool.liquify|液化（推移）|Liquify (push)
 tool.gradient|漸層工具|Gradient
 tool.eyedropper|滴管工具|Eyedropper
@@ -835,6 +854,9 @@ tooldesc.heal|像仿製印章，但會配合目標周圍色調（基本修復）
 tooldesc.dodge|提亮指定的色調範圍。|Lighten a tonal range.
 tooldesc.burn|加深指定的色調範圍。|Darken a tonal range.
 tooldesc.sponge|增加或降低飽和度。|Saturate or desaturate.
+tooldesc.smudge|拖曳時把筆尖下的顏色推開、混合，像用手指塗抹未乾的顏料。|Drag to push and blend colour, like a finger through wet paint.
+tooldesc.paintBucket|點按以前景色填滿顏色相近的區域；有像素選取範圍時只填選取範圍內。|Click to fill an area of similar colour with the foreground colour; with a pixel selection, only inside it.
+tooldesc.magicEraser|點按把顏色相近的區域擦成透明。|Click to erase an area of similar colour to transparency.
 tooldesc.liquify|推移像素變形（實驗性）。|Push pixels to warp (experimental).
 tooldesc.gradient|在向量物件上拖曳設定漸層方向；選取的漸層在畫布上可拖曳起點、終點與色標，點按漸層列新增色標，把色標拖離漸層列或按 Delete 刪除；在像素圖層上拖曳繪製漸層。|Drag on a vector object to set its gradient; on the selected gradient drag the start, the end and the colour stops, click the bar to add a stop, drag a stop off the bar or press Delete to remove it; on a pixel layer, drag to paint a gradient.
 tooldesc.eyedropper|點按取樣顏色為填色；Alt 點按為筆畫色。|Click to sample the fill colour; Alt-click for stroke.
@@ -861,6 +883,7 @@ cmd.edit.pasteInPlace|貼至原處|Paste in Place
 cmd.edit.duplicate|再製|Duplicate
 cmd.edit.delete|刪除|Delete
 cmd.edit.fillPixels|填滿像素|Fill Pixels
+cmd.edit.findReplace|尋找與取代…|Find and Replace…
 cmd.edit.palette|指令搜尋…|Command Search…
 cmd.image.imageSize|影像尺寸…|Image Size…
 cmd.image.canvasSize|版面尺寸…|Canvas Size…
@@ -929,6 +952,9 @@ history.releaseBuild|釋放至圖層（建立）|Release to Layers (Build)
 reason.notLiveGroup|即時重複或即時漸變群組請先展開|Expand the live Repeat or Blend group first
 reason.emptyGroup|群組是空的|The group is empty
 cmd.layer.viaCopy|拷貝的圖層|Layer via Copy
+cmd.layer.merge|向下合併／合併圖層|Merge Down / Merge Layers
+cmd.layer.mergeVisible|合併可見圖層|Merge Visible
+cmd.layer.flatten|影像平面化|Flatten Image
 cmd.layer.mask.reveal|新增遮色片：全部顯示|Add Mask: Reveal All
 cmd.layer.mask.hide|新增遮色片：全部隱藏|Add Mask: Hide All
 cmd.layer.mask.selection|新增遮色片：顯示選取範圍|Add Mask: Reveal Selection
@@ -953,6 +979,10 @@ cmd.layer.delete|刪除圖層|Delete Layer
 cmd.type.outlines|建立外框|Create Outlines
 cmd.type.importFont|匯入字型…|Import Font…
 cmd.type.fullWidth|轉為全形|Convert to Full-width
+cmd.type.case.upper|大寫|UPPERCASE
+cmd.type.case.lower|小寫|lowercase
+cmd.type.case.title|字首大寫|Title Case
+cmd.type.case.sentence|句首大寫|Sentence case
 cmd.type.halfWidth|轉為半形|Convert to Half-width
 cmd.type.vertical|切換直排／橫排|Toggle Vertical/Horizontal
 cmd.type.allCaps|全部大寫|All Caps
@@ -1767,3 +1797,20 @@ taskbar.more|更多選項|More options
 taskbar.reset|重設工作列位置|Reset bar position
 taskbar.hide|隱藏工作列|Hide bar
 taskbar.drawPencil|繪製（鉛筆）|Draw (Pencil)
+find.find|尋找|Find
+find.replaceWith|取代為|Replace With
+find.matchCase|大小寫須相符|Match Case
+find.wholeWord|全字拼寫須相符|Whole Word
+find.next|尋找下一個|Find Next
+find.replace|取代|Replace
+find.replaceFind|取代並尋找|Replace & Find
+find.replaceAll|全部取代|Replace All
+find.count|共 {n} 處相符|{n} matches
+find.none|找不到相符的文字|No matches
+find.replacedOne|已取代 1 處|Replaced 1
+find.replacedAll|已取代 {n} 處|Replaced {n}
+history.gridOptions|格點選項|Grid Options
+cmd.view.gridOptions|格點選項…|Grid Options…
+grid.every|格點間距|Gridline every
+grid.subdivisions|細分|Subdivisions
+grid.step|靠齊間距：{0}|Snaps every {0}

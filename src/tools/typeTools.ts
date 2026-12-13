@@ -16,10 +16,24 @@ import { rgba } from '../core/document/factory';
 let drag: { a: Vec2; b: Vec2 } | null = null;
 let selecting: { nodeId: ID; anchor: number } | null = null;
 
+const photoLike = (ctx: ToolCtx) => ctx.engine.state.workspace === 'raster' || ctx.engine.state.workspace === 'photo';
+
 function newTextStyle(ctx: ToolCtx) {
   const o = ctx.engine.state.options.text;
-  const fill = ctx.engine.state.fill ?? rgba(0, 0, 0);
+  // Photoshop-style workspaces type in the foreground (brush) colour; elsewhere the fill colour
+  const fill = (photoLike(ctx) ? ctx.engine.state.options.brush.color : ctx.engine.state.fill) ?? rgba(0, 0, 0);
   return { fontFamily: o.fontFamily, fontSize: o.fontSize, fontWeight: o.fontWeight, color: { ...fill } };
+}
+
+/**
+ * As in Illustrator, picking a Type tool with nothing selected sets the type
+ * defaults — black fill, no stroke — so new text is not white on a white
+ * artboard (the shape default fill is white). The user can change the colour
+ * before clicking.
+ */
+function typeDefaults(ctx: ToolCtx): void {
+  if (ctx.session?.selection.length || photoLike(ctx)) return;
+  ctx.engine.setColors({ fill: rgba(0, 0, 0), stroke: null });
 }
 
 function localOffset(ctx: ToolCtx, id: ID, w: Vec2): number {
@@ -42,6 +56,7 @@ function createAndEdit(ctx: ToolCtx, node: TextNode): void {
 export const typeTool: Tool = {
   meta: { id: 'type', icon: 'type', shortcut: 'T', group: 'type', workspaces: 'all', maturity: 'stable' },
   cursor: () => 'text',
+  activate: typeDefaults,
   down(ctx, e) {
     const s = ctx.session;
     if (!s || e.button !== 0) return;
@@ -171,6 +186,7 @@ export function drawTextEditOverlay(ctx: ToolCtx, g: CanvasRenderingContext2D): 
 export const typePathTool: Tool = {
   meta: { id: 'typePath', icon: 'typePath', group: 'type', workspaces: ['vector', 'hybrid', 'typography', 'illustration'], maturity: 'beta' },
   cursor: () => 'text',
+  activate: typeDefaults,
   down(ctx, e) {
     const s = ctx.session;
     if (!s) return;

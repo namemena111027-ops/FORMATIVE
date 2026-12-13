@@ -216,7 +216,7 @@ export function PanelDock() {
             </button>
             <div className="panel-tabs" role="tablist">
               {tabs.map((id) => (
-                <button key={id} type="button" role="tab" aria-selected={id === active} className={`panel-tab${id === active ? ' active' : ''}`} onPointerDown={startDrag(id)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && activateTab(engine, layout, id)} data-testid={`panel-tab-${id}`}>
+                <button key={id} type="button" role="tab" aria-selected={id === active} className={`panel-tab${id === active ? ' active' : ''}`} onPointerDown={startDrag(id)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && activateTab(engine, layout, id)} title={t(`panel.${id}`)} data-testid={`panel-tab-${id}`}>
                   {t(`panel.${id}`)}
                 </button>
               ))}
@@ -386,7 +386,7 @@ function StripFlyout({ index, active, layout, view, iconic, narrow }: { index: n
       <header className="panel-head strip-head">
         <div className="panel-tabs" role="tablist">
           {tabs.map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={id === active} className={`panel-tab${id === active ? ' active' : ''}`} onClick={() => togglePanel(engine, id, true)} data-testid={`strip-tab-${id}`}>
+            <button key={id} type="button" role="tab" aria-selected={id === active} className={`panel-tab${id === active ? ' active' : ''}`} onClick={() => togglePanel(engine, id, true)} title={t(`panel.${id}`)} data-testid={`strip-tab-${id}`}>
               {t(`panel.${id}`)}
             </button>
           ))}

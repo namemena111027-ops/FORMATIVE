@@ -2,7 +2,7 @@ import type { EditorEngine } from '../engine';
 import type { Adjustment, AdjustmentNode, Effect, EffectBody, FormativeDocument, ID, SceneNode, GroupNode, BlendMode, RasterNode } from '../../core/document/types';
 import type { DocSession } from '../session';
 import { createAdjustmentLayer, createGroup, defaultAdjustment } from '../../core/document/factory';
-import { removeNodes, updateNode, groupNodes, reorder, type ReorderOp, cloneSubtrees, insertSubtree, topLevelOnly, sortByRenderOrder, insertNode, isEffectivelyLocked } from '../../core/document/tree';
+import { ancestors, removeNodes, updateNode, groupNodes, reorder, type ReorderOp, cloneSubtrees, insertSubtree, topLevelOnly, sortByRenderOrder, insertNode, isEffectivelyLocked } from '../../core/document/tree';
 import { newId } from '../../core/document/ids';
 import { translate, multiply, invert, IDENTITY } from '../../core/geometry/matrix';
 import { cloneRasterResources } from './resources';
@@ -137,6 +137,40 @@ export function setNodeProps(engine: EditorEngine, ids: ID[], patch: Partial<Pic
   }, coalesce);
 }
 
+/** What the last Alt+click on an eye hid, so the next one on the same layer can bring it back. */
+let solo: { session: DocSession; id: ID; hidden: ID[] } | null = null;
+
+/**
+ * Alt+click on a layer's eye (Photoshop, Illustrator): show only that layer —
+ * its siblings and its groups' siblings are hidden, it and its groups shown.
+ * The same again shows what that hid. One undo step each.
+ */
+export function soloVisibility(engine: EditorEngine, id: ID): void {
+  const s = engine.requireActive();
+  if (!s.doc.nodes[id]) return;
+  if (solo && solo.session === s && solo.id === id) {
+    const back = solo.hidden.filter((h) => s.doc.nodes[h]);
+    solo = null;
+    setNodeProps(engine, back, { visible: true });
+    return;
+  }
+  const keep = new Set([id, ...ancestors(s.doc, id)]);
+  const hide: ID[] = [];
+  for (const k of keep) {
+    const p = s.doc.nodes[k].parent;
+    if (!p) continue;
+    for (const c of (s.doc.nodes[p] as GroupNode).children) if (!keep.has(c) && s.doc.nodes[c].visible) hide.push(c);
+  }
+  const show = [...keep].filter((k) => k !== s.doc.rootId && !s.doc.nodes[k].visible);
+  s.execute('history.layerProps', (doc) => {
+    let d = doc;
+    for (const h of hide) d = updateNode(d, h, { visible: false });
+    for (const k of show) d = updateNode(d, k, { visible: true });
+    return d;
+  });
+  solo = { session: s, id, hidden: hide };
+}
+
 /** Pass Through on/off for the selected groups. */
 export function setPassThrough(engine: EditorEngine, on: boolean): void {
   const s = engine.requireActive();
@@ -201,7 +235,7 @@ function multiplyMask(m: ReturnType<typeof maskWorldMatrix>) {
 
 export function deleteLayerMask(engine: EditorEngine): void {
   const s = engine.requireActive();
-  const ids = engine.editableSelection().filter((id) => s.doc.nodes[id]?.mask);
+  const ids = engine.layerTargets().filter((id) => s.doc.nodes[id]?.mask);
   if (!ids.length) throw new Error('error.noMask');
   s.execute('history.deleteMask', (doc) => {
     let d = doc;
@@ -213,7 +247,7 @@ export function deleteLayerMask(engine: EditorEngine): void {
 
 export function patchLayerMask(engine: EditorEngine, patch: Partial<{ enabled: boolean; inverted: boolean }>): void {
   const s = engine.requireActive();
-  const ids = engine.editableSelection().filter((id) => s.doc.nodes[id]?.mask);
+  const ids = engine.layerTargets().filter((id) => s.doc.nodes[id]?.mask);
   if (!ids.length) throw new Error('error.noMask');
   s.execute(patch.enabled !== undefined ? 'history.toggleMask' : 'history.invertMask', (doc) => {
     let d = doc;
@@ -225,7 +259,7 @@ export function patchLayerMask(engine: EditorEngine, patch: Partial<{ enabled: b
 /** Apply mask: bake mask into pixel alpha (raster layers only; destructive, undoable). */
 export function applyLayerMask(engine: EditorEngine): void {
   const s = engine.requireActive();
-  const id = s.selection.find((x) => s.doc.nodes[x]?.mask && s.doc.nodes[x]?.type === 'raster');
+  const id = engine.layerTargets().find((x) => s.doc.nodes[x]?.mask && s.doc.nodes[x]?.type === 'raster');
   if (!id) throw new Error('error.applyMaskRaster');
   const n = s.doc.nodes[id] as RasterNode;
   const surf = s.res.rasters.get(n.rasterId)!;

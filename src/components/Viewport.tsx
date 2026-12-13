@@ -17,7 +17,8 @@ import { isMac, textEditCommand } from '../app/shortcuts';
 import { runCommand } from '../app/commands';
 import { drawGuides } from '../tools/guides';
 import { addGuide, moveGuide } from '../app/ops/document';
-import { pasteFromSystem, copySelection } from '../app/ops/clipboard';
+import { pasteFromSystem, copySelection, writeSystemClipboard } from '../app/ops/clipboard';
+import { takePendingPaste } from '../app/shortcuts';
 import { previewMap } from '../app/preview';
 import { ISOLATION_DIM } from '../app/ops/isolation';
 import { IsolationBar } from './IsolationBar';
@@ -350,27 +351,35 @@ export function Viewport() {
         g.lineWidth = 1;
         g.strokeRect(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, Math.round(q.x - p.x), Math.round(q.y - p.y));
       }
-      // grid
+      // grid: subdivisions (light) when they are far enough apart, gridlines (darker)
       if (st.view.grid) {
         const size = s.doc.grid.size;
+        const sub = size / Math.max(1, s.doc.grid.subdivisions);
         const z = s.viewport.zoom;
-        if (size * z > 6) {
-          const w0 = s.screenToWorld({ x: 0, y: 0 });
-          const w1 = s.screenToWorld({ x: o2().width, y: o2().height });
-          g.strokeStyle = 'rgba(120,140,255,0.18)';
+        const w0 = s.screenToWorld({ x: 0, y: 0 });
+        const w1 = s.screenToWorld({ x: o2().width, y: o2().height });
+        const lines = (step: number, color: string, skipEvery: number) => {
+          g.strokeStyle = color;
           g.beginPath();
-          for (let x = Math.floor(Math.min(w0.x, w1.x) / size) * size; x <= Math.max(w0.x, w1.x); x += size) {
+          const x0 = Math.floor(Math.min(w0.x, w1.x) / step), y0 = Math.floor(Math.min(w0.y, w1.y) / step);
+          for (let i = x0; i * step <= Math.max(w0.x, w1.x); i++) {
+            if (skipEvery && i % skipEvery === 0) continue;
+            const x = i * step;
             const a = apply(vm, { x, y: Math.min(w0.y, w1.y) }), b = apply(vm, { x, y: Math.max(w0.y, w1.y) });
             g.moveTo(Math.round(a.x) + 0.5, a.y);
             g.lineTo(Math.round(b.x) + 0.5, b.y);
           }
-          for (let y = Math.floor(Math.min(w0.y, w1.y) / size) * size; y <= Math.max(w0.y, w1.y); y += size) {
+          for (let i = y0; i * step <= Math.max(w0.y, w1.y); i++) {
+            if (skipEvery && i % skipEvery === 0) continue;
+            const y = i * step;
             const a = apply(vm, { x: Math.min(w0.x, w1.x), y }), b = apply(vm, { x: Math.max(w0.x, w1.x), y });
             g.moveTo(a.x, Math.round(a.y) + 0.5);
             g.lineTo(b.x, Math.round(b.y) + 0.5);
           }
           g.stroke();
-        }
+        };
+        if (s.doc.grid.subdivisions > 1 && sub * z > 6) lines(sub, 'rgba(120,140,255,0.09)', s.doc.grid.subdivisions);
+        if (size * z > 6) lines(size, 'rgba(120,140,255,0.22)', 0);
       }
       // pixel grid at high zoom
       if (st.view.pixelGrid && s.viewport.zoom >= 10 && s.viewport.rotation === 0) {
@@ -595,7 +604,7 @@ export function Viewport() {
     const tool = engine.tool();
     // coalesced events give brushes the full input resolution (§41)
     const events = e.buttons && 'getCoalescedEvents' in e.nativeEvent ? (e.nativeEvent as PointerEvent).getCoalescedEvents() : [];
-    if (events.length > 1 && ['brush', 'eraser', 'clone', 'heal', 'dodge', 'burn', 'sponge', 'lasso'].includes(engine.state.tool)) for (const ce of events) tool.move?.(engine.toolContext(), toPointer(ce));
+    if (events.length > 1 && ['brush', 'eraser', 'clone', 'heal', 'dodge', 'burn', 'sponge', 'smudge', 'lasso'].includes(engine.state.tool)) for (const ce of events) tool.move?.(engine.toolContext(), toPointer(ce));
     else tool.move?.(engine.toolContext(), toPointer(e));
     if (wrap.current) wrap.current.style.cursor = tool.cursor?.(engine.toolContext(), toPointer(e)) ?? 'default';
     dirty.current.overlay = true;
@@ -660,17 +669,15 @@ export function Viewport() {
     const onPaste = (e: ClipboardEvent) => {
       if (engine.state.activeTextNode || (e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
       e.preventDefault();
-      void engine.guardAsync(() => pasteFromSystem(engine, e.clipboardData));
+      const { inPlace } = takePendingPaste();
+      void engine.guardAsync(() => pasteFromSystem(engine, e.clipboardData, inPlace));
     };
     const onCopy = (e: ClipboardEvent) => {
       if (engine.state.activeTextNode || (e.target instanceof HTMLElement && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
       const s = engine.active();
       if (!s?.selection.length && !s?.rasterSelection) return;
       e.preventDefault();
-      void copySelection(engine, e.type === 'cut').then((r) => {
-        if (r?.png && navigator.clipboard && 'ClipboardItem' in window) navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([r.png as BlobPart], { type: 'image/png' }) })]).catch(() => {});
-        else if (r?.text) navigator.clipboard?.writeText(r.text).catch(() => {});
-      });
+      void copySelection(engine, e.type === 'cut').then(writeSystemClipboard);
     };
     window.addEventListener('paste', onPaste);
     window.addEventListener('copy', onCopy);

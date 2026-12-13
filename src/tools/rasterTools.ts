@@ -14,6 +14,7 @@ import { DisplacementField } from '../engine/raster/warp';
 import { TileRecorder } from '../engine/raster/surface';
 import type { BrushSettings } from '../engine/raster/brush';
 import { setPixelSelection } from '../app/ops/selection';
+import { magicErase, paintBucket } from '../app/ops/bucket';
 
 // ── painting ───────────────────────────────────────────────────────────────
 
@@ -25,12 +26,13 @@ function brushFor(ctx: ToolCtx, mode: StrokeMode): BrushSettings {
   if (mode === 'erase') return o.eraser;
   if (mode === 'clone' || mode === 'heal') return o.clone;
   if (mode === 'dodge' || mode === 'burn' || mode === 'sponge') return o.tone;
+  if (mode === 'smudge') return { ...o.smudge, color: o.brush.color };
   return o.brush;
 }
 
 function paintTool(id: ToolId, mode: StrokeMode, shortcut?: string, group?: string): Tool {
   return {
-    meta: { id, icon: id, shortcut, group, workspaces: ['raster', 'hybrid', 'essentials', 'photo', 'illustration'], maturity: mode === 'heal' ? 'beta' : 'stable', requires: 'pixels' },
+    meta: { id, icon: id, shortcut, group, workspaces: ['raster', 'hybrid', 'essentials', 'photo', 'illustration'], maturity: mode === 'heal' || mode === 'smudge' ? 'beta' : 'stable', requires: 'pixels' },
     cursor: () => 'none',
     down(ctx, e) {
       const s = ctx.session;
@@ -78,6 +80,10 @@ function paintTool(id: ToolId, mode: StrokeMode, shortcut?: string, group?: stri
           toneRange: o.tone.range,
           exposure: o.tone.exposure,
           spongeSaturate: o.tone.saturate,
+          smudgeStrength: o.smudge.strength,
+          fingerPainting: o.smudge.fingerPainting,
+          smudgeSample: mode === 'smudge' && o.smudge.sampleAll && !target.isMask ? compositeSampler(s, target.surfaceToWorld) : undefined,
+          cloneSample: (mode === 'clone' || mode === 'heal') && o.clone.sampleAll && !target.isMask ? compositeSampler(s, target.surfaceToWorld) : undefined,
         });
         s.begin(`history.${mode}`);
         session.addPoint({ x: local.x, y: local.y, pressure: e.pointerType === 'pen' ? e.pressure : 1 });
@@ -170,6 +176,27 @@ export const healTool = paintTool('heal', 'heal', 'J', 'retouch');
 export const dodgeTool = paintTool('dodge', 'dodge', 'O', 'tone');
 export const burnTool = paintTool('burn', 'burn', undefined, 'tone');
 export const spongeTool = paintTool('sponge', 'sponge', undefined, 'tone');
+export const smudgeTool = paintTool('smudge', 'smudge', undefined, 'smudge');
+
+/**
+ * Sample All Layers for the Smudge, Clone Stamp and Healing tools: the visible document as it was when
+ * the stroke started, read through the layer's surface→world transform
+ * (nearest pixel, straight RGBA).
+ */
+function compositeSampler(s: NonNullable<ToolCtx['session']>, surfaceToWorld: Parameters<typeof apply>[0]) {
+  const r = canvasBounds(s.doc);
+  const buf = mergedPixels(s, r);
+  return (x: number, y: number, out: number[]) => {
+    const w = apply(surfaceToWorld, { x: x + 0.5, y: y + 0.5 });
+    const bx = Math.floor(w.x - r.x), by = Math.floor(w.y - r.y);
+    if (bx < 0 || by < 0 || bx >= buf.width || by >= buf.height) {
+      out[0] = out[1] = out[2] = out[3] = 0;
+      return;
+    }
+    const o = (by * buf.width + bx) * 4;
+    out[0] = buf.data[o]; out[1] = buf.data[o + 1]; out[2] = buf.data[o + 2]; out[3] = buf.data[o + 3];
+  };
+}
 
 // ── liquify ────────────────────────────────────────────────────────────────
 
@@ -422,6 +449,38 @@ export const magicWandTool: Tool = {
       const mask = magicWand(buf, lx, ly, o.tolerance, o.contiguous, ctx.engine.state.options.selection.antialias);
       setPixelSelection(ctx.engine, maskToWorldSelection(s.doc, mask, buf.width, buf.height, toWorld), opFor(ctx, e));
     });
+  },
+};
+
+// ── paint bucket / magic eraser ────────────────────────────────────────────
+
+/** Paint Bucket: click to fill the area of similar colour with the foreground colour (inside the pixel selection). */
+export const paintBucketTool: Tool = {
+  meta: { id: 'paintBucket', icon: 'paintBucket', workspaces: ['raster', 'hybrid', 'essentials', 'photo'], maturity: 'beta', requires: 'pixels' },
+  cursor: () => 'crosshair',
+  down(ctx, e) {
+    if (!ctx.session || e.button !== 0) return;
+    try {
+      paintBucket(ctx.engine, e.world, ctx.engine.state.options.brush.color, ctx.engine.state.options.bucket);
+    } catch (err) {
+      reportPaintError(ctx.engine, err);
+    }
+    ctx.engine.ui.requestRender();
+  },
+};
+
+/** Magic Eraser: click to erase the area of similar colour to transparency. */
+export const magicEraserTool: Tool = {
+  meta: { id: 'magicEraser', icon: 'magicEraser', workspaces: ['raster', 'hybrid', 'essentials', 'photo'], maturity: 'beta', requires: 'pixels' },
+  cursor: () => 'crosshair',
+  down(ctx, e) {
+    if (!ctx.session || e.button !== 0) return;
+    try {
+      magicErase(ctx.engine, e.world, ctx.engine.state.options.bucket);
+    } catch (err) {
+      reportPaintError(ctx.engine, err);
+    }
+    ctx.engine.ui.requestRender();
   },
 };
 

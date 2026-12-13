@@ -91,3 +91,15 @@ test('type keys while typing, Subscript button, kerning at the caret, All Caps f
   expect((await runs(page)).map((r) => [r.text, r.style.position ?? '', r.style.caps ?? ''])).toEqual([['H', '', 'allCaps'], ['2', 'subscript', 'allCaps'], ['O ace', '', 'allCaps']]);
   await expect.poll(async () => (await inkBox(page, 30, 100, 160, 185)).maxY).toBeGreaterThan(162);
 });
+
+test('new text in the default workspace is visible: black, not the white shape fill (bug found 2026-12-12)', async ({ page }) => {
+  await freshApp(page, { defaults: true });
+  await newDocument(page, 400, 300, 'Visible type');
+  await tool(page, 'type');
+  await clickWorld(page, 60, 150);
+  await page.keyboard.type('Hello');
+  await page.keyboard.press('Escape');
+  const color = await engineEval<{ r: number; g: number; b: number }>(page, '(e) => { const s = e.active(); return Object.values(s.doc.nodes).find((n) => n.type === "text").runs[0].style.color; }');
+  expect([color.r, color.g, color.b]).toEqual([0, 0, 0]);
+  await expect.poll(async () => (await inkBox(page, 40, 90, 260, 170)).maxY).toBeGreaterThan(0);
+});

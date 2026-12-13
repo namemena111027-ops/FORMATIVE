@@ -18,8 +18,9 @@ import { defaultPanelStates } from './panelLayout';
 export const DEFAULT_OPTIONS = (): ToolOptions => ({
   brush: { ...defaultBrush({ r: 0, g: 0, b: 0, a: 1 }), size: 20 },
   eraser: { ...defaultBrush(), size: 40, hardness: 0.6 },
-  clone: { ...defaultBrush(), size: 40, hardness: 0.5, aligned: true },
+  clone: { ...defaultBrush(), size: 40, hardness: 0.5, aligned: true, sampleAll: false },
   tone: { ...defaultBrush(), size: 60, hardness: 0.3, range: 'midtones', exposure: 0.5, saturate: false },
+  smudge: { ...defaultBrush(), size: 30, hardness: 0.5, strength: 0.5, fingerPainting: false, sampleAll: false },
   liquify: { size: 80, pressure: 0.5, mode: 'push' },
   distort: { mode: 'distort' },
   warp: { grid: 3 },
@@ -29,6 +30,7 @@ export const DEFAULT_OPTIONS = (): ToolOptions => ({
   polarGrid: { concentric: 5, radial: 5, concentricSkew: 0, radialSkew: 0, compound: false, fill: false },
   selection: { mode: 'replace', feather: 0, antialias: true },
   wand: { tolerance: 32, contiguous: true, sampleMerged: false },
+  bucket: { tolerance: 32, contiguous: true, allLayers: false, antialias: true },
   quick: { size: 30, tolerance: 24, sampleMerged: true },
   objectSelect: { sampleMerged: true },
   text: { fontFamily: 'Inter, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif', fontSize: 48, fontWeight: 400 },
@@ -284,7 +286,7 @@ export class EditorEngine {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       this.toast('error', errorKey, msg);
-      console.error(e);
+      logUnexpected(e, msg);
       return undefined;
     }
   }
@@ -295,7 +297,7 @@ export class EditorEngine {
     } catch (e) {
       const msg = e instanceof PackageError || e instanceof Error ? e.message : String(e);
       this.toast('error', errorKey, msg);
-      console.error(e);
+      logUnexpected(e, msg);
       return undefined;
     }
   }
@@ -312,6 +314,19 @@ export class EditorEngine {
     const s = this.active();
     if (!s) return [];
     return s.selection.filter((id) => s.doc.nodes[id] && !isEffectivelyLocked(s.doc, id) && isEffectivelyVisible(s.doc, id));
+  }
+
+  /**
+   * The layers a Layer-menu command acts on: the editable selection, or, with nothing selected,
+   * the active layer (Photoshop: Layer ▸ Layer Mask ▸ Disable works on the highlighted layer after
+   * Deselect, which clears the object selection but keeps the active layer).
+   */
+  layerTargets(): ID[] {
+    const ids = this.editableSelection();
+    if (ids.length) return ids;
+    const s = this.active();
+    const a = s?.activeLayer;
+    return s && a && s.doc.nodes[a] && !isEffectivelyLocked(s.doc, a) && isEffectivelyVisible(s.doc, a) ? [a] : [];
   }
 
   select(ids: ID[]): void {
@@ -381,4 +396,14 @@ export class EditorEngine {
   defaultFill(): RGBA | null {
     return this.state.fill;
   }
+}
+
+/**
+ * A refusal the user is told about (its message is a message key such as
+ * `error.scissorsEnd`) is not a fault: it goes to the toast only. Anything
+ * else is a real error and keeps its stack in the console.
+ */
+function logUnexpected(e: unknown, msg: string): void {
+  if (/^(error|reason|toast)\.[A-Za-z0-9_.]+$/.test(msg)) console.info(`[formative] ${msg}`);
+  else console.error(e);
 }

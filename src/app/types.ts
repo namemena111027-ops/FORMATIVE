@@ -8,7 +8,7 @@ import type { SelectionOp } from '../core/selections/selectionMask';
 export type ToolId =
   | 'select' | 'direct' | 'pen' | 'addAnchor' | 'deleteAnchor' | 'convertAnchor' | 'curvature'
   | 'rect' | 'roundRect' | 'ellipse' | 'line' | 'polygon' | 'star' | 'arc' | 'spiral'
-  | 'type' | 'typePath' | 'brush' | 'eraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge'
+  | 'type' | 'typePath' | 'brush' | 'eraser' | 'paintBucket' | 'magicEraser' | 'clone' | 'heal' | 'dodge' | 'burn' | 'sponge' | 'smudge'
   | 'marqueeRect' | 'marqueeEllipse' | 'lasso' | 'polyLasso' | 'magicWand'
   | 'crop' | 'eyedropper' | 'gradient' | 'hand' | 'zoom' | 'shapeBuilder' | 'artboard' | 'liquify' | 'distort' | 'quickSelect' | 'warp' | 'livePaint' | 'objectSelect' | 'pencil' | 'smooth' | 'pathEraser' | 'join' | 'scissors' | 'knife' | 'width' | 'rectGrid' | 'polarGrid' | 'freeTransform' | 'rotate' | 'reflect' | 'scale' | 'shear' | 'groupSelect' | 'vectorWand' | 'vectorLasso';
 
@@ -17,8 +17,11 @@ export type Workspace = 'essentials' | 'vector' | 'raster' | 'hybrid' | 'typogra
 export interface ToolOptions {
   brush: BrushSettings;
   eraser: BrushSettings;
-  clone: BrushSettings & { aligned: boolean };
+  /** Clone Stamp and Healing Brush: aligned source; read the source from all visible layers (merged) instead of the painted layer */
+  clone: BrushSettings & { aligned: boolean; sampleAll: boolean };
   tone: BrushSettings & { range: 'shadows' | 'midtones' | 'highlights'; exposure: number; saturate: boolean };
+  /** Smudge tool: strength 0..1, start with the foreground colour, read colours from all visible layers */
+  smudge: BrushSettings & { strength: number; fingerPainting: boolean; sampleAll: boolean };
   liquify: { size: number; pressure: number; mode: 'push' | 'restore' };
   distort: { mode: 'distort' | 'perspective' };
   warp: { grid: 2 | 3 | 4 | 5 };
@@ -31,6 +34,8 @@ export interface ToolOptions {
   polarGrid: { concentric: number; radial: number; concentricSkew: number; radialSkew: number; compound: boolean; fill: boolean };
   selection: { mode: SelectionOp; feather: number; antialias: boolean };
   wand: { tolerance: number; contiguous: boolean; sampleMerged: boolean };
+  /** Paint Bucket and Magic Eraser */
+  bucket: { tolerance: number; contiguous: boolean; allLayers: boolean; antialias: boolean };
   quick: { size: number; tolerance: number; sampleMerged: boolean };
   objectSelect: { sampleMerged: boolean };
   text: { fontFamily: string; fontSize: number; fontWeight: number };
@@ -82,6 +87,7 @@ export type DialogState =
   | { kind: 'arrange-artboards' }
   | { kind: 'export-screens' }
   | { kind: 'new-guides' }
+  | { kind: 'grid-options' }
   | { kind: 'document-setup' }
   | { kind: 'preferences' }
   | { kind: 'split-grid' }
@@ -94,6 +100,8 @@ export type DialogState =
   | { kind: 'projects' }
   | { kind: 'templates' }
   | { kind: 'offset-path' }
+  /** Edit ▸ Find and Replace */
+  | { kind: 'find-replace' }
   | { kind: 'blend' }
   | { kind: 'repeat' }
   /** Object ▸ Transform dialogs and the transform tools' Alt-click (origin null = the selection's centre) */

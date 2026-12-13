@@ -19,7 +19,7 @@ describe('workspace default layouts', () => {
   it('Essentials (the default): Properties and Layers tabbed together, every other panel an icon in the strip', () => {
     const l = defaultLayout('essentials');
     expect(l.dock).toEqual([{ tabs: ['properties', 'layers'], active: 'properties' }]);
-    expect(strip(l)).toEqual(['color+swatches', 'brush+symbols', 'stroke+gradient+transparency', 'appearance+graphicStyles', 'align+pathfinder+transform', 'character+paragraph+opentype+glyphs', 'artboards', 'effects+adjustments', 'history']);
+    expect(strip(l)).toEqual(['color+swatches', 'brush+symbols', 'stroke+gradient+transparency', 'appearance+graphicStyles', 'align+pathfinder+transform', 'character+paragraph+opentype', 'glyphs', 'artboards', 'effects+adjustments', 'history']);
     expect(l.floating).toEqual([]);
     expect(new EditorEngine().state.workspace).toBe('essentials');
   });

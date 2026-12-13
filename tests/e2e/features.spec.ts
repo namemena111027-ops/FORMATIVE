@@ -56,7 +56,7 @@ test.describe('Feature verification', () => {
     }
   });
 
-  test('batch export: all artboards → zip; Image Size resamples pixels', async ({ page }) => {
+  test('batch export: all artboards → zip; Image Size resamples pixels; Canvas Size anchors', async ({ page }) => {
     await freshApp(page);
     await newDocument(page, 200, 100, 'Batch');
     await command(page, 'object.artboard.new');
@@ -76,6 +76,18 @@ test.describe('Feature verification', () => {
     expect(d.artboards[0].height).toBe(200);
     const raster = Object.values(d.nodes).find((n) => n.type === 'raster') as unknown as { width: number };
     expect(raster.width).toBe(400);
+    // Image ▸ Canvas Size grows the artboard around the chosen anchor (top left keeps x/y) and undoes in one step
+    await command(page, 'image.canvasSize');
+    await page.getByTestId('canvas-size-w').fill('500');
+    await page.getByTestId('canvas-size-w').press('Tab');
+    await page.getByTestId('dialog-canvas-size').getByRole('button', { name: /^(Top left|左上)$/ }).click();
+    await page.getByTestId('apply-canvas-size').click();
+    // it acts on the active artboard (the second one, made above)
+    const grown = (await doc(page)).artboards.find((a) => a.width === 500)!;
+    const before = d.artboards.find((a) => a.id === grown.id)!;
+    expect([grown.x, grown.y, grown.height]).toEqual([before.x, before.y, 200]);
+    await page.keyboard.press('Control+z');
+    expect((await doc(page)).artboards.find((a) => a.id === grown.id)!.width).toBe(400);
   });
 
   async function controlledBySw(page: import('@playwright/test').Page) {

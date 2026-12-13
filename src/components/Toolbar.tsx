@@ -24,7 +24,7 @@ export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: bo
   useEditor((s) => s.keymap.preset);
   const s = useSession();
   const set = engine.setOptions.bind(engine);
-  const brushKey = tool === 'eraser' ? 'eraser' : tool === 'clone' || tool === 'heal' ? 'clone' : tool === 'dodge' || tool === 'burn' || tool === 'sponge' ? 'tone' : 'brush';
+  const brushKey = tool === 'eraser' ? 'eraser' : tool === 'clone' || tool === 'heal' ? 'clone' : tool === 'dodge' || tool === 'burn' || tool === 'sponge' ? 'tone' : tool === 'smudge' ? 'smudge' : 'brush';
   const b = o[brushKey];
   const brushControls = (
     <>
@@ -60,6 +60,7 @@ export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: bo
         <>
           {brushControls}
           <Check label={t('opt.aligned')} checked={o.clone.aligned} onChange={(v) => set({ clone: { ...o.clone, aligned: v } })} />
+          <Check label={t('opt.sampleAll')} checked={!!o.clone.sampleAll} onChange={(v) => set({ clone: { ...o.clone, sampleAll: v } })} testId="opt-clone-sample-all" />
           <span className="muted">{t('opt.cloneHint')}</span>
         </>
       );
@@ -76,6 +77,20 @@ export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: bo
             <Select label={t('opt.mode')} value={o.tone.saturate ? 'sat' : 'desat'} onChange={(v) => set({ tone: { ...o.tone, saturate: v === 'sat' } })} options={[{ value: 'desat', label: t('opt.desaturate') }, { value: 'sat', label: t('opt.saturate') }]} />
           )}
           <Slider label={t('opt.exposure')} value={Math.round(o.tone.exposure * 100)} min={1} max={100} unit="%" onChange={(v) => set({ tone: { ...o.tone, exposure: v / 100 } })} />
+        </>
+      );
+      break;
+    case 'smudge':
+      // smudge has no opacity or flow: strength says how far colour is dragged
+      body = (
+        <>
+          <NumberField label={t('opt.size')} value={b.size} min={1} max={2000} precision={0} unit="px" onChange={(v) => set({ smudge: { ...o.smudge, size: v } })} width={110} testId="opt-brush-size" />
+          <Slider label={t('opt.hardness')} value={Math.round(b.hardness * 100)} min={0} max={100} unit="%" onChange={(v) => set({ smudge: { ...o.smudge, hardness: v / 100 } })} />
+          <Slider label={t('opt.strength')} value={Math.round(o.smudge.strength * 100)} min={0} max={100} unit="%" onChange={(v) => set({ smudge: { ...o.smudge, strength: v / 100 } })} testId="opt-smudge-strength" />
+          <NumberField label={t('opt.smoothing')} value={Math.round(b.smoothing * 100)} min={0} max={100} precision={0} unit="%" onChange={(v) => set({ smudge: { ...o.smudge, smoothing: v / 100 } })} width={110} />
+          <Check label={t('opt.pressureSize')} checked={b.pressureSize} onChange={(v) => set({ smudge: { ...o.smudge, pressureSize: v } })} />
+          <Check label={t('opt.sampleAll')} checked={o.smudge.sampleAll} onChange={(v) => set({ smudge: { ...o.smudge, sampleAll: v } })} />
+          <Check label={t('opt.fingerPainting')} checked={o.smudge.fingerPainting} onChange={(v) => set({ smudge: { ...o.smudge, fingerPainting: v } })} />
         </>
       );
       break;
@@ -110,6 +125,17 @@ export function ToolOptions({ tool, paintShown }: { tool: ToolId; paintShown: bo
           <Check label={t('opt.contiguous')} checked={o.wand.contiguous} onChange={(v) => set({ wand: { ...o.wand, contiguous: v } })} />
           <Check label={t('opt.sampleMerged')} checked={o.wand.sampleMerged} onChange={(v) => set({ wand: { ...o.wand, sampleMerged: v } })} />
           <Check label={t('opt.antialias')} checked={o.selection.antialias} onChange={(v) => set({ selection: { ...o.selection, antialias: v } })} />
+        </>
+      );
+      break;
+    case 'paintBucket':
+    case 'magicEraser':
+      body = (
+        <>
+          <NumberField label={t('opt.tolerance')} value={o.bucket.tolerance} min={0} max={255} precision={0} onChange={(v) => set({ bucket: { ...o.bucket, tolerance: v } })} width={110} testId="opt-bucket-tolerance" />
+          <Check label={t('opt.contiguous')} checked={o.bucket.contiguous} onChange={(v) => set({ bucket: { ...o.bucket, contiguous: v } })} testId="opt-bucket-contiguous" />
+          <Check label={t('opt.sampleMerged')} checked={o.bucket.allLayers} onChange={(v) => set({ bucket: { ...o.bucket, allLayers: v } })} testId="opt-bucket-all-layers" />
+          <Check label={t('opt.antialias')} checked={o.bucket.antialias} onChange={(v) => set({ bucket: { ...o.bucket, antialias: v } })} />
         </>
       );
       break;
