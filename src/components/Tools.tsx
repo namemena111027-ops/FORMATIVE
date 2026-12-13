@@ -16,6 +16,7 @@ import { commandShortcut, displayShortcut, toolShortcut } from '../app/shortcuts
 import { ColorPicker } from './ColorPicker';
 import { tr } from '../app/i18n';
 import { runCommand } from '../app/commands';
+import { canDrawInside } from '../app/ops/drawMode';
 import { applyProxyColor, applyProxyGradient, defaultProxy, paintColor, paintCss, proxyValue, swapProxy, type ProxyTarget, type ProxyValue } from '../app/ops/colorProxy';
 import type { RGBA } from '../core/document/types';
 
@@ -40,7 +41,6 @@ export function Toolbar() {
   const nav = useRef<HTMLElement>(null);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const groups = TOOLBAR.map((g) => ({ ...g, tools: g.tools.filter((id) => visibleIn(id, ws)) })).filter((g) => g.tools.length);
-  const sections = TOOL_SECTIONS.map((_, i) => groups.filter((g) => g.section === i)).filter((s) => s.length);
   const key = (id: ToolId) => toolShortcut(keymap, id);
   const label = (id: ToolId) => `${t(`tool.${id}`)}${key(id) ? ` (${displayShortcut(key(id)!)})` : ''}`;
 
@@ -53,6 +53,51 @@ export function Toolbar() {
   const clearPress = () => {
     if (press.current) clearTimeout(press.current);
     press.current = null;
+  };
+
+  const toolButton = (g: (typeof groups)[number]) => {
+    const shown = (groupTool[g.group] && g.tools.includes(groupTool[g.group]) ? groupTool[g.group] : g.tools[0]) as ToolId;
+    const active = g.tools.includes(tool);
+    const meta = getTool(shown).meta;
+    const multi = g.tools.length > 1;
+    return (
+      <button
+        key={g.group}
+        type="button"
+        className={`tool${active ? ' active' : ''}`}
+        aria-pressed={active}
+        aria-label={t(`tool.${shown}`)}
+        aria-haspopup={multi ? 'menu' : undefined}
+        aria-keyshortcuts={key(shown) ?? undefined}
+        data-testid={`tool-${shown}`}
+        title={`${label(shown)}\n${t(`tooldesc.${shown}`)}${meta.maturity !== 'stable' ? `\n[${meta.maturity}]` : ''}${multi ? `\n${t('tooltip.holdForMore')}` : ''}`}
+        onClick={(e) => {
+          // Alt-click steps to the next tool of the group
+          if (e.altKey && multi) engine.setTool(g.tools[(g.tools.indexOf(shown) + 1) % g.tools.length]);
+          else engine.setTool(shown);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          if (multi) openFly(g.group, e.currentTarget);
+        }}
+        onKeyDown={(e) => {
+          if (multi && (e.key === 'ArrowRight' || (e.key === 'ArrowDown' && e.altKey))) {
+            e.preventDefault();
+            openFly(g.group, e.currentTarget, true);
+          }
+        }}
+        onPointerDown={(e) => {
+          if (!multi || e.button !== 0) return;
+          const btn = e.currentTarget;
+          press.current = setTimeout(() => openFly(g.group, btn), 400);
+        }}
+        onPointerUp={clearPress}
+        onPointerLeave={clearPress}
+      >
+        <Icon name={meta.icon} size={18} />
+        {multi && <span className="tool-corner" aria-hidden="true" />}
+      </button>
+    );
   };
 
   return (
@@ -70,68 +115,72 @@ export function Toolbar() {
         </button>
       </div>
       <div className="toolbar-tools">
-        {sections.map((sec, si) => (
-          <div key={si} className="tool-section" role="group" aria-label={t(`toolsection.${TOOL_SECTIONS[sec[0].section]}`)}>
-            {sec.map((g) => {
-              const shown = (groupTool[g.group] && g.tools.includes(groupTool[g.group]) ? groupTool[g.group] : g.tools[0]) as ToolId;
-              const active = g.tools.includes(tool);
-              const meta = getTool(shown).meta;
-              const multi = g.tools.length > 1;
-              return (
-                <button
-                  key={g.group}
-                  type="button"
-                  className={`tool${active ? ' active' : ''}`}
-                  aria-pressed={active}
-                  aria-label={t(`tool.${shown}`)}
-                  aria-haspopup={multi ? 'menu' : undefined}
-                  aria-keyshortcuts={key(shown) ?? undefined}
-                  data-testid={`tool-${shown}`}
-                  title={`${label(shown)}\n${t(`tooldesc.${shown}`)}${meta.maturity !== 'stable' ? `\n[${meta.maturity}]` : ''}${multi ? `\n${t('tooltip.holdForMore')}` : ''}`}
-                  onClick={(e) => {
-                    // Alt-click steps to the next tool of the group
-                    if (e.altKey && multi) engine.setTool(g.tools[(g.tools.indexOf(shown) + 1) % g.tools.length]);
-                    else engine.setTool(shown);
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    if (multi) openFly(g.group, e.currentTarget);
-                  }}
-                  onKeyDown={(e) => {
-                    if (multi && (e.key === 'ArrowRight' || (e.key === 'ArrowDown' && e.altKey))) {
-                      e.preventDefault();
-                      openFly(g.group, e.currentTarget, true);
-                    }
-                  }}
-                  onPointerDown={(e) => {
-                    if (!multi || e.button !== 0) return;
-                    const btn = e.currentTarget;
-                    press.current = setTimeout(() => openFly(g.group, btn), 400);
-                  }}
-                  onPointerUp={clearPress}
-                  onPointerLeave={clearPress}
-                >
-                  <Icon name={meta.icon} size={18} />
-                  {multi && <span className="tool-corner" aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </div>
-        ))}
+        <div className="tool-section" role="group" aria-label={t('label.tools')}>
+          {groups.map((g) => {
+            const editSlot = g.group === 'zoom' && (
+              <button key="edit-toolbar" type="button" className={`tool new-dot${drawer ? ' active' : ''}`} aria-label={t('toolbar.edit')} title={t('toolbar.edit')} aria-expanded={drawer} onClick={() => setDrawer(!drawer)} data-testid="toolbar-edit">
+                <Icon name="toolbarEdit" size={18} />
+              </button>
+            );
+            const button = toolButton(g);
+            return editSlot ? [editSlot, button] : button;
+          })}
+        </div>
       </div>
       <ColorProxy />
+      <DrawModes />
       <div className="toolbar-foot">
-        <QuickMaskButton />
         <button type="button" className="tool" aria-label={t('cmd.view.focus')} title={`${t('cmd.view.focus')} (F)`} onClick={() => runCommand(engine, 'view.focus')} data-testid="toolbar-screen-mode">
           <Icon name="screenMode" size={18} />
         </button>
-        <button type="button" className={`tool${drawer ? ' active' : ''}`} aria-label={t('toolbar.allTools')} title={t('toolbar.allTools')} aria-expanded={drawer} onClick={() => setDrawer(!drawer)} data-testid="toolbar-all-tools">
+        <QuickMaskButton />
+        <button type="button" className={`tool tool-more${drawer ? ' active' : ''}`} aria-label={t('toolbar.allTools')} title={t('toolbar.allTools')} aria-expanded={drawer} onClick={() => setDrawer(!drawer)} data-testid="toolbar-all-tools">
           <Icon name="more" size={18} />
         </button>
       </div>
       {fly && <Flyout fly={fly} group={groups.find((g) => g.group === fly.group)} close={() => setFly(null)} />}
       {drawer && <AllToolsDrawer anchor={nav.current} close={() => setDrawer(false)} />}
     </nav>
+  );
+}
+
+/**
+ * Draw Normal / Draw Behind / Draw Inside (Shift+D steps through them): where
+ * the drawing tools put new objects. Draw Inside needs one selected object.
+ */
+function DrawModes() {
+  const engine = useEngine();
+  const t = useTr();
+  const mode = useEditor((st) => st.drawMode);
+  useEditor((st) => st.rev);
+  const s = useSession();
+  const inside = !!s && canDrawInside(s);
+  const modes = [
+    ['normal', 'drawNormal'],
+    ['behind', 'drawBehind'],
+    ['inside', 'drawInside'],
+  ] as const;
+  return (
+    <div className="draw-modes" role="group" aria-label={t('drawMode.label')}>
+      {modes.map(([m, icon]) => {
+        const disabled = !s || (m === 'inside' && !inside && mode !== 'inside');
+        return (
+          <button
+            key={m}
+            type="button"
+            className={`tool${mode === m ? ' active' : ''}`}
+            aria-pressed={mode === m}
+            aria-label={t(`drawMode.${m}`)}
+            title={`${t(`drawMode.${m}`)}${m === 'inside' && !inside ? `\n${t('drawMode.needOne')}` : ''}`}
+            disabled={disabled}
+            onClick={() => engine.store.set({ drawMode: m })}
+            data-testid={`draw-${m}`}
+          >
+            <Icon name={icon} size={18} />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -244,7 +293,7 @@ function AllToolsDrawer({ anchor, close }: { anchor: HTMLElement | null; close: 
     input.current?.focus();
     const down = (e: PointerEvent) => {
       const tgt = e.target as Node;
-      if (!box.current?.contains(tgt) && !(tgt as HTMLElement).closest?.('[data-testid="toolbar-all-tools"]')) close();
+      if (!box.current?.contains(tgt) && !(tgt as HTMLElement).closest?.('[data-testid="toolbar-all-tools"], [data-testid="toolbar-edit"]')) close();
     };
     const key = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('pointerdown', down, true);

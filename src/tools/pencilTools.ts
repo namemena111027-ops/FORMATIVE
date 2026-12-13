@@ -66,7 +66,7 @@ export function pencilRunsPath(ctx: ToolCtx, strokeRuns: PencilRun[], closed: bo
     fills: o.fillNew && st.fill ? [makeFill(solid(st.fill))] : [],
     strokes: [makeStroke(solid(st.stroke ?? { r: 0, g: 0, b: 0, a: 1 }), st.strokeWidth || 1)],
   });
-  s.execute('history.pencil', (doc) => tree.insertNode(doc, node, ip.parent, ip.index));
+  s.execute('history.pencil', (doc) => tree.insertNode(doc, ctx.engine.placed(ip, node), ip.parent, ip.index));
   s.setSelection([node.id]);
   return node.id;
 }

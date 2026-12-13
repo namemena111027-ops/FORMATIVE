@@ -1861,3 +1861,31 @@ trace.truncated|路徑數量已達上限，只描出了一部分；可提高「�
 toast.generatedVector|已產生向量|Vectors generated
 ctl.align|對齊|Align
 ctl.layersPanel|開啟圖層面板|Open the Layers panel
+toolbar.edit|編輯工具列（所有工具）|Edit Toolbar (all tools)
+drawMode.label|繪圖模式|Drawing modes
+drawMode.normal|一般繪圖|Draw Normal
+drawMode.behind|繪製在後方|Draw Behind
+drawMode.inside|內部繪圖|Draw Inside
+drawMode.needOne|選取一個物件後可在其內部繪圖|Select one object to draw inside it
+cmd.object.drawModeNext|切換繪圖模式|Cycle Drawing Modes
+history.drawInside|內部繪圖|Draw Inside
+hint.select|按一下物件即可選取；Shift+按一下即可選取多個物件；Alt+拖曳物件即可複製|Click an object to select it; Shift+click to select several objects; Alt+drag an object to copy it
+hint.direct|按一下錨點或線段即可選取；拖曳即可移動錨點；Alt+拖曳把手即可分離成轉角|Click an anchor or segment to select it; Drag to move anchors; Alt+drag a handle to make a corner
+hint.pen|按一下即可新增錨點；拖曳即可拉出曲線；按一下起點即可封閉路徑；Enter 或 Esc 結束|Click to add an anchor; Drag to pull out a curve; Click the first anchor to close the path; Enter or Esc finishes
+hint.type|按一下即可輸入點文字；拖曳即可建立區域文字；Esc 結束編輯|Click to type point text; Drag to make area text; Esc stops editing
+hint.rect|拖曳即可繪製矩形；Shift+拖曳為正方形；Alt+拖曳從中心繪製|Drag to draw a rectangle; Shift+drag for a square; Alt+drag from the centre
+hint.hand|拖曳即可平移畫面；按住空白鍵可暫時切換成手形工具|Drag to pan; Hold Space to use the Hand tool for a moment
+hint.zoom|按一下即可放大；Alt+按一下即可縮小；拖曳即可放大框選範圍|Click to zoom in; Alt+click to zoom out; Drag to zoom into an area
+status.help|鍵盤快速鍵|Keyboard shortcuts
+status.zoomPresets|縮放比例|Zoom levels
+status.fitWindow|符合視窗大小|Fit in window
+status.rotation|檢視旋轉|View rotation
+status.rotationPresets|常用旋轉角度|Rotation angles
+status.show|狀態列顯示|Show in status bar
+status.show.tool|目前工具|Current tool
+status.show.artboard|工作區域名稱|Artboard name
+status.show.size|工作區域大小|Artboard size
+status.show.selection|選取數量|Selection count
+status.show.undo|可還原的步驟|Undo steps
+status.undoSteps|{0} 個還原步驟|{0} undo steps
+

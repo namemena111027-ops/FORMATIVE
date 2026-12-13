@@ -605,7 +605,7 @@ export const penTool: Tool = {
     const lp = pinv ? apply(pinv, w) : w;
     const node = createPath({ subpaths: [{ closed: false, points: [corner(lp.x, lp.y)] }], fillRule: 'nonzero' }, { name: 'Path', ...newPathStyle(ctx) });
     s.begin('history.pen');
-    s.update((doc) => tree.insertNode(doc, node, ip.parent, ip.index));
+    s.update((doc) => tree.insertNode(doc, ctx.engine.placed(ip, node), ip.parent, ip.index));
     s.selection = [node.id];
     pstate = { kind: 'drawing', nodeId: node.id, sub: 0, dragging: true, anchor: w, last: 0 };
   },
@@ -1021,7 +1021,7 @@ export const curvatureTool: Tool = {
     const lp = pinv ? apply(pinv, w) : w;
     const pts = [{ x: lp.x, y: lp.y, corner: e.alt }];
     const node = createPath(curvatureGeometry(pts, false), { name: 'Curve', ...newPathStyle(ctx) });
-    ctx.engine.guard(() => s.execute('history.curvature', (doc) => tree.insertNode(doc, node, ip.parent, ip.index)));
+    ctx.engine.guard(() => s.execute('history.curvature', (doc) => tree.insertNode(doc, ctx.engine.placed(ip, node), ip.parent, ip.index)));
     s.selection = [node.id];
     curve = { nodeId: node.id, pts, closed: false };
   },

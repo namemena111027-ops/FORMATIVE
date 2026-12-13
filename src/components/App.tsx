@@ -21,6 +21,7 @@ import { createCanvas, ctx2d } from '../engine/render/canvas';
 import type { EditorState } from '../app/types';
 import { tr } from '../app/i18n';
 import { listAutosaves, listProjects } from '../storage/db';
+import { traceSource } from '../app/ops/generateVector';
 import { effectiveBindings, sanitizeKeymap } from '../app/keymap';
 import { defaultPanelStates, isWorkspace, migrateShellPrefs, SHELL_VERSION, sanitizeLayouts, sanitizePanelStates, sanitizeWorkspacePanelStates } from '../app/panelLayout';
 import { sanitizeRefPoint } from '../app/ops/vector';
@@ -102,6 +103,7 @@ export function App() {
   const persistence = useMemo(() => new Persistence(engine), [engine]);
   const fileInput = useRef<HTMLInputElement>(null);
   const placeInput = useRef<HTMLInputElement>(null);
+  const traceInput = useRef<HTMLInputElement>(null);
   const fontInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -176,6 +178,7 @@ export function App() {
       },
       openFilePicker: () => fileInput.current?.click(),
       placeFilePicker: () => placeInput.current?.click(),
+      traceFilePicker: () => traceInput.current?.click(),
       fontFilePicker: () => fontInput.current?.click(),
     });
     const off = installShortcuts(engine);
@@ -202,6 +205,21 @@ export function App() {
       <Home persistence={persistence} />
       <input ref={fileInput} type="file" hidden accept=".formative,.psd,.svg,.pdf,.ai,application/pdf,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple data-testid="file-open" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(engine, f); }} />
       <input ref={placeInput} type="file" hidden accept=".svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple data-testid="file-place" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(engine, f); }} />
+      <input
+        ref={traceInput}
+        type="file"
+        hidden
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        data-testid="file-trace"
+        onChange={(e) => {
+          const f = Array.from(e.target.files ?? []).slice(0, 1);
+          e.target.value = '';
+          // place the picture, then trace it: Generate Vector opens for the placed (selected) image
+          void importFiles(engine, f).then(() => {
+            if (!traceSource(engine).startsWith('reason.')) engine.dialog({ kind: 'generate-vector' });
+          });
+        }}
+      />
       <input ref={fontInput} type="file" hidden accept=".ttf,.otf,.woff,font/ttf,font/otf,font/woff" data-testid="file-font" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void engine.guardAsync(() => importFontFile(engine, f)); }} />
     </EngineContext.Provider>
   );
@@ -229,10 +247,10 @@ function Shell() {
           <DocTabs />
           <Viewport />
           {!focus && <TaskBar />}
+          <StatusBar />
         </main>
         {!focus && <PanelDock />}
       </div>
-      <StatusBar />
       {warn && <div className="banner warn">{tr(lang, warn)}</div>}
       <Dialogs />
       <CommandPalette />

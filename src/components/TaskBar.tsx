@@ -7,7 +7,7 @@ import type { EditorEngine } from '../app/engine';
 type Tr = ReturnType<typeof useTr>;
 
 /** One action of the bar: a real command (enabled as in the menus) or a tool. */
-type Action = { key: string; label: string; icon?: string; run: () => void; disabled?: string };
+type Action = { key: string; label: string; icon?: string; run: () => void; disabled?: string; iconOnly?: boolean; dot?: boolean };
 
 function commandAction(engine: EditorEngine, t: Tr, id: string, icon?: string, label?: string): Action {
   const c = commandById.get(id)!;
@@ -23,7 +23,8 @@ function actionsFor(engine: EditorEngine, t: Tr): Action[] {
   if (!nodes.length)
     return [
       { key: 'tool.pencil', label: t('taskbar.drawPencil'), icon: 'pencil', run: () => engine.setTool('pencil') },
-      commandAction(engine, t, 'file.place', 'image'),
+      { ...commandAction(engine, t, 'object.generateVector', 'generateVector'), dot: true },
+      { ...commandAction(engine, t, 'file.place', 'placeImage'), iconOnly: true },
     ];
   const out: Action[] = [];
   if (nodes.length > 1) out.push(commandAction(engine, t, 'object.group', 'group'));
@@ -123,9 +124,18 @@ export function TaskBar() {
         <Icon name="grip" size={14} />
       </button>
       {actions.map((a) => (
-        <button key={a.key} type="button" className="task-btn" disabled={!!a.disabled} title={a.disabled ? `${a.label}\n${a.disabled}` : a.label} onClick={a.run} data-testid={`task-${a.key}`}>
-          {a.icon && <Icon name={a.icon} size={14} />}
-          <span>{a.label}</span>
+        <button
+          key={a.key}
+          type="button"
+          className={`task-btn${a.iconOnly ? ' icon' : ''}${a.dot ? ' new-dot' : ''}`}
+          disabled={!!a.disabled}
+          aria-label={a.iconOnly ? a.label : undefined}
+          title={a.disabled ? `${a.label}\n${a.disabled}` : a.label}
+          onClick={a.run}
+          data-testid={`task-${a.key}`}
+        >
+          {a.icon && <Icon name={a.icon} size={a.iconOnly ? 16 : 14} />}
+          {!a.iconOnly && <span>{a.label}</span>}
         </button>
       ))}
       <span className="task-more-wrap">

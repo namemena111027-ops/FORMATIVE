@@ -158,6 +158,8 @@ export interface EditorState {
   notices: Array<{ id: number; kind: ToastKind; message: string; detail?: string; time: number }>;
   /** the id of the newest notice the notifications list has shown */
   noticesSeen: number;
+  /** toolbar draw mode: where new objects go (Draw Normal / Draw Behind / Draw Inside the selected object) */
+  drawMode: 'normal' | 'behind' | 'inside';
   contextMenu: { x: number; y: number } | null;
   palette: boolean;
   focusMode: boolean;

@@ -18,6 +18,7 @@ import { isMac, textEditCommand } from '../app/shortcuts';
 import { runCommand } from '../app/commands';
 import { drawGuides } from '../tools/guides';
 import { addGuide, moveGuide } from '../app/ops/document';
+import { CanvasScrollbar } from './Chrome';
 import { pasteFromSystem, copySelection, writeSystemClipboard } from '../app/ops/clipboard';
 import { takePendingPaste } from '../app/shortcuts';
 import { previewMap, QUICK_MASK_PREVIEW } from '../app/preview';
@@ -345,10 +346,14 @@ export function Viewport() {
           g.stroke();
         }
         const lp = bleeds ? apply(vm, { x: ab.x - bl.left, y: ab.y - bl.top }) : p;
-        // artboard name in the theme's label colour: the old fixed light grey had almost no contrast on the light pasteboard
-        g.fillStyle = labelInk;
-        g.fillText(ab.name, lp.x, lp.y - 5);
-        g.strokeStyle = ab.id === s.artboardId ? '#2f8cff' : 'rgba(0,0,0,0.25)';
+        // artboard name in the theme's label colour (the old fixed light grey had almost no contrast on the light
+        // pasteboard); a single artboard goes unlabelled as in the design mock-up, unless the Artboard tool is in use
+        if (s.doc.artboards.length > 1 || st.tool === 'artboard') {
+          g.fillStyle = labelInk;
+          g.fillText(ab.name, lp.x, lp.y - 5);
+        }
+        // a dark hairline round the artboard; with several, the active one is the darkest
+        g.strokeStyle = ab.id === s.artboardId || s.doc.artboards.length === 1 ? '#161616' : 'rgba(0,0,0,0.4)';
         g.lineWidth = 1;
         g.strokeRect(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, Math.round(q.x - p.x), Math.round(q.y - p.y));
       }
@@ -764,6 +769,7 @@ export function Viewport() {
         <TextInput />
         <IsolationBar />
       </div>
+      <CanvasScrollbar axis="y" />
     </div>
   );
 }

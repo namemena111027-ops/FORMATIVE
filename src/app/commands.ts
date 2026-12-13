@@ -29,6 +29,7 @@ import { createTrimMarks } from './ops/trimMarks';
 import { releasableGroup, releaseToLayers } from './ops/releaseLayers';
 import { splitGridTargets } from './ops/splitGrid';
 import { traceSource } from './ops/generateVector';
+import { canDrawInside } from './ops/drawMode';
 
 export type MenuId = 'file' | 'edit' | 'image' | 'object' | 'layer' | 'type' | 'select' | 'filter' | 'effect' | 'view' | 'window' | 'help';
 /** Every command group, menus first (the shortcut list filters by these). */
@@ -105,6 +106,8 @@ export interface Services {
   saveAs(): Promise<void>;
   openFilePicker(): void;
   placeFilePicker(): void;
+  /** pick an image, place it and open Generate Vector for it */
+  traceFilePicker(): void;
   fontFilePicker(): void;
 }
 
@@ -370,7 +373,29 @@ export const COMMANDS: Command[] = [
   { id: 'object.releaseCompound', menu: 'object', sub: 'menu.compound', shortcut: 'Mod+Alt+Shift+8', keywords: 'release compound 釋放複合路徑', enabled: nPaths(1), run: (e) => run(e, () => vec.releaseCompound(e)) },
   { id: 'object.clipPath', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+7', keywords: 'clipping path mask 剪裁路徑 剪裁遮色片', enabled: hasSel, run: (e) => run(e, () => vec.makeClippingPath(e)) },
   { id: 'object.releaseClip', menu: 'object', sub: 'menu.clippingPath', shortcut: 'Mod+Alt+7', keywords: 'release clipping 釋放', enabled: hasSel, run: (e) => run(e, () => vec.releaseVectorMask(e)) },
-  { id: 'object.generateVector', menu: 'object', sep: true, keywords: 'generate vector image trace vectorize 產生向量 影像描圖 描圖 向量化', enabled: (e) => { const r = traceSource(e); return r.startsWith('reason.') ? r : writable(e); }, run: (e) => e.dialog({ kind: 'generate-vector' }) },
+  // Illustrator's Shift+D: Draw Normal → Draw Behind → Draw Inside (when one object is selected) → …
+  {
+    id: 'object.drawModeNext',
+    menu: 'object',
+    shortcut: 'Shift+D',
+    keywords: 'draw normal behind inside drawing modes 繪圖模式 一般繪圖 繪製在後方 內部繪圖',
+    enabled: (e) => (e.active() ? true : 'reason.noDocument'),
+    run: (e) => {
+      const s = e.active();
+      const order: Array<'normal' | 'behind' | 'inside'> = s && canDrawInside(s) ? ['normal', 'behind', 'inside'] : ['normal', 'behind'];
+      const i = order.indexOf(e.state.drawMode);
+      e.store.set({ drawMode: order[(i + 1) % order.length] });
+    },
+  },
+  // with an image or pixel layer selected it opens the trace options; otherwise it asks for an image to place and trace
+  {
+    id: 'object.generateVector',
+    menu: 'object',
+    sep: true,
+    keywords: 'generate vector image trace vectorize 產生向量 影像描圖 描圖 向量化',
+    enabled: writable,
+    run: (e) => (traceSource(e).startsWith('reason.') ? services?.traceFilePicker() : e.dialog({ kind: 'generate-vector' })),
+  },
   { id: 'object.opacityMask.make', menu: 'object', sub: 'menu.opacityMask', keywords: 'make opacity mask transparency luminance 製作不透明度遮色片 透明度', enabled: (e) => { const ok = canMakeOpacityMask(e); return ok === true ? writable(e) : ok; }, run: (e) => run(e, () => makeOpacityMask(e)) },
   { id: 'object.opacityMask.release', menu: 'object', sub: 'menu.opacityMask', keywords: 'release opacity mask 釋放不透明度遮色片', enabled: (e) => (e.selectedNodes().some((n) => n.opacityMask) ? writable(e) : 'reason.noOpacityMask'), run: (e) => run(e, () => releaseOpacityMask(e)) },
   ...(['union', 'subtract', 'intersect', 'exclude'] as const).map<Command>((op) => ({ id: `object.pathfinder.${op}`, menu: 'object', sub: 'menu.pathfinder', keywords: `pathfinder boolean ${op} 路徑管理員 聯集 減去 交集 差集`, enabled: nPaths(2), run: (e) => run(e, () => vec.pathfinder(e, op)) })),
