@@ -1,7 +1,7 @@
 # 最終品質驗證（2026-12-13）
 
 基準：PR #14 合併後的 `main`（a29dd78），已部署且部署後 smoke test 通過。
-本輪修正在分支 `claude/formative-professional-editor-o72vpm`，經 PR 合併到 `main` 後才會部署。
+本輪修正經 PR #15 合併為 `main` f9b9a82，2026-12-14 00:39 UTC 部署到 GitHub Pages，並在正式網址重新驗證（第 7 節）。
 
 狀態標記：**PASS** 已實際測試且通過；**FAIL** 已測試但失敗；**NOT TESTED** 未測試；**BLOCKED** 受環境限制無法測試。
 
@@ -154,7 +154,7 @@
 
 | 測試項目 | 結果 | 依據 |
 |---|---|---|
-| 網站載入 | PASS | 正式（a29dd78：部署後 smoke、本輪腳本）；本輪修正版待合併後部署 |
+| 網站載入 | PASS | 正式（f9b9a82：部署後 smoke、關於對話框的 commit、本輪全部腳本） |
 | 頁面重新整理 | PASS | 正式 smoke（重新整理、深層網址不 404）；探索（情境 D 重新整理後還原） |
 | UI 主要版面 | PASS | 修正前後 0 像素差異；與設計稿的差距見 design-fidelity.md |
 | 圖標 | PASS | 修正前後 0 像素差異（沒有缺失或變形）；E2E uiFoundation |
@@ -183,7 +183,7 @@
 | 效能 | PASS（附註） | 第 4 節；1000 物件全選拖曳偏慢，列為已知問題 |
 | Console | PASS | 所有探索腳本 0 個 console 錯誤與 pageerror |
 | Network | PASS | 所有探索腳本 0 個 4xx／5xx 或失敗請求 |
-| GitHub Pages | PASS（a29dd78）／NOT TESTED（本輪修正版） | 本輪修正版需合併到 main 才會部署 |
+| GitHub Pages | PASS | f9b9a82 部署與部署後 smoke 通過；第 7 節在正式網址重跑 |
 | 實體行動裝置、Safari／Edge 手動操作、Mac 實機 ⌘ 鍵 | BLOCKED | 本環境沒有這些裝置與瀏覽器 |
 
 ## 5. 安全檢查
@@ -203,3 +203,18 @@
 | 手機尺寸 | 限制 | 390 × 844 下版面不溢出、工具列與畫布不重疊、畫板比例正確；但完整桌面操作（多面板同時開啟、精細鍵盤操作）沒有全部針對手機調整，主要驗收仍以桌面為準。 |
 | 實體裝置與其他瀏覽器 | 無法驗證 | Firefox 與 WebKit 只有 CI 的自動化測試；沒有在實體 iPad／手機、Safari、Edge 上手動操作。macOS 的 ⌘ 鍵只有程式層判斷與單元測試，沒有在 Mac 實機上驗證。 |
 | 剪貼簿與真實檔案對話框 | 部分驗證 | 系統剪貼簿與作業系統的開檔對話框無法在無頭瀏覽器中由真人操作；以 E2E 的事件與檔案注入驗證。 |
+
+## 7. 正式網站驗收（f9b9a82，2026-12-14）
+
+網址：https://namemena111027-ops.github.io/FORMATIVE/
+
+| 檢查 | 結果 | 說明 |
+|---|---|---|
+| `main` CI（run 49185287456） | PASS | Typecheck／Lint／Vitest／Build／Chromium E2E、Firefox、WebKit 1/2、WebKit 2/2、部署、部署後 smoke 全部成功 |
+| 正式網站的版本 | PASS | 說明 ▸ 關於顯示 commit `f9b9a82f878d`，等於合併後的 `main` |
+| 第 3 節全部探索腳本，對正式網址重跑 | PASS 84，FAIL 0 | 0 個 console 錯誤、0 個 pageerror、0 個失敗請求 |
+| `finalQa.spec.ts`＋`coreAcceptance.spec.ts`，以 `E2E_BASE_URL` 對正式網址執行 | 8 項通過 | QA-1～QA-5 的修正與核心五項驗收在正式網站成立 |
+| 視覺回歸：正式網站（修正後）對修正前的正式網站 | 0 像素差異 | 預設畫面、選取矩形、圖層面板、新文件對話框；1440 × 878，DSF 1 |
+| 壓力測試（正式網站） | PASS | 1000 個物件：重繪 6.0 ms、30 次拖曳 1408 ms、撤銷 81 ms、儲存 118 ms |
+
+觀察（不是錯誤）：情境 D 在正式網站延長到 80 輪量測，DOM 節點與事件監聽器在第 20～40 輪之間一次性增加（1699 → 1787、339 → 354），之後到第 80 輪保持不變，頁面上的元素也沒有增減，不隨使用增長；heap 7.4 → 9.8 MB，與文件內容增加相符。
