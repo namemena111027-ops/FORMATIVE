@@ -191,6 +191,18 @@ export interface NewDocumentOptions {
   background?: RGBA | null;
 }
 
+/**
+ * The largest artboard area in document pixels: a pixel layer covers its artboard, and pixel
+ * surfaces stop at 16384 × 16384 (engine/raster/surface.ts). New Document and artboard edits keep
+ * within it; a document opened from a larger SVG keeps its size (a pixel layer then reports the limit).
+ */
+export const MAX_ARTBOARD_PIXELS = 16384 * 16384;
+
+/** Whether an artboard of this size in document pixels can be made (and can take a pixel layer). */
+export function artboardSizeOk(width: number, height: number): boolean {
+  return Number.isFinite(width) && Number.isFinite(height) && Math.round(width) * Math.round(height) <= MAX_ARTBOARD_PIXELS;
+}
+
 export function createDocument(opts: NewDocumentOptions): FormativeDocument {
   const units = opts.units ?? 'px';
   const ppi = opts.ppi ?? 72;

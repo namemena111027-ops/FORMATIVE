@@ -155,6 +155,7 @@ export const en: Record<string, string> = {
  "error.fontTooLarge": "Font file too large.",
  "error.hasMask": "This layer already has a mask.",
  "error.imageTooLarge": "Image dimensions too large (max 16384×16384).",
+ "error.documentTooLarge": "Artboard too large: width × height can be at most 16384 × 16384 pixels (the pixel layer limit).",
  "error.importFailed": "Import failed",
  "error.joinNeedsOpen": "Join needs open paths.",
  "error.lastArtboard": "A document needs at least one artboard.",

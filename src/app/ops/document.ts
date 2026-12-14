@@ -7,6 +7,7 @@ import { worldBounds } from '../../engine/render/bounds';
 import { selectionBounds } from '../../tools/common';
 import { currentArtboard } from './selection';
 import { newId } from '../../core/document/ids';
+import { artboardSizeOk } from '../../core/document/factory';
 import { updateNode, worldMatrix, parentWorldMatrix } from '../../core/document/tree';
 import { compose, invert, multiply, scaling, translate, IDENTITY } from '../../core/geometry/matrix';
 import { Surface } from '../../engine/raster/surface';
@@ -16,6 +17,7 @@ import { activeArtboard, registerRaster } from './raster';
 
 export function addArtboard(engine: EditorEngine, r: Rect, name?: string): ID {
   const s = engine.requireActive();
+  if (!artboardSizeOk(r.width, r.height)) throw new Error('error.documentTooLarge');
   const ab: Artboard = { id: newId('ab'), name: name ?? `Artboard ${s.doc.artboards.length + 1}`, ...r, background: { r: 255, g: 255, b: 255, a: 1 } };
   s.execute('history.addArtboard', (doc) => ({ ...doc, artboards: [...doc.artboards, ab] }));
   s.artboardId = ab.id;
@@ -86,6 +88,8 @@ export function updateArtboard(engine: EditorEngine, id: ID, patch: Partial<Artb
   const s = engine.requireActive();
   if (patch.width !== undefined && !(patch.width >= 1)) throw new Error('error.sizeZero');
   if (patch.height !== undefined && !(patch.height >= 1)) throw new Error('error.sizeZero');
+  const cur = s.doc.artboards.find((a) => a.id === id);
+  if (cur && (patch.width !== undefined || patch.height !== undefined) && !artboardSizeOk(patch.width ?? cur.width, patch.height ?? cur.height)) throw new Error('error.documentTooLarge');
   s.execute('history.artboard', (doc) => ({ ...doc, artboards: doc.artboards.map((a) => (a.id === id ? { ...a, ...patch } : a)) }), `artboard:${id}`);
 }
 

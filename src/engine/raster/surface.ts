@@ -59,7 +59,8 @@ export class Surface {
 
   constructor(width: number, height: number, channels: 1 | 4 = 4, fill = 0) {
     if (!(width > 0 && height > 0 && Number.isInteger(width) && Number.isInteger(height))) throw new RangeError(`Invalid surface size ${width}×${height}`);
-    if (width * height > 16384 * 16384) throw new RangeError('Surface exceeds the maximum supported size (16384×16384)');
+    // a message key, so the person sees it in their language (the same limit as MAX_ARTBOARD_PIXELS)
+    if (width * height > 16384 * 16384) throw new RangeError('error.imageTooLarge');
     this.width = width;
     this.height = height;
     this.channels = channels;

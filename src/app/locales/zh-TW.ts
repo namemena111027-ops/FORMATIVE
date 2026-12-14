@@ -155,6 +155,7 @@ export const zhTW: Record<string, string> = {
  "error.fontTooLarge": "字型檔過大。",
  "error.hasMask": "此圖層已有遮色片。",
  "error.imageTooLarge": "影像尺寸過大（上限 16384×16384）。",
+ "error.documentTooLarge": "畫板過大：寬 × 高最多 16384 × 16384 像素（點陣圖層的上限）。",
  "error.importFailed": "匯入失敗",
  "error.joinNeedsOpen": "連接需要開放路徑。",
  "error.lastArtboard": "文件至少要保留一個工作區域。",

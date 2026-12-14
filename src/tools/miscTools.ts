@@ -6,7 +6,7 @@ import { shapeBuilderRegions, polygonHit, booleanOp } from '../core/geometry/boo
 import { worldMatrix, parentWorldMatrix, insertNode, removeNodes, nextRev } from '../core/document/tree';
 import { invert, IDENTITY } from '../core/geometry/matrix';
 import { transformGeometry } from '../core/geometry/path';
-import { createPath } from '../core/document/factory';
+import { artboardSizeOk, createPath } from '../core/document/factory';
 import { activeArtboard } from '../app/ops/raster';
 import { cropToRect } from '../app/ops/document';
 import { ACCENT, drawSquareHandle, label, strokeGeometry } from './draw';
@@ -285,7 +285,11 @@ export const artboardTool: Tool = {
     if (d.mode === 'move') {
       const sn = snapRect(ctx.engine, s, { x: d.orig.x + dx, y: d.orig.y + dy, width: d.orig.width, height: d.orig.height }, []);
       next = { ...d.orig, x: Math.round(d.orig.x + dx + sn.dx), y: Math.round(d.orig.y + dy + sn.dy) };
-    } else next = { ...d.orig, width: Math.max(1, Math.round(d.orig.width + dx)), height: Math.max(1, Math.round(d.orig.height + dy)) };
+    } else {
+      next = { ...d.orig, width: Math.max(1, Math.round(d.orig.width + dx)), height: Math.max(1, Math.round(d.orig.height + dy)) };
+      // stop at the largest artboard a pixel layer can cover (the Properties fields refuse the same)
+      if (!artboardSizeOk(next.width, next.height)) return;
+    }
     s.update((doc) => ({ ...doc, rev: nextRev(doc.rev), artboards: doc.artboards.map((a) => (a.id === d.id ? next : a)) }));
   },
   up(ctx) {
